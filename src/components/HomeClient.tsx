@@ -1059,8 +1059,7 @@ export function HomeClient({ initialRewardForecast = null }: {
                   <FriendSlot
                     number={1}
                     invite={displayedSlotInvites.get(1)}
-                    copy={referral}
-                    locale={locale}
+                    copy={referral} locale={locale}
                     progressCopy={progressCopy}
                     onShare={() => void shareUrl(permanentInviteUrl)}
                     shareDisabled={!referralLinkVerified || !permanentInviteUrl}
@@ -1087,8 +1086,7 @@ export function HomeClient({ initialRewardForecast = null }: {
                   <FriendSlot
                     number={2}
                     invite={displayedSlotInvites.get(2)}
-                    copy={referral}
-                    locale={locale}
+                    copy={referral} locale={locale}
                     progressCopy={progressCopy}
                     onShare={() => void shareUrl(permanentInviteUrl)}
                     shareDisabled={!referralLinkVerified || !permanentInviteUrl}
