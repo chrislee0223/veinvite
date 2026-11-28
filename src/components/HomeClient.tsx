@@ -1060,6 +1060,7 @@ export function HomeClient({ initialRewardForecast = null }: {
                     number={1}
                     invite={displayedSlotInvites.get(1)}
                     copy={referral}
+                    locale={locale}
                     progressCopy={progressCopy}
                     onShare={() => void shareUrl(permanentInviteUrl)}
                     shareDisabled={!referralLinkVerified || !permanentInviteUrl}
@@ -1087,6 +1088,7 @@ export function HomeClient({ initialRewardForecast = null }: {
                     number={2}
                     invite={displayedSlotInvites.get(2)}
                     copy={referral}
+                    locale={locale}
                     progressCopy={progressCopy}
                     onShare={() => void shareUrl(permanentInviteUrl)}
                     shareDisabled={!referralLinkVerified || !permanentInviteUrl}
@@ -1381,6 +1383,7 @@ function FriendSlot({
   number,
   invite,
   copy,
+  locale,
   progressCopy,
   onShare,
   shareDisabled,
@@ -1395,6 +1398,7 @@ function FriendSlot({
   number: 1 | 2;
   invite?: InviteRecord;
   copy: (typeof REFERRAL_LINK_COPY)[SupportedLocale];
+  locale: SupportedLocale;
   progressCopy: (typeof PROGRESS_CLAIM_COPY)[SupportedLocale];
   onShare: () => void;
   shareDisabled: boolean;
@@ -1473,7 +1477,7 @@ function FriendSlot({
     : invite.status === 'UNDER_REVIEW'
       ? copy.slotReview
       : copy.slotInProgress;
-  const nextLabel = nextMissionLabel(invite);
+  const nextLabel = nextMissionLabel(invite, locale);
 
   return (
     <div className={`friendSlot detailed ${finalChecking ? 'review' : 'progress'} ${showRelease ? 'releasable' : ''}`}>
@@ -1521,8 +1525,8 @@ const slotStyles = `
   .friendSlot.review { border-color:rgba(255,205,80,.2); background:rgba(244,183,40,.055); }
   .friendSlot.progress { border-color:rgba(91,212,162,.16); background:rgba(42,164,116,.05); }
   .friendSlot.detailed { position:relative; align-items:start; min-height:94px; grid-template-columns:auto minmax(0,1fr); }
-  .friendSlot.detailed.releasable { padding-right:50px; }
-  .slotReleaseButton { position:absolute; top:7px; right:7px; width:38px; height:38px; display:grid; place-items:center; padding:0; border:1px solid rgba(255,255,255,.1); border-radius:12px; background:rgba(255,255,255,.045); color:#e4b6bc; font:inherit; font-size:1.25rem; line-height:1; cursor:pointer; }
+  .friendSlot.detailed.releasable { padding-right:58px; }
+  .slotReleaseButton { position:absolute; top:7px; right:7px; width:44px; height:44px; display:grid; place-items:center; padding:0; border:1px solid rgba(255,255,255,.1); border-radius:12px; background:rgba(255,255,255,.045); color:#e4b6bc; font:inherit; font-size:1.25rem; line-height:1; cursor:pointer; }
   .slotReleaseButton:hover:not(:disabled),.slotReleaseButton:focus-visible { border-color:rgba(255,123,139,.5); background:rgba(255,91,111,.1); }
   .slotReleaseButton:focus-visible { outline:2px solid #ffd66e; outline-offset:2px; }
   .slotNumber { width:36px; height:36px; display:grid; place-items:center; border-radius:12px; background:rgba(244,183,40,.12); color:#ffd66e; font-size:.76rem; font-weight:950; }
