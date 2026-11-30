@@ -162,3 +162,39 @@ test('runtime version check waits for startup and browser idle time', () => {
     /useEffect\(\(\) => \{\s*void checkVersion\(true\)/s,
   );
 });
+
+
+test('passive Home invite reads share one request, but explicit reads and wallet changes do not', async () => {
+  const { readHomeInviteResponse, clearHomeInviteRead } = await import('../src/lib/homeInviteClientRead.ts');
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => { calls++; return new Response(JSON.stringify({ invites: [] }), { status: 200 }); };
+  try {
+    const [a,b] = await Promise.all([readHomeInviteResponse('0xaaa', true), readHomeInviteResponse('0xAAA', true)]);
+    assert.deepEqual(await a.json(), { invites: [] });
+    assert.deepEqual(await b.json(), { invites: [] });
+    assert.equal(calls, 1);
+    await readHomeInviteResponse('0xaaa', true);
+    assert.equal(calls, 1);
+    await readHomeInviteResponse('0xaaa');
+    assert.equal(calls, 2);
+    await readHomeInviteResponse('0xaaa', true);
+    await readHomeInviteResponse('0xbbb', true);
+    assert.equal(calls, 4);
+    clearHomeInviteRead();
+    await readHomeInviteResponse('0xbbb', true);
+    assert.equal(calls, 5);
+  } finally { clearHomeInviteRead(); globalThis.fetch = originalFetch; }
+});
+
+test('failed passive invite responses are never reused', async () => {
+  const { readHomeInviteResponse, clearHomeInviteRead } = await import('../src/lib/homeInviteClientRead.ts');
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => { calls++; return new Response('{}', { status: 503 }); };
+  try {
+    assert.equal((await readHomeInviteResponse('0xaaa', true)).status, 503);
+    assert.equal((await readHomeInviteResponse('0xaaa', true)).status, 503);
+    assert.equal(calls, 2);
+  } finally { clearHomeInviteRead(); globalThis.fetch = originalFetch; }
+});
