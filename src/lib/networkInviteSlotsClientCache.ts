@@ -18,6 +18,16 @@ const SESSION_TTL_MS = 10_000;
 const STORAGE_KEY = 'veinvite_network_invite_slots_v1';
 const memory = new Map<string, StoredInviteSlots>();
 const inFlight = new Map<string, Promise<NetworkInviteSlotState[]>>();
+// The owner-only canary marker is deliberately memory-only, never persisted.
+type SlotPayload = { slots: unknown; canaryFixture?: unknown };
+let rawRead: { wallet: string; promise: Promise<SlotPayload>; completedAt: number | null } | null = null;
+let rawListenersInstalled = false;
+function clearRawRead() { rawRead = null; }
+function installRawInvalidation() {
+  if (rawListenersInstalled || typeof window === 'undefined') return;
+  rawListenersInstalled = true;
+  for (const event of ['veinvite-wallet-session-cleared', 'veinvite-wallet-session-invalid', 'veinvite-wallet-session-ready', 'wallet_disconnected']) window.addEventListener(event, clearRawRead);
+}
 
 function walletKey(wallet: string): string {
   return wallet.trim().toLowerCase();
@@ -164,9 +174,7 @@ export function rememberNetworkInviteSlots(
   }
 }
 
-async function fetchInviteSlots(
-  wallet: string,
-): Promise<NetworkInviteSlotState[]> {
+async function fetchInviteSlotPayload(wallet: string): Promise<SlotPayload> {
   const response = await fetch(
     `/api/network/slots?wallet=${encodeURIComponent(wallet)}`,
     {
@@ -177,7 +185,7 @@ async function fetchInviteSlots(
     },
   );
   const payload = await response.json().catch(() => null) as
-    | { slots?: unknown; error?: unknown }
+    | { slots?: unknown; error?: unknown; canaryFixture?: unknown }
     | null;
 
   if (!response.ok) {
@@ -194,6 +202,34 @@ async function fetchInviteSlots(
   }
 
   rememberNetworkInviteSlots(wallet, slots);
+  return { slots: payload?.slots, canaryFixture: payload?.canaryFixture };
+}
+
+// Home's canary projection needs the actual authenticated marker, while the
+// Network view consumes normalized slots. Share only the live owner response.
+export async function readNetworkInviteSlotPayload(wallet: string, force = false): Promise<SlotPayload> {
+  installRawInvalidation();
+  const key = walletKey(wallet);
+  if (rawRead?.wallet !== key) clearRawRead();
+  const existing = rawRead;
+  if (!force && existing && (existing.completedAt === null || Date.now() - existing.completedAt <= SESSION_TTL_MS)) return existing.promise;
+  const promise = fetchInviteSlotPayload(wallet);
+  const entry = { wallet: key, promise, completedAt: null as number | null };
+  rawRead = entry;
+  try {
+    const result = await promise;
+    if (rawRead === entry) entry.completedAt = Date.now();
+    return result;
+  } catch (error) {
+    if (rawRead === entry) clearRawRead();
+    throw error;
+  }
+}
+
+async function fetchInviteSlots(wallet: string, force: boolean): Promise<NetworkInviteSlotState[]> {
+  const payload = await readNetworkInviteSlotPayload(wallet, force);
+  const slots = normalizeSlots(payload.slots);
+  if (!slots) throw new Error('Network invite slot warmup response was incomplete.');
   return slots;
 }
 
@@ -210,7 +246,7 @@ export async function prefetchNetworkInviteSlots(
   const existing = inFlight.get(key);
   if (existing) return existing;
 
-  const request = fetchInviteSlots(wallet)
+  const request = fetchInviteSlots(wallet, force)
     .finally(() => {
       inFlight.delete(key);
     });
