@@ -198,3 +198,31 @@ test('failed passive invite responses are never reused', async () => {
     assert.equal(calls, 2);
   } finally { clearHomeInviteRead(); globalThis.fetch = originalFetch; }
 });
+
+
+test('a pending passive read cannot survive session invalidation or replace a fresh read', async () => {
+  const { readHomeInviteResponse, clearHomeInviteRead } = await import('../src/lib/homeInviteClientRead.ts');
+  const originalFetch = globalThis.fetch;
+  let finish;
+  globalThis.fetch = () => new Promise(resolve => { finish = resolve; });
+  try {
+    const request = readHomeInviteResponse('0xaaa', true);
+    clearHomeInviteRead();
+    finish(new Response('{}', { status: 200 }));
+    await assert.rejects(request, /superseded/);
+  } finally { clearHomeInviteRead(); globalThis.fetch = originalFetch; }
+});
+
+test('Home and Network reuse the same authenticated raw slot reader without persisting the canary marker', async () => {
+  const [home, cache, loader] = await Promise.all([
+    readFile(new URL('../src/components/HomeClient.tsx', import.meta.url), 'utf8'),
+    readFile(new URL('../src/lib/networkInviteSlotsClientCache.ts', import.meta.url), 'utf8'),
+    readFile(new URL('../src/hooks/useHomeStartupLoader.ts', import.meta.url), 'utf8'),
+  ]);
+  assert.match(home, /readNetworkInviteSlotPayload\(requestWallet\)/);
+  assert.match(cache, /readNetworkInviteSlotPayload\(wallet, force\)/);
+  assert.match(cache, /if \(rawRead !== entry\) throw/);
+  assert.match(loader, /quiet && passive && !manualRetry/);
+  assert.match(loader, /lastVerifiedLinkRef.current = null/);
+  assert.match(loader, /copyRef.current = t/);
+});
