@@ -8,6 +8,7 @@ import {
 import { useWallet } from '@vechain/vechain-kit';
 
 import type { InviteRecord } from '@/lib/types';
+import { readHomeInviteResponse } from '@/lib/homeInviteClientRead';
 
 const POLL_INTERVAL_MS = 30_000;
 const INITIAL_CHECK_FALLBACK_MS = 5_000;
@@ -97,15 +98,7 @@ export function InviteStatusAutoRefresh() {
       return null;
     }
 
-    const response = await fetch(
-      `/api/invites?inviter=${encodeURIComponent(
-        walletAddress,
-      )}`,
-      {
-        cache: 'no-store',
-        signal: AbortSignal.timeout(10_000),
-      },
-    );
+    const response = await readHomeInviteResponse(walletAddress, true);
 
     if (!response.ok) {
       return null;
