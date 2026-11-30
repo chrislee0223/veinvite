@@ -226,3 +226,105 @@ test('Home and Network reuse the same authenticated raw slot reader without pers
   assert.match(loader, /lastVerifiedLinkRef.current = null/);
   assert.match(loader, /copyRef.current = t/);
 });
+
+
+const SLOT_TEST_PAYLOAD = {
+  slots: [1, 2].map(slot => ({
+    slot, state: 'AVAILABLE', inviteeWallet: null, completedSteps: 0, totalSteps: 5,
+  })),
+};
+
+test('shared slot read expires even if transport never settles, and all consumers can retry', async (t) => {
+  const { readNetworkInviteSlotPayload, prefetchNetworkInviteSlots } = await import('../src/lib/networkInviteSlotsClientCache.ts');
+  const originalFetch = globalThis.fetch;
+  const wallet = '0x' + 'a'.repeat(40);
+  let signal;
+  let calls = 0;
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  globalThis.fetch = (_url, options) => {
+    calls++;
+    signal = options.signal;
+    return new Promise(() => {});
+  };
+  try {
+    const results = Promise.allSettled([
+      readNetworkInviteSlotPayload(wallet, true),
+      prefetchNetworkInviteSlots(wallet, { force: true }),
+    ]);
+    assert.equal(calls, 1);
+    t.mock.timers.tick(5_000);
+    for (const result of await results) {
+      assert.equal(result.status, 'rejected');
+      assert.match(result.reason.message, /timed out/);
+    }
+    assert.equal(signal.aborted, true);
+    globalThis.fetch = async () => {
+      calls++;
+      return new Response(JSON.stringify(SLOT_TEST_PAYLOAD));
+    };
+    const retry = await prefetchNetworkInviteSlots(wallet, { force: true });
+    assert.equal(calls, 2);
+    assert.deepEqual(retry, SLOT_TEST_PAYLOAD.slots);
+  } finally {
+    globalThis.fetch = originalFetch;
+    t.mock.timers.reset();
+  }
+});
+
+test('shared slot deadline includes response body and late data cannot replace retry', async (t) => {
+  const { readNetworkInviteSlotPayload } = await import('../src/lib/networkInviteSlotsClientCache.ts');
+  const originalFetch = globalThis.fetch;
+  const wallet = '0x' + 'b'.repeat(40);
+  let finishBody;
+  let signal;
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  globalThis.fetch = async (_url, options) => {
+    signal = options.signal;
+    return { ok: true, json: () => new Promise(resolve => { finishBody = resolve; }) };
+  };
+  try {
+    const pending = readNetworkInviteSlotPayload(wallet, true);
+    const rejection = assert.rejects(pending, /timed out/);
+    await Promise.resolve();
+    assert.equal(typeof finishBody, 'function');
+    t.mock.timers.tick(5_000);
+    await rejection;
+    assert.equal(signal.aborted, true);
+    const newer = { ...SLOT_TEST_PAYLOAD, canaryFixture: false };
+    globalThis.fetch = async () => new Response(JSON.stringify(newer));
+    assert.deepEqual(await readNetworkInviteSlotPayload(wallet, true), newer);
+    finishBody({ ...SLOT_TEST_PAYLOAD, canaryFixture: true });
+    await Promise.resolve();
+    assert.deepEqual(await readNetworkInviteSlotPayload(wallet), newer);
+  } finally {
+    globalThis.fetch = originalFetch;
+    t.mock.timers.reset();
+  }
+});
+
+test('wallet handoff cannot rejoin an abandoned slot warmup or delete its replacement', async () => {
+  const { prefetchNetworkInviteSlots } = await import('../src/lib/networkInviteSlotsClientCache.ts');
+  const originalFetch = globalThis.fetch;
+  const a = '0x' + 'c'.repeat(40);
+  const b = '0x' + 'd'.repeat(40);
+  const finish = [];
+  globalThis.fetch = () => new Promise(resolve => finish.push(resolve));
+  try {
+    const old = prefetchNetworkInviteSlots(a, { force: true });
+    const oldRejected = assert.rejects(old, /superseded/);
+    const other = prefetchNetworkInviteSlots(b, { force: true });
+    const otherRejected = assert.rejects(other, /superseded/);
+    const fresh = prefetchNetworkInviteSlots(a, { force: true });
+    assert.equal(finish.length, 3);
+    finish[0](new Response(JSON.stringify(SLOT_TEST_PAYLOAD)));
+    finish[1](new Response(JSON.stringify(SLOT_TEST_PAYLOAD)));
+    await Promise.all([oldRejected, otherRejected]);
+    const joined = prefetchNetworkInviteSlots(a, { force: true });
+    assert.equal(finish.length, 3);
+    finish[2](new Response(JSON.stringify(SLOT_TEST_PAYLOAD)));
+    assert.deepEqual(await fresh, SLOT_TEST_PAYLOAD.slots);
+    assert.deepEqual(await joined, SLOT_TEST_PAYLOAD.slots);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
