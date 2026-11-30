@@ -54,13 +54,20 @@ export async function readElasticPublicPreview(network: string, signal?: AbortSi
     // PostgREST logical-filter values containing ":" / "." (ISO timestamps)
     // must be quoted, then URL-encoded by supabase-js.
     const quotedCutoff = `"${cutoffIso}"`;
+    const schemaReady = missionAutoResetSchemaReady();
+    // Include durable original mission progress in the current two-round
+    // window even when the invitation was accepted more than seven days ago.
+    const boundProgressFilter = schemaReady
+      ? `and(status.eq.ACTIVATING,reward_status.eq.PENDING,apps_completed.gte.1,reward_cohort_round_id.in.(${roundId - 1},${roundId})),`
+      : '';
     const boundedFilter =
+      boundProgressFilter +
       `and(status.eq.ACTIVATING,activated_at.gte.${quotedCutoff}),` +
       `and(status.eq.COMPLETED,vote_round_id.eq.${roundId})`;
     const activityQuery = supabaseAdmin
       .from('invitations')
       .select(
-        'invite_code,created_at,status,sybil_status,reward_status,ineligible_at,apps_completed,activated_at,apps_completed_at,vote_completed_at,vote_round_id,slot_released_at',
+        'invite_code,created_at,status,sybil_status,reward_status,ineligible_at,apps_completed,activated_at,apps_completed_at,vote_completed_at,vote_round_id,slot_released_at,reward_cohort_round_id',
       )
       .eq('activation_network', network)
       .is('ineligible_at', null)
@@ -77,8 +84,12 @@ export async function readElasticPublicPreview(network: string, signal?: AbortSi
         activeError?.message ?? 'Public reward activity sample unavailable',
       );
     }
-    let forecastRows = activeRows as ActiveReferralForecastRow[];
-    if (missionAutoResetSchemaReady()) {
+    let forecastRows: ActiveReferralForecastRow[] = activeRows;
+    if (!schemaReady) {
+      // Keep the legacy forecast in environments without the two-round policy schema.
+      forecastRows = forecastRows.map(row => ({ ...row, reward_cohort_round_id: null }));
+    }
+    if (schemaReady) {
       const query = supabaseAdmin.rpc('read_mission_retry_forecast_rows_v1', {
         p_network: network, p_round_id: roundId,
       });
