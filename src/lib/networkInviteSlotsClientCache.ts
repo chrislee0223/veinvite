@@ -201,7 +201,6 @@ async function fetchInviteSlotPayload(wallet: string): Promise<SlotPayload> {
     throw new Error('Network invite slot warmup response was incomplete.');
   }
 
-  rememberNetworkInviteSlots(wallet, slots);
   return { slots: payload?.slots, canaryFixture: payload?.canaryFixture };
 }
 
@@ -212,13 +211,21 @@ export async function readNetworkInviteSlotPayload(wallet: string, force = false
   const key = walletKey(wallet);
   if (rawRead?.wallet !== key) clearRawRead();
   const existing = rawRead;
-  if (!force && existing && (existing.completedAt === null || Date.now() - existing.completedAt <= SESSION_TTL_MS)) return existing.promise;
+  if (existing && (existing.completedAt === null || (!force && Date.now() - existing.completedAt <= SESSION_TTL_MS))) {
+    const result = await existing.promise;
+    if (rawRead !== existing) throw new Error('Network slot request superseded.');
+    return result;
+  }
   const promise = fetchInviteSlotPayload(wallet);
   const entry = { wallet: key, promise, completedAt: null as number | null };
   rawRead = entry;
   try {
     const result = await promise;
-    if (rawRead === entry) entry.completedAt = Date.now();
+    if (rawRead !== entry) throw new Error('Network slot request superseded.');
+    const slots = normalizeSlots(result.slots);
+    if (!slots) throw new Error('Network invite slot warmup response was incomplete.');
+    rememberNetworkInviteSlots(wallet, slots);
+    entry.completedAt = Date.now();
     return result;
   } catch (error) {
     if (rawRead === entry) clearRawRead();
