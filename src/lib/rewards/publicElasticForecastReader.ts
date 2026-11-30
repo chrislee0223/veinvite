@@ -67,8 +67,7 @@ export async function readElasticPublicPreview(network: string, signal?: AbortSi
     const activityQuery = supabaseAdmin
       .from('invitations')
       .select(
-        'invite_code,created_at,status,sybil_status,reward_status,ineligible_at,apps_completed,activated_at,apps_completed_at,vote_completed_at,vote_round_id,slot_released_at' +
-        (schemaReady ? ',reward_cohort_round_id' : ''),
+        'invite_code,created_at,status,sybil_status,reward_status,ineligible_at,apps_completed,activated_at,apps_completed_at,vote_completed_at,vote_round_id,slot_released_at,reward_cohort_round_id',
       )
       .eq('activation_network', network)
       .is('ineligible_at', null)
@@ -85,7 +84,11 @@ export async function readElasticPublicPreview(network: string, signal?: AbortSi
         activeError?.message ?? 'Public reward activity sample unavailable',
       );
     }
-    let forecastRows = activeRows as ActiveReferralForecastRow[];
+    let forecastRows: ActiveReferralForecastRow[] = activeRows;
+    if (!schemaReady) {
+      // Keep the legacy forecast in environments without the two-round policy schema.
+      forecastRows = forecastRows.map(row => ({ ...row, reward_cohort_round_id: null }));
+    }
     if (schemaReady) {
       const query = supabaseAdmin.rpc('read_mission_retry_forecast_rows_v1', {
         p_network: network, p_round_id: roundId,
