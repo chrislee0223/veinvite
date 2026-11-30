@@ -362,7 +362,7 @@ test('background invite changes refresh Home without restarting the wallet sessi
   assert.match(poller, /if \(detail\.success === true\) \{/);
   assert.doesNotMatch(poller, /window\.location\.reload\(\)/);
   assert.match(home, /HOME_DATA_REFRESH_REQUESTED_EVENT/);
-  assert.match(home, /void load\(!manualRetry, manualRetry\)\.then/);
+  assert.match(home, /void load\(!manualRetry, manualRetry, fromInvitePoll\)\.then/);
 });
 
 test('an actual Home load failure can be retried without losing the wallet session', async () => {
@@ -447,7 +447,9 @@ test('background invite polling and Home preferences fail safely on slow or rest
     readFile(new URL('../src/components/InviteStatusAutoRefresh.tsx', import.meta.url), 'utf8'),
     readFile(new URL('../src/components/HomeClient.tsx', import.meta.url), 'utf8'),
   ]);
-  assert.equal((poller.match(/signal: AbortSignal\.timeout\(10_000\)/g) ?? []).length, 1);
+  const reader = await readFile(new URL('../src/lib/homeInviteClientRead.ts', import.meta.url), 'utf8');
+  assert.match(poller, /readHomeInviteResponse\(walletAddress, true\)/);
+  assert.equal((reader.match(/signal: AbortSignal\.timeout\(10_000\)/g) ?? []).length, 1);
   assert.match(home, /try \{[\s\S]*window\.localStorage\.getItem\(LANGUAGE_STORAGE_KEY\)[\s\S]*\} catch \{/);
   assert.match(home, /try \{[\s\S]*window\.sessionStorage\.getItem\([\s\S]*\} catch \{/);
   assert.match(home, /window\.localStorage\.setItem\(LANGUAGE_STORAGE_KEY, nextLocale\)/);
@@ -471,7 +473,7 @@ test('silent Home polling cannot replace the authoritative startup or create ove
   assert.match(loader, /const requestGeneration = \+\+requestGenerationRef\.current/);
   assert.match(loader, /requestGenerationRef\.current === requestGeneration/);
   assert.match(loader, /return invitesSucceeded && linkSucceeded && isCurrentRequest\(\)/);
-  assert.match(home, /load\(!manualRetry, manualRetry\)\.then\(\(success\) =>/);
+  assert.match(home, /load\(!manualRetry, manualRetry, fromInvitePoll\)\.then\(\(success\) =>/);
   assert.match(home, /HOME_DATA_REFRESH_SETTLED_EVENT/);
   assert.match(home, /fingerprint: detail\.fingerprint/);
   assert.match(home, /success,/);
@@ -500,7 +502,7 @@ test('only HomeClient can initiate payout-capable invite reconciliation, with bo
   ]);
 
   // Passive 30-second observer must not POST evidence or trigger rewards.
-  assert.match(observer, /\/api\/invites\?inviter=/);
+  assert.match(observer, /readHomeInviteResponse\(walletAddress, true\)/);
   assert.doesNotMatch(observer, /method:\s*'POST'/);
   assert.doesNotMatch(observer, /EVIDENCE_SYNC_INTERVAL_MS|lastEvidenceSyncRef|evidenceSyncCandidate/);
   assert.match(observer, /new CustomEvent\(HOME_REFRESH_REQUESTED_EVENT/);
