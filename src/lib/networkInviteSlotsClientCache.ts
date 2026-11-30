@@ -15,6 +15,7 @@ type StoredInviteSlots = {
 };
 
 const SESSION_TTL_MS = 10_000;
+const SLOT_READ_TIMEOUT_MS = 5_000;
 const STORAGE_KEY = 'veinvite_network_invite_slots_v1';
 const memory = new Map<string, StoredInviteSlots>();
 const inFlight = new Map<string, Promise<NetworkInviteSlotState[]>>();
@@ -22,7 +23,12 @@ const inFlight = new Map<string, Promise<NetworkInviteSlotState[]>>();
 type SlotPayload = { slots: unknown; canaryFixture?: unknown };
 let rawRead: { wallet: string; promise: Promise<SlotPayload>; completedAt: number | null } | null = null;
 let rawListenersInstalled = false;
-function clearRawRead() { rawRead = null; }
+function clearRawRead() {
+  rawRead = null;
+  // A superseded or failed raw request must not be reachable via the
+  // normalized warmup entry (including an A → B → A wallet handoff).
+  inFlight.clear();
+}
 function installRawInvalidation() {
   if (rawListenersInstalled || typeof window === 'undefined') return;
   rawListenersInstalled = true;
@@ -174,7 +180,7 @@ export function rememberNetworkInviteSlots(
   }
 }
 
-async function fetchInviteSlotPayload(wallet: string): Promise<SlotPayload> {
+async function fetchInviteSlotPayload(wallet: string, signal: AbortSignal): Promise<SlotPayload> {
   const response = await fetch(
     `/api/network/slots?wallet=${encodeURIComponent(wallet)}`,
     {
@@ -182,6 +188,7 @@ async function fetchInviteSlotPayload(wallet: string): Promise<SlotPayload> {
       credentials: 'include',
       cache: 'no-store',
       headers: { Accept: 'application/json' },
+      signal,
     },
   );
   const payload = await response.json().catch(() => null) as
@@ -204,6 +211,27 @@ async function fetchInviteSlotPayload(wallet: string): Promise<SlotPayload> {
   return { slots: payload?.slots, canaryFixture: payload?.canaryFixture };
 }
 
+// Bound the whole read, including a stalled response body. Abort transport
+// on expiry and settle the shared promise even if a transport ignores abort.
+async function fetchBoundedInviteSlotPayload(wallet: string): Promise<SlotPayload> {
+  const controller = new AbortController();
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timeout = setTimeout(() => {
+      reject(new Error('Network invite slot read timed out.'));
+      controller.abort();
+    }, SLOT_READ_TIMEOUT_MS);
+  });
+  try {
+    return await Promise.race([
+      fetchInviteSlotPayload(wallet, controller.signal),
+      deadline,
+    ]);
+  } finally {
+    if (timeout !== undefined) clearTimeout(timeout);
+  }
+}
+
 // Home's canary projection needs the actual authenticated marker, while the
 // Network view consumes normalized slots. Share only the live owner response.
 export async function readNetworkInviteSlotPayload(wallet: string, force = false): Promise<SlotPayload> {
@@ -216,7 +244,7 @@ export async function readNetworkInviteSlotPayload(wallet: string, force = false
     if (rawRead !== existing) throw new Error('Network slot request superseded.');
     return result;
   }
-  const promise = fetchInviteSlotPayload(wallet);
+  const promise = fetchBoundedInviteSlotPayload(wallet);
   const entry = { wallet: key, promise, completedAt: null as number | null };
   rawRead = entry;
   try {
@@ -255,7 +283,7 @@ export async function prefetchNetworkInviteSlots(
 
   const request = fetchInviteSlots(wallet, force)
     .finally(() => {
-      inFlight.delete(key);
+      if (inFlight.get(key) === request) inFlight.delete(key);
     });
 
   inFlight.set(key, request);
