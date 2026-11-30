@@ -26,7 +26,9 @@ export async function readHomeInviteResponse(wallet: string, passive = false): P
   const existing = passiveRead;
   if (passive && existing &&
       (existing.completedAt === null || Date.now() - existing.completedAt < PASSIVE_REUSE_MS)) {
-    return (await existing.promise).clone();
+    const response = await existing.promise;
+    if (passiveRead !== existing && response.ok) throw new Error('Invite read superseded.');
+    return response.clone();
   }
   const promise = fetch(`/api/invites?inviter=${encodeURIComponent(key)}`, {
     cache: 'no-store',
@@ -37,6 +39,7 @@ export async function readHomeInviteResponse(wallet: string, passive = false): P
   passiveRead = entry;
   try {
     const response = await promise;
+    if (passiveRead !== entry && response.ok) throw new Error('Invite read superseded.');
     if (passiveRead === entry) {
       if (response.ok) entry.completedAt = Date.now();
       else clearHomeInviteRead();
