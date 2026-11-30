@@ -394,7 +394,7 @@ export function HomeClient({ initialRewardForecast = null }: {
 
     const refreshIfVisible = () => {
       if (document.visibilityState === 'visible') {
-        void load(true);
+        void load(true, false, true);
       }
     };
 
@@ -429,7 +429,7 @@ export function HomeClient({ initialRewardForecast = null }: {
         typeof detail.fingerprint === 'string';
       // Only an authoritative successful Home read acknowledges the poll.
       // Background failures remain silent, but are retried on later checks.
-      void load(!manualRetry, manualRetry).then((success) => {
+      void load(!manualRetry, manualRetry, fromInvitePoll).then((success) => {
         if (!fromInvitePoll) return;
         window.dispatchEvent(
           new CustomEvent(HOME_DATA_REFRESH_SETTLED_EVENT, {
