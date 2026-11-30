@@ -1,14 +1,16 @@
 /**
  * Public participation guidance, NEVER an immutable payout quote.
  *
- * Count recent accepted invitations, including people who have not begun
- * a mission yet. Never count an unopened slot or a hypothetical newcomer.
+ * Count valid two-round mission progress even after the acceptance-age cutoff.
+ * Preserve recent accepted invitations (including 0 missions), but never count
+ * an expired bound original attempt, unopened slot or hypothetical newcomer.
  * Settlement remains exclusively with the canonical server-side writer.
  */
-export const PUBLIC_ACTIVE_FORECAST_MODEL_VERSION = 'shared-pool-recent-accepted-v6';
+export const PUBLIC_ACTIVE_FORECAST_MODEL_VERSION = 'shared-pool-mission-window-v7';
 export type ActiveReferralForecastRow = {
   invite_code?: string;
   retry_active?: boolean;
+  reward_cohort_round_id?: number | null;
   created_at?: string | null;
   slot_released_at?: string | null;
   status: string | null;
@@ -44,7 +46,7 @@ function activeSharedPoolReferrals(
   const cutoff = nowMs - ACTIVE_WINDOW_MS;
   return rows.filter((row) => {
     if (row.status !== 'ACTIVATING' && row.status !== 'COMPLETED') return false;
-    if (row.sybil_status === 'BLOCKED' ||
+    if (row.sybil_status === 'BLOCKED' || row.sybil_status === 'REVIEW' ||
         row.ineligible_at != null ||
         // Canonical reservation and full recovery settlement release the slot
         // in the same transaction. Its funds are no longer in free capacity.
@@ -58,9 +60,20 @@ function activeSharedPoolReferrals(
     if (row.status !== 'ACTIVATING') return false;
     // A reset itself is not new participation. Require a fresh, durable dApp event.
     if (row.retry_active === true) return true;
-    // Accepting an actual invitation (even at 0 missions) enters the
-    // participation estimate. Old invitations never enter solely because
-    // a historical member later progressed a mission.
+    // Original entry binding is immutable. A bound original attempt is
+    // valid only in its entry round and the immediately following round.
+    // The retry projection above is authoritative for later attempts.
+    const entryRound = row.reward_cohort_round_id;
+    if (entryRound != null) {
+      if (!Number.isSafeInteger(entryRound) || entryRound < 1 ||
+          (entryRound !== currentRoundId && entryRound !== currentRoundId - 1)) return false;
+      if (row.reward_status === 'PENDING' &&
+          Number.isSafeInteger(row.apps_completed) &&
+          Number(row.apps_completed) >= 1 && Number(row.apps_completed) <= 3) return true;
+    }
+    // Preserve the existing recently accepted (even 0 missions) estimate
+    // for valid entries and legacy/unbound rows; never extend it based on
+    // historical progress alone.
     return isRecentlyActive(row.activated_at, cutoff, nowMs);
   });
 }
