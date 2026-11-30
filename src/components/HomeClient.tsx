@@ -32,6 +32,7 @@ import {
 import { HOME_COPY } from '@/lib/i18n/homeCopy';
 import { MANUAL_RELEASE_COPY } from '@/lib/i18n/manualReleaseCopy';
 import { deriveCanaryHomeInvites } from '@/lib/canaryHomeDisplay';
+import { readNetworkInviteSlotPayload } from '@/lib/networkInviteSlotsClientCache';
 import { isCanarySlotDemoReleased, releaseCanarySlotDemo } from '@/lib/canarySlotDemoState';
 import { NOTIFICATION_COPY } from '@/lib/i18n/notificationCopy';
 import { rewardAdjustedCopy } from '@/lib/i18n/rewardAdjustedCopy';
@@ -348,21 +349,10 @@ export function HomeClient({ initialRewardForecast = null }: {
     if (!wallet || !invitesReady) return;
 
     const requestWallet = wallet;
-    const controller = new AbortController();
     let active = true;
     void (async () => {
       try {
-        const response = await fetch(
-          `/api/network/slots?wallet=${encodeURIComponent(requestWallet)}`,
-          {
-            credentials: 'include',
-            cache: 'no-store',
-            signal: controller.signal,
-            headers: { Accept: 'application/json' },
-          },
-        );
-        if (!response.ok) return;
-        const payload: unknown = await response.json();
+        const payload = await readNetworkInviteSlotPayload(requestWallet);
         const invitations = deriveCanaryHomeInvites(payload, requestWallet);
         if (active && invitations &&
           sameWallet(activeWalletRef.current, requestWallet)) {
@@ -377,7 +367,6 @@ export function HomeClient({ initialRewardForecast = null }: {
     })();
     return () => {
       active = false;
-      controller.abort();
     };
   }, [wallet, invitesReady]);
 
