@@ -105,7 +105,7 @@ export function useHomeStartupLoader({
       // may reuse a recently verified link for the same wallet.
       const reuseLink = quiet && passive && !manualRetry &&
         verified !== null && sameWallet(verified.wallet, requestWallet) &&
-        Date.now() - verified.at < 60_000;
+        Date.now() - verified.at < 30_000;
       const [inviteResult, linkResult] = await Promise.allSettled([
         readHomeInviteResponse(requestWallet, quiet && passive && !manualRetry),
         reuseLink ? Promise.resolve(null) : fetch('/api/referral-links', {
