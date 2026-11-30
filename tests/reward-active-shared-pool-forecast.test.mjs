@@ -165,3 +165,33 @@ test('only active retry evidence adds an older participant; dormant reset and fi
   assert.equal(countActiveSharedPoolReferrals([{...working,slot_released_at:recent}],124,NOW),0);
   assert.equal(countActiveSharedPoolReferrals([{...working,status:'UNDER_REVIEW'}],124,NOW),0);
 });
+
+test('valid original mission progress survives the seven-day cutoff; expired and future bindings never count', () => {
+  const previous = row({activated_at:old,reward_cohort_round_id:123,apps_completed:1});
+  const current = row({activated_at:old,reward_cohort_round_id:124,apps_completed:3});
+  const retry = row({activated_at:old,retry_active:true,apps_completed:1});
+  const expired = row({reward_cohort_round_id:122,apps_completed:3});
+  const future = row({reward_cohort_round_id:125,apps_completed:1});
+  const oldIdle = row({activated_at:old,reward_cohort_round_id:123,apps_completed:0});
+  const held = {...previous,sybil_status:'REVIEW'};
+  const released = {...previous,slot_released_at:recent};
+  assert.equal(countActiveSharedPoolReferrals([previous,current,retry,expired,future,oldIdle,held,released],124,NOW),3);
+  assert.equal(countActiveSharedPoolReferrals([previous],125,NOW),0);
+  assert.equal(countActiveSharedPoolReferrals([row({reward_cohort_round_id:124,apps_completed:0})],124,NOW),1);
+  assert.equal(countActiveSharedPoolReferrals([{...expired,retry_active:true,apps_completed:1}],124,NOW),1);
+});
+
+test('the bounded original-progress query and common forecast arithmetic include the missing third recipient', () => {
+  const reader=readFileSync('src/lib/rewards/publicElasticForecastReader.ts','utf8');
+  assert.ok(reader.includes('reward_cohort_round_id.in.'));
+  assert.ok(reader.includes('apps_completed.gte.1'));
+  const rows = [
+    row({activated_at:old,created_at:'2026-11-15T13:31:07Z',retry_active:true,apps_completed:3}),
+    row({activated_at:old,created_at:'2026-11-23T13:19:59Z',reward_cohort_round_id:126,apps_completed:1}),
+    row({activated_at:old,created_at:'2026-09-03T10:38:35Z',retry_active:true,apps_completed:1}),
+  ];
+  const quote = estimatePolicyAwareActiveSharedPoolReward('3496229237422699498008','10000000000000000000',
+    rows,127,Date.parse('2026-11-30T13:23:10Z'),'2026-11-23T11:08:17.663Z',null);
+  assert.equal(quote.projectedRecipients,3);
+  assert.equal(quote.estimatedRewardWei,'1158743079140899832669');
+});
