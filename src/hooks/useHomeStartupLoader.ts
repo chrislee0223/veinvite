@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
 import type { InviteRecord } from '@/lib/types';
+import { readHomeInviteResponse } from '@/lib/homeInviteClientRead';
 import type { ReferralLinkRecord } from '@/lib/referralLinks';
 import type { TransientFeedbackKind } from '@/components/TransientSnackbar';
 import { sameWallet, writeCachedReferralLink } from '@/lib/homeClientHelpers';
@@ -32,6 +33,10 @@ export function useHomeStartupLoader({
   referralLinkFailed: boolean;
   showFeedback: (kind: TransientFeedbackKind, message: string) => void;
 }) {
+  const copyRef = useRef(t);
+  copyRef.current = t;
+  const lastVerifiedLinkRef = useRef<{ wallet: string; at: number } | null>(null);
+  const linkEpochRef = useRef(0);
   const requestGenerationRef = useRef(0);
   const activeRequestRef = useRef<number | null>(null);
   const deferredQuietRefreshRef = useRef(false);
@@ -44,9 +49,18 @@ export function useHomeStartupLoader({
     startupRetryAttemptsRef.current = 0;
     startupRetryAllowedRef.current = true;
     deferredQuietRefreshRef.current = false;
+    lastVerifiedLinkRef.current = null;
+    linkEpochRef.current += 1;
   }, [wallet]);
+  useEffect(() => {
+    const clear = () => { lastVerifiedLinkRef.current = null; linkEpochRef.current += 1; };
+    const events = ['veinvite-wallet-session-cleared', 'veinvite-wallet-session-invalid', 'veinvite-wallet-session-ready', 'wallet_disconnected'];
+    for (const event of events) window.addEventListener(event, clear);
+    return () => { for (const event of events) window.removeEventListener(event, clear); };
+  }, []);
 
-  const load = useCallback(async (quiet = false, manualRetry = false): Promise<boolean> => {
+  const load = useCallback(async (quiet = false, manualRetry = false, passive = false): Promise<boolean> => {
+    const t = copyRef.current;
     if (!wallet) return false;
     // Wallet changes are visible to HomeClient's render-time ref before
     // passive cleanup; stale callbacks may not start reads for another wallet.
@@ -85,12 +99,16 @@ export function useHomeStartupLoader({
       // Home startup watchdog expires. Both reads are recoverable and the
       // permanent referral-link ensure endpoint is idempotent.
       const startupRequestSignal = AbortSignal.timeout(10_000);
+      const verified = lastVerifiedLinkRef.current;
+      const linkEpoch = linkEpochRef.current;
+      // Preserve minute-scale link verification; only extra passive reads
+      // may reuse a recently verified link for the same wallet.
+      const reuseLink = quiet && passive && !manualRetry &&
+        verified !== null && sameWallet(verified.wallet, requestWallet) &&
+        Date.now() - verified.at < 30_000;
       const [inviteResult, linkResult] = await Promise.allSettled([
-        fetch(
-          `/api/invites?inviter=${encodeURIComponent(requestWallet)}`,
-          { cache: 'no-store', signal: startupRequestSignal },
-        ),
-        fetch('/api/referral-links', {
+        readHomeInviteResponse(requestWallet, quiet && passive && !manualRetry),
+        reuseLink ? Promise.resolve(null) : fetch('/api/referral-links', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ inviterAddress: requestWallet }),
@@ -137,8 +155,12 @@ export function useHomeStartupLoader({
       }
 
       if (!isCurrentRequest()) return false;
-
+      if (!invitesSucceeded) lastVerifiedLinkRef.current = null;
+      if (linkResult.status === 'fulfilled' && linkResult.value === null) {
+        return invitesSucceeded && linkEpochRef.current === linkEpoch && isCurrentRequest();
+      }
       if (linkResult.status === 'rejected') {
+        lastVerifiedLinkRef.current = null;
         if (!quiet) {
           setReferralLinkVerified(false);
           setReferralLinkFailed(true);
@@ -149,6 +171,7 @@ export function useHomeStartupLoader({
 
       try {
         const linkResponse = linkResult.value;
+        if (!linkResponse) return false;
         const linkData = (await linkResponse.json()) as {
           referralLink?: ReferralLinkRecord | null;
           error?: string;
@@ -165,8 +188,10 @@ export function useHomeStartupLoader({
         setReferralLinkVerified(true);
         setReferralLinkFailed(false);
         writeCachedReferralLink(requestWallet, linkData.referralLink);
+        if (invitesSucceeded && linkEpochRef.current === linkEpoch) lastVerifiedLinkRef.current = { wallet: requestWallet, at: Date.now() };
         linkSucceeded = true;
       } catch (error) {
+        if (isCurrentRequest()) lastVerifiedLinkRef.current = null;
         if (!quiet && isCurrentRequest()) {
           setReferralLinkVerified(false);
           setReferralLinkFailed(true);
@@ -205,7 +230,7 @@ export function useHomeStartupLoader({
       }
     }
     return invitesSucceeded && linkSucceeded && isCurrentRequest();
-  }, [wallet, t.loadError, t.createError, t.genericError, showFeedback]);
+  }, [wallet, showFeedback]);
 
   useEffect(() => {
     void load();
