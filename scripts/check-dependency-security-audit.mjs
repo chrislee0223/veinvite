@@ -9,12 +9,16 @@ const ADVISORY = 'GHSA-fc5q-39xc-vjpf';
 const EXPIRES_AFTER_UTC_DATE = '2026-11-25';
 
 export function inspectHighSeverityAudit(report, date = new Date()) {
-  if (!report || typeof report !== 'object' || !report.metadata?.vulnerabilities ||
+  if (!report || typeof report !== 'object' || report.error || !report.metadata?.vulnerabilities ||
       !report.vulnerabilities || typeof report.vulnerabilities !== 'object') {
     return { ok: false, reason: 'Missing or invalid npm audit data', highCount: null };
   }
   const all = report.vulnerabilities;
   const critical = Object.entries(all).filter(([, v]) => v.severity === 'critical').map(([n]) => n);
+  const totalCritical = Number(report.metadata.vulnerabilities.critical ?? 0);
+  if (!Number.isInteger(totalCritical) || totalCritical !== critical.length) {
+    return { ok: false, reason: 'Cannot reconcile critical severity count and dependency graph', blocked: critical };
+  }
   if (critical.length) {
     return { ok: false, reason: 'Critical vulnerabilities are never exempt', blocked: critical };
   }
