@@ -4466,17 +4466,27 @@ export async function runSybilV2AssessmentBatch(
     const pendingCheckpoints = (checkpoints ?? []).filter(
       checkpoint => !seen.has(String(checkpoint.invite_code)),
     );
-    const currentAttempts = await readMissionAttemptDisplays(
-      pendingCheckpoints.map(checkpoint => ({
-        invite_code: String(checkpoint.invite_code),
-        activation_network: checkpoint.network,
-      })),
-    );
+    let currentAttempts: Awaited<ReturnType<typeof readMissionAttemptDisplays>> | null = null;
+    try {
+      currentAttempts = await readMissionAttemptDisplays(
+        pendingCheckpoints.map(checkpoint => ({
+          invite_code: String(checkpoint.invite_code),
+          activation_network: checkpoint.network,
+        })),
+      );
+    } catch (projectionError) {
+      // Do not let an optional pre-vote stage read prevent existing eligible,
+      // HOLD or identity/policy/finality recovery. Never fall back to old
+      // invitation progress when a configured projection read failed.
+      console.warn('Sybil mission-stage projection unavailable:', safeError(projectionError));
+    }
     // Give a bounded number of genuinely stale third-app checks priority,
     // without displacing existing eligible/HOLD candidates or consuming the
     // entire remaining ordinary pre-vote batch when capacity permits.
     const priorityCodes = new Set<string>();
-    if (pendingCheckpoints.length > 0) {
+    if (currentAttempts !== null && pendingCheckpoints.length > 0) {
+      const verifiedAttempts = currentAttempts;
+      try {
       const codes = pendingCheckpoints.map(checkpoint => String(checkpoint.invite_code));
       const network = getVeBetterNetworkConfig().network;
       const [stageRows, stageAssessments] = await Promise.all([
@@ -4500,7 +4510,7 @@ export async function runSybilV2AssessmentBatch(
         return isCurrentMissionBehaviorStale({
           originalApps: row.apps_completed,
           originalCompletedAt: row.apps_completed_at,
-          retry: currentAttempts.get(row.invite_code),
+          retry: verifiedAttempts.get(row.invite_code),
           assessedAt: prior?.updated_at,
           completedChecks: prior?.completed_checks,
           assessedRetryAttemptNo: summary?.missionRetryAttemptNo,
@@ -4512,6 +4522,11 @@ export async function runSybilV2AssessmentBatch(
       for (const checkpoint of pendingCheckpoints) {
         if (priorityCodes.size >= priorityLimit) break;
         if (dueCodes.has(String(checkpoint.invite_code))) priorityCodes.add(String(checkpoint.invite_code));
+      }
+      } catch (priorityError) {
+        // Priority is advisory: retain the original ordering on read failure.
+        priorityCodes.clear();
+        console.warn('Sybil mission-stage priority unavailable:', safeError(priorityError));
       }
     }
     const orderedCheckpoints = [
@@ -4607,7 +4622,7 @@ export async function runSybilV2AssessmentBatch(
         !Number.isNaN(latestRestrictionAt) &&
         (Number.isNaN(assessedAt) || assessedAt < latestRestrictionAt);
 
-      const missionProgressStale = isCurrentMissionBehaviorStale({
+      const missionProgressStale = currentAttempts !== null && isCurrentMissionBehaviorStale({
         originalApps: invitation.apps_completed,
         originalCompletedAt: invitation.apps_completed_at,
         retry: currentAttempts.get(inviteCode),
