@@ -97,3 +97,8 @@ test('actual transport failures retry; invalid graphs still block', () => {
   assert.equal(inspectHighSeverityAudit({error:{code:'E401'}},date).ok,false);
   assert.equal(inspectHighSeverityAudit(report({picomatch},1),new Date('2026-12-04T00:00:00Z')).ok,false);
 });
+
+test('an error envelope or inconsistent critical count cannot pass', () => {
+  assert.equal(inspectHighSeverityAudit(report({},0,1),date).ok,false);
+  assert.equal(inspectHighSeverityAudit({...report({},0),error:{code:'E503'}},date).ok,false);
+});
