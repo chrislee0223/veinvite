@@ -241,7 +241,7 @@ begin
     or (actual.metrics->'sybilV2StageFreshness'->>'invalidPreVoteFinality')::int is distinct from actual.expected_invalid_finality
     or actual.metrics->>'untouched' is distinct from 'true'
     or actual.alert_count is distinct from actual.expected_third+actual.expected_activation+actual.expected_identity+actual.expected_vote+actual.expected_invalid_finality
-    or actual.severity is distinct from case when actual.alert_count>0 then 'WARNING' else 'NORMAL' end
+    or actual.severity is distinct from (case when actual.alert_count>0 then 'WARNING' else 'NORMAL' end)
     then
       raise exception 'stage fixture %: wrong metrics %',actual.name,actual.metrics;
     end if;
