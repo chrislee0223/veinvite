@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - '.github/workflows/dependency-remediation-probe.yml'
+      - 'package.json'
+      - 'package-lock.json'
   workflow_dispatch:
 permissions:
   contents: read
@@ -24,9 +26,8 @@ jobs:
           npm view cross-spawn@7.1.2 version dist.integrity dist.tarball dependencies engines --json
           npm view ws@7.5.14 version dist.integrity dist.tarball dependencies engines peerDependencies peerDependenciesMeta --json
           npm view ws@8.23.0 version dist.integrity dist.tarball dependencies engines peerDependencies peerDependenciesMeta --json
-          node --input-type=module -e "import fs from 'node:fs'; const p=JSON.parse(fs.readFileSync('package.json')); p.overrides={...p.overrides,'cross-spawn':'7.1.2','ws@^7.0.0':'7.5.14','ws@^8.0.0':'8.23.0'}; fs.writeFileSync('package.json',JSON.stringify(p,null,2)+'\\n');"
           npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-          git diff --stat -- package.json package-lock.json
+          git diff --exit-code -- package.json package-lock.json
           node --input-type=module -e "import fs from 'node:fs'; const l=JSON.parse(fs.readFileSync('package-lock.json')); const p=Object.entries(l.packages).filter(([k])=>/node_modules\\/(cross-spawn|ws)$/.test(k)); console.log(JSON.stringify(p)); if(!p.length||p.some(([k,v])=>k.endsWith('/cross-spawn')?v.version!=='7.1.2':!['7.5.14','8.23.0'].includes(v.version)))process.exit(1);"
       - name: Inspect exact remaining advisory graph
         shell: bash
