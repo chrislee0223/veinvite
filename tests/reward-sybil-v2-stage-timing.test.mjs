@@ -135,12 +135,13 @@ test('retry stage watchdog and recovery use current projection without rewriting
   assert.match(staged,/a\.evidence_summary->'missionRetryAttemptNo' is distinct from retry\.progress->'attemptNo'/u);
   assert.match(staged,/a\.network = i\.activation_network/u);
   assert.doesNotMatch(staged,/\b(update|delete from|insert into)\s+(public\.)?(invitations|reward_queue_entries|sybil_v2_referral_assessments)\b/iu);
-  assert.match(pipeline,/currentAttempts = await readMissionAttemptDisplays/u);
+  const recovery = await readFile('src/lib/sybil/v2/missionStageRecovery.ts','utf8');
+  assert.match(recovery,/currentAttempts = await readMissionAttemptDisplays/u);
   assert.match(pipeline,/const missionProgressStale = currentAttempts !== null && isCurrentMissionBehaviorStale/u);
   assert.match(pipeline,/retry: currentAttempts\.get\(inviteCode\)/u);
   assert.match(pipeline,/assessedRetryAttemptNo: assessment\?\.evidence_summary\?\.missionRetryAttemptNo/u);
-  assert.match(pipeline,/const priorityLimit = Math\.min\(4,/u);
+  assert.match(recovery,/const priorityLimit = Math\.min\(4,/u);
   assert.match(pipeline,/const candidates = prioritizeFreshHoldCandidates/u);
-  assert.match(pipeline,/catch \(projectionError\)/u);
-  assert.match(pipeline,/priorityCodes\.clear\(\)/u);
+  assert.match(recovery,/catch \(projectionError\)/u);
+  assert.match(recovery,/priorityCodes\.clear\(\)/u);
 });
