@@ -6,6 +6,7 @@ import {
   hasHighSignal,
   intervalsSimilar,
   isFinalizedVoteCheckpoint,
+  isCurrentMissionBehaviorStale,
   normalizeWallet,
   safeEligibilityRound,
   safeError,
@@ -203,3 +204,32 @@ test('same-client wallet switching preserves sequential and overlap timing seman
   );
 });
 
+
+test('current mission overrides immutable original 3/3 for all retry stages', () => {
+  const original = { originalApps: 3, originalCompletedAt: '2026-10-01T00:00:00Z',
+    assessedAt: '2026-11-29T00:00:00Z', completedChecks: [], assessedRetryAttemptNo: 1 };
+  for (const appsCompleted of [0,1,2]) {
+    assert.equal(isCurrentMissionBehaviorStale({...original,
+      retry:{attemptNo:1,appsCompleted,appsCompletedAt:null}}),false);
+  }
+  assert.equal(isCurrentMissionBehaviorStale(original),true);
+  assert.equal(isCurrentMissionBehaviorStale({...original,originalApps:0}),false);
+});
+
+test('third dApp freshness requires current attempt revision, current timestamp and behavior check', () => {
+  const now = '2026-12-02T01:00:00Z';
+  const retry = {attemptNo:2, appsCompleted:3, appsCompletedAt:'2026-12-02T00:00:00Z'};
+  const current = {originalApps:3,originalCompletedAt:'2026-10-01T00:00:00Z',
+    retry, assessedAt:now, completedChecks:['MISSION_BEHAVIOR'], assessedRetryAttemptNo:2};
+  assert.equal(isCurrentMissionBehaviorStale(current),false);
+  assert.equal(isCurrentMissionBehaviorStale({...current,assessedRetryAttemptNo:1}),true);
+  assert.equal(isCurrentMissionBehaviorStale({...current,assessedRetryAttemptNo:null}),true);
+  assert.equal(isCurrentMissionBehaviorStale({...current,assessedAt:'2026-12-01T23:59:59Z'}),true);
+  assert.equal(isCurrentMissionBehaviorStale({...current,assessedAt:null}),true);
+  assert.equal(isCurrentMissionBehaviorStale({...current,completedChecks:[]}),true);
+  assert.equal(isCurrentMissionBehaviorStale({...current,retry:undefined}),false);
+  assert.equal(isCurrentMissionBehaviorStale({...current,retry:undefined,
+    originalCompletedAt:'2026-12-02T02:00:00Z'}),true);
+  assert.equal(isCurrentMissionBehaviorStale({...current,originalApps:0}),false);
+  assert.equal(isCurrentMissionBehaviorStale({...current,originalApps:0,completedChecks:[]}),true);
+});
