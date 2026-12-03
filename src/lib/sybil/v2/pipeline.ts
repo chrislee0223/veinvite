@@ -159,6 +159,7 @@ type AssessmentRow = {
   completed_checks: string[] | null;
   reason_codes: string[] | null;
   updated_at: string;
+  assessed_at: string;
   evidence_summary: Record<string, unknown> | null;
 };
 
@@ -3101,7 +3102,7 @@ async function loadFinalizedBlock(): Promise<number> {
 async function loadAssessment(inviteCode: string): Promise<AssessmentRow | null> {
   const { data, error } = await supabaseAdmin
     .from('sybil_v2_referral_assessments')
-    .select('invite_code,state,risk_score,revision,source,policy_version,analyzer_version,evidence_cutoff_block,required_checks,completed_checks,reason_codes,updated_at,evidence_summary')
+    .select('invite_code,state,risk_score,revision,source,policy_version,analyzer_version,evidence_cutoff_block,required_checks,completed_checks,reason_codes,updated_at,assessed_at,evidence_summary')
     .eq('invite_code', inviteCode)
     .maybeSingle();
 
@@ -4411,8 +4412,11 @@ export async function runSybilV2AssessmentBatch(
     ] = await Promise.all([
       supabaseAdmin
         .from('sybil_v2_scan_checkpoints')
-        .select('invite_code,checked_at,network')
+        .select('invite_code,checked_at,network,invitations!inner(status,reward_status,activation_network)')
         .eq('network', getVeBetterNetworkConfig().network)
+        .eq('invitations.activation_network', getVeBetterNetworkConfig().network)
+        .in('invitations.status', ['ACTIVATING','UNDER_REVIEW','COMPLETED'])
+        .not('invitations.reward_status', 'in', '(PAID,FORFEITED)')
         .eq('historical_chain_status', 'COMPLETE')
         .eq('funding_chain_status', 'COMPLETE')
         .order('checked_at', {
@@ -4462,7 +4466,8 @@ export async function runSybilV2AssessmentBatch(
 
     // Batch the same validated active-attempt projection used by mission
     // display/behavior assessment; a 0/3 retry must never fall back to the
-    // immutable original 3/3. Failed reads propagate, never assume no retry.
+    // immutable original 3/3. Failed reads disable this stage predicate rather
+    // than assuming no retry.
     const pendingCheckpoints = (checkpoints ?? []).filter(
       checkpoint => !seen.has(String(checkpoint.invite_code)),
     );
@@ -4487,42 +4492,42 @@ export async function runSybilV2AssessmentBatch(
     if (currentAttempts !== null && pendingCheckpoints.length > 0) {
       const verifiedAttempts = currentAttempts;
       try {
-      const codes = pendingCheckpoints.map(checkpoint => String(checkpoint.invite_code));
-      const network = getVeBetterNetworkConfig().network;
-      const [stageRows, stageAssessments] = await Promise.all([
-        supabaseAdmin.from('invitations')
-          .select('invite_code,apps_completed,apps_completed_at,status,reward_status')
-          .eq('activation_network', network).in('invite_code', codes),
-        supabaseAdmin.from('sybil_v2_referral_assessments')
-          .select('invite_code,source,updated_at,completed_checks,evidence_summary')
-          .eq('network', network).in('invite_code', codes),
-      ]);
-      if (stageRows.error || stageAssessments.error) {
-        throw new Error('Sybil mission-stage priority evidence unavailable');
-      }
-      const assessmentByCode = new Map((stageAssessments.data ?? []).map(row => [row.invite_code, row]));
-      const stageDue = (stageRows.data ?? []).filter(row => {
-        if (!['ACTIVATING', 'UNDER_REVIEW', 'COMPLETED'].includes(row.status) ||
-          ['PAID', 'FORFEITED'].includes(row.reward_status)) return false;
-        const prior = assessmentByCode.get(row.invite_code);
-        if (prior && prior.source !== 'SYSTEM') return false;
-        const summary = prior?.evidence_summary as Record<string, unknown> | null | undefined;
-        return isCurrentMissionBehaviorStale({
-          originalApps: row.apps_completed,
-          originalCompletedAt: row.apps_completed_at,
-          retry: verifiedAttempts.get(row.invite_code),
-          assessedAt: prior?.updated_at,
-          completedChecks: prior?.completed_checks,
-          assessedRetryAttemptNo: summary?.missionRetryAttemptNo,
+        const codes = pendingCheckpoints.map(checkpoint => String(checkpoint.invite_code));
+        const network = getVeBetterNetworkConfig().network;
+        const [stageRows, stageAssessments] = await Promise.all([
+          supabaseAdmin.from('invitations')
+            .select('invite_code,apps_completed,apps_completed_at,status,reward_status')
+            .eq('activation_network', network).in('invite_code', codes),
+          supabaseAdmin.from('sybil_v2_referral_assessments')
+            .select('invite_code,source,assessed_at,completed_checks,evidence_summary')
+            .eq('network', network).in('invite_code', codes),
+        ]);
+        if (stageRows.error || stageAssessments.error) {
+          throw new Error('Sybil mission-stage priority evidence unavailable');
+        }
+        const assessmentByCode = new Map((stageAssessments.data ?? []).map(row => [row.invite_code, row]));
+        const stageDue = (stageRows.data ?? []).filter(row => {
+          if (!['ACTIVATING', 'UNDER_REVIEW', 'COMPLETED'].includes(row.status) ||
+            ['PAID', 'FORFEITED'].includes(row.reward_status)) return false;
+          const prior = assessmentByCode.get(row.invite_code);
+          if (prior && prior.source !== 'SYSTEM') return false;
+          const summary = prior?.evidence_summary as Record<string, unknown> | null | undefined;
+          return isCurrentMissionBehaviorStale({
+            originalApps: row.apps_completed,
+            originalCompletedAt: row.apps_completed_at,
+            retry: verifiedAttempts.get(row.invite_code),
+            assessedAt: prior?.assessed_at,
+            completedChecks: prior?.completed_checks,
+            assessedRetryAttemptNo: summary?.missionRetryAttemptNo,
+          });
         });
-      });
-      const priorityLimit = Math.min(4, Math.max(1, Math.floor((bounded - candidates.length) / 2)));
-      // Existing checkpoint order remains the tie-breaker.
-      const dueCodes = new Set(stageDue.map(row => row.invite_code));
-      for (const checkpoint of pendingCheckpoints) {
-        if (priorityCodes.size >= priorityLimit) break;
-        if (dueCodes.has(String(checkpoint.invite_code))) priorityCodes.add(String(checkpoint.invite_code));
-      }
+        const priorityLimit = Math.min(4, Math.max(1, Math.floor((bounded - candidates.length) / 2)));
+        // Existing checkpoint order remains the tie-breaker.
+        const dueCodes = new Set(stageDue.map(row => row.invite_code));
+        for (const checkpoint of pendingCheckpoints) {
+          if (priorityCodes.size >= priorityLimit) break;
+          if (dueCodes.has(String(checkpoint.invite_code))) priorityCodes.add(String(checkpoint.invite_code));
+        }
       } catch (priorityError) {
         // Priority is advisory: retain the original ordering on read failure.
         priorityCodes.clear();
@@ -4626,7 +4631,7 @@ export async function runSybilV2AssessmentBatch(
         originalApps: invitation.apps_completed,
         originalCompletedAt: invitation.apps_completed_at,
         retry: currentAttempts.get(inviteCode),
-        assessedAt: assessment?.updated_at,
+        assessedAt: assessment?.assessed_at,
         completedChecks,
         assessedRetryAttemptNo: assessment?.evidence_summary?.missionRetryAttemptNo,
       });
