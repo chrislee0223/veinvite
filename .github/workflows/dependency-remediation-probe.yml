@@ -17,15 +17,17 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 24
-      - name: Resolve reviewed cross-spawn patch without lifecycle scripts
+      - name: Resolve reviewed cross-spawn and ws security patches without lifecycle scripts
         shell: bash
         run: |
           set -euo pipefail
           npm view cross-spawn@7.1.2 version dist.integrity dist.tarball dependencies engines --json
-          npm pkg set overrides.cross-spawn=7.1.2
+          npm view ws@7.5.14 version dist.integrity dist.tarball dependencies engines peerDependencies peerDependenciesMeta --json
+          npm view ws@8.23.0 version dist.integrity dist.tarball dependencies engines peerDependencies peerDependenciesMeta --json
+          npm pkg set overrides.cross-spawn=7.1.2 'overrides.ws@^7.0.0=7.5.14' 'overrides.ws@^8.0.0=8.23.0'
           npm install --package-lock-only --ignore-scripts --no-audit --no-fund
           git diff --stat -- package.json package-lock.json
-          node --input-type=module -e "import fs from 'node:fs'; const l=JSON.parse(fs.readFileSync('package-lock.json')); const p=Object.entries(l.packages).filter(([k])=>/node_modules\\/cross-spawn$/.test(k)); if(!p.length||p.some(([,v])=>v.version!=='7.1.2'))process.exit(1); console.log(JSON.stringify(p));"
+          node --input-type=module -e "import fs from 'node:fs'; const l=JSON.parse(fs.readFileSync('package-lock.json')); const p=Object.entries(l.packages).filter(([k])=>/node_modules\\/(cross-spawn|ws)$/.test(k)); if(!p.length||p.some(([k,v])=>k.endsWith('/cross-spawn')?v.version!=='7.1.2':!['7.5.14','8.23.0'].includes(v.version)))process.exit(1); console.log(JSON.stringify(p));"
       - name: Inspect exact remaining advisory graph
         shell: bash
         run: |
@@ -33,7 +35,7 @@ jobs:
           mkdir -p .ci
           status=0
           timeout 90s npm audit --package-lock-only --audit-level=high --json >.ci/dependency-audit.json || status=$?
-          node --input-type=module -e "import fs from 'node:fs'; const r=JSON.parse(fs.readFileSync('.ci/dependency-audit.json')); if(r.error||!r.metadata?.vulnerabilities||!r.vulnerabilities)throw Error('Audit unavailable'); console.log(JSON.stringify({counts:r.metadata.vulnerabilities,findings:Object.entries(r.vulnerabilities).filter(([,v])=>['high','critical'].includes(v.severity)).map(([name,v])=>({name,severity:v.severity,range:v.range,via:v.via.map(x=>typeof x==='string'?x:{url:x.url,range:x.range,severity:x.severity}),fixAvailable:v.fixAvailable,nodes:v.nodes}))},null,2));"
+          node --input-type=module -e "import fs from 'node:fs'; const r=JSON.parse(fs.readFileSync('.ci/dependency-audit.json')); if(r.error||!r.metadata?.vulnerabilities||!r.vulnerabilities)throw Error('Audit unavailable'); console.log(JSON.stringify({counts:r.metadata.vulnerabilities,findings:Object.entries(r.vulnerabilities).filter(([,v])=>v.via.some(x=>typeof x==='object')).map(([name,v])=>({name,severity:v.severity,range:v.range,via:v.via.map(x=>typeof x==='string'?x:{url:x.url,range:x.range,severity:x.severity}),fixAvailable:v.fixAvailable,nodes:v.nodes}))},null,2));"
           node scripts/check-dependency-security-audit.mjs .ci/dependency-audit.json
       - name: Preserve isolated candidate and advisory evidence
         if: always()
