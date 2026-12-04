@@ -244,3 +244,36 @@ export function safeEligibilityRound(
     : null;
 }
 
+
+
+/**
+ * Third-app freshness is scheduling/monitoring only, not a Sybil verdict.
+ * A retry projection (including 0/3) supersedes immutable original progress.
+ * The current retry number must match the assessment's evidence revision.
+ */
+export function isCurrentMissionBehaviorStale({
+  originalApps,
+  originalCompletedAt,
+  retry,
+  assessedAt,
+  completedChecks,
+  assessedRetryAttemptNo,
+}: {
+  originalApps: unknown;
+  originalCompletedAt: unknown;
+  retry?: { appsCompleted: number; appsCompletedAt: string | null; attemptNo: number };
+  assessedAt: unknown;
+  completedChecks: unknown;
+  assessedRetryAttemptNo: unknown;
+}): boolean {
+  const apps = retry ? retry.appsCompleted : Number(originalApps ?? 0);
+  if (!Number.isFinite(apps) || apps < 3) return false;
+  const thirdAt = retry ? retry.appsCompletedAt : originalCompletedAt;
+  const thirdMs = typeof thirdAt === 'string' ? Date.parse(thirdAt) : Number.NaN;
+  const checkedMs = typeof assessedAt === 'string' ? Date.parse(assessedAt) : Number.NaN;
+  return !Array.isArray(completedChecks) ||
+    !completedChecks.includes('MISSION_BEHAVIOR') ||
+    Number.isNaN(checkedMs) ||
+    (!Number.isNaN(thirdMs) && thirdMs > checkedMs) ||
+    (retry !== undefined && assessedRetryAttemptNo !== retry.attemptNo);
+}

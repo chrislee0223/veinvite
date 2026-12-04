@@ -414,7 +414,7 @@ jobs:
             timeout 75s npm audit --audit-level=high --json >.ci/dependency-audit.json 2>.ci/dependency-audit.stderr || status=$?
 
             transport_failure=false
-            if [ "$status" -eq 124 ] || grep -Eqi '503|Service Unavailable|ECONNRESET|ETIMEDOUT|audit endpoint returned an error' .ci/dependency-audit.stderr .ci/dependency-audit.json; then
+            if node scripts/check-dependency-security-audit.mjs --transport-status .ci/dependency-audit.json .ci/dependency-audit.stderr "$status"; then
               transport_failure=true
             fi
 
@@ -435,6 +435,15 @@ jobs:
             exit 1
           done
           exit 1
+
+      - name: Upload dependency advisory evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-advisory-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .ci/dependency-audit.json
+          if-no-files-found: ignore
+          retention-days: 3
 
       - name: Typecheck
         run: npm run typecheck

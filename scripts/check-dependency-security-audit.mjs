@@ -9,12 +9,16 @@ const ADVISORY = 'GHSA-fc5q-39xc-vjpf';
 const EXPIRES_AFTER_UTC_DATE = '2026-11-25';
 
 export function inspectHighSeverityAudit(report, date = new Date()) {
-  if (!report || typeof report !== 'object' || !report.metadata?.vulnerabilities ||
+  if (!report || typeof report !== 'object' || report.error || !report.metadata?.vulnerabilities ||
       !report.vulnerabilities || typeof report.vulnerabilities !== 'object') {
     return { ok: false, reason: 'Missing or invalid npm audit data', highCount: null };
   }
   const all = report.vulnerabilities;
   const critical = Object.entries(all).filter(([, v]) => v.severity === 'critical').map(([n]) => n);
+  const totalCritical = Number(report.metadata.vulnerabilities.critical ?? 0);
+  if (!Number.isInteger(totalCritical) || totalCritical !== critical.length) {
+    return { ok: false, reason: 'Cannot reconcile critical severity count and dependency graph', blocked: critical };
+  }
   if (critical.length) {
     return { ok: false, reason: 'Critical vulnerabilities are never exempt', blocked: critical };
   }
@@ -87,7 +91,36 @@ export function inspectHighSeverityAudit(report, date = new Date()) {
   };
 }
 
+
+/** Classify transport failures using the top-level npm error envelope only.
+ * Never scan advisory text, URLs, numeric IDs or package versions for HTTP
+ * codes: a genuine audit finding can contain those same strings.
+ * Unknown, malformed or incomplete reports still fail closed in the policy.
+ */
+export function isAuditTransportFailure(report, stderr = '', exitCode = 1) {
+  if (exitCode === 124) return true;
+  if (report && typeof report === 'object' && !report.error &&
+      report.metadata?.vulnerabilities && report.vulnerabilities &&
+      typeof report.vulnerabilities === 'object') return false;
+  const err = report?.error;
+  const fields = err && typeof err === 'object'
+    ? [err.code, err.summary, err.message, err.statusCode, err.status]
+    : [typeof err === 'string' ? err : ''];
+  const pattern = /\b(?:E503|HTTP\s*503|503\s+Service Unavailable|Service Unavailable|ECONNRESET|ETIMEDOUT|audit endpoint returned an error)\b/i;
+  return fields.some(value => value === 503 || value === '503' ||
+    (typeof value === 'string' && pattern.test(value))) ||
+    pattern.test(stderr);
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  if (process.argv[2] === '--transport-status') {
+    let report = null;
+    let stderr = '';
+    try { report = JSON.parse(readFileSync(process.argv[3], 'utf8')); } catch {}
+    try { stderr = readFileSync(process.argv[4], 'utf8'); } catch {}
+    // Exit 0 = retry transport failure, 1 = run normal fail-closed audit policy.
+    process.exit(isAuditTransportFailure(report, stderr, Number(process.argv[5])) ? 0 : 1);
+  }
   let report;
   try {
     report = JSON.parse(readFileSync(process.argv[2] || '.ci/dependency-audit.json', 'utf8'));

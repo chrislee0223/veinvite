@@ -6,6 +6,7 @@ import {
   enqueueRewardReservationContinuation,
 } from '@/lib/rewards/rewardReservationContinuationQueue';
 import { supabaseAdmin } from '@/lib/supabaseServer';
+import { prioritizeMissionStageRecovery } from '@/lib/sybil/v2/missionStageRecovery';
 import { inspectMissionBehaviorPatterns, type loadRetryBehaviorPatterns } from '@/lib/sybil/v2/missionRetryBehavior';
 import {
   readOnchainFundingSnapshot,
@@ -57,6 +58,7 @@ import {
 import {
   hasHighSignal,
   isFinalizedVoteCheckpoint,
+  isCurrentMissionBehaviorStale,
   normalizeWallet,
   safeEligibilityRound,
   safeError,
@@ -157,6 +159,7 @@ type AssessmentRow = {
   completed_checks: string[] | null;
   reason_codes: string[] | null;
   updated_at: string;
+  assessed_at: string;
   evidence_summary: Record<string, unknown> | null;
 };
 
@@ -3099,7 +3102,7 @@ async function loadFinalizedBlock(): Promise<number> {
 async function loadAssessment(inviteCode: string): Promise<AssessmentRow | null> {
   const { data, error } = await supabaseAdmin
     .from('sybil_v2_referral_assessments')
-    .select('invite_code,state,risk_score,revision,source,policy_version,analyzer_version,evidence_cutoff_block,required_checks,completed_checks,reason_codes,updated_at,evidence_summary')
+    .select('invite_code,state,risk_score,revision,source,policy_version,analyzer_version,evidence_cutoff_block,required_checks,completed_checks,reason_codes,updated_at,assessed_at,evidence_summary')
     .eq('invite_code', inviteCode)
     .maybeSingle();
 
@@ -4409,7 +4412,11 @@ export async function runSybilV2AssessmentBatch(
     ] = await Promise.all([
       supabaseAdmin
         .from('sybil_v2_scan_checkpoints')
-        .select('invite_code,checked_at')
+        .select('invite_code,checked_at,network,invitations!inner(status,reward_status,activation_network)')
+        .eq('network', getVeBetterNetworkConfig().network)
+        .eq('invitations.activation_network', getVeBetterNetworkConfig().network)
+        .in('invitations.status', ['ACTIVATING','UNDER_REVIEW','COMPLETED'])
+        .not('invitations.reward_status', 'in', '(PAID,FORFEITED)')
         .eq('historical_chain_status', 'COMPLETE')
         .eq('funding_chain_status', 'COMPLETE')
         .order('checked_at', {
@@ -4457,7 +4464,11 @@ export async function runSybilV2AssessmentBatch(
         ? Date.parse(latestRestrictionRows[0].imposed_at)
         : Number.NaN;
 
-    for (const checkpoint of checkpoints ?? []) {
+    const { currentAttempts, orderedCheckpoints } = await prioritizeMissionStageRecovery(
+      checkpoints ?? [], seen, bounded - candidates.length,
+    );
+
+    for (const checkpoint of orderedCheckpoints) {
       if (candidates.length >= bounded) break;
 
       const inviteCode = String(checkpoint.invite_code);
@@ -4523,19 +4534,6 @@ export async function runSybilV2AssessmentBatch(
         )
           ? assessment.completed_checks
           : [];
-      const appsCompleted =
-        typeof invitation.apps_completed ===
-        'number'
-          ? invitation.apps_completed
-          : Number(
-              invitation.apps_completed ?? 0,
-            );
-      const appsCompletedAt =
-        invitation.apps_completed_at
-          ? Date.parse(
-              invitation.apps_completed_at,
-            )
-          : Number.NaN;
       const identityCheckedAt =
         invitation.identity_link_checked_at
           ? Date.parse(
@@ -4558,26 +4556,14 @@ export async function runSybilV2AssessmentBatch(
         !Number.isNaN(latestRestrictionAt) &&
         (Number.isNaN(assessedAt) || assessedAt < latestRestrictionAt);
 
-      const missionProgressStale =
-        Number.isFinite(appsCompleted) &&
-        appsCompleted >= 3 &&
-        (
-          !completedChecks.includes(
-            'MISSION_BEHAVIOR',
-          ) ||
-          (
-            !Number.isNaN(
-              appsCompletedAt,
-            ) &&
-            (
-              Number.isNaN(
-                assessedAt,
-              ) ||
-              appsCompletedAt >
-                assessedAt
-            )
-          )
-        );
+      const missionProgressStale = currentAttempts !== null && isCurrentMissionBehaviorStale({
+        originalApps: invitation.apps_completed,
+        originalCompletedAt: invitation.apps_completed_at,
+        retry: currentAttempts.get(inviteCode),
+        assessedAt: assessment?.assessed_at,
+        completedChecks,
+        assessedRetryAttemptNo: assessment?.evidence_summary?.missionRetryAttemptNo,
+      });
 
       const identityAssessmentStale =
         !Number.isNaN(

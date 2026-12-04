@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { inspectHighSeverityAudit } from '../scripts/check-dependency-security-audit.mjs';
+import { inspectHighSeverityAudit, isAuditTransportFailure } from '../scripts/check-dependency-security-audit.mjs';
 
 const date = new Date('2026-11-18T00:00:00Z');
 const picomatch = {
@@ -76,4 +76,29 @@ test('high severity dependents must connect to approved leaf', () => {
     b: {severity:'high', via:['a']},
   }, 3);
   assert.equal(inspectHighSeverityAudit(cycle, date).ok, false);
+});
+
+test('valid advisory graph with transport-like strings is evaluated, never retried away', () => {
+  const valid = report({ bad: {severity:'critical',via:[{
+    source:1105031, severity:'critical', title:'Service Unavailable after ECONNRESET',
+    url:'https://github.com/advisories/GHSA-503x-xxxx-xxxx'
+  }]} },0,1);
+  assert.equal(isAuditTransportFailure(valid,'npm warn advisory ID 503',1),false);
+  assert.equal(inspectHighSeverityAudit(valid,date).ok,false);
+  assert.equal(isAuditTransportFailure(report({},0),'',0),false);
+});
+test('actual transport failures retry; invalid graphs still block', () => {
+  for (const e of [{code:'E503'},{statusCode:503},{summary:'audit endpoint returned an error'},{code:'ECONNRESET'},{message:'HTTP 503'}]) {
+    assert.equal(isAuditTransportFailure({error:e},'',1),true);
+  }
+  assert.equal(isAuditTransportFailure(null,'ETIMEDOUT',1),true);
+  assert.equal(isAuditTransportFailure(null,'',124),true);
+  assert.equal(isAuditTransportFailure({error:{code:'E401'}},'',1),false);
+  assert.equal(inspectHighSeverityAudit({error:{code:'E401'}},date).ok,false);
+  assert.equal(inspectHighSeverityAudit(report({picomatch},1),new Date('2026-12-04T00:00:00Z')).ok,false);
+});
+
+test('an error envelope or inconsistent critical count cannot pass', () => {
+  assert.equal(inspectHighSeverityAudit(report({},0,1),date).ok,false);
+  assert.equal(inspectHighSeverityAudit({...report({},0),error:{code:'E503'}},date).ok,false);
 });
