@@ -3,6 +3,7 @@
 -- eligibility fixtures. All changes, including function replacements, roll back.
 BEGIN;
 ALTER TABLE public.invitations
+  ADD COLUMN ineligibility_check_id bigint,
   ADD COLUMN identity_link_risk_score integer,
   ADD COLUMN identity_link_reason text;
 ALTER TABLE public.sybil_v2_referral_assessments
