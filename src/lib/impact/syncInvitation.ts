@@ -7,15 +7,12 @@ import {
   continueRewardReservationAfterEligibility,
 } from '@/lib/rewards/rewardEligibilityContinuation';
 import { supabaseAdmin } from '@/lib/supabaseServer';
-import { buildProgress, parseNonNegativeInteger, chainTimestampToIso, laterIso } from '@/lib/impact/invitationSyncProgress';
+import { buildProgress, parseNonNegativeInteger, chainTimestampToIso, laterIso, type InvitationEvidenceRow, type InvitationSyncProgress } from '@/lib/impact/invitationSyncProgress';
 import { readActiveAttemptSync } from '@/lib/rewards/missionAutoResetDisplay';
 import { readOriginalMissionWindow, twoRoundMissionPolicyReady, originalProofEvent, recordTwoRoundResolution } from '@/lib/rewards/missionOriginalWindow';
 import type { AttemptProofEvent } from '@/lib/rewards/missionAutoResetChainReader';
 import {
   evaluatePostVoteSybilRisk,
-  type SybilRiskLevel,
-  type SybilSource,
-  type SybilStatus,
 } from '@/lib/sybil/risk';
 import {
   assessSybilV2Referral,
@@ -26,7 +23,6 @@ import {
 } from '@/lib/vebetter/activity';
 import {
   getVeBetterNetworkConfig,
-  type VeBetterNetwork,
 } from '@/lib/vebetter/network';
 import {
   getVeBetterVot3ConversionProgress,
@@ -37,76 +33,9 @@ import {
 } from '@/lib/vebetter/vote';
 import type {
   InviteStatus,
-  RewardEligibility,
 } from '@/lib/types';
 
-export type InvitationEvidenceRow = {
-  invite_code: string;
-  inviter_wallet: string;
-  invitee_wallet: string | null;
-  status: InviteStatus;
-  reward_status: RewardEligibility;
-  created_at: string;
-  updated_at: string;
-  activated_at: string | null;
-  activation_block: number | string | null;
-  activation_network: VeBetterNetwork | null;
-  apps_completed: number | null;
-  rewards_received: number | null;
-  apps_completed_at: string | null;
-  apps_completed_block: number | string | null;
-  vot3_converted: boolean | null;
-  vot3_converted_at: string | null;
-  vot3_converted_block: number | string | null;
-  vot3_conversion_tx_id: string | null;
-  vot3_conversion_amount_wei: string | null;
-  vote_completed: boolean | null;
-  vote_completed_at: string | null;
-  vote_completed_block: number | string | null;
-  vote_round_id: number | string | null;
-  sybil_status: SybilStatus;
-  sybil_risk_level: SybilRiskLevel;
-  sybil_risk_score: number;
-  sybil_reason: string | null;
-  sybil_checked_at: string | null;
-  sybil_source: SybilSource;
-  impact_last_synced_block: number | string | null;
-  impact_last_synced_at: string | null;
-  impact_sync_complete_at: string | null;
-};
-
-export type InvitationSyncProgress = {
-  appsCompleted: number;
-  appsRequired: 3;
-  rewardsReceived: number;
-  vot3Converted: boolean;
-  vot3MinimumAmountWei: string;
-  vot3ConversionAmountWei: string | null;
-  vot3ConvertedAt: string | null;
-  vot3ConvertedBlock: number | null;
-  vot3ConversionTxId: string | null;
-  conversionObserved: boolean;
-  conversionBelowMinimumObserved: boolean;
-  conversionBeforeFirstDappObserved: boolean;
-  conversionSyncPending: boolean;
-  voteCompleted: boolean;
-  uniqueAppIds: string[];
-  activationBlock: number | null;
-  activationNetwork: VeBetterNetwork | null;
-  latestBlock: number | null;
-  appsCompletedAt: string | null;
-  appsCompletedBlock: number | null;
-  voteCompletedAt: string | null;
-  voteCompletedBlock: number | null;
-  voteRoundId: number | null;
-  activityCheckpointSaved: boolean;
-  voteSyncPending: boolean;
-  impactCheckpointSaved: boolean;
-  impactLastSyncedBlock: number | null;
-  impactLastSyncedAt: string | null;
-  impactSyncCompleteAt: string | null;
-  networkMismatch: boolean;
-};
+export type { InvitationEvidenceRow, InvitationSyncProgress } from '@/lib/impact/invitationSyncProgress';
 
 
 /**
