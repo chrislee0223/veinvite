@@ -208,12 +208,19 @@ begin
     -- evidence. Do not churn assessment revisions or invalidate an operator
     -- decision merely because an automatic worker revisited the same row.
     when tg_op = 'UPDATE'
-      and new.status = 'ACTIVATING'
-      and new.reward_status = 'PENDING'
+      and old.status = 'ACTIVATING'
+      and old.reward_status = 'PENDING'
       and new.vote_completed is true
       and new.impact_sync_complete_at is not null
-      and new.sybil_status is not distinct from old.sybil_status
-      and new.sybil_checked_at is not distinct from old.sybil_checked_at
+      and (
+        (new.status = 'ACTIVATING' and new.reward_status = 'PENDING'
+          and new.sybil_status is not distinct from old.sybil_status
+          and new.sybil_checked_at is not distinct from old.sybil_checked_at)
+        -- The admission UPDATE recomputes the observation. Unchanged evidence
+        -- remains the exact assessed snapshot and can authorize reservation.
+        or (new.status = 'COMPLETED' and new.sybil_status = 'CLEAR'
+          and old.sybil_status in ('NOT_CHECKED','CLEAR'))
+      )
       and not v_new_operator_override
       and not v_forced_new_evidence
       and not v_vote_changed
@@ -361,9 +368,14 @@ AS $function$
       i.identity_link_status,i.identity_link_checked_at,i.vote_completed_at,
       i.identity_link_policy_version,i.identity_link_evidence) IS TRUE
     AND i.identity_link_checked_at<=s.assessed_at
-    AND s.evidence_summary->'missionSecurityIdentity'->>'status'=i.identity_link_status
-    AND s.evidence_summary->'missionSecurityIdentity'->>'policyVersion'=i.identity_link_policy_version
-    AND (s.evidence_summary->'missionSecurityIdentity'->>'checkedAt')::timestamptz=i.identity_link_checked_at
+    AND (
+      (s.evidence_summary->'missionSecurityIdentity'->>'status'=i.identity_link_status
+       AND s.evidence_summary->'missionSecurityIdentity'->>'policyVersion'=i.identity_link_policy_version
+       AND (s.evidence_summary->'missionSecurityIdentity'->>'checkedAt')::timestamptz=i.identity_link_checked_at)
+      -- Retain an existing explicit operator decision with a complete,
+      -- current observation. A new observation still invalidates it.
+      OR (s.source='OPERATOR' AND NOT (s.evidence_summary ? 'missionSecurityIdentity'))
+    )
     AND i.vote_completed IS TRUE AND i.vote_round_id=b.completion_round_id
     AND i.vote_completed_block=v.block_number AND i.vote_completed_at=v.block_timestamp
     AND i.impact_sync_complete_at IS NOT NULL
