@@ -792,6 +792,8 @@ export async function syncInvitationEvidence(
       impact_last_synced_block: completionBlock,
       impact_last_synced_at: completionAt,
       impact_sync_complete_at: row.impact_sync_complete_at ?? completionAt,
+      // The existing evidence trigger also runs for an unchanged vote.
+      vote_completed_at: voteCompletedAt,
     };
     const missionCompletedAt = appsCompletedAt
       ? laterIso(appsCompletedAt, voteCompletedAt) : voteCompletedAt;
