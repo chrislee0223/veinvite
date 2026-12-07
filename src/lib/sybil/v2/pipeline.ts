@@ -129,6 +129,7 @@ type InvitationV2Row = {
   vote_completed_block: number | string | null;
   identity_link_status: string;
   identity_link_checked_at: string | null;
+  identity_link_policy_version: string | null;
   identity_link_evidence: Record<string, unknown> | null;
 };
 
@@ -278,6 +279,7 @@ async function loadInvitation(inviteCode: string): Promise<InvitationV2Row | nul
         'vote_completed_block',
         'identity_link_status',
         'identity_link_checked_at',
+        'identity_link_policy_version',
         'identity_link_evidence',
       ].join(','),
     )
@@ -2178,8 +2180,15 @@ async function loadSecurityIdentitySignals(
     'OPERATOR_CLEARED',
   ].includes(invitation.identity_link_status);
 
+  const evidence = invitation.identity_link_evidence ?? {};
+  // Keep the worker's completion contract identical to the existing DB
+  // admission gate. An absent/legacy observation is not a passed check.
   const complete =
     supported &&
+    invitation.identity_link_policy_version === 'security_client_v2' &&
+    /^[1-9][0-9]*$/.test(String(evidence.observedClientCount ?? '')) &&
+    (invitation.identity_link_status !== 'OPERATOR_CLEARED' ||
+      evidence.operatorOverride === true) &&
     !Number.isNaN(checkedAt) &&
     !Number.isNaN(voteAt) &&
     checkedAt >= voteAt;
@@ -2188,7 +2197,6 @@ async function loadSecurityIdentitySignals(
     return { signals: [], complete: false };
   }
 
-  const evidence = invitation.identity_link_evidence ?? {};
   const sameInviterClient = evidence.sameInviterClient === true;
   const relatedRewarded =
     evidence.relatedCompletedOrRewardedParticipant === true;
@@ -3638,6 +3646,15 @@ export async function assessSybilV2Referral(
     ...(mission.retry?.attemptNo ? {
       missionRetryAttemptNo: mission.retry.attemptNo,
       missionRetryCompletionBlock: mission.retry.completionBlock,
+      // Bind retry admission to the exact persisted observation read by
+      // this assessment, without duplicating device IDs or raw evidence.
+      ...(security.complete ? {
+        missionSecurityIdentity: {
+          status: invitation.identity_link_status,
+          policyVersion: invitation.identity_link_policy_version,
+          checkedAt: invitation.identity_link_checked_at,
+        },
+      } : {}),
     } : {}),
     behaviorPatternEnforcementVersion:
       SYBIL_V2_BEHAVIOR_ENFORCEMENT_VERSION,
