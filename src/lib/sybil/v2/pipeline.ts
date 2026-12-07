@@ -59,6 +59,7 @@ import {
   hasHighSignal,
   isFinalizedVoteCheckpoint,
   isCurrentMissionBehaviorStale,
+  isSecurityIdentityObservationComplete,
   normalizeWallet,
   safeEligibilityRound,
   safeError,
@@ -2166,32 +2167,8 @@ async function loadSecurityIdentitySignals(
     }
   }
 
-  const checkedAt = invitation.identity_link_checked_at
-    ? Date.parse(invitation.identity_link_checked_at)
-    : Number.NaN;
-  const voteAt = invitation.vote_completed_at
-    ? Date.parse(invitation.vote_completed_at)
-    : Number.NaN;
-
-  const supported = [
-    'NO_KNOWN_LINK',
-    'REVIEW',
-    'LINKED_EXISTING',
-    'OPERATOR_CLEARED',
-  ].includes(invitation.identity_link_status);
-
   const evidence = invitation.identity_link_evidence ?? {};
-  // Keep the worker's completion contract identical to the existing DB
-  // admission gate. An absent/legacy observation is not a passed check.
-  const complete =
-    supported &&
-    invitation.identity_link_policy_version === 'security_client_v2' &&
-    /^[1-9][0-9]*$/.test(String(evidence.observedClientCount ?? '')) &&
-    (invitation.identity_link_status !== 'OPERATOR_CLEARED' ||
-      evidence.operatorOverride === true) &&
-    !Number.isNaN(checkedAt) &&
-    !Number.isNaN(voteAt) &&
-    checkedAt >= voteAt;
+  const complete = isSecurityIdentityObservationComplete(invitation);
 
   if (!complete) {
     return { signals: [], complete: false };
