@@ -204,6 +204,24 @@ begin
   new.identity_link_checked_at := case
     when v_preserved_operator_override and not v_new_operator_override and not v_vote_changed
       then old.identity_link_checked_at
+    -- Replaying an unchanged, completed pending checkpoint is not new
+    -- evidence. Do not churn assessment revisions or invalidate an operator
+    -- decision merely because an automatic worker revisited the same row.
+    when tg_op = 'UPDATE'
+      and new.status = 'ACTIVATING'
+      and new.reward_status = 'PENDING'
+      and new.vote_completed is true
+      and new.impact_sync_complete_at is not null
+      and new.sybil_status is not distinct from old.sybil_status
+      and new.sybil_checked_at is not distinct from old.sybil_checked_at
+      and not v_new_operator_override
+      and not v_forced_new_evidence
+      and not v_vote_changed
+      and old.identity_link_policy_version = 'security_client_v2'
+      and old.identity_link_status = new.identity_link_status
+      and old.identity_link_evidence = v_evidence
+      and old.identity_link_checked_at >= greatest(new.vote_completed_at,new.apps_completed_at)
+      then old.identity_link_checked_at
     else v_now
   end;
   new.identity_link_policy_version := 'security_client_v2';
