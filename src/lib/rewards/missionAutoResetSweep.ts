@@ -14,6 +14,7 @@ import {
 import { supabaseAdmin } from '@/lib/supabaseServer';
 import { missionAutoResetSchemaReady } from '@/lib/rewards/missionAutoResetRuntime';
 import { recordTwoRoundResolution } from '@/lib/rewards/missionOriginalWindow';
+import { OriginalMissionFinalityPending } from '@/lib/rewards/missionOriginalFinality';
 import { syncInvitationEvidence, type InvitationEvidenceRow } from '@/lib/impact/syncInvitation';
 import { readMissionAttemptDisplays } from '@/lib/rewards/missionAutoResetDisplay';
 import { continueCompletedRetry } from '@/lib/rewards/missionRetryEligibility';
@@ -500,6 +501,19 @@ export async function runMissionAutoResetSweep(
       if (status === 'STARTED') result.started += 1;
       else result.blocked += 1;
     } catch (error) {
+      // A recent original activation awaiting finality cannot safely advance.
+      // Leave it unchanged and revisit via the existing rotating progress sweep.
+      // Expiry and all real/persistent proof errors still fail closed.
+      if (phase === 'progress' && error instanceof OriginalMissionFinalityPending) {
+        result.blocked += 1;
+        console.info('Mission activation finality pending:', {
+          inviteCode: invite.invite_code,
+          activationBlock: error.activationBlock,
+          finalizedBlock: error.finalizedBlock,
+          activationAgeMs: error.ageMs,
+        });
+        continue;
+      }
       result.failed += 1;
       result.failedInviteCodes.push(invite.invite_code);
       console.error('Mission reset candidate proof failed:', {

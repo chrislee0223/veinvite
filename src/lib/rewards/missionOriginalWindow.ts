@@ -1,5 +1,6 @@
 import 'server-only';
 import { ThorClient } from '@vechain/sdk-network';
+import { readOriginalFinalizedHeight, requireOriginalActivationFinality } from '@/lib/rewards/missionOriginalFinality';
 import { readVeBetterRoundWindow } from '@/lib/vebetter/entryEligibility';
 import { getVeBetterNetworkConfig } from '@/lib/vebetter/network';
 import { supabaseAdmin } from '@/lib/supabaseServer';
@@ -41,7 +42,7 @@ export async function readOriginalMissionWindow({
   inviteCode: string; network: string; activationBlock: number;
 }): Promise<OriginalMissionWindow | null> {
   const { data, error } = await supabaseAdmin.from('invitations')
-    .select('reward_cohort_round_id,eligibility_check_id,activation_block')
+    .select('reward_cohort_round_id,eligibility_check_id,activation_block,activated_at')
     .eq('invite_code', inviteCode).eq('activation_network', network).maybeSingle();
   if (error || !data) throw new Error('Original mission entry binding unavailable');
   if (data.reward_cohort_round_id == null || data.eligibility_check_id == null) return null;
@@ -64,10 +65,10 @@ export async function readOriginalMissionWindow({
     throw new Error('Original mission vote window invalid');
   }
   const thor = ThorClient.at(config.nodeUrl);
-  const finalizedBlock = (await thor.blocks.getBlockCompressed('finalized'))?.number;
-  if (!positive(finalizedBlock) || finalizedBlock < activationBlock) {
-    throw new Error('Original mission finality unavailable');
-  }
+  const observedFinalizedBlock = await readOriginalFinalizedHeight(
+    async () => (await thor.blocks.getBlockCompressed('finalized'))?.number,
+  );
+  const finalizedBlock = requireOriginalActivationFinality(activationBlock, observedFinalizedBlock, data.activated_at, Date.now());
   return {
     originalRoundId, expectedVoteRoundId, dappEndBlock: original.voteEndBlock,
     checkedThroughBlock: Math.min(next?.voteEndBlock ?? original.voteEndBlock, finalizedBlock),
