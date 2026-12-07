@@ -7,13 +7,16 @@ const positiveBlock = (n: unknown): n is number =>
   typeof n === 'number' && Number.isSafeInteger(n) && n > 0;
 
 export class OriginalMissionFinalityPending extends Error {
-  constructor(
-    readonly activationBlock: number,
-    readonly finalizedBlock: number,
-    readonly ageMs: number,
-  ) {
+  readonly activationBlock: number;
+  readonly finalizedBlock: number;
+  readonly ageMs: number;
+
+  constructor(activationBlock: number, finalizedBlock: number, ageMs: number) {
     super('Original mission activation awaiting finality');
     this.name = 'OriginalMissionFinalityPending';
+    this.activationBlock = activationBlock;
+    this.finalizedBlock = finalizedBlock;
+    this.ageMs = ageMs;
   }
 }
 
