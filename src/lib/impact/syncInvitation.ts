@@ -283,7 +283,8 @@ export async function syncInvitationEvidence(
   // Existing paid/eligible history and unbound referrals retain their current
   // reconciliation path. The rollout switch is off until the DB gates exist.
   const originalWindow = row.reward_status === 'PENDING' &&
-    (row.status === 'ACTIVATING' || row.status === 'UNDER_REVIEW') &&
+    (row.status === 'ACTIVATING' || row.status === 'UNDER_REVIEW' ||
+      row.status === 'COMPLETED') &&
     await twoRoundMissionPolicyReady()
     ? await readOriginalMissionWindow({
         inviteCode: row.invite_code,
@@ -743,6 +744,7 @@ export async function syncInvitationEvidence(
     }
   }
 
+  let completionCheckpointPersisted = false;
   const rawMissionEvidenceReady =
     appsCompleted >= 3 &&
     threeRewardEventsPersisted &&
@@ -778,6 +780,19 @@ export async function syncInvitationEvidence(
           originalProofEvent(qualifyingConversionProof,'VOT3_CONVERSION',null,qualifyingConversionProof.amountWei,null),verifiedVoteProof],
       });
     }
+    // Final proof and admission must not be two independently interruptible
+    // writes. Once raw events and round resolution are durable, publish the
+    // same completed watermark together with the post-mission state.
+    const completionBlock = activityLatestBlock === null ? null :
+      originalWindow
+        ? Math.min(latestBlock ?? activityLatestBlock, originalWindow.checkedThroughBlock)
+        : latestBlock ?? activityLatestBlock;
+    const completionAt = new Date().toISOString();
+    const completionCheckpoint = completionBlock === null ? {} : {
+      impact_last_synced_block: completionBlock,
+      impact_last_synced_at: completionAt,
+      impact_sync_complete_at: row.impact_sync_complete_at ?? completionAt,
+    };
     const missionCompletedAt = appsCompletedAt
       ? laterIso(appsCompletedAt, voteCompletedAt) : voteCompletedAt;
     const existingSybilCheckedAt =
@@ -800,6 +815,7 @@ export async function syncInvitationEvidence(
         } = await supabaseAdmin
           .from('invitations')
           .update({
+            ...completionCheckpoint,
             status: 'COMPLETED',
           })
           .eq(
@@ -822,6 +838,8 @@ export async function syncInvitationEvidence(
         } else if (completedRow) {
           row =
             completedRow as InvitationEvidenceRow;
+          completionCheckpointPersisted =
+            completionBlock !== null && row.impact_sync_complete_at !== null;
         } else {
           row = await reloadConcurrentInvitationVerdict(row.invite_code);
           impactCheckpointSaved = false;
@@ -862,6 +880,7 @@ export async function syncInvitationEvidence(
       const updateVerdict = supabaseAdmin
         .from('invitations')
         .update({
+          ...completionCheckpoint,
           status: nextStatus,
           sybil_status: sybilDecision.status,
           sybil_risk_level: sybilDecision.riskLevel,
@@ -893,6 +912,8 @@ export async function syncInvitationEvidence(
       } else if (sybilRow) {
         row =
           sybilRow as InvitationEvidenceRow;
+        completionCheckpointPersisted =
+          completionBlock !== null && row.impact_sync_complete_at !== null;
       } else {
         row = await reloadConcurrentInvitationVerdict(row.invite_code);
         impactCheckpointSaved = false;
@@ -917,7 +938,7 @@ export async function syncInvitationEvidence(
     syncReachedBlock !== null &&
     rawMissionEvidenceReady;
 
-  if (syncReachedBlock !== null) {
+  if (syncReachedBlock !== null && !completionCheckpointPersisted) {
     const syncedAt =
       new Date().toISOString();
 
@@ -936,6 +957,12 @@ export async function syncInvitationEvidence(
             ? row.impact_sync_complete_at ??
               syncedAt
             : null,
+        // A previously interrupted original completion may already be
+        // COMPLETED/PENDING. Reuse the normal observation trigger without
+        // rewriting the vote or bypassing any admission checks.
+        ...(completedImpactEvidence && row.reward_status === 'PENDING' &&
+          row.vote_completed === true && row.vote_completed_at !== null
+          ? { vote_completed_at: row.vote_completed_at } : {}),
       })
       .eq(
         'invite_code',
