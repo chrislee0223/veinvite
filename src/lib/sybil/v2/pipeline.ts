@@ -59,6 +59,7 @@ import {
   hasHighSignal,
   isFinalizedVoteCheckpoint,
   isCurrentMissionBehaviorStale,
+  isSecurityIdentityObservationComplete,
   normalizeWallet,
   safeEligibilityRound,
   safeError,
@@ -129,6 +130,7 @@ type InvitationV2Row = {
   vote_completed_block: number | string | null;
   identity_link_status: string;
   identity_link_checked_at: string | null;
+  identity_link_policy_version: string | null;
   identity_link_evidence: Record<string, unknown> | null;
 };
 
@@ -278,6 +280,7 @@ async function loadInvitation(inviteCode: string): Promise<InvitationV2Row | nul
         'vote_completed_block',
         'identity_link_status',
         'identity_link_checked_at',
+        'identity_link_policy_version',
         'identity_link_evidence',
       ].join(','),
     )
@@ -2164,31 +2167,13 @@ async function loadSecurityIdentitySignals(
     }
   }
 
-  const checkedAt = invitation.identity_link_checked_at
-    ? Date.parse(invitation.identity_link_checked_at)
-    : Number.NaN;
-  const voteAt = invitation.vote_completed_at
-    ? Date.parse(invitation.vote_completed_at)
-    : Number.NaN;
-
-  const supported = [
-    'NO_KNOWN_LINK',
-    'REVIEW',
-    'LINKED_EXISTING',
-    'OPERATOR_CLEARED',
-  ].includes(invitation.identity_link_status);
-
-  const complete =
-    supported &&
-    !Number.isNaN(checkedAt) &&
-    !Number.isNaN(voteAt) &&
-    checkedAt >= voteAt;
+  const evidence = invitation.identity_link_evidence ?? {};
+  const complete = isSecurityIdentityObservationComplete(invitation);
 
   if (!complete) {
     return { signals: [], complete: false };
   }
 
-  const evidence = invitation.identity_link_evidence ?? {};
   const sameInviterClient = evidence.sameInviterClient === true;
   const relatedRewarded =
     evidence.relatedCompletedOrRewardedParticipant === true;
@@ -3638,6 +3623,15 @@ export async function assessSybilV2Referral(
     ...(mission.retry?.attemptNo ? {
       missionRetryAttemptNo: mission.retry.attemptNo,
       missionRetryCompletionBlock: mission.retry.completionBlock,
+      // Bind retry admission to the exact persisted observation read by
+      // this assessment, without duplicating device IDs or raw evidence.
+      ...(security.complete ? {
+        missionSecurityIdentity: {
+          status: invitation.identity_link_status,
+          policyVersion: invitation.identity_link_policy_version,
+          checkedAt: invitation.identity_link_checked_at,
+        },
+      } : {}),
     } : {}),
     behaviorPatternEnforcementVersion:
       SYBIL_V2_BEHAVIOR_ENFORCEMENT_VERSION,

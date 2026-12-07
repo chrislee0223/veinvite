@@ -197,7 +197,11 @@ async function reconcileOriginalUnderLease(code: string, network: string) {
   const { data, error } = await supabaseAdmin.from('invitations').select('*')
     .eq('invite_code',code).eq('activation_network',network).maybeSingle();
   if (error || !data) throw new Error('Original mission reconciliation unavailable');
-  if (data.reward_status === 'PENDING' && data.status === 'ACTIVATING') {
+  if (data.reward_status === 'PENDING' &&
+      (data.status === 'ACTIVATING' ||
+        (data.status === 'COMPLETED' && data.sybil_status === 'CLEAR' &&
+          data.vote_completed === true && data.ineligible_at == null &&
+          data.slot_released_at == null))) {
     await syncInvitationEvidence(data as InvitationEvidenceRow);
   }
 }
@@ -239,6 +243,18 @@ async function handleOne(
     const resolvedOriginal = safeRound(live.reward_cohort_round_id) ?? safeRound(retry.originalRoundId);
     if (resolvedOriginal === null || (phase === 'expiry' && currentRoundId <= resolvedOriginal + 1)) return 'BLOCKED';
     const flexiblePolicy = settings.twoRoundPolicyEnabled;
+    // A crash between older original-mission completion and its watermark
+    // must not turn a fully completed user into an unselected pending row.
+    // Reuse the bounded original proof path under this same lease; never
+    // send a completed or security-reviewed invitation through expiry.
+    if (phase === 'progress' && flexiblePolicy &&
+        live.status === 'COMPLETED' && live.reward_status === 'PENDING' &&
+        live.sybil_status === 'CLEAR' && live.vote_completed === true &&
+        live.ineligible_at == null && live.eligibility_check_id != null &&
+        live.reward_cohort_round_id != null && retry.latestAttemptNo == null) {
+      await reconcileOriginalUnderLease(code, network);
+      return 'BLOCKED';
+    }
     if (['COMPLETION_PROTECTED','TERMINAL',
          'LEGACY_UNBOUND_REVIEW','LEGACY_UNBOUND_EXPIRED_REVIEW',
          'FUTURE_ROUND_INVALID'].includes(retry.state ?? '')) {
@@ -468,7 +484,9 @@ export async function runMissionAutoResetSweep(
     const query = supabaseAdmin.from('invitations')
       .select(CANDIDATE_FIELDS)
       .eq('activation_network', config.network)
-      .in('status', ['ACTIVATING', 'UNDER_REVIEW'])
+      .in('status', phase === 'progress'
+        ? ['ACTIVATING', 'UNDER_REVIEW', 'COMPLETED']
+        : ['ACTIVATING', 'UNDER_REVIEW'])
       .eq('reward_status', 'PENDING')
       .not('invitee_wallet','is',null)
       .or('reward_cohort_round_id.not.is.null,eligibility_check_id.not.is.null')

@@ -277,3 +277,29 @@ export function isCurrentMissionBehaviorStale({
     (!Number.isNaN(thirdMs) && thirdMs > checkedMs) ||
     (retry !== undefined && assessedRetryAttemptNo !== retry.attemptNo);
 }
+
+/** Mirror security_identity_v2_observation_complete in the DB. This marks
+ * evidence complete, not the referral safe; policy still evaluates signals. */
+export function isSecurityIdentityObservationComplete({
+  identity_link_status: status,
+  identity_link_checked_at: checkedAt,
+  identity_link_policy_version: policyVersion,
+  identity_link_evidence: evidence,
+  vote_completed_at: voteAt,
+}: {
+  identity_link_status: string;
+  identity_link_checked_at: string | null;
+  identity_link_policy_version: string | null;
+  identity_link_evidence: Record<string, unknown> | null;
+  vote_completed_at: string | null;
+}): boolean {
+  const count = evidence?.observedClientCount;
+  const override = evidence?.operatorOverride;
+  return policyVersion === 'security_client_v2' &&
+    ['NO_KNOWN_LINK', 'REVIEW', 'LINKED_EXISTING', 'OPERATOR_CLEARED'].includes(status) &&
+    (typeof count === 'number' || typeof count === 'string') &&
+    /^[1-9][0-9]*$/.test(String(count)) &&
+    (status !== 'OPERATOR_CLEARED' || override === true || override === 'true') &&
+    checkedAt !== null && voteAt !== null &&
+    Date.parse(checkedAt) >= Date.parse(voteAt);
+}
