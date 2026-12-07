@@ -12,7 +12,7 @@ on:
       - 'docs/staged-sql/20261124_mission_retry_forecast_v1.sql'
       - 'docs/staged-sql/mission_two_round_*_draft.sql'
       - 'docs/staged-sql/mission_legacy_verified_entry_recovery_draft.sql'
-      - 'supabase/migrations/20261208000100_mission_completion_continuity_v1.sql'
+      - 'docs/staged-sql/mission_completion_continuity_v1.sql'
       - 'tests/sql/mission-auto-reset-*.sql'
       - '.github/workflows/mission-auto-reset-staged-sql-qa.yml'
   workflow_dispatch:
@@ -82,7 +82,7 @@ jobs:
           # Exact candidate function bodies; the fake schema intentionally
           # cannot match the live catalog fingerprint. Never use this extraction
           # to apply a migration to any real database.
-          sed -n '/^CREATE OR REPLACE FUNCTION /,/^COMMIT;/{ /^COMMIT;$/d; p; }' supabase/migrations/20261208000100_mission_completion_continuity_v1.sql > /tmp/veinvite-continuity-functions.sql
+          sed -n '/^CREATE OR REPLACE FUNCTION /,/^COMMIT;/{ /^COMMIT;$/d; p; }' docs/staged-sql/mission_completion_continuity_v1.sql > /tmp/veinvite-continuity-functions.sql
           test "$(grep -c '^CREATE OR REPLACE FUNCTION ' /tmp/veinvite-continuity-functions.sql)" = 4
           psql -X -v ON_ERROR_STOP=1 -v continuity_functions=/tmp/veinvite-continuity-functions.sql -f tests/sql/mission-auto-reset-continuity-assert.sql
           psql -X -v ON_ERROR_STOP=1 -f tests/sql/mission-auto-reset-final-eligibility-assert.sql
