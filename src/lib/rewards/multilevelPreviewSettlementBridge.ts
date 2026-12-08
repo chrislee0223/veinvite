@@ -17,7 +17,7 @@ function assertPrivatePreviewMode(network:string):void {
     process.env.NEXT_PUBLIC_SUPABASE_URL!==PREVIEW ||
     process.env.VEINVITE_MULTILEVEL_PREVIEW_SETTLEMENT_REHEARSAL_ENABLED!=='true' ||
     !['testnet','testnet-staging'].includes(network) ||
-    !['testnet','testnet-staging'].includes(process.env.VECHAIN_NETWORK??'')) {
+    process.env.VECHAIN_NETWORK!==network) {
     throw new Error('MULTILEVEL_ATOMIC_SETTLEMENT_PREVIEW_ONLY');
   }
 }
