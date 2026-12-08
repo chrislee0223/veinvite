@@ -218,7 +218,7 @@ test('rolling forecast SQL is a read-only display correction with exact scope an
   assert.match(sql,/read_live_vote_window_members_v2\(p_network,v_cohort\)/);
   assert.match(sql,/live\.attempt_id IS NOT DISTINCT FROM m\.attempt_id/);
   assert.match(sql,/q\.network=p_network AND q\.vote_round_id=v_cohort/);
-  assert.match(sql,/v_pre_broadcast_pool=v_pool\+v_confirmed_unsettled/);
+  assert.match(sql,/v_pre_broadcast_pool<>v_pool\+v_confirmed_unsettled[\s\S]*v_confirmed_unsettled:=0/);
   assert.match(sql,/v_shared_fixed:=v_shared_fixed-v_confirmed_unsettled/);
   assert.match(sql,/v_pool>=v_shared_fixed/);
   assert.doesNotMatch(sql,/\b(?:INSERT INTO|UPDATE public\.|DELETE FROM|commit_reward_reservation|finalize_reward_payout_manifest)\b/i);

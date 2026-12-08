@@ -148,7 +148,10 @@ export async function readElasticPublicPreview(network: string, signal?: AbortSi
       const available = BigInt(String(x.capacityBeforeNewXWei))-recipients*BigInt(prospectiveReserve);
       return (available>0n ? available/recipients : 0n).toString();
     };
-    const display = selectPublicRewardDisplay(x, projected);
+    const display = selectPublicRewardDisplay({
+      protectedQuoteWei: x.protectedQuoteWei,
+      protectedParticipantCount: x.protectedParticipantCount,
+    }, projected);
     return {
       mode: 'ELASTIC_SCENARIOS',
       oneWinnerWei: hypotheticalQuote(1n,x.oneWinnerWei),
