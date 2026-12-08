@@ -12,7 +12,7 @@ import {
   type SupportedLocale,
 } from '@/lib/i18n/locales';
 import { REWARD_FORECAST_COPY } from '@/lib/i18n/rewardForecastCopy';
-import { PUBLIC_ACTIVE_FORECAST_MODEL_VERSION } from '@/lib/rewards/activeSharedPoolForecast';
+import { PUBLIC_ACTIVE_FORECAST_MODEL_VERSION, type PublicRewardEstimateScope } from '@/lib/rewards/activeSharedPoolForecast';
 import type { FirstPaintPublicRewardForecast } from '@/lib/rewards/publicRewardForecastFirstPaint';
 import {
   forecastSnapshotAgeMs,
@@ -32,6 +32,7 @@ type ElasticEstimatePreview =
       projectedRecipients: number;
       acceptedParticipants: number;
       rewardCohortRoundId: number;
+      estimateScope: PublicRewardEstimateScope;
     };
 
 function readElasticEstimate(value: unknown): ElasticEstimatePreview | undefined {
@@ -45,6 +46,8 @@ function readElasticEstimate(value: unknown): ElasticEstimatePreview | undefined
       !Number.isSafeInteger(r.rewardCohortRoundId) ||
       !Number.isSafeInteger(r.projectedRecipients) ||
       Number(r.projectedRecipients) < 1 ||
+      (r.estimateScope !== 'UNCOMMITTED_CAPACITY' && r.estimateScope !== 'PROTECTED_CURRENT_WINDOW') ||
+      (r.estimateScope === 'PROTECTED_CURRENT_WINDOW' && r.displayEstimateWei === '0') ||
       ![r.oneWinnerWei,r.twoWinnersWei,r.threeWinnersWei,r.displayEstimateWei]
         .every((w) => typeof w === 'string' && /^[0-9]+$/.test(w))) {
     return { mode: 'PENDING' };
@@ -58,6 +61,7 @@ function readElasticEstimate(value: unknown): ElasticEstimatePreview | undefined
     projectedRecipients: Number(r.projectedRecipients),
     acceptedParticipants: Number(r.acceptedParticipants),
     rewardCohortRoundId: Number(r.rewardCohortRoundId),
+    estimateScope: r.estimateScope,
   };
 }
 
@@ -105,6 +109,7 @@ const PREVIEW_FORECAST: RewardForecastResponse = {
     projectedRecipients: 1,
     acceptedParticipants: 1,
     rewardCohortRoundId: 124,
+    estimateScope: 'UNCOMMITTED_CAPACITY',
   },
   stale: false,
 };
@@ -630,6 +635,7 @@ export function PublicRewardForecastCard({
     ? forecast.elasticEstimate
     : null;
   const elasticPending = !elastic;
+  const protectedWindow = elastic?.estimateScope === 'PROTECTED_CURRENT_WINDOW';
   const stale = ready && forecast.stale === true;
   // A cold visit can legitimately have no validated SSR/local quote yet.
   // Never flash a misleading dash (or a made-up number) before the real
@@ -641,7 +647,7 @@ export function PublicRewardForecastCard({
     ? t.unavailable
     : elasticPending || forecast?.status === 'pending'
       ? t.pendingDescription
-      : t.disclaimer;
+      : protectedWindow ? t.protectedDisclaimer : t.disclaimer;
 
   return (
     <section
@@ -670,7 +676,7 @@ export function PublicRewardForecastCard({
         <strong>{amount}</strong>
       </div>
 
-      <p className="estimateEligibility">{t.eligibility}</p>
+      <p className="estimateEligibility">{protectedWindow ? t.protectedEligibility : t.eligibility}</p>
       <p
         className={
           unavailable || forecast?.status === 'pending' || stale

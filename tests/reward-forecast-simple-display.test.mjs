@@ -9,7 +9,7 @@ const api = readFileSync('src/app/api/rewards/estimate/route.ts', 'utf8');
 test('Home shows the original concise forecast wording for every locale', () => {
   assert.match(card, /const t = REWARD_FORECAST_COPY\[resolvedLocale\]/);
   assert.match(card, /className="estimateEyebrow">\{t\.eyebrow\}/);
-  assert.match(card, /className="estimateEligibility">\{t\.eligibility\}/);
+  assert.match(card, /className="estimateEligibility">\{protectedWindow \? t\.protectedEligibility : t\.eligibility\}/);
   assert.match(card, /\{note\}/);
   assert.match(card, /:\s*t\.disclaimer/);
   assert.match(copy, /ko: \{ eyebrow: '예상 초대 보상', eligibility:/);
@@ -34,4 +34,11 @@ test('simplifying the copy preserves the current elastic amount and safety state
   assert.match(api, /estimatedRewardWei: publicEstimateWei/);
   assert.doesNotMatch(card, /formatRewardWei\(forecast\.estimatedRewardWei\)/);
   assert.doesNotMatch(api, /estimatedRewardWei: snapshot\.estimatedRewardWei/);
+});
+
+test('protected quote is explicitly scoped for every supported locale and never advertised as a new-participant quote', () => {
+  assert.match(card, /estimateScope === 'PROTECTED_CURRENT_WINDOW'/);
+  assert.match(card, /protectedWindow \? t\.protectedDisclaimer : t\.disclaimer/);
+  assert.equal((copy.match(/protectedEligibility: '/g)||[]).length,29);
+  assert.equal((copy.match(/protectedDisclaimer: '/g)||[]).length,29);
 });
