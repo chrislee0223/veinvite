@@ -50,7 +50,10 @@ export async function recordMultilevelPreviewObservation(input:{
 }):Promise<MultilevelPreviewObservationResponse> {
   requirePreviewObservationEnvironment();
   const chain=await readMultilevelChainEvidence(input);
-  if(!isExactMultilevelPreviewNetwork(chain.network,process.env.VECHAIN_NETWORK)) {
+  // Narrow the chain result to testnet before building the typed preview
+  // response; the shared guard independently checks provider identity.
+  if(chain.network==='mainnet' ||
+    !isExactMultilevelPreviewNetwork(chain.network,process.env.VECHAIN_NETWORK)) {
     throw new Error('MULTILEVEL_PREVIEW_OBSERVATION_NETWORK_MISMATCH');
   }
   // Exclude bestBlock/scan date so rechecking the same immutable historical
