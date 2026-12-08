@@ -13,6 +13,7 @@ on:
       - 'docs/staged-sql/mission_two_round_*_draft.sql'
       - 'docs/staged-sql/mission_legacy_verified_entry_recovery_draft.sql'
       - 'docs/staged-sql/mission_completion_continuity_v1.sql'
+      - 'docs/staged-sql/rolling_immediate_reward*.sql'
       - 'tests/sql/mission-auto-reset-*.sql'
       - '.github/workflows/mission-auto-reset-staged-sql-qa.yml'
   workflow_dispatch:
@@ -107,3 +108,11 @@ jobs:
         run: |
           psql -X -v ON_ERROR_STOP=1 -v legacy=0 -f tests/sql/mission-auto-reset-verified-legacy-entry-assert.sql
           psql -X -v ON_ERROR_STOP=1 -v legacy=1 -f tests/sql/mission-auto-reset-verified-legacy-entry-assert.sql
+
+      - name: Prove rolling immediate reservation with real canonical finance and X triggers
+        run: |
+          # Only in this disposable fixture. Production applies the full fingerprinted transaction.
+          sed -n '/^ALTER TABLE reward_admission_bridge.vote_window_immediate_settings$/,/^COMMIT;/{ /^COMMIT;$/d; p; }' docs/staged-sql/rolling_immediate_reward_authority_v2.sql > /tmp/veinvite-rolling-authority.sql
+          test "$(grep -c '^CREATE OR REPLACE FUNCTION ' /tmp/veinvite-rolling-authority.sql)" = 8
+          psql -X -v ON_ERROR_STOP=1 -v rolling_authority_functions=/tmp/veinvite-rolling-authority.sql -v legacy=0 -f tests/sql/mission-auto-reset-rolling-immediate-assert.sql
+          psql -X -v ON_ERROR_STOP=1 -v rolling_authority_functions=/tmp/veinvite-rolling-authority.sql -v legacy=1 -f tests/sql/mission-auto-reset-rolling-immediate-assert.sql
