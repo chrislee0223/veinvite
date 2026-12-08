@@ -1,4 +1,5 @@
 import 'server-only';
+import {isExactMultilevelPreviewNetwork} from '@/lib/rewards/multilevelPreviewNetworkInvariant';
 
 import { readMultilevelChainEvidence } from '@/lib/rewards/multilevelChainEvidenceReader';
 import {stableMultilevelChainObservation,fingerprintMultilevelChainObservation} from '@/lib/rewards/multilevelPreviewEvidenceSnapshot';
@@ -19,7 +20,8 @@ function requirePreviewObservationEnvironment():void {
   if(process.env.VERCEL_ENV!=='preview' ||
     process.env.NEXT_PUBLIC_SUPABASE_URL!==PREVIEW_SUPABASE_URL ||
     process.env.VEINVITE_MULTILEVEL_PREVIEW_OBSERVATION_ENABLED!=='true' ||
-    !['testnet','testnet-staging'].includes(process.env.VECHAIN_NETWORK??'')) {
+    !isExactMultilevelPreviewNetwork(
+      process.env.VECHAIN_NETWORK,process.env.VECHAIN_NETWORK)) {
     throw new Error('MULTILEVEL_PREVIEW_ONLY_CHAIN_BRIDGE_DISABLED');
   }
 }
@@ -48,8 +50,8 @@ export async function recordMultilevelPreviewObservation(input:{
 }):Promise<MultilevelPreviewObservationResponse> {
   requirePreviewObservationEnvironment();
   const chain=await readMultilevelChainEvidence(input);
-  if(chain.network==='mainnet') {
-    throw new Error('MULTILEVEL_MAINNET_CANNOT_WRITE_PREVIEW_OBSERVATIONS');
+  if(!isExactMultilevelPreviewNetwork(chain.network,process.env.VECHAIN_NETWORK)) {
+    throw new Error('MULTILEVEL_PREVIEW_OBSERVATION_NETWORK_MISMATCH');
   }
   // Exclude bestBlock/scan date so rechecking the same immutable historical
   // evidence produces the SAME fingerprint. Any actual proof difference
