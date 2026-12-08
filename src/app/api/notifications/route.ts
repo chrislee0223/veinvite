@@ -149,6 +149,24 @@ async function loadPaidRewards(
   return (payoutResult.data ?? []) as PaidRewardEvidence[];
 }
 
+// Only ELIGIBLE invitations can produce REWARD_READY. Avoid a queue-table
+// request on ordinary progress/paid notification polls; preserve exact Wei.
+async function loadRewardReadyEvidence(
+  eligibleInviteCodes: string[],
+): Promise<RewardReadyEvidence[]> {
+  if (eligibleInviteCodes.length === 0) return [];
+  const queueResult = await supabaseAdmin
+    .from('reward_queue_entries')
+    .select('invite_code, status, reserved_amount_wei::text, reserved_at')
+    .in('invite_code', eligibleInviteCodes);
+  if (queueResult.error) {
+    throw new Error(
+      `Notification reward reservation could not be loaded: ${queueResult.error.message}`,
+    );
+  }
+  return (queueResult.data ?? []) as RewardReadyEvidence[];
+}
+
 async function loadUnreadNotifications(
   wallet: string,
 ): Promise<LoadedNotificationSet> {
@@ -189,7 +207,11 @@ async function loadUnreadNotifications(
     .filter((invitation) => invitation.reward_status === 'PAID')
     .map((invitation) => invitation.invite_code);
 
-  const [stateResult, queueResult, paidRewards] = await Promise.all([
+  const eligibleInviteCodes = invitations
+    .filter((invitation) => invitation.reward_status === 'ELIGIBLE')
+    .map((invitation) => invitation.invite_code);
+
+  const [stateResult, rewardReadyEvidence, paidRewards] = await Promise.all([
     supabaseAdmin
       .from('invite_notification_state')
       .select(
@@ -197,12 +219,7 @@ async function loadUnreadNotifications(
       )
       .eq('inviter_wallet', wallet)
       .in('invite_code', inviteCodes),
-    supabaseAdmin
-      .from('reward_queue_entries')
-      .select(
-        'invite_code, status, reserved_amount_wei::text, reserved_at',
-      )
-      .in('invite_code', inviteCodes),
+    loadRewardReadyEvidence(eligibleInviteCodes),
     loadPaidRewards(paidInviteCodes),
   ]);
 
@@ -211,12 +228,6 @@ async function loadUnreadNotifications(
       `Notification read state could not be loaded: ${stateResult.error.message}`,
     );
   }
-  if (queueResult.error) {
-    throw new Error(
-      `Notification reward reservation could not be loaded: ${queueResult.error.message}`,
-    );
-  }
-
   const stateByInvite = new Map<string, InviteNotificationReadStateV2>(
     ((stateResult.data ?? []) as NotificationStateRow[]).map((state) => [
       state.invite_code,
@@ -230,7 +241,7 @@ async function loadUnreadNotifications(
     ]),
   );
   const queueByInvite = new Map<string, RewardReadyEvidence>(
-    ((queueResult.data ?? []) as RewardReadyEvidence[]).map((entry) => [
+    rewardReadyEvidence.map((entry) => [
       entry.invite_code,
       entry,
     ]),
@@ -451,7 +462,14 @@ export async function POST(request: NextRequest) {
 
   let body: Record<string, unknown>;
   try {
-    body = (await request.json()) as Record<string, unknown>;
+    const parsed: unknown = await request.json();
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return noStoreJson(
+        { error: 'Invalid JSON body.' },
+        { status: 400 },
+      );
+    }
+    body = parsed as Record<string, unknown>;
   } catch {
     return noStoreJson(
       { error: 'Invalid JSON body.' },
