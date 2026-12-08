@@ -22,8 +22,6 @@ import {
 import {
   getVeBetterNetworkConfig,
 } from '@/lib/vebetter/network';
-import { readStalledSubmittedPayout } from '@/lib/rewards/submittedPayoutLivenessServer';
-import { describeSubmittedPayoutStall } from '@/lib/rewards/submittedPayoutLiveness';
 
 export const REWARD_BOOST_REBALANCE_INTERVAL_SECONDS =
   30 * 60;
@@ -229,17 +227,6 @@ Promise<ScheduledSubmittedPayoutRecoveryResult> {
         error:
           'SUBMITTED_PAYOUT_RECOVERY_MANUAL_INTERVENTION',
       };
-    }
-
-    // A worker heartbeat is not a payment receipt. Inspect the oldest actual
-    // outstanding submission even if this iteration was LOCKED, IDLE, or
-    // finalized a different round. Never re-sign or change its financial state.
-    const stalled = await readStalledSubmittedPayout();
-    if (stalled) {
-      const detail = describeSubmittedPayoutStall(stalled, recovery);
-      await markCronJobFailed(SUBMITTED_PAYOUT_RECOVERY_JOB, detail);
-      console.warn('Submitted payout settlement overdue:', detail);
-      return { claimed: true, recovery, error: 'SUBMITTED_PAYOUT_RECOVERY_STALLED' };
     }
 
     await markCronJobSucceeded(

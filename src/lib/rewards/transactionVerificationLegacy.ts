@@ -43,18 +43,15 @@ export type RewardTxVerificationCode =
 export class RewardTransactionVerificationError
   extends Error {
   code: RewardTxVerificationCode;
-  readonly finality?: { receiptBlock: number; finalizedBlock: number };
 
   constructor(
     code: RewardTxVerificationCode,
     message: string,
-    finality?: { receiptBlock: number; finalizedBlock: number },
   ) {
     super(message);
     this.name =
       'RewardTransactionVerificationError';
     this.code = code;
-    this.finality = finality;
   }
 }
 
@@ -525,7 +522,6 @@ export function verifyPayoutTransactionEvidence({
     throw new RewardTransactionVerificationError(
       'TX_NOT_FINALIZED',
       'The payout transaction is not finalized yet.',
-      { receiptBlock: evidence.blockNumber, finalizedBlock: evidence.finalizedHeadNumber },
     );
   }
 
@@ -780,7 +776,6 @@ async function loadRewardTransactionEvidence(
     throw new RewardTransactionVerificationError(
       'TX_NOT_FINALIZED',
       'The payout transaction is confirmed but not finalized yet.',
-      { receiptBlock: receipt.blockNumber, finalizedBlock: finalizedHead.number },
     );
   }
 

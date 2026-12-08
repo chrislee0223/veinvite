@@ -47,7 +47,7 @@ BEGIN
    -- reserved base amount stays in outstanding liabilities until full finality.
    -- Never change the payout/liability authority; eliminate the duplicate
    -- subtraction ONLY after an independent earlier pool snapshot proves that
-   -- at least the same amount actually left the physical pool.
+   -- the exact same amount actually left the physical pool.
    SELECT coalesce(sum(q.reserved_amount_wei),0),min(rr.broadcast_confirmed_at)
    INTO v_confirmed_unsettled,v_first_confirmed_at
    FROM public.reward_queue_entries q
@@ -67,11 +67,8 @@ BEGIN
      WHERE f.network=p_network AND f.app_id=v_app
        AND f.generated_at<v_first_confirmed_at
      ORDER BY f.generated_at DESC,f.id DESC LIMIT 1;
-     IF v_pre_broadcast_pool IS NOT NULL
-        AND v_pre_broadcast_pool=v_pool+v_confirmed_unsettled
-        THEN
-        NULL; -- the independently corroborated amount may be used for display
-     ELSE
+     IF v_pre_broadcast_pool IS NULL OR
+        v_pre_broadcast_pool<>v_pool+v_confirmed_unsettled THEN
         v_confirmed_unsettled:=0;
      END IF;
    END IF;
@@ -99,13 +96,12 @@ BEGIN
    -- No invite identifiers or individual wallet data leave this function.
    v_shared_fixed:=(v_shared->>'fixedOutstandingWei')::numeric;
    v_pool:=(v_shared->>'poolWei')::numeric;
-   IF v_forecast.generated_at::text IS NOT NULL
+   IF v_forecast.generated_at IS NOT NULL
       AND (v_shared->>'observedAt')::timestamptz=v_forecast.generated_at
       AND v_shared_fixed>=v_confirmed_unsettled THEN
      v_shared_fixed:=v_shared_fixed-v_confirmed_unsettled;
    END IF;
    v_physical:=greatest(v_pool-v_shared_fixed,0);
-   v_prospective_x_reserve:=(v_shared->>'prospectiveXReservePerWinnerWei')::numeric;
    v_one:=greatest(v_physical-(v_shared->>'legacyXReservePerWinnerWei')::numeric,0);
    v_two:=div(greatest(v_physical-2*(v_shared->>'legacyXReservePerWinnerWei')::numeric,0),2);
    v_three:=div(greatest(v_physical-3*(v_shared->>'legacyXReservePerWinnerWei')::numeric,0),3);

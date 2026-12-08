@@ -8,6 +8,8 @@ import {
   countActiveSharedPoolReferrals,
   estimateActiveSharedPoolReward,
   estimatePolicyAwareActiveSharedPoolReward,
+  selectPublicRewardDisplay,
+  type PublicRewardEstimateScope,
   type ActiveReferralForecastRow,
 } from '@/lib/rewards/activeSharedPoolForecast';
 
@@ -18,7 +20,8 @@ export type ElasticPublicPreview =
       acceptedParticipants: number; rewardCohortRoundId: number; observedAt: string;
       xOptionReservePerWinnerWei: string;
       activeParticipants: number; projectedRecipients: number;
-      displayEstimateWei: string };
+      displayEstimateWei: string;
+      estimateScope: PublicRewardEstimateScope };
 
 export async function readElasticPublicPreview(network: string, signal?: AbortSignal): Promise<ElasticPublicPreview | null> {
   if (process.env.VEINVITE_ELASTIC_COHORT_ENABLED !== 'true') return null;
@@ -145,6 +148,7 @@ export async function readElasticPublicPreview(network: string, signal?: AbortSi
       const available = BigInt(String(x.capacityBeforeNewXWei))-recipients*BigInt(prospectiveReserve);
       return (available>0n ? available/recipients : 0n).toString();
     };
+    const display = selectPublicRewardDisplay(x, projected);
     return {
       mode: 'ELASTIC_SCENARIOS',
       oneWinnerWei: hypotheticalQuote(1n,x.oneWinnerWei),
@@ -155,8 +159,9 @@ export async function readElasticPublicPreview(network: string, signal?: AbortSi
       observedAt: x.observedAt,
       xOptionReservePerWinnerWei: prospectiveReserve,
       activeParticipants,
-      projectedRecipients: projected.projectedRecipients,
-      displayEstimateWei: projected.estimatedRewardWei,
+      projectedRecipients: display.projectedRecipients,
+      displayEstimateWei: display.estimatedRewardWei,
+      estimateScope: display.estimateScope,
     };
   } catch (error) {
     if (!signal?.aborted) console.error('Elastic reward preview unavailable:', error);

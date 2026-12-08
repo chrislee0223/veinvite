@@ -51,9 +51,7 @@ async function hasStaleClaimWork(): Promise<boolean> {
   // for on-chain finality. The SAME payout worker reconciles it idempotently.
   const { data: pending, error: pendingError } = await supabaseAdmin
     .from('reward_payouts')
-    .select('id, reward_rounds!inner(network,status)')
-    .eq('reward_rounds.network', network)
-    .in('reward_rounds.status', ['CREATED', 'PAYING'])
+    .select('id')
     .in('status', ['PENDING', 'SENDING', 'FAILED'])
     .lte('created_at', before)
     .limit(1)
