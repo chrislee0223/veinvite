@@ -93,3 +93,20 @@ test('all supported languages receive release warnings', () => {
   }
   assert.match(i18n, /Record<SupportedLocale, ManualReleaseCopy>/);
 });
+
+test('release action reserves a non-overlapping 44px hit target in LTR and RTL', () => {
+  assert.match(home, /\.slotReleaseButton \{[^}]*width:44px; height:44px;/);
+  assert.match(home, /\.friendSlot\.detailed\.releasable \{ padding-right:58px; \}/);
+  const rtl = readFileSync('src/app/localization-final-polish.css', 'utf8');
+  assert.match(rtl, /html\[dir='rtl'\] \.screen \.friendSlot\.detailed\.releasable \{[\s\S]*?padding-left: 58px;/);
+});
+
+test('compact mission vote step is localized for all supported locales', () => {
+  const locales = readFileSync('src/lib/i18n/locales.ts', 'utf8');
+  const labels = readFileSync('src/lib/i18n/missionVoteLabel.ts', 'utf8');
+  const expected = [...locales.matchAll(/locale: '([^']+)'/g)].map(m => m[1]).sort();
+  const actual = [...labels.matchAll(/^  "([^"]+)": "[^"]+",$/gm)].map(m => m[1]).sort();
+  assert.deepEqual(actual, expected);
+  assert.match(helpers, /return MISSION_VOTE_LABEL\[locale\]/);
+  assert.match(home, /nextMissionLabel\(invite, locale\)/);
+});

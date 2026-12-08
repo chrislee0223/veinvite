@@ -89,6 +89,9 @@ const DEFAULT_PROGRESS: InviteProgress = {
 };
 
 const VEBETTER_APPS_URL = 'https://governance.vebetterdao.org/apps';
+// Official dashboard offers Voting Power → Power up (B3TR to VOT3).
+// Its own-wallet profile route can redirect to an error before wallet connection.
+const VEBETTER_CONVERSION_URL = 'https://governance.vebetterdao.org/';
 const VEBETTER_ALLOCATION_VOTING_URL =
   'https://governance.vebetterdao.org/allocations';
 const RESUME_SYNC_COOLDOWN_MS = 5_000;
@@ -697,7 +700,7 @@ export function InviteeClient({ code }: { code: string }) {
             actionHref={appsDone ? undefined : VEBETTER_APPS_URL}
             analyticsMissionKey="vebetter_apps"
           />
-          <MissionCard state={conversionDone ? 'done' : conversionUnlocked ? 'current' : 'locked'} title={t.conversionMission} description={t.conversionMissionDescription} status={conversionDone ? t.complete : conversionUnlocked ? t.ready : t.locked} />
+          <MissionCard state={conversionDone ? 'done' : conversionUnlocked ? 'current' : 'locked'} title={t.conversionMission} description={t.conversionMissionDescription} status={conversionDone ? t.complete : conversionUnlocked ? t.ready : t.locked} actionHref={!conversionDone && conversionUnlocked ? VEBETTER_CONVERSION_URL : undefined} />
           <MissionCard
             state={voteDone ? 'done' : voteUnlocked ? 'current' : 'locked'}
             title={t.voteMission}
@@ -788,6 +791,7 @@ function MissionStatus({
     return (
       <a
         href={href}
+        referrerPolicy="no-referrer"
         aria-label={label}
         dir={direction}
         style={style}
