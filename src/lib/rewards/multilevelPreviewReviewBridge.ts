@@ -1,4 +1,5 @@
 import 'server-only';
+import {isExactMultilevelPreviewNetwork} from '@/lib/rewards/multilevelPreviewNetworkInvariant';
 
 import { supabaseAdmin } from '@/lib/supabaseServer';
 import {
@@ -26,8 +27,7 @@ function guardPreview(network:string) {
   if(process.env.VERCEL_ENV!=='preview' ||
     process.env.NEXT_PUBLIC_SUPABASE_URL!==PREVIEW_URL ||
     process.env.VEINVITE_MULTILEVEL_PREVIEW_REVIEW_ENABLED!=='true' ||
-    !['testnet','testnet-staging'].includes(network) ||
-    process.env.VECHAIN_NETWORK!==network) {
+    !isExactMultilevelPreviewNetwork(network,process.env.VECHAIN_NETWORK)) {
     throw new Error('MULTILEVEL_REVIEW_BRIDGE_PREVIEW_ONLY');
   }
 }
