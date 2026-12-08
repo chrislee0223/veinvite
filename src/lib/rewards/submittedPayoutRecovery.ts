@@ -34,6 +34,7 @@ export type SubmittedPayoutRecoveryResult = {
   manifestId: string | null;
   txId: string | null;
   reason?: string;
+  finality?: { receiptBlock: number; finalizedBlock: number };
 };
 
 function normalizeAddress(value: unknown): string | null {
@@ -474,7 +475,9 @@ Promise<SubmittedPayoutRecoveryResult> {
             manifestCreatedAt: String(manifestRow.created_at ?? ''),
           });
 
-        if (canonicalSuccessfulReceipt) {
+        // Verify the canonical receipt on each pass, but the confirmation
+        // marker and early X-opportunity sync are not repeated after success.
+        if (canonicalSuccessfulReceipt && !round.broadcast_confirmed_at) {
           await markBroadcastConfirmed(manifestId, txId);
         }
 
@@ -483,6 +486,8 @@ Promise<SubmittedPayoutRecoveryResult> {
           roundId,
           manifestId,
           txId,
+          reason: canonicalSuccessfulReceipt ? error.code : 'TX_RECEIPT_NOT_FOUND',
+          finality: error.finality,
         };
       }
 
@@ -498,6 +503,7 @@ Promise<SubmittedPayoutRecoveryResult> {
           roundId,
           manifestId,
           txId,
+          reason: error.code,
         };
       }
       throw error;
