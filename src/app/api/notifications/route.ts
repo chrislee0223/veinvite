@@ -135,7 +135,7 @@ async function loadPaidRewards(
   const payoutResult = await supabaseAdmin
     .from('reward_payouts')
     .select(
-      'invite_code, amount_wei, status, tx_id, paid_at',
+      'invite_code, amount_wei::text, status, tx_id, paid_at',
     )
     .eq('status', 'PAID')
     .in('invite_code', paidInviteCodes);
@@ -200,7 +200,7 @@ async function loadUnreadNotifications(
     supabaseAdmin
       .from('reward_queue_entries')
       .select(
-        'invite_code, status, reserved_amount_wei, reserved_at',
+        'invite_code, status, reserved_amount_wei::text, reserved_at',
       )
       .in('invite_code', inviteCodes),
     loadPaidRewards(paidInviteCodes),

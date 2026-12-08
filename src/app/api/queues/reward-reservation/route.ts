@@ -33,8 +33,8 @@ function hasDurableReservation(
   if (
     !row ||
     !row.reserved_at ||
-    !row.reserved_amount_wei ||
-    !/^\d+$/.test(row.reserved_amount_wei) ||
+    typeof row.reserved_amount_wei !== 'string' ||
+    !/^[1-9]\d*$/.test(row.reserved_amount_wei) ||
     BigInt(row.reserved_amount_wei) <= 0n
   ) {
     return false;
@@ -53,7 +53,7 @@ async function readReservationState(
   const { data, error } = await supabaseAdmin
     .from('reward_queue_entries')
     .select(
-      'status, reserved_amount_wei, reserved_at',
+      'status, reserved_amount_wei::text, reserved_at',
     )
     .eq('invite_code', inviteCode)
     .abortSignal(AbortSignal.timeout(RESERVATION_QUEUE_READ_TIMEOUT_MS))
