@@ -15,8 +15,8 @@ export async function readStalledSubmittedPayout(): Promise<StalledSubmittedPayo
     .order('registered_at', { ascending: true })
     .order('round_id', { ascending: true })
     .limit(1)
-    .maybeSingle()
-    .abortSignal(AbortSignal.timeout(8_000));
+    .abortSignal(AbortSignal.timeout(8_000))
+    .maybeSingle();
   if (error) throw new Error('Submitted payout liveness read failed: ' + error.message);
   if (!data) return null;
   const roundId = String(data.round_id);
