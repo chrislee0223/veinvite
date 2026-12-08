@@ -1034,10 +1034,10 @@ begin
             new.network,
             '0x29acc8863cf2ab7a82d16c62d61ca84b6650cede4c4fd69073148c875349021e'
           )::numeric
-          - CASE WHEN v_queue.reservation_basis->>'quoteKind'='vote_window_rolling_v2' THEN
+          - (CASE WHEN v_queue.reservation_basis->>'quoteKind'='vote_window_rolling_v2' THEN
             least(new.promotion_amount_wei,
               reward_admission_bridge.read_rolling_window_protected_wei_v2(new.network,new.invite_code))
-            ELSE 0 END + new.promotion_amount_wei
+            ELSE 0 END) + new.promotion_amount_wei
     then
       raise exception 'SHARED_POOL_X_BONUS_PHYSICAL_CAPACITY_EXCEEDED';
     end if;
@@ -1143,7 +1143,7 @@ BEGIN
  SELECT * INTO live FROM reward_admission_bridge.read_live_vote_window_members_v2(p_network,inv.vote_round_id) m
  WHERE m.invitation_id=inv.id AND m.invite_code=code;
  IF NOT FOUND OR candidate.reward_cohort_round_id IS DISTINCT FROM
-     CASE WHEN live.attempt_id IS NULL THEN inv.vote_round_id-1 ELSE inv.vote_round_id END
+     (CASE WHEN live.attempt_id IS NULL THEN inv.vote_round_id-1 ELSE inv.vote_round_id END)
     OR candidate.reward_funding_allocation_receipt_id IS NULL
     OR NOT EXISTS(SELECT 1 FROM public.read_effective_mission_reward_funding_v1(code,p_network) f
       WHERE f.attempt_id IS NOT DISTINCT FROM live.attempt_id
