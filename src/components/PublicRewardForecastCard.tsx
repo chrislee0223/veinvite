@@ -635,7 +635,6 @@ export function PublicRewardForecastCard({
     ? forecast.elasticEstimate
     : null;
   const elasticPending = !elastic;
-  const protectedWindow = elastic?.estimateScope === 'PROTECTED_CURRENT_WINDOW';
   const stale = ready && forecast.stale === true;
   // A cold visit can legitimately have no validated SSR/local quote yet.
   // Never flash a misleading dash (or a made-up number) before the real
@@ -647,7 +646,7 @@ export function PublicRewardForecastCard({
     ? t.unavailable
     : elasticPending || forecast?.status === 'pending'
       ? t.pendingDescription
-      : protectedWindow ? t.protectedDisclaimer : t.disclaimer;
+      : t.disclaimer;
 
   return (
     <section
@@ -676,7 +675,7 @@ export function PublicRewardForecastCard({
         <strong>{amount}</strong>
       </div>
 
-      <p className="estimateEligibility">{protectedWindow ? t.protectedEligibility : t.eligibility}</p>
+      <p className="estimateEligibility">{t.eligibility}</p>
       <p
         className={
           unavailable || forecast?.status === 'pending' || stale
