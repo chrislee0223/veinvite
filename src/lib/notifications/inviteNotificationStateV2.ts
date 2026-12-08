@@ -54,7 +54,7 @@ function validTimestamp(value: string | null): value is string {
 }
 
 function positiveIntegerString(value: string | null): value is string {
-  return Boolean(value) && /^\d+$/u.test(value as string) && BigInt(value as string) > 0n;
+  return typeof value === 'string' && /^[1-9]\d*$/u.test(value) && BigInt(value) > 0n;
 }
 
 function validTransactionId(value: string | null): value is string {

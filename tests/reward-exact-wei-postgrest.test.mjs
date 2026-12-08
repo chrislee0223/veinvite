@@ -26,6 +26,7 @@ test('Wei decoding fails closed on unsafe numeric/scientific/negative inputs', (
 test('all user-facing referral and X amounts are cast at the database read boundary', () => {
   const checks = [
     ['src/app/api/invites/route.ts', ['reserved_amount_wei::text', 'reservation_amount_wei::text', 'base_amount_wei::text', 'promotion_amount_wei::text']],
+    ['src/app/api/notifications/route.ts', ['reserved_amount_wei::text', 'amount_wei::text']],
     ['src/app/api/notifications/reward-actions/route.ts', ['reserved_amount_wei::text', 'reservation_amount_wei::text', 'base_amount_wei::text', 'promotion_amount_wei::text']],
     ['src/lib/rewards/rewardReceipt.ts', ['amount_wei::text']],
     ['src/app/api/rewards/x-promotion/route.ts', ['promotion_amount_wei::text']],
