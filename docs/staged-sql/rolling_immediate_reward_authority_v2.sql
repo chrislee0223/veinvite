@@ -201,7 +201,7 @@ begin
     v_post_base_promotion
   )::text;
 end;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.read_vote_window_immediate_mode_v1(p_network text)
  RETURNS jsonb
@@ -220,7 +220,7 @@ BEGIN
    'firstVoteRoundId',s.first_vote_round_id,'lastVoteRoundId',s.last_vote_round_id,
    'rollingFromVoteRoundId',s.rolling_from_vote_round_id);
 END;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.commit_reward_reservation(p_invite_code text, p_network text, p_observed_pool_balance_wei numeric, p_expected_reserved_before_wei numeric, p_amount_wei numeric, p_algorithm_version text, p_quote_snapshot_id bigint, p_finalized_block bigint, p_basis jsonb)
  RETURNS jsonb
@@ -837,7 +837,7 @@ begin
     'sybilClearanceId',case when v_sybil_v2_enforced then v_clearance.id else null end
   );
 end;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.guard_vote_round_close_single_reservation_v1()
  RETURNS trigger
@@ -919,7 +919,7 @@ BEGIN
  THEN RAISE EXCEPTION 'VOTE_ROUND_CLOSE_LEGACY_NEW_RESERVATION_BLOCKED'; END IF;
  RETURN NEW;
 END;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.validate_reward_x_promotion_split()
  RETURNS trigger
@@ -1082,7 +1082,7 @@ begin
 
   return new;
 end;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.commit_reward_vote_window_rolling_v2(
  p_invite_code text,p_network text,p_observed_pool_balance_wei numeric,
