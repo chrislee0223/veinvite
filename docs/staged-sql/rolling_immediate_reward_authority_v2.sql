@@ -867,13 +867,13 @@ BEGIN
  IF cfg.paused THEN RAISE EXCEPTION 'VOTE_ROUND_CLOSE_NEW_RESERVATIONS_PAUSED'; END IF;
  SELECT * INTO wcfg FROM reward_admission_bridge.vote_window_immediate_settings WHERE id=1;
  IF wcfg.rolling_from_vote_round_id IS NOT NULL AND vote_round>=wcfg.rolling_from_vote_round_id THEN
-   SELECT q.quote_wei INTO rolling_quote
-   FROM reward_admission_bridge.vote_window_rolling_quotes_v2 q
+   SELECT rq.quote_wei INTO rolling_quote
+   FROM reward_admission_bridge.vote_window_rolling_quotes_v2 rq
    JOIN reward_admission_bridge.vote_window_rolling_members_v2 m USING(network,vote_round_id)
    JOIN public.invitations i ON i.id=m.invitation_id AND i.activation_network=m.network
    JOIN LATERAL public.read_effective_mission_reward_funding_v1(i.invite_code,m.network) f
       ON f.attempt_id IS NOT DISTINCT FROM m.attempt_id
-   WHERE q.network=NEW.network AND q.vote_round_id=vote_round AND m.invite_code=NEW.invite_code
+   WHERE rq.network=NEW.network AND rq.vote_round_id=vote_round AND m.invite_code=NEW.invite_code
      AND i.invite_code=NEW.invite_code AND i.status='COMPLETED' AND i.reward_status='ELIGIBLE'
      AND f.reward_cohort_round_id=CASE WHEN m.attempt_id IS NULL THEN vote_round-1 ELSE vote_round END;
    -- A partial debt offset changes net, not the immutable gross entitlement.
