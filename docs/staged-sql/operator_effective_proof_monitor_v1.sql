@@ -2,6 +2,7 @@
 -- Preserve all original checks, column names, ownership and access.
 -- Only the four proof-event reads change to the canonical effective-proof reader.
 -- Apply in a single transaction with a short lock timeout after independent QA.
+BEGIN;
 SET LOCAL lock_timeout = '2s';
 DO $guard$
 BEGIN
@@ -14,7 +15,7 @@ BEGIN
      NOT has_table_privilege('service_role','public.operator_data_quality','SELECT') THEN
     RAISE EXCEPTION 'Unexpected operator view grants';
   END IF;
-END
+END;
 $guard$;
 CREATE OR REPLACE VIEW public.operator_data_quality AS
  WITH networks(network) AS (
@@ -79,5 +80,7 @@ BEGIN
      NOT has_table_privilege('service_role','public.operator_data_quality','SELECT') THEN
     RAISE EXCEPTION 'Unexpected operator view grants after replacement';
   END IF;
-END
+END;
 $guard$;
+
+COMMIT;
