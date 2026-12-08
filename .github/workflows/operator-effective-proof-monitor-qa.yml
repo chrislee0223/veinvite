@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'docs/staged-sql/operator_effective_proof_monitor_v1.sql'
+      - 'docs/staged-sql/operator_x_effective_funding_audit_v1.sql'
+      - 'tests/sql/operator-x-effective-funding-audit-assert.sql'
       - 'tests/sql/operator-effective-proof-monitor-assert.sql'
       - '.github/workflows/operator-effective-proof-monitor-qa.yml'
   workflow_dispatch:
@@ -45,3 +47,9 @@ jobs:
           test "$(grep -c '^CREATE OR REPLACE VIEW ' /tmp/operator-effective-proof-view.sql)" = 1
           test "$(grep -c 'FROM public.read_mission_effective_proof_events_v1(i.invite_code, n.network) ev' /tmp/operator-effective-proof-view.sql)" = 4
           psql -X -v ON_ERROR_STOP=1 -v candidate_view=/tmp/operator-effective-proof-view.sql -f tests/sql/operator-effective-proof-monitor-assert.sql
+      - name: Verify canonical X source audits and reject invalid prior or missing retry funding
+        run: |
+          createdb x_audit_qa
+          sed -n '/^CREATE OR REPLACE FUNCTION /,/^COMMIT;/{ /^COMMIT;$/d; p; }' docs/staged-sql/operator_x_effective_funding_audit_v1.sql > /tmp/operator-x-effective-funding-audits.sql
+          test "$(grep -c '^CREATE OR REPLACE FUNCTION ' /tmp/operator-x-effective-funding-audits.sql)" = 2
+          PGDATABASE=x_audit_qa psql -X -v ON_ERROR_STOP=1 -v candidate_audits=/tmp/operator-x-effective-funding-audits.sql -f tests/sql/operator-x-effective-funding-audit-assert.sql
