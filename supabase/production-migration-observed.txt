@@ -327,3 +327,4 @@
 20261126172316 notification_retry_read_guard_v1
 20261204135909 sybil_current_mission_stage_freshness_v1
 20261207231548 mission_completion_continuity_v1
+20261208013306 rolling_immediate_reward_authority_inactive_v2
