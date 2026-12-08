@@ -154,6 +154,42 @@ export async function tryReserveVoteRoundBatch({
         !Number.isSafeInteger(last) || last < first) {
       throw new Error('Immediate window settings invalid');
     }
+    // No upper round bound for the reviewed rolling policy. Disabled/null
+    // keeps the exact legacy behavior while DB and app are staged.
+    const rollingRaw = early.rollingFromVoteRoundId;
+    const rollingFrom = rollingRaw == null ? null : Number(rollingRaw);
+    if (rollingFrom !== null && (!Number.isSafeInteger(rollingFrom) || rollingFrom <= last)) {
+      throw new Error('Rolling window settings invalid');
+    }
+    if (rollingFrom !== null && voteRoundId >= rollingFrom) {
+      if (!early.enabled) return { kind: 'WAITING', reason: 'ROLLING_WINDOW_PAUSED' };
+      const { data: rollingRaw, error: rollingError } = await supabaseAdmin.rpc(
+        'commit_reward_vote_window_rolling_v2', {
+          p_invite_code: inviteCode,
+          p_network: network,
+          p_observed_pool_balance_wei: observedPoolBalanceWei,
+          p_observed_at: new Date().toISOString(),
+          p_finalized_block: finalizedBlock,
+        });
+      if (rollingError || !rollingRaw || typeof rollingRaw !== 'object' || Array.isArray(rollingRaw)) {
+        throw new Error('Rolling window commitment failed: ' +
+          (rollingError?.message ?? 'malformed result'));
+      }
+      const reply = rollingRaw as Record<string, unknown>;
+      if (reply.mode === 'IMMEDIATE_RESERVED' && reply.reserved === true && reply.count === 1 &&
+          typeof reply.amountWei === 'string' &&
+          (/^[1-9][0-9]*$/.test(reply.amountWei) ||
+            (reply.amountWei === '0' && reply.status === 'RECOVERY_SETTLED'))) {
+        return { kind: 'RESERVED', count: 1 };
+      }
+      if (reply.mode === 'ALREADY_RESERVED' && reply.reserved === true) {
+        return { kind: 'RESERVED', count: 0 };
+      }
+      if (reply.mode === 'DEFER' || reply.mode === 'BLOCKED' || reply.mode === 'DISABLED') {
+        return { kind: 'WAITING', reason: String(reply.reason ?? reply.mode) };
+      }
+      throw new Error('Unexpected rolling window outcome: ' + String(reply.mode ?? 'UNKNOWN'));
+    }
     if (early.enabled && voteRoundId >= first && voteRoundId <= last) {
       const { data: raw, error } = await supabaseAdmin.rpc(
         'commit_reward_vote_window_immediate_v1', {
