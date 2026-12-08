@@ -61,7 +61,7 @@ AS $function$
     ON b.attempt_id=a.id AND b.invitation_id=i.id AND b.network=a.network
  JOIN reward_admission_bridge.mission_retry_attempt_events_v1 e ON e.attempt_id=a.id
  WHERE e.block_number<=b.finalized_through_block;
-$function$
+$function$;
 
 REVOKE ALL ON FUNCTION public.read_mission_effective_proof_events_v1(text,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.read_mission_effective_proof_events_v1(text,text) TO service_role;
