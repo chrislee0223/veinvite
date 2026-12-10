@@ -131,6 +131,7 @@ const useIsomorphicLayoutEffect =
 let cachedForecast: RewardForecastResponse | null = null;
 let cachedForecastAt = 0;
 let inFlightForecast: Promise<RewardForecastResponse> | null = null;
+let inFlightFirstVisibleForecast: Promise<RewardForecastResponse | null> | null = null;
 
 function formatRewardWei(value: string): string {
   if (!/^\d+$/.test(value)) return '0.00';
@@ -325,6 +326,39 @@ function persistForecast(result: RewardForecastResponse): void {
     // Private browser modes may disable storage. Memory and a live API read
     // remain safe; historical cohort estimates are never restored.
   }
+}
+
+// Only cold visits without a valid SSR or browser quote use this small,
+// read-only request. It is independent of the wallet startup gate and
+// never replaces a ready value from the regular shared endpoint.
+function requestFirstVisibleForecast(): Promise<RewardForecastResponse | null> {
+  const existing = pickPreferredForecast(cachedForecast);
+  if (existing?.status === 'ready') return Promise.resolve(existing);
+  if (inFlightFirstVisibleForecast) return inFlightFirstVisibleForecast;
+
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 5_000);
+  inFlightFirstVisibleForecast = fetch('/api/rewards/estimate?snapshot=1', {
+    signal: controller.signal,
+  })
+    .then(async (response) => response.ok
+      ? normalizeForecastResponse(await response.json())
+      : null)
+    .then((result) => {
+      const current = pickPreferredForecast(cachedForecast);
+      if (current?.status === 'ready') return current;
+      if (result?.status !== 'ready') return null;
+      cachedForecast = result;
+      cachedForecastAt = Date.now();
+      persistForecast(result);
+      return result;
+    })
+    .catch(() => null)
+    .finally(() => {
+      window.clearTimeout(timer);
+      inFlightFirstVisibleForecast = null;
+    });
+  return inFlightFirstVisibleForecast;
 }
 
 function requestForecast(
@@ -589,6 +623,18 @@ export function PublicRewardForecastCard({
       REWARD_FORECAST_UPDATED_EVENT,
       syncRefreshedForecast,
     );
+
+    // Layout hydration has already restored any valid SSR/local quote.
+    // A cold miss must not wait for wallet readiness or an idle callback.
+    if (pickPreferredForecast(cachedForecast)?.status !== 'ready') {
+      void requestFirstVisibleForecast().then((result) => {
+        if (!active || result?.status !== 'ready') return;
+        setUnavailable(false);
+        setForecast((current) =>
+          pickPreferredForecast(current)?.status === 'ready' ? current : result,
+        );
+      });
+    }
 
     if (
       document.documentElement.dataset.veinviteAppReady === 'true'
