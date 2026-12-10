@@ -165,7 +165,7 @@ test('startup loading observers ignore unrelated attribute updates but still det
   assert.match(runtime, /HOME_STARTUP_STATE_EVENT/);
 });
 
-test('Home forecast waits for app-ready while reward reservation recovery remains independent', async () => {
+test('Home regular forecast refresh waits for app-ready while cold display fallback and reservation recovery remain independent', async () => {
   const [providers, forecastCard, placeholders] = await Promise.all([
     readFile(new URL('../src/components/AppProviders.tsx', import.meta.url), 'utf8'),
     readFile(new URL('../src/components/PublicRewardForecastCard.tsx', import.meta.url), 'utf8'),
@@ -176,6 +176,7 @@ test('Home forecast waits for app-ready while reward reservation recovery remain
   assert.doesNotMatch(providers, /DeferredStartupExtras/);
   assert.doesNotMatch(providers, /PublicRewardForecastWarmup/);
   assert.match(forecastCard, /APP_READY_EVENT = 'veinvite-app-ready'/);
+  assert.match(forecastCard, /void requestFirstVisibleForecast\(\)/);
   assert.match(forecastCard, /requestIdleCallback/);
   assert.match(
     forecastCard,
