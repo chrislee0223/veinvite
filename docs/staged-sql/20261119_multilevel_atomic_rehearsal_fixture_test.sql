@@ -100,4 +100,30 @@ INSERT INTO veinvite_multilevel_staging.verified_round_activity(network,policy_v
   END IF;
 END;
 $test$;
+-- Rehearse the direct inviter's base claim after the round is sealed.
+DO $claim$
+DECLARE
+  attempt integer;
+  inserted_count integer;
+  fixture_wallet constant text := '0x0000000000000000000000000000000000000002';
+BEGIN
+  FOR attempt IN 1..2 LOOP
+    INSERT INTO veinvite_multilevel_staging.claim_legs
+      (claim_leg_key, entitlement_key, component, state, amount_wei)
+    SELECT 'fixture-base:' || entitlement_key, entitlement_key, 'BASE', 'READY', base_wei
+    FROM veinvite_multilevel_staging.entitlements
+    WHERE network='testnet' AND policy_version='multilevel-v1' AND round_id=992131
+      AND recipient_wallet=fixture_wallet AND category='onboarding' AND level_no=1
+    ON CONFLICT (entitlement_key, component) DO NOTHING;
+    GET DIAGNOSTICS inserted_count = ROW_COUNT;
+    IF inserted_count <> (CASE WHEN attempt=1 THEN 1 ELSE 0 END) THEN
+      RAISE EXCEPTION 'Unexpected base claim count on attempt %', attempt;
+    END IF;
+  END LOOP;
+  IF (SELECT count(*) FROM veinvite_multilevel_staging.claim_legs
+      WHERE component='BASE' AND state='READY' AND amount_wei=378 AND tx_id IS NULL) <> 1 THEN
+    RAISE EXCEPTION 'Expected one unsigned base claim for 378 wei';
+  END IF;
+END;
+$claim$;
 ROLLBACK;
