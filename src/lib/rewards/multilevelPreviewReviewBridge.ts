@@ -83,6 +83,8 @@ export async function recordMultilevelPreviewOnboardingReview(input:{
   onboarding:TrustedNewOnboarding;
   originalStartRound:number|null;
   firstFiveLevelRound:number|null;
+  originalStartMs:number|null;
+  activatedAtMs:number|null;
   referralEdges:readonly TrustedReferralEdge[];
   roundActiveWallets:ReadonlySet<string>;
   scanFingerprint:string;
@@ -92,7 +94,8 @@ export async function recordMultilevelPreviewOnboardingReview(input:{
   proposed:ProposedNewOnboardingReview;
 }> {
   guardPreview(input?.chain?.network);
-  if (!isFiveLevelOnboarding(input.originalStartRound, input.firstFiveLevelRound, input.chain.dappRoundId)) {
+  if (!isFiveLevelOnboarding(input.originalStartRound, input.firstFiveLevelRound,
+    input.chain.dappRoundId, input.originalStartMs, input.activatedAtMs)) {
     throw new Error('MULTILEVEL_ORIGINAL_MISSION_OUTSIDE_CUTOVER');
   }
   const proposed=reconcileMultilevelOnboardingCandidate(input);
