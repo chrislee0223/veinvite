@@ -51,3 +51,11 @@ test('existing authorized minute job invokes observation after critical work wit
   assert.ok(config.crons.some((job) => job.path === '/api/cron/vote-reconcile'));
   assert.ok(!config.crons.some((job) => job.path.includes('reward-pool-observation')));
 });
+
+test('vote-watcher evidence projection is unchanged and remains wired to the query', () => {
+  const projection = read('src/lib/impact/voteReconcileEvidenceColumns.ts');
+  const columns = projection.match(/\x60([^\x60]+)\x60/)?.[1].split(',').map(x => x.trim()).filter(Boolean);
+  assert.deepEqual(columns, ["invite_code","inviter_wallet","invitee_wallet","status","reward_status","created_at","updated_at","activated_at","activation_block","activation_network","apps_completed","rewards_received","apps_completed_at","apps_completed_block","vot3_converted","vot3_converted_at","vot3_converted_block","vot3_conversion_tx_id","vot3_conversion_amount_wei","vote_completed","vote_completed_at","vote_completed_block","vote_round_id","sybil_status","sybil_risk_level","sybil_risk_score","sybil_reason","sybil_checked_at","sybil_source","impact_last_synced_block","impact_last_synced_at","impact_sync_complete_at"]);
+  assert.match(cron, /import \{ invitationEvidenceColumns \} from ['"]@\/lib\/impact\/voteReconcileEvidenceColumns['"]/);
+  assert.match(cron, /\.select\(invitationEvidenceColumns\)/);
+});
