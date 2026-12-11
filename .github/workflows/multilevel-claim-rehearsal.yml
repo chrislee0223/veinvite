@@ -28,9 +28,9 @@ jobs:
         run: |
           psql -X -v ON_ERROR_STOP=1 -c 'CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;'
           psql -X -v ON_ERROR_STOP=1 -f 20261119_multilevel_private_ledger_preview_v1.sql
-          psql -X -v ON_ERROR_STOP=1 -f 20261119_multilevel_round_sealing_preview_v1.sql
           psql -X -v ON_ERROR_STOP=1 -f 20261119_multilevel_claim_integrity_preview_v1.sql
           psql -X -v ON_ERROR_STOP=1 -f 20261119_multilevel_carry_audit_preview_v1.sql
+          psql -X -v ON_ERROR_STOP=1 -f 20261119_multilevel_round_sealing_preview_v1.sql
           psql -X -v ON_ERROR_STOP=1 -f 20261119_multilevel_chain_observation_bridge_preview_v1.sql
           psql -X -v ON_ERROR_STOP=1 -f 20261119_multilevel_atomic_settlement_rehearsal_preview_v1.sql
           psql -X -v ON_ERROR_STOP=1 -f 20261119_multilevel_exact_distribution_guard_preview_v1.sql
