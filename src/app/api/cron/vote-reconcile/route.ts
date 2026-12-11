@@ -8,6 +8,7 @@ import {
 } from 'next/server';
 
 import type { InvitationEvidenceRow } from '@/lib/impact/syncInvitation';
+import { invitationEvidenceColumns } from '@/lib/impact/voteReconcileEvidenceColumns';
 import { reconcileInvitationWithLease } from '@/lib/impact/reconcileInvitationWithLease';
 import {
   markCronJobFailed,
@@ -18,6 +19,7 @@ import {
 import {
   runScheduledRewardMaintenance,
 } from '@/lib/rewards/rewardBoostReserveScheduler';
+import { runScheduledRewardPoolObservationRefresh } from '@/lib/rewards/rewardPoolObservationSchedule';
 import {
   type MissionResetSweep,
 } from '@/lib/rewards/missionAutoResetSweep';
@@ -90,41 +92,6 @@ type VoteEventPointer = {
   blockNumber: number;
   txId: string;
 };
-
-const invitationEvidenceColumns = `
-  invite_code,
-  inviter_wallet,
-  invitee_wallet,
-  status,
-  reward_status,
-  created_at,
-  updated_at,
-  activated_at,
-  activation_block,
-  activation_network,
-  apps_completed,
-  rewards_received,
-  apps_completed_at,
-  apps_completed_block,
-  vot3_converted,
-  vot3_converted_at,
-  vot3_converted_block,
-  vot3_conversion_tx_id,
-  vot3_conversion_amount_wei,
-  vote_completed,
-  vote_completed_at,
-  vote_completed_block,
-  vote_round_id,
-  sybil_status,
-  sybil_risk_level,
-  sybil_risk_score,
-  sybil_reason,
-  sybil_checked_at,
-  sybil_source,
-  impact_last_synced_block,
-  impact_last_synced_at,
-  impact_sync_complete_at
-` as const;
 
 function secureEquals(a: string, b: string) {
   const left = Buffer.from(a);
@@ -1321,6 +1288,11 @@ export async function GET(
     );
   }
 
+  // Display-only maintenance runs after all mission, payout and primary
+  // heartbeat work. A failure is isolated from the financial pipeline.
+  const rewardPoolObservationRefresh =
+    await runScheduledRewardPoolObservationRefresh();
+
   return NextResponse.json(
     {
       mode:
@@ -1346,6 +1318,7 @@ export async function GET(
       rewardReservation,
       missionAutoReset,
       missionExpiry,
+      rewardPoolObservationRefresh,
       b3trRecipientObservation,
       sybilV2PostPayout,
       sybilV2WatchFollowup,
