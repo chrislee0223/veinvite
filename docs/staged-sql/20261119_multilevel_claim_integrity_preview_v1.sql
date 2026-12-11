@@ -188,4 +188,12 @@ END;
 $$;
 REVOKE ALL ON FUNCTION veinvite_multilevel_staging.reserve_base_claim_v1(text,text,text) FROM PUBLIC, anon, authenticated;
 
+CREATE OR REPLACE FUNCTION public.multilevel_preview_reserve_base_claim_v1(
+  p_network text, p_wallet text, p_entitlement_key text
+) RETURNS text LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog AS $$
+  SELECT veinvite_multilevel_staging.reserve_base_claim_v1(p_network,p_wallet,p_entitlement_key);
+$$;
+REVOKE ALL ON FUNCTION public.multilevel_preview_reserve_base_claim_v1(text,text,text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.multilevel_preview_reserve_base_claim_v1(text,text,text) TO service_role;
+
 COMMIT;

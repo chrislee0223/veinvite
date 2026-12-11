@@ -109,13 +109,13 @@ BEGIN
   SELECT entitlement_key INTO STRICT target_key FROM veinvite_multilevel_staging.entitlements
   WHERE network='testnet' AND policy_version='multilevel-v1' AND round_id=992131
     AND recipient_wallet=wallet AND category='onboarding' AND level_no=1;
-  IF veinvite_multilevel_staging.reserve_base_claim_v1('testnet',repeat('0',42),target_key) <> 'UNAVAILABLE' THEN
+  IF public.multilevel_preview_reserve_base_claim_v1('testnet',repeat('0',42),target_key) <> 'UNAVAILABLE' THEN
     RAISE EXCEPTION 'Wrong recipient accepted';
   END IF;
-  IF veinvite_multilevel_staging.reserve_base_claim_v1('testnet',wallet,target_key) <> 'RESERVED' THEN
+  IF public.multilevel_preview_reserve_base_claim_v1('testnet',wallet,target_key) <> 'RESERVED' THEN
     RAISE EXCEPTION 'First reservation failed';
   END IF;
-  IF veinvite_multilevel_staging.reserve_base_claim_v1('testnet',wallet,target_key) <> 'ALREADY_RECORDED' THEN
+  IF public.multilevel_preview_reserve_base_claim_v1('testnet',wallet,target_key) <> 'ALREADY_RECORDED' THEN
     RAISE EXCEPTION 'Reservation replay failed';
   END IF;
   IF (SELECT count(*) FROM veinvite_multilevel_staging.claim_legs WHERE entitlement_key=target_key
