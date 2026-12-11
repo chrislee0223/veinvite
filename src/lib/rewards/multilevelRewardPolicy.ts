@@ -1,5 +1,5 @@
 /**
- * VeInvite five-level reward policy — isolated STAGING calculator.
+ * VeInvite five-level reward policy ? isolated STAGING calculator.
  *
  * No database/network access, no payout, no production policy switch.
  * Inputs MUST be finalized, Sybil-cleared, chain-verified event snapshots.
@@ -23,7 +23,7 @@ export type VerifiedNetworkEvent = {
   actorWallet: string;
   /** A durable evidence reference; producer must independently verify it. */
   proofId: string;
-  /** Direct inviter first, then levels 2–5; absent levels may be null. */
+  /** Direct inviter first, then levels 2?5; absent levels may be null. */
   uplines: readonly VerifiedUpline[];
 };
 
@@ -135,7 +135,7 @@ function prepareEvents(
       throw new Error('ONBOARDING_REQUIRES_DIRECT_INVITER');
     }
     return { eventId: item.eventId, proofId: item.proofId, actorWallet, uplines };
-  });
+  }).sort((a,b) => a.eventId < b.eventId ? -1 : a.eventId > b.eventId ? 1 : 0);
 }
 
 /** The 10% is HELD INSIDE gross, never an additional 10% from the treasury. */

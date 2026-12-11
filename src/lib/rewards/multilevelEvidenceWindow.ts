@@ -75,7 +75,7 @@ export type MissionEvidenceInput = {
 
 /** Invalid/unconfirmed evidence must NEVER be considered reward eligible. */
 export type MissionEvidenceVerdict =
-  | { eligible: true; countedAppIds: string[]; eligibleVoteTxId: string }
+  | { eligible: true; countedAppIds: string[]; eligibleVoteTxId: string; completionBlock:number }
   | { eligible: false; reason:
       'INVALID_INPUT' | 'INVALID_ROUND_WINDOW' | 'FIRST_ONBOARDING_ROUND_MISMATCH' |
       'ALREADY_ONBOARDED_OR_TOO_EARLY' | 'INSUFFICIENT_REWARDED_DAPPS' |
@@ -143,6 +143,7 @@ export function checkMissionEvidence(input: MissionEvidenceInput): MissionEviden
     return {eligible:false,reason:'INVALID_ONBOARDING_ACTIVATION'};
   }
   const appIds = new Set<string>();
+  let firstRewardBlock = Infinity;
   let earliestReward: (RewardedDappProof & Position) | null = null;
   for (const proof of input.member.rewardedDapps) {
     if (!proof || typeof proof.appId !== 'string' ||
@@ -159,6 +160,7 @@ export function checkMissionEvidence(input: MissionEvidenceInput): MissionEviden
         earliestReward=proof as RewardedDappProof & Position;
       }
     }
+    firstRewardBlock = Math.min(firstRewardBlock, proof.blockNumber);
     appIds.add(proof.appId.toLowerCase());
   }
   const required = input.kind === 'ONBOARDING' ? 3 : 1;
@@ -180,6 +182,7 @@ export function checkMissionEvidence(input: MissionEvidenceInput): MissionEviden
   }
   // The voted dApp may differ from all rewarded dApps. A new onboarding vote
   // must also occur strictly AFTER the verified B3TR->VOT3 conversion.
+  let firstVote:VoteProof|null=null;
   for (const vote of input.member.votes) {
     if (!vote || typeof vote.votedAppId !== 'string' ||
       typeof vote.txId !== 'string' ||
@@ -191,11 +194,14 @@ export function checkMissionEvidence(input: MissionEvidenceInput): MissionEviden
       !safeIndex(vote.txIndex) || !safeIndex(vote.clauseIndex) ||
       !after(vote as VoteProof & Position,conversion!)
     ))continue;
-    return {
-      eligible:true,
-      countedAppIds:[...appIds].sort(),
-      eligibleVoteTxId:vote.txId.toLowerCase(),
-    };
+    if (!firstVote || vote.blockNumber < firstVote.blockNumber ||
+        (vote.blockNumber === firstVote.blockNumber && vote.txId.toLowerCase() < firstVote.txId.toLowerCase())) {
+      firstVote=vote;
+    }
   }
-  return { eligible:false, reason:'MISSING_VALID_VOTE' };
+  if (!firstVote) return { eligible:false, reason:'MISSING_VALID_VOTE' };
+  return {
+    eligible:true, countedAppIds:[...appIds].sort(), eligibleVoteTxId:firstVote.txId.toLowerCase(),
+    completionBlock:Math.max(firstRewardBlock,firstVote.blockNumber),
+  };
 }

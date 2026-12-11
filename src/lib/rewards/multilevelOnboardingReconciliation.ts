@@ -117,13 +117,7 @@ export function reconcileMultilevelOnboardingCandidate(input:{
     reasons.push('ONCHAIN_3_DAPPS_VOT3_OR_NEXT_ROUND_VOTE_NOT_VERIFIED');
   }
   let lineage:FiveLevelSnapshot|null=null;
-  let completionBlock:number|null=null;
-  if(mission.eligible){
-    const vote=c.votes.find(v=>
-      v.txId.toLowerCase()===mission.eligibleVoteTxId &&
-      v.roundId===c.earningRoundId);
-    if(vote)completionBlock=vote.blockNumber;
-  }
+  const completionBlock=mission.eligible ? mission.completionBlock : null;
   if(!safe(completionBlock)){
     reasons.push('VOTE_COMPLETION_BLOCK_UNKNOWN');
   }else{

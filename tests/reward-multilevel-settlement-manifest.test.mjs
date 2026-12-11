@@ -16,6 +16,12 @@ const input=(overrides={})=>({
   onboardingEvents:[onboarding],activeEvents:[active],...overrides,
 });
 
+test('a reordered query yields the same complete settlement on replay',()=>{
+  const second={...onboarding,eventId:'another',actorWallet:w(8),proofId:'proof-two'};
+  const build=events=>buildMultilevelSettlementManifest(input({onboardingEvents:events}));
+  assert.deepEqual(build([onboarding,second]),build([second,onboarding]));
+});
+
 test('manifest maps calculator into canonical exact-Wei preview SQL schema',()=>{
   const result=buildMultilevelSettlementManifest(input());
   assert.equal(result.roundId,130);
