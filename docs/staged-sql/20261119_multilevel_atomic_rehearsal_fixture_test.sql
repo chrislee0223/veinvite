@@ -131,4 +131,47 @@ BEGIN
   END IF;
 END;
 $claim$;
+-- No network calls. Synthetic receipts exercise the same database RPCs as the
+-- private worker, including recovery after losing a successful response.
+DO $receipt$
+DECLARE
+  work jsonb;
+  wallet constant text:='0x0000000000000000000000000000000000000002';
+  signer constant text:='0x'||repeat('c',40);
+  tx constant text:='0x'||repeat('a',64);
+  hash constant text:=repeat('b',64);
+  stamp bigint:=floor(extract(epoch FROM clock_timestamp()));
+BEGIN
+  IF has_function_privilege('authenticated',
+    'public.multilevel_preview_next_transfer_v1(text)','EXECUTE') THEN
+    RAISE EXCEPTION 'Private signed journal exposed';
+  END IF;
+  work:=public.multilevel_preview_next_transfer_v1('testnet');
+  IF work->>'state' IS DISTINCT FROM 'READY' OR work->>'amount' IS DISTINCT FROM '378'
+    THEN RAISE EXCEPTION 'Expected original sealed amount'; END IF;
+  IF public.multilevel_preview_journal_transfer_v1('testnet',work->>'key',tx,'0xab',signer,hash,500)
+    IS DISTINCT FROM 'JOURNALED' THEN RAISE EXCEPTION 'Journal failed'; END IF;
+  IF public.multilevel_preview_journal_transfer_v1('testnet',work->>'key','0x'||repeat('d',64),'0xbc',signer,hash,501)
+    IS DISTINCT FROM 'ALREADY_JOURNALED' THEN RAISE EXCEPTION 'Journal replaced'; END IF;
+  work:=public.multilevel_preview_next_transfer_v1('testnet');
+  IF work->>'tx' IS DISTINCT FROM tx OR work->>'raw' IS DISTINCT FROM '0xab'
+    THEN RAISE EXCEPTION 'Recovery changed the original transaction'; END IF;
+  BEGIN
+    PERFORM public.multilevel_preview_confirm_transfer_v1('testnet',work->>'key',tx,signer,wallet,'420',hash,501,510,stamp);
+    RAISE EXCEPTION 'Wrong receipt amount accepted';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM<>'FINALIZED_RECEIPT_MISMATCH' THEN RAISE; END IF;
+  END;
+  IF public.multilevel_preview_confirm_transfer_v1('testnet',work->>'key',tx,signer,wallet,'378',hash,501,510,stamp)
+    IS DISTINCT FROM 'CONFIRMED' THEN RAISE EXCEPTION 'Finality write failed'; END IF;
+  IF public.multilevel_preview_confirm_transfer_v1('testnet',work->>'key',tx,signer,wallet,'378',hash,501,511,stamp)
+    IS DISTINCT FROM 'ALREADY_CONFIRMED' THEN RAISE EXCEPTION 'Receipt replay failed'; END IF;
+  IF public.multilevel_preview_next_transfer_v1('testnet') IS NOT NULL OR NOT EXISTS (
+    SELECT 1 FROM public.multilevel_preview_list_base_claims_v1('testnet',wallet,NULL)
+    WHERE base='378' AND x_share='42' AND state='CONFIRMED'
+  ) OR (SELECT count(*) FROM veinvite_multilevel_staging.x_share_proofs
+    WHERE claimed_base_at=to_timestamp(stamp) AND post_deadline_at=to_timestamp(stamp)+interval '24 hours')<>1
+  THEN RAISE EXCEPTION 'Finalized wallet amount or X window incorrect'; END IF;
+END;
+$receipt$;
 ROLLBACK;

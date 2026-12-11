@@ -36,4 +36,5 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f 20261119_multilevel_exact_distribution_guard_preview_v1.sql
           psql -X -v ON_ERROR_STOP=1 -f 20261119_multilevel_stage_index_hardening_preview_v1.sql
           psql -X -v ON_ERROR_STOP=1 -f 20261119_multilevel_active_upline_proof_preview_v1.sql
+          psql -X -v ON_ERROR_STOP=1 -f 20261211_multilevel_transfer_preview_v1.sql
           psql -X -v ON_ERROR_STOP=1 -f 20261119_multilevel_atomic_rehearsal_fixture_test.sql
