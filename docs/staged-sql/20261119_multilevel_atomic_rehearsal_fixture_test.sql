@@ -118,6 +118,13 @@ BEGIN
   IF public.multilevel_preview_reserve_base_claim_v1('testnet',wallet,target_key) <> 'ALREADY_RECORDED' THEN
     RAISE EXCEPTION 'Reservation replay failed';
   END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.multilevel_preview_list_base_claims_v1('testnet',wallet,NULL)
+    WHERE key=target_key AND base='378' AND x_share='42' AND state='READY'
+  ) OR EXISTS (
+    SELECT 1 FROM public.multilevel_preview_list_base_claims_v1('testnet','0x0000000000000000000000000000000000000003',NULL)
+    WHERE key=target_key
+  ) THEN RAISE EXCEPTION 'Wallet view does not match reserved base claim'; END IF;
   IF (SELECT count(*) FROM veinvite_multilevel_staging.claim_legs WHERE entitlement_key=target_key
       AND component='BASE' AND state='READY' AND amount_wei=378 AND tx_id IS NULL) <> 1 THEN
     RAISE EXCEPTION 'Expected one unsigned base claim for 378 wei';

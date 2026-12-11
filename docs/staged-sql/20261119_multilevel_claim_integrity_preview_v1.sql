@@ -196,4 +196,22 @@ $$;
 REVOKE ALL ON FUNCTION public.multilevel_preview_reserve_base_claim_v1(text,text,text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.multilevel_preview_reserve_base_claim_v1(text,text,text) TO service_role;
 
+CREATE OR REPLACE FUNCTION public.multilevel_preview_list_base_claims_v1(
+  p_network text, p_wallet text, p_after text DEFAULT NULL
+) RETURNS TABLE(key text, round bigint, category text, level smallint, base text, x_share text, state text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
+  SELECT e.entitlement_key,e.round_id,e.category,e.level_no,
+    e.base_wei::text,e.x_share_wei::text,c.state
+  FROM veinvite_multilevel_staging.entitlements e
+  JOIN veinvite_multilevel_staging.round_books b USING(network,policy_version,round_id)
+  LEFT JOIN veinvite_multilevel_staging.claim_legs c
+    ON c.entitlement_key=e.entitlement_key AND c.component='BASE'
+  WHERE p_network IN ('testnet','testnet-staging') AND e.network=p_network
+    AND e.recipient_wallet=lower(p_wallet) AND e.policy_version='multilevel-v1'
+    AND b.lifecycle='SEALED' AND (p_after IS NULL OR e.entitlement_key>p_after)
+  ORDER BY e.entitlement_key LIMIT 26;
+$$;
+REVOKE ALL ON FUNCTION public.multilevel_preview_list_base_claims_v1(text,text,text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.multilevel_preview_list_base_claims_v1(text,text,text) TO service_role;
+
 COMMIT;

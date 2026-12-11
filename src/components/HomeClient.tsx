@@ -26,6 +26,7 @@ import {
   type TransientFeedbackKind,
 } from './TransientSnackbar';
 import { useWalletLauncher } from './WalletControl';
+import { MultilevelClaims } from './MultilevelClaims';
 import {
   publishHomeStartupState,
 } from '@/lib/homeStartupReadiness';
@@ -100,7 +101,8 @@ const HOME_DATA_REFRESH_REQUESTED_EVENT =
 const HOME_DATA_REFRESH_SETTLED_EVENT =
   'veinvite-home-data-refresh-settled';
 
-export function HomeClient({ initialRewardForecast = null }: {
+export function HomeClient({ initialRewardForecast = null, showPreviewClaims = false }: {
+  showPreviewClaims?: boolean;
   initialRewardForecast?: FirstPaintPublicRewardForecast | null;
 }) {
   const {
@@ -974,6 +976,7 @@ export function HomeClient({ initialRewardForecast = null }: {
       {activeTab === 'home' ? (
         <section className="missionCard">
           <div className="cardGlow" />
+          {showPreviewClaims && wallet && <MultilevelClaims key={wallet} wallet={wallet} korean={locale==='ko'} />}
 
           <div
             className={
