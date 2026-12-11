@@ -18,6 +18,7 @@ import {
 import {
   runScheduledRewardMaintenance,
 } from '@/lib/rewards/rewardBoostReserveScheduler';
+import { runScheduledRewardPoolObservationRefresh } from '@/lib/rewards/rewardPoolObservationSchedule';
 import {
   type MissionResetSweep,
 } from '@/lib/rewards/missionAutoResetSweep';
@@ -1321,6 +1322,11 @@ export async function GET(
     );
   }
 
+  // Display-only maintenance runs after all mission, payout and primary
+  // heartbeat work. A failure is isolated from the financial pipeline.
+  const rewardPoolObservationRefresh =
+    await runScheduledRewardPoolObservationRefresh();
+
   return NextResponse.json(
     {
       mode:
@@ -1346,6 +1352,7 @@ export async function GET(
       rewardReservation,
       missionAutoReset,
       missionExpiry,
+      rewardPoolObservationRefresh,
       b3trRecipientObservation,
       sybilV2PostPayout,
       sybilV2WatchFollowup,
