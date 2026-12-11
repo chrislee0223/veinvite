@@ -158,7 +158,7 @@ REVOKE ALL ON ALL FUNCTIONS IN SCHEMA veinvite_multilevel_staging
 -- Private testnet entry point. The server supplies the authenticated wallet.
 CREATE OR REPLACE FUNCTION veinvite_multilevel_staging.reserve_base_claim_v1(
   p_network text, p_wallet text, p_entitlement_key text
-) RETURNS text LANGUAGE plpgsql SET search_path=pg_catalog AS $
+) RETURNS text LANGUAGE plpgsql SET search_path=pg_catalog AS $$
 DECLARE
   reserved_key text;
 BEGIN
@@ -185,7 +185,7 @@ BEGIN
   ) THEN RETURN 'ALREADY_RECORDED'; END IF;
   RETURN 'UNAVAILABLE';
 END;
-$;
+$$;
 REVOKE ALL ON FUNCTION veinvite_multilevel_staging.reserve_base_claim_v1(text,text,text) FROM PUBLIC, anon, authenticated;
 
 COMMIT;
