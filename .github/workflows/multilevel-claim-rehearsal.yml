@@ -1,0 +1,39 @@
+name: Five-level settlement and claim rehearsal
+on:
+  pull_request:
+    paths:
+      - 'docs/staged-sql/*multilevel*.sql'
+      - '.github/workflows/multilevel-claim-rehearsal.yml'
+permissions:
+  contents: read
+jobs:
+  rehearsal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: disposable
+    steps:
+      - uses: actions/checkout@v4
+      - working-directory: docs/staged-sql
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -c 'CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;'
+          psql -X -v ON_ERROR_STOP=1 -f 20261119_multilevel_private_ledger_preview_v1.sql
+          psql -X -v ON_ERROR_STOP=1 -f 20261119_multilevel_round_sealing_preview_v1.sql
+          psql -X -v ON_ERROR_STOP=1 -f 20261119_multilevel_claim_integrity_preview_v1.sql
+          psql -X -v ON_ERROR_STOP=1 -f 20261119_multilevel_carry_audit_preview_v1.sql
+          psql -X -v ON_ERROR_STOP=1 -f 20261119_multilevel_chain_observation_bridge_preview_v1.sql
+          psql -X -v ON_ERROR_STOP=1 -f 20261119_multilevel_atomic_settlement_rehearsal_preview_v1.sql
+          psql -X -v ON_ERROR_STOP=1 -f 20261119_multilevel_exact_distribution_guard_preview_v1.sql
+          psql -X -v ON_ERROR_STOP=1 -f 20261119_multilevel_stage_index_hardening_preview_v1.sql
+          psql -X -v ON_ERROR_STOP=1 -f 20261119_multilevel_active_upline_proof_preview_v1.sql
+          psql -X -v ON_ERROR_STOP=1 -f 20261119_multilevel_atomic_rehearsal_fixture_test.sql
