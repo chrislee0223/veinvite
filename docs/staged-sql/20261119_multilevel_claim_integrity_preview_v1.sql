@@ -155,4 +155,37 @@ CREATE TRIGGER multilevel_claim_leg_guard
 
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA veinvite_multilevel_staging
   FROM PUBLIC, anon, authenticated;
+-- Private testnet entry point. The server supplies the authenticated wallet.
+CREATE OR REPLACE FUNCTION veinvite_multilevel_staging.reserve_base_claim_v1(
+  p_network text, p_wallet text, p_entitlement_key text
+) RETURNS text LANGUAGE plpgsql SET search_path=pg_catalog AS $
+DECLARE
+  reserved_key text;
+BEGIN
+  IF p_network IS NULL OR p_network NOT IN ('testnet','testnet-staging') THEN
+    RAISE EXCEPTION 'MULTILEVEL_NETWORK_INVALID';
+  END IF;
+  INSERT INTO veinvite_multilevel_staging.claim_legs
+    (claim_leg_key, entitlement_key, component, state, amount_wei)
+  SELECT 'base:' || e.entitlement_key, e.entitlement_key, 'BASE', 'READY', e.base_wei
+  FROM veinvite_multilevel_staging.entitlements e
+  JOIN veinvite_multilevel_staging.round_books b USING (network, policy_version, round_id)
+  WHERE e.network=p_network AND e.policy_version='multilevel-v1'
+    AND e.recipient_wallet=lower(p_wallet) AND e.entitlement_key=p_entitlement_key
+    AND b.lifecycle='SEALED' AND e.base_wei>0
+  ON CONFLICT (entitlement_key, component) DO NOTHING
+  RETURNING claim_leg_key INTO reserved_key;
+  IF reserved_key IS NOT NULL THEN RETURN 'RESERVED'; END IF;
+  IF EXISTS (
+    SELECT 1 FROM veinvite_multilevel_staging.claim_legs c
+    JOIN veinvite_multilevel_staging.entitlements e USING (entitlement_key)
+    WHERE e.network=p_network AND e.policy_version='multilevel-v1'
+      AND e.recipient_wallet=lower(p_wallet) AND e.entitlement_key=p_entitlement_key
+      AND c.component='BASE'
+  ) THEN RETURN 'ALREADY_RECORDED'; END IF;
+  RETURN 'UNAVAILABLE';
+END;
+$;
+REVOKE ALL ON FUNCTION veinvite_multilevel_staging.reserve_base_claim_v1(text,text,text) FROM PUBLIC, anon, authenticated;
+
 COMMIT;
