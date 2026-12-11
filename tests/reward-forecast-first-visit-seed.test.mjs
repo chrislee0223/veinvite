@@ -62,3 +62,44 @@ test('cold visitors never see a placeholder B3TR amount before a validated quote
   assert.match(forecastCard, /min-height:35px/);
   assert.doesNotMatch(forecastCard, /amountSkeleton|forecastSkeletonPulse/);
 });
+
+test('cold first-visible fallback starts before the wallet/idle gate and never runs for a valid quote', () => {
+  const effect = forecastCard.slice(forecastCard.indexOf('const scheduleForecastActivity ='));
+  const fast = effect.indexOf('void requestFirstVisibleForecast()');
+  const gate = effect.indexOf("document.documentElement.dataset.veinviteAppReady === 'true'");
+  assert.ok(fast >= 0 && gate > fast);
+  assert.match(effect, /if \(pickPreferredForecast\(cachedForecast\)\?\.status !== 'ready'\)/);
+  assert.match(effect, /if \(!active \|\| result\?\.status !== 'ready'\) return/);
+  assert.match(effect, /pickPreferredForecast\(current\)\?\.status === 'ready' \? current : result/);
+  const request = forecastCard.slice(
+    forecastCard.indexOf('function requestFirstVisibleForecast()'),
+    forecastCard.indexOf('function requestForecast('),
+  );
+  assert.match(request, /if \(inFlightFirstVisibleForecast\) return inFlightFirstVisibleForecast/);
+  assert.match(request, /fetch\('\/api\/rewards\/estimate\?snapshot=1'/);
+  assert.match(request, /if \(current\?\.status === 'ready'\) return current/);
+  assert.match(request, /if \(result\?\.status !== 'ready'\) return null/);
+  assert.match(request, /normalizeForecastResponse\(await response\.json\(\)\)/);
+  assert.match(request, /controller\.abort\(\), 5_000/);
+  assert.match(request, /\.catch\(\(\) => null\)/);
+  assert.match(request, /inFlightFirstVisibleForecast = null/);
+});
+
+test('first-visible endpoint reads in parallel, validates freshness and cannot trigger funding writes', () => {
+  const quick = estimateRoute.slice(
+    estimateRoute.indexOf('async function readFirstVisibleForecast('),
+    estimateRoute.indexOf('export async function GET'),
+  );
+  assert.match(quick, /Promise\.all\(\[/);
+  assert.match(quick, /readLatestRewardPoolObservation\(/);
+  assert.match(quick, /readElasticPublicPreview\(network, controller\.signal\)/);
+  assert.match(quick, /forecastSnapshotAgeMs\(snapshot\.generatedAt, Date\.now\(\)\) === null/);
+  assert.match(quick, /snapshot\.modelVersion !== REWARD_POOL_OBSERVATION_MODEL_VERSION/);
+  assert.match(quick, /elastic\?\.mode !== 'ELASTIC_SCENARIOS'/);
+  assert.match(quick, /snapshot, !isFresh\(snapshot\), network, FIRST_VISIBLE_CACHE_CONTROL, elastic/);
+  assert.match(quick, /pendingResponse\('insufficient_reward_data', FORCE_CACHE_CONTROL\)/);
+  assert.doesNotMatch(quick, /enforceRateLimits\(|syncVeInviteAllocationReceipts\(|refreshRewardPoolObservation\(|readVeInviteRewardPoolStatus\(/);
+  const get = estimateRoute.slice(estimateRoute.indexOf('export async function GET'));
+  assert.ok(get.indexOf('return readFirstVisibleForecast(network)') < get.indexOf('await readLatestRewardPoolObservation'));
+  assert.match(estimateRoute, /preloadedElasticEstimate === undefined[\s\S]*await readElasticPublicPreview\(network\)[\s\S]*: preloadedElasticEstimate/);
+});

@@ -85,3 +85,19 @@ test('a retry cannot regress newer notification state', () => {
     /partialDappProgress[\s\S]*\? null[\s\S]*: acknowledgement\.stage/,
   );
 });
+
+
+test('notification polls only query reward reservations for eligible referrals', () => {
+  assert.match(route, /const eligibleInviteCodes = invitations\s*\.filter\(\(invitation\) => invitation\.reward_status === 'ELIGIBLE'\)/);
+  assert.match(route, /loadRewardReadyEvidence\(eligibleInviteCodes\)/);
+  assert.match(route, /if \(eligibleInviteCodes\.length === 0\) return \[\];/);
+  assert.match(route, /\.in\('invite_code', eligibleInviteCodes\)/);
+  assert.match(route, /reserved_amount_wei::text/);
+  assert.match(route, /rewardReadyEvidence\.map\(/);
+  assert.match(route, /rewardReady: queueByInvite\.get\(invitation\.invite_code\) \?\? null/);
+  assert.match(route, /loadPaidRewards\(paidInviteCodes\)/);
+});
+
+test('invalid JSON shapes cannot escape the acknowledgement validation as a server error', () => {
+  assert.match(route, /const parsed: unknown = await request\.json\(\);\s*if \(!parsed \|\| typeof parsed !== 'object' \|\| Array\.isArray\(parsed\)\) \{[\s\S]*?status: 400[\s\S]*?body = parsed as Record<string, unknown>;/);
+});

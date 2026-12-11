@@ -5,6 +5,7 @@ import {
   countActiveSharedPoolReferrals,
   estimateActiveSharedPoolReward,
   estimatePolicyAwareActiveSharedPoolReward,
+  selectPublicRewardDisplay,
 } from '../src/lib/rewards/activeSharedPoolForecast.ts';
 
 const W = 10n ** 18n;
@@ -194,4 +195,31 @@ test('the bounded original-progress query and common forecast arithmetic include
     rows,127,Date.parse('2026-11-30T13:23:10Z'),'2026-11-23T11:08:17.663Z',null);
   assert.equal(quote.projectedRecipients,3);
   assert.equal(quote.estimatedRewardWei,'1158743079140899832669');
+});
+
+test('funded current-window participants never become zero just because free capacity is exhausted', () => {
+  const quote='1119057309355674874502';
+  const free={estimatedRewardWei:'0',projectedRecipients:4};
+  assert.deepEqual(selectPublicRewardDisplay({protectedQuoteWei:quote,protectedParticipantCount:3},free),
+    {estimatedRewardWei:quote,projectedRecipients:3,estimateScope:'PROTECTED_CURRENT_WINDOW'});
+  assert.deepEqual(selectPublicRewardDisplay({protectedQuoteWei:null,protectedParticipantCount:0},free),
+    {...free,estimateScope:'UNCOMMITTED_CAPACITY'});
+  assert.deepEqual(selectPublicRewardDisplay({},free),{...free,estimateScope:'UNCOMMITTED_CAPACITY'});
+  for(const metadata of [
+    {protectedQuoteWei:'0',protectedParticipantCount:3},
+    {protectedQuoteWei:quote,protectedParticipantCount:0},
+    {protectedQuoteWei:quote,protectedParticipantCount:'3'},
+    {protectedQuoteWei:quote},
+    {protectedParticipantCount:3},
+  ]) assert.throws(()=>selectPublicRewardDisplay(metadata,free));
+});
+test('rolling forecast SQL is a read-only display correction with exact scope and no payout changes', () => {
+  const sql=readFileSync('docs/staged-sql/rolling_public_reward_forecast_v2.sql','utf8');
+  assert.match(sql,/read_live_vote_window_members_v2\(p_network,v_cohort\)/);
+  assert.match(sql,/live\.attempt_id IS NOT DISTINCT FROM m\.attempt_id/);
+  assert.match(sql,/q\.network=p_network AND q\.vote_round_id=v_cohort/);
+  assert.match(sql,/v_pre_broadcast_pool<>v_pool\+v_confirmed_unsettled[\s\S]*v_confirmed_unsettled:=0/);
+  assert.match(sql,/v_shared_fixed:=v_shared_fixed-v_confirmed_unsettled/);
+  assert.match(sql,/v_pool>=v_shared_fixed/);
+  assert.doesNotMatch(sql,/\b(?:INSERT INTO|UPDATE public\.|DELETE FROM|commit_reward_reservation|finalize_reward_payout_manifest)\b/i);
 });

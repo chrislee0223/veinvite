@@ -35,3 +35,15 @@ test('simplifying the copy preserves the current elastic amount and safety state
   assert.doesNotMatch(card, /formatRewardWei\(forecast\.estimatedRewardWei\)/);
   assert.doesNotMatch(api, /estimatedRewardWei: snapshot\.estimatedRewardWei/);
 });
+
+test('both estimate scopes retain validated metadata and use the original localized copy', () => {
+  assert.match(card, /r\.estimateScope !== 'UNCOMMITTED_CAPACITY' && r\.estimateScope !== 'PROTECTED_CURRENT_WINDOW'/);
+  assert.match(card, /r\.estimateScope === 'PROTECTED_CURRENT_WINDOW' && r\.displayEstimateWei === '0'/);
+  assert.match(card, /estimateScope: r\.estimateScope/);
+  assert.doesNotMatch(card, /protectedEligibility|protectedDisclaimer/);
+  assert.doesNotMatch(copy, /protectedEligibility|protectedDisclaimer/);
+  assert.equal((copy.match(/eligibility: '/g)||[]).length,29);
+  assert.equal((copy.match(/disclaimer: '/g)||[]).length,29);
+  assert.match(copy, /친구가 모든 미션을 완료하면 받을 수 있습니다\./);
+  assert.match(copy, /예상 보상은 할당량과 참여 현황에 따라 달라질 수 있습니다\./);
+});

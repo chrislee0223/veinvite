@@ -12,7 +12,7 @@ import {
   type SupportedLocale,
 } from '@/lib/i18n/locales';
 import { REWARD_FORECAST_COPY } from '@/lib/i18n/rewardForecastCopy';
-import { PUBLIC_ACTIVE_FORECAST_MODEL_VERSION } from '@/lib/rewards/activeSharedPoolForecast';
+import { PUBLIC_ACTIVE_FORECAST_MODEL_VERSION, type PublicRewardEstimateScope } from '@/lib/rewards/activeSharedPoolForecast';
 import type { FirstPaintPublicRewardForecast } from '@/lib/rewards/publicRewardForecastFirstPaint';
 import {
   forecastSnapshotAgeMs,
@@ -32,6 +32,7 @@ type ElasticEstimatePreview =
       projectedRecipients: number;
       acceptedParticipants: number;
       rewardCohortRoundId: number;
+      estimateScope: PublicRewardEstimateScope;
     };
 
 function readElasticEstimate(value: unknown): ElasticEstimatePreview | undefined {
@@ -45,6 +46,8 @@ function readElasticEstimate(value: unknown): ElasticEstimatePreview | undefined
       !Number.isSafeInteger(r.rewardCohortRoundId) ||
       !Number.isSafeInteger(r.projectedRecipients) ||
       Number(r.projectedRecipients) < 1 ||
+      (r.estimateScope !== 'UNCOMMITTED_CAPACITY' && r.estimateScope !== 'PROTECTED_CURRENT_WINDOW') ||
+      (r.estimateScope === 'PROTECTED_CURRENT_WINDOW' && r.displayEstimateWei === '0') ||
       ![r.oneWinnerWei,r.twoWinnersWei,r.threeWinnersWei,r.displayEstimateWei]
         .every((w) => typeof w === 'string' && /^[0-9]+$/.test(w))) {
     return { mode: 'PENDING' };
@@ -58,6 +61,7 @@ function readElasticEstimate(value: unknown): ElasticEstimatePreview | undefined
     projectedRecipients: Number(r.projectedRecipients),
     acceptedParticipants: Number(r.acceptedParticipants),
     rewardCohortRoundId: Number(r.rewardCohortRoundId),
+    estimateScope: r.estimateScope,
   };
 }
 
@@ -105,6 +109,7 @@ const PREVIEW_FORECAST: RewardForecastResponse = {
     projectedRecipients: 1,
     acceptedParticipants: 1,
     rewardCohortRoundId: 124,
+    estimateScope: 'UNCOMMITTED_CAPACITY',
   },
   stale: false,
 };
@@ -126,6 +131,7 @@ const useIsomorphicLayoutEffect =
 let cachedForecast: RewardForecastResponse | null = null;
 let cachedForecastAt = 0;
 let inFlightForecast: Promise<RewardForecastResponse> | null = null;
+let inFlightFirstVisibleForecast: Promise<RewardForecastResponse | null> | null = null;
 
 function formatRewardWei(value: string): string {
   if (!/^\d+$/.test(value)) return '0.00';
@@ -320,6 +326,39 @@ function persistForecast(result: RewardForecastResponse): void {
     // Private browser modes may disable storage. Memory and a live API read
     // remain safe; historical cohort estimates are never restored.
   }
+}
+
+// Only cold visits without a valid SSR or browser quote use this small,
+// read-only request. It is independent of the wallet startup gate and
+// never replaces a ready value from the regular shared endpoint.
+function requestFirstVisibleForecast(): Promise<RewardForecastResponse | null> {
+  const existing = pickPreferredForecast(cachedForecast);
+  if (existing?.status === 'ready') return Promise.resolve(existing);
+  if (inFlightFirstVisibleForecast) return inFlightFirstVisibleForecast;
+
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 5_000);
+  inFlightFirstVisibleForecast = fetch('/api/rewards/estimate?snapshot=1', {
+    signal: controller.signal,
+  })
+    .then(async (response) => response.ok
+      ? normalizeForecastResponse(await response.json())
+      : null)
+    .then((result) => {
+      const current = pickPreferredForecast(cachedForecast);
+      if (current?.status === 'ready') return current;
+      if (result?.status !== 'ready') return null;
+      cachedForecast = result;
+      cachedForecastAt = Date.now();
+      persistForecast(result);
+      return result;
+    })
+    .catch(() => null)
+    .finally(() => {
+      window.clearTimeout(timer);
+      inFlightFirstVisibleForecast = null;
+    });
+  return inFlightFirstVisibleForecast;
 }
 
 function requestForecast(
@@ -584,6 +623,18 @@ export function PublicRewardForecastCard({
       REWARD_FORECAST_UPDATED_EVENT,
       syncRefreshedForecast,
     );
+
+    // Layout hydration has already restored any valid SSR/local quote.
+    // A cold miss must not wait for wallet readiness or an idle callback.
+    if (pickPreferredForecast(cachedForecast)?.status !== 'ready') {
+      void requestFirstVisibleForecast().then((result) => {
+        if (!active || result?.status !== 'ready') return;
+        setUnavailable(false);
+        setForecast((current) =>
+          pickPreferredForecast(current)?.status === 'ready' ? current : result,
+        );
+      });
+    }
 
     if (
       document.documentElement.dataset.veinviteAppReady === 'true'

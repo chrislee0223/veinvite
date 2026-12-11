@@ -32,7 +32,7 @@ test('read-only API excludes ineligible referrals at DB and calculation levels',
   assert.match(reader,/\.is\('ineligible_at', null\)/);
   assert.match(reader,/sybil_status,reward_status,ineligible_at,apps_completed/);
   assert.match(forecast,/row\.ineligible_at != null/);
-  assert.match(forecast,/PUBLIC_ACTIVE_FORECAST_MODEL_VERSION = 'shared-pool-mission-window-v7'/);
+  assert.match(forecast,/PUBLIC_ACTIVE_FORECAST_MODEL_VERSION = 'shared-pool-mission-window-v8'/);
   assert.match(card,/veinvite_reward_forecast_\$\{PUBLIC_ACTIVE_FORECAST_MODEL_VERSION\}_recent_v5/);
   assert.doesNotMatch(card,/scenarioLowWei|scenarioHighWei|rewardScenarioRange/);
 });

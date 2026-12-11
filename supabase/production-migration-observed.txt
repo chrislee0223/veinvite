@@ -331,3 +331,4 @@
 20261208060514 rolling_immediate_reward_activation_v2
 20261208062756 operator_effective_proof_monitor_v1
 20261208063835 operator_x_effective_funding_audit_v1
+20261208081510 rolling_public_reward_forecast_v2

@@ -24,7 +24,8 @@ import {
 } from '@/lib/rewards/rewardPoolObservation';
 import { supabaseAdmin } from '@/lib/supabaseServer';
 import { PUBLIC_ACTIVE_FORECAST_MODEL_VERSION } from '@/lib/rewards/activeSharedPoolForecast';
-import { readElasticPublicPreview } from '@/lib/rewards/publicElasticForecastReader';
+import { readElasticPublicPreview, type ElasticPublicPreview } from '@/lib/rewards/publicElasticForecastReader';
+import { forecastSnapshotAgeMs } from '@/lib/rewards/rewardForecastCacheGuards';
 import { getVeBetterNetworkConfig } from '@/lib/vebetter/network';
 
 export const dynamic = 'force-dynamic';
@@ -33,6 +34,8 @@ const CACHE_CONTROL = 'public, s-maxage=300, stale-while-revalidate=3600';
 const FORCE_CACHE_CONTROL = 'private, no-store, max-age=0';
 const ELASTIC_CACHE_CONTROL = 'public, s-maxage=60, stale-while-revalidate=120';
 const FORECAST_REFRESH_WINDOW_SECONDS = 15 * 60;
+const FIRST_VISIBLE_CACHE_CONTROL = 'public, s-maxage=15, stale-while-revalidate=15';
+const FIRST_VISIBLE_READ_BUDGET_MS = 2_500;
 
 type EstimateReason =
   | 'awaiting_first_allocation'
@@ -79,8 +82,11 @@ async function readyResponse(
   stale: boolean,
   network: string,
   cacheControl = CACHE_CONTROL,
+  preloadedElasticEstimate?: ElasticPublicPreview | null,
 ) {
-  const elasticEstimate = await readElasticPublicPreview(network);
+  const elasticEstimate = preloadedElasticEstimate === undefined
+    ? await readElasticPublicPreview(network)
+    : preloadedElasticEstimate;
   // The physical-pool observation supplies the verified physical-pool
   // observation, but MUST NOT supply a per-person reward amount.
   const publicEstimateWei = elasticEstimate?.mode === 'ELASTIC_SCENARIOS'
@@ -278,8 +284,44 @@ async function checkLiveFunding(
   }
 }
 
+// Cold Home fallback: read the same current-model quote as SSR, without
+// waiting for allocation sync, physical-pool RPC, rate-limit writes or a
+// new observation. The normal shared endpoint still owns funding refresh.
+async function readFirstVisibleForecast(network: string) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), FIRST_VISIBLE_READ_BUDGET_MS);
+  try {
+    const [snapshot, elastic] = await Promise.all([
+      readLatestRewardPoolObservation({
+        network, appId: VEINVITE_APP_ID, signal: controller.signal,
+      }),
+      readElasticPublicPreview(network, controller.signal),
+    ]);
+    if (!snapshot ||
+        snapshot.modelVersion !== REWARD_POOL_OBSERVATION_MODEL_VERSION ||
+        forecastSnapshotAgeMs(snapshot.generatedAt, Date.now()) === null ||
+        elastic?.mode !== 'ELASTIC_SCENARIOS') {
+      return pendingResponse('insufficient_reward_data', FORCE_CACHE_CONTROL);
+    }
+    return await readyResponse(
+      snapshot, !isFresh(snapshot), network, FIRST_VISIBLE_CACHE_CONTROL, elastic,
+    );
+  } catch (error) {
+    if (!controller.signal.aborted) {
+      console.warn('First-visible reward forecast unavailable:', error);
+    }
+    return pendingResponse('insufficient_reward_data', FORCE_CACHE_CONTROL);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function GET(request: NextRequest) {
   const { network } = getVeBetterNetworkConfig();
+  if (request.nextUrl.searchParams.get('snapshot') === '1' &&
+      !request.nextUrl.searchParams.has('refresh')) {
+    return readFirstVisibleForecast(network);
+  }
   const refreshRequested = request.nextUrl.searchParams.has('refresh');
   const responseCacheControl = refreshRequested
     ? FORCE_CACHE_CONTROL

@@ -6,7 +6,7 @@
  * an expired bound original attempt, unopened slot or hypothetical newcomer.
  * Settlement remains exclusively with the canonical server-side writer.
  */
-export const PUBLIC_ACTIVE_FORECAST_MODEL_VERSION = 'shared-pool-mission-window-v7';
+export const PUBLIC_ACTIVE_FORECAST_MODEL_VERSION = 'shared-pool-mission-window-v8';
 export type ActiveReferralForecastRow = {
   invite_code?: string;
   retry_active?: boolean;
@@ -155,4 +155,27 @@ export function estimatePolicyAwareActiveSharedPoolReward(
     estimatedRewardWei: (available > 0n ? available/BigInt(projectedRecipients) : 0n).toString(),
     projectedRecipients,
   };
+}
+
+export type PublicRewardEstimateScope = 'UNCOMMITTED_CAPACITY' | 'PROTECTED_CURRENT_WINDOW';
+
+/** Select the existing protected quote without treating it as free money.
+ * The SQL reader matches immutable membership to the live vote window.
+ * No protected funds enter any prospective/new-participant scenario.
+ */
+export function selectPublicRewardDisplay(
+  raw: { protectedQuoteWei?: unknown; protectedParticipantCount?: unknown },
+  free: { estimatedRewardWei: string; projectedRecipients: number },
+): { estimatedRewardWei: string; projectedRecipients: number; estimateScope: PublicRewardEstimateScope } {
+  const amount = raw.protectedQuoteWei;
+  const count = raw.protectedParticipantCount;
+  if (amount === undefined && count === undefined ||
+      amount === null && count === 0) {
+    return { ...free, estimateScope: 'UNCOMMITTED_CAPACITY' };
+  }
+  if (typeof amount !== 'string' || !/^[1-9][0-9]*$/.test(amount) ||
+      typeof count !== 'number' || !Number.isSafeInteger(count) || count < 1 || count > 5000) {
+    throw new Error('Invalid protected reward estimate');
+  }
+  return { estimatedRewardWei: amount, projectedRecipients: count, estimateScope: 'PROTECTED_CURRENT_WINDOW' };
 }
