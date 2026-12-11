@@ -1,3 +1,4 @@
+import {isFiveLevelOnboarding} from './multilevelCutover.ts';
 import 'server-only';
 import {isExactMultilevelPreviewNetwork} from '@/lib/rewards/multilevelPreviewNetworkInvariant';
 
@@ -79,6 +80,8 @@ export async function recordMultilevelPreviewReview(input:{
 export async function recordMultilevelPreviewOnboardingReview(input:{
   chain:MultilevelChainScan;
   onboarding:TrustedNewOnboarding;
+  originalStartRound:number|null;
+  firstFiveLevelRound:number|null;
   referralEdges:readonly TrustedReferralEdge[];
   roundActiveWallets:ReadonlySet<string>;
   scanFingerprint:string;
@@ -88,6 +91,9 @@ export async function recordMultilevelPreviewOnboardingReview(input:{
   proposed:ProposedNewOnboardingReview;
 }> {
   guardPreview(input?.chain?.network);
+  if (!isFiveLevelOnboarding(input.originalStartRound, input.firstFiveLevelRound, input.chain.dappRoundId)) {
+    throw new Error('MULTILEVEL_ORIGINAL_MISSION_OUTSIDE_CUTOVER');
+  }
   const proposed=reconcileMultilevelOnboardingCandidate(input);
   if(!proposed.structurallyEligible){
     return {status:'STRUCTURALLY_REJECTED_NO_WRITE',proposed};
