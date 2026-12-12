@@ -17,13 +17,15 @@ RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS
   SELECT jsonb_build_object('key',c.claim_leg_key,'wallet',e.recipient_wallet,'component',c.component,
     'round',e.round_id,'amount',c.amount_wei::text,'created',c.created_at,'state',c.state,
     'outstanding',(
-      SELECT coalesce(sum(due.gross_wei-coalesce(paid.amount,0)),0)::text
+      SELECT coalesce(sum(due.gross_wei-coalesce(paid.amount,0)-coalesce(released.amount_wei,0)),0)::text
       FROM veinvite_multilevel_staging.entitlements due
       JOIN veinvite_multilevel_staging.round_books book USING(network,policy_version,round_id)
       LEFT JOIN (
         SELECT entitlement_key,sum(amount_wei) AS amount
         FROM veinvite_multilevel_staging.claim_legs WHERE state='CONFIRMED' GROUP BY entitlement_key
       ) paid USING(entitlement_key)
+      LEFT JOIN veinvite_multilevel_staging.return_ledger released
+        ON released.source_entitlement_key=due.entitlement_key AND released.reason='X_EXPIRED'
       WHERE due.network=p_network AND book.lifecycle='SEALED'
     ),
     'tx',j.tx_id,'raw',j.raw_tx,'operator',j.operator_wallet,'hash',j.manifest_hash,'checkpoint',j.checkpoint)

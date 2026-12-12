@@ -10,21 +10,27 @@ const fixture=readFileSync(new URL('../docs/staged-sql/20261119_multilevel_atomi
 const setup=fixture.slice(0,fixture.indexOf('DO $test$'));
 const activity=fixture.match(/INSERT INTO veinvite_multilevel_staging\.verified_round_activity[^;]+;/u)?.[0];
 assert.ok(activity && setup.includes('BEGIN;'));
-const wallet=id=>'0x'+id.toString(16).padStart(40,'0');
-const uplines=[2,3,4,5,6].map(id=>({wallet:wallet(id),active:true}));
 for (const participantPoolWei of ['1000000000000000001','12345678901234567890129','1000000000000000099']) {
-  const manifest=buildMultilevelSettlementManifest({
-    roundId:992131,participantPoolWei,
-    onboardingEvents:[{eventId:'new_1',actorWallet:wallet(1),proofId:'proof-on',uplines}],
-    activeEvents:[{eventId:'active_1',actorWallet:wallet(7),proofId:'proof-active',uplines}],
-  });
-  const sql=setup+activity+String.raw`
+  const fundedRound=setup+activity+String.raw`
     UPDATE veinvite_multilevel_staging.round_books
     SET participant_pool_wei=:'pool'::numeric,budget_onboarding_wei=div(:'pool'::numeric*60,100),
         budget_active_wei=div(:'pool'::numeric*30,100),budget_leader_wei=div(:'pool'::numeric*10,100),
         budget_dust_wei=:'pool'::numeric-div(:'pool'::numeric*60,100)
           -div(:'pool'::numeric*30,100)-div(:'pool'::numeric*10,100)
     WHERE network='testnet' AND round_id=992131;
+  `;
+  const args=['-X','-v','ON_ERROR_STOP=1','-v','pool='+participantPoolWei];
+  const snapshot=execFileSync('psql',[...args,'-qAt'],{
+    input:fundedRound+"SELECT public.multilevel_preview_round_input_v1('testnet',992131); ROLLBACK;",
+    encoding:'utf8',
+  });
+  const round=JSON.parse(snapshot);
+  assert.equal(round.participantPoolWei,participantPoolWei);
+  assert.equal(round.onboardingEvents.length,1);
+  assert.equal(round.activeEvents.length,1);
+  const manifest=buildMultilevelSettlementManifest(round);
+  assert.equal(manifest.entitlements.length,11);
+  const sql=fundedRound+String.raw`
     SELECT set_config('qa.manifest',:'manifest',true) IS NOT NULL;
     DO $check$
     DECLARE m jsonb:=current_setting('qa.manifest')::jsonb;
@@ -47,6 +53,6 @@ for (const participantPoolWei of ['1000000000000000001','12345678901234567890129
     $check$;
     ROLLBACK;
   `;
-  execFileSync('psql',['-X','-v','ON_ERROR_STOP=1','-v','pool='+participantPoolWei,
-    '-v','manifest='+JSON.stringify(manifest)],{input:sql,stdio:['pipe','inherit','inherit']});
+  execFileSync('psql',[...args,'-v','manifest='+JSON.stringify(manifest)],
+    {input:sql,stdio:['pipe','inherit','inherit']});
 }

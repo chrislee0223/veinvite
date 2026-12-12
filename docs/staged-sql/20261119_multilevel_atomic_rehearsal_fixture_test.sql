@@ -240,4 +240,32 @@ BEGIN
   ) THEN RAISE EXCEPTION 'X confirmation did not reconcile'; END IF;
 END;
 $bonus$;
+DO $expiry$
+DECLARE
+  target text;
+  receipt timestamptz:=clock_timestamp()-interval '26 hours';
+BEGIN
+  SELECT entitlement_key INTO STRICT target FROM veinvite_multilevel_staging.entitlements
+    WHERE round_id=992131 AND category='onboarding' AND level_no=2;
+  INSERT INTO veinvite_multilevel_staging.claim_legs
+    (claim_leg_key,entitlement_key,component,state,amount_wei,tx_id,confirmed_at,confirmed_block,created_at)
+    VALUES('base:'||target,target,'BASE','CONFIRMED',81,'0x'||repeat('9',64),receipt,510,receipt-interval '1 hour');
+  INSERT INTO veinvite_multilevel_staging.x_share_proofs
+    (entitlement_key,claimed_base_at,post_deadline_at)
+    VALUES(target,receipt,receipt+interval '24 hours');
+  FOR next_round IN 992132..992133 LOOP
+    INSERT INTO veinvite_multilevel_staging.round_books
+      (network,policy_version,round_id,participant_pool_wei,budget_onboarding_wei,budget_active_wei,budget_leader_wei)
+      VALUES('testnet','multilevel-v1',next_round,0,0,0,0);
+    UPDATE veinvite_multilevel_staging.round_books SET lifecycle='FROZEN',input_fingerprint=repeat('c',64)
+      WHERE network='testnet' AND round_id=next_round;
+  END LOOP;
+  IF (SELECT count(*) FROM veinvite_multilevel_staging.return_ledger WHERE reason='X_EXPIRED')<>1
+     OR NOT EXISTS (SELECT 1 FROM veinvite_multilevel_staging.return_ledger
+       WHERE source_entitlement_key=target AND amount_wei=9 AND destination_round_id=992132)
+     OR NOT EXISTS (SELECT 1 FROM veinvite_multilevel_staging.x_share_proofs
+       WHERE entitlement_key=target AND verification_state='EXPIRED')
+    THEN RAISE EXCEPTION 'Unused X reward not released exactly once'; END IF;
+END;
+$expiry$;
 ROLLBACK;

@@ -24,7 +24,8 @@ function assertPrivatePreviewMode(network:string):void {
 
 export async function rehearseMultilevelSettlement(input:{
   network:'testnet'|'testnet-staging';
-  round:MultilevelRoundInput;
+  roundId:number;
+  reviewedEventCount:number;
 }):Promise<{
   result:'REHEARSAL_SEALED_NO_PAYOUT'|'ALREADY_REHEARSED_NO_PAYOUT';
   entitlementCount:number;
@@ -32,13 +33,23 @@ export async function rehearseMultilevelSettlement(input:{
   generalReturnNextWei:string;
 }> {
   assertPrivatePreviewMode(input.network);
-  // Pure calculator rejects duplicate actors, invalid wallets/uplines and
-  // unbalanced Wei BEFORE any network call is attempted.
-  const manifest=buildMultilevelSettlementManifest(input.round);
+  if (!Number.isSafeInteger(input.roundId) || input.roundId<2 ||
+      !Number.isSafeInteger(input.reviewedEventCount) || input.reviewedEventCount<0) {
+    throw new Error('MULTILEVEL_INVALID_REVIEW_SCOPE');
+  }
+  const snapshot=await supabaseAdmin.rpc('multilevel_preview_round_input_v1',{
+    p_network:input.network,p_round_id:input.roundId,
+  });
+  const round=snapshot.data as MultilevelRoundInput|null;
+  if (snapshot.error || !round || round.roundId!==input.roundId ||
+      round.onboardingEvents.length+round.activeEvents.length!==input.reviewedEventCount) {
+    throw new Error('MULTILEVEL_INCOMPLETE_REVIEW_SNAPSHOT');
+  }
+  const manifest=buildMultilevelSettlementManifest(round);
   const {data,error}=await supabaseAdmin.rpc(
     'multilevel_preview_rehearse_settlement_v1',{
       p_network:input.network,
-      p_round_id:input.round.roundId,
+      p_round_id:input.roundId,
       p_manifest:manifest,
     },
   );

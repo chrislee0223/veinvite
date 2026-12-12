@@ -4,6 +4,38 @@
 -- Requires earlier staged-sql scripts including 9 private tables.
 BEGIN;
 
+-- Read one consistent set of already cleared events and its allocated funding.
+-- Rehearsal checks these again under the round lock before writing anything.
+CREATE OR REPLACE FUNCTION public.multilevel_preview_round_input_v1(p_network text,p_round_id bigint)
+RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
+  SELECT jsonb_build_object(
+    'roundId',b.round_id,'participantPoolWei',b.participant_pool_wei::text,
+    'previousCategoryCarryWei',coalesce((
+      SELECT jsonb_object_agg(category,amount_wei::text)
+      FROM veinvite_multilevel_staging.category_carry_forward f
+      WHERE f.network=b.network AND f.policy_version=b.policy_version AND f.destination_round_id=b.round_id
+    ),'{}'::jsonb),
+    'onboardingEvents',coalesce(events.onboarding,'[]'::jsonb),
+    'activeEvents',coalesce(events.active,'[]'::jsonb)
+  )
+  FROM veinvite_multilevel_staging.round_books b
+  CROSS JOIN LATERAL (
+    SELECT jsonb_agg(item ORDER BY event_key) FILTER (WHERE event_kind='ONBOARDING') AS onboarding,
+           jsonb_agg(item ORDER BY event_key) FILTER (WHERE event_kind='ACTIVE') AS active
+    FROM (
+      SELECT v.event_key,v.event_kind,jsonb_build_object(
+        'eventId',v.event_key,'actorWallet',v.actor_wallet,
+        'proofId',v.identity_clearance_ref,'uplines',v.evidence->'uplines') AS item
+      FROM veinvite_multilevel_staging.verified_events v
+      WHERE v.network=b.network AND v.policy_version=b.policy_version AND v.round_id=b.round_id
+    ) items
+  ) events
+  WHERE p_network IN ('testnet','testnet-staging') AND b.network=p_network
+    AND b.policy_version='multilevel-v1' AND b.round_id=p_round_id AND b.lifecycle IN ('DRAFT','SEALED');
+$$;
+REVOKE ALL ON FUNCTION public.multilevel_preview_round_input_v1(text,bigint) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.multilevel_preview_round_input_v1(text,bigint) TO service_role;
+
 CREATE OR REPLACE FUNCTION veinvite_multilevel_staging.exact_wei_v1(
   p_value text, p_field text
 ) RETURNS numeric(78,0)

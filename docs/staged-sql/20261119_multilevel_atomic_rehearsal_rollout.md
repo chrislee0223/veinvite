@@ -1,6 +1,15 @@
 # VeInvite multilevel — atomic preview rehearsal, November 19, 2026
 
-## Safety status
+## December 12 integration update
+
+[PR #1380](https://github.com/chrislee0223/veinvite/pull/1380) supersedes the November baseline below. Use a fresh isolated schema for the changed generated columns and RPC result shapes. The ordered fixture setup is in `.github/workflows/multilevel-claim-rehearsal.yml`. The history fixture defines disposable stand-ins for the invitation and retry tables. Never load fixture data into a hosted project.
+
+- Original invitation time and block determine admission. A finished retry supplies the successful mission window. The first active round requires both a rewarded dApp event and vote at or after the configured first eligible block.
+- Read the participant pool from the pre-funded round book. The calculator reads cleared events and carry in one snapshot. The locked SQL settlement rechecks event membership, budget, recipients and all Wei splits. PostgreSQL `div` keeps the same integer result as TypeScript `BigInt` at token scale.
+- The private Claim API reserves BASE once. Finalized receipts open the X offer. A wallet-bound OAuth identity and original post with the matching referral link and offer token are required. The user can recheck the saved post after 24 hours. An unused expired offer returns to the next round that freezes. A pending verification retains its reserve.
+- The preview signer remains opt-in. Browser tests mock HTTP responses. SQL fixtures use synthetic receipts. Neither establishes a successful live payment. Before launch, connect the authoritative event and funding producers to the existing rolling reservations, exclude duplicate legacy awards, and verify the production queue, receipt, leaderboard and notification consumers.
+
+## November baseline
 
 **Private preview ONLY. NO production merge, SQL migration, live payout, claim, wallet signature, balance reservation, X payout or cron activation.** This code is a rehearsal of future accounting—not an authoritative reward engine.
 
