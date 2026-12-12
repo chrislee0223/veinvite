@@ -44,8 +44,9 @@ const HEX=/^0x[0-9a-f]{40}$/;
 const safe=(v:number)=>Number.isSafeInteger(v) && v>=1;
 
 export function reconcileMultilevelActiveCandidate(input:{
-  /** First complete round under the new policy, independent of invitation age. */
+  /** First eligible block is inclusive, even when launch occurs mid-round. */
   firstFiveLevelRound:number|null;
+  firstFiveLevelBlock:number|null;
   /** Observed read-only Thor logs, including authoritative contract address. */
   chain:MultilevelChainScan;
   /** Must originate from canonical backend, not a browser-supplied claim. */
@@ -71,6 +72,15 @@ export function reconcileMultilevelActiveCandidate(input:{
   }
   const rejectionReasons:string[]=[];
   const cutover=input.firstFiveLevelRound;
+  const firstBlock=input.firstFiveLevelBlock;
+  if(firstBlock===null || !safe(firstBlock) ||
+    (c.earningRoundId===cutover && (firstBlock<c.dappWindow.startBlock ||
+      firstBlock>c.dappWindow.endBlock || firstBlock<c.voteWindow.startBlock ||
+      firstBlock>c.voteWindow.endBlock)) ||
+    (cutover!==null && c.earningRoundId>cutover &&
+      firstBlock>=Math.min(c.dappWindow.startBlock,c.voteWindow.startBlock))) {
+    rejectionReasons.push('INVALID_ACTIVITY_START_BLOCK');
+  }
   if(cutover===null || !safe(cutover) || c.earningRoundId<cutover) {
     rejectionReasons.push('ACTIVITY_OUTSIDE_FIVE_LEVEL_ROUNDS');
   }
@@ -92,8 +102,8 @@ export function reconcileMultilevelActiveCandidate(input:{
     member:{
       wallet:c.wallet,
       firstOnboardedRoundId:l.invitation?.voteRoundId??0,
-      rewardedDapps:c.rewardedDapps,
-      votes:c.votes,
+      rewardedDapps:c.rewardedDapps.filter(proof=>firstBlock!==null && proof?.blockNumber>=firstBlock),
+      votes:c.votes.filter(proof=>firstBlock!==null && proof?.blockNumber>=firstBlock),
     },
   };
   const rechecked=checkMissionEvidence(evidence);
@@ -136,6 +146,7 @@ export function reconcileMultilevelActiveCandidate(input:{
   const evidenceFingerprint=digest({
     version:'read-only-candidate-v1',
     firstFiveLevelRound:cutover,
+    firstFiveLevelBlock:firstBlock,
     wallet:activeWallet,network:c.network,roundId:c.earningRoundId,
     latestLegacyAssessment:l.currentAssessment,
     legacyInviteCode:l.invitation?.inviteCode??null,

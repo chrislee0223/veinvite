@@ -147,6 +147,9 @@ BEGIN
     RAISE EXCEPTION 'Private signed journal exposed';
   END IF;
   work:=public.multilevel_preview_next_transfer_v1('testnet');
+  IF (work->>'outstanding')::numeric IS DISTINCT FROM (
+    SELECT sum(gross_wei) FROM veinvite_multilevel_staging.entitlements WHERE network='testnet'
+  ) THEN RAISE EXCEPTION 'Unclaimed liabilities missing'; END IF;
   IF work->>'state' IS DISTINCT FROM 'READY' OR work->>'amount' IS DISTINCT FROM '378'
     THEN RAISE EXCEPTION 'Expected original sealed amount'; END IF;
   IF public.multilevel_preview_journal_transfer_v1('testnet',work->>'key',tx,'0xab',signer,hash,500)
@@ -174,4 +177,63 @@ BEGIN
   THEN RAISE EXCEPTION 'Finalized wallet amount or X window incorrect'; END IF;
 END;
 $receipt$;
+DO $bonus$
+DECLARE
+  wallet constant text:='0x0000000000000000000000000000000000000002';
+  signer constant text:='0x'||repeat('c',40);
+  tx constant text:='0x'||repeat('e',64);
+  hash constant text:=repeat('d',64);
+  stamp bigint:=floor(extract(epoch FROM clock_timestamp()));
+  target text;
+  token uuid;
+  work jsonb;
+  published timestamptz:=to_timestamp(stamp)-interval '25 hours';
+BEGIN
+  SELECT key,share_token INTO STRICT target,token
+    FROM public.multilevel_preview_list_base_claims_v1('testnet',wallet,NULL) WHERE base='378';
+  IF public.multilevel_preview_x_offer_v1('testnet',signer,target) IS NOT NULL
+    OR public.multilevel_preview_x_offer_v1('testnet-staging',wallet,target) IS NOT NULL
+    OR has_function_privilege('authenticated',
+      'public.multilevel_preview_record_x_v1(text,text,text,uuid,text,text,timestamptz)','EXECUTE')
+    THEN RAISE EXCEPTION 'X offer leaked'; END IF;
+  IF public.multilevel_preview_record_x_v1('testnet',wallet,target,token,'123','321',published)
+     IS DISTINCT FROM 'INVALID_POST' THEN RAISE EXCEPTION 'Pre-claim post accepted'; END IF;
+  IF public.multilevel_preview_record_x_v1('testnet',wallet,target,token,'123','321',to_timestamp(stamp))
+     IS DISTINCT FROM 'HOLDING' THEN RAISE EXCEPTION 'Offer binding failed'; END IF;
+  IF public.multilevel_preview_record_x_v1('testnet',wallet,target,token,'123','321',to_timestamp(stamp))
+     IS DISTINCT FROM 'HOLDING' OR public.multilevel_preview_next_transfer_v1('testnet') IS NOT NULL
+    THEN RAISE EXCEPTION 'Premature X claim'; END IF;
+  -- Another synthetic BASE receipt and its original post are more than 24 hours old.
+  SELECT key INTO STRICT target FROM public.multilevel_preview_list_base_claims_v1('testnet',wallet,NULL)
+    WHERE base='189';
+  INSERT INTO veinvite_multilevel_staging.claim_legs
+    (claim_leg_key,entitlement_key,component,state,amount_wei,tx_id,confirmed_at,confirmed_block,created_at)
+    VALUES('base:'||target,target,'BASE','CONFIRMED',189,'0x'||repeat('f',64),
+      published-interval '1 hour',501,published-interval '2 hours');
+  INSERT INTO veinvite_multilevel_staging.x_share_proofs
+    (entitlement_key,claimed_base_at,post_deadline_at,x_post_id,x_author_id,x_post_created_at,
+     verify_after_at,verification_state)
+    VALUES(target,published-interval '1 hour',published+interval '23 hours','999','321',published,
+      published+interval '24 hours','HOLDING') RETURNING share_token INTO token;
+  IF public.multilevel_preview_record_x_v1('testnet',wallet,target,token,'999','322',published)
+    IS DISTINCT FROM 'INVALID_POST' THEN RAISE EXCEPTION 'Author substitution accepted'; END IF;
+  IF public.multilevel_preview_record_x_v1('testnet',wallet,target,token,'999','321',published)
+    IS DISTINCT FROM 'RESERVED' THEN RAISE EXCEPTION 'X reservation failed'; END IF;
+  IF public.multilevel_preview_record_x_v1('testnet',wallet,target,token,'999','321',published)
+    IS DISTINCT FROM 'ALREADY_RECORDED' THEN RAISE EXCEPTION 'X reservation replay'; END IF;
+  work:=public.multilevel_preview_next_transfer_v1('testnet');
+  IF work->>'component' IS DISTINCT FROM 'X' OR work->>'amount' IS DISTINCT FROM '21'
+    THEN RAISE EXCEPTION 'Incorrect X amount'; END IF;
+  IF (work->>'outstanding')::numeric IS DISTINCT FROM (
+    SELECT sum(gross_wei)-378-189 FROM veinvite_multilevel_staging.entitlements WHERE network='testnet'
+  ) THEN RAISE EXCEPTION 'Paid amounts or held X funds counted incorrectly'; END IF;
+  PERFORM public.multilevel_preview_journal_transfer_v1('testnet',work->>'key',tx,'0xcd',signer,hash,512);
+  PERFORM public.multilevel_preview_confirm_transfer_v1('testnet',work->>'key',tx,signer,wallet,'21',
+    hash,513,520,floor(extract(epoch FROM clock_timestamp()))::bigint);
+  IF public.multilevel_preview_next_transfer_v1('testnet') IS NOT NULL OR NOT EXISTS (
+    SELECT 1 FROM public.multilevel_preview_list_base_claims_v1('testnet',wallet,NULL)
+      WHERE key=target AND state='CONFIRMED' AND x_state='CONFIRMED' AND x_share='21'
+  ) THEN RAISE EXCEPTION 'X confirmation did not reconcile'; END IF;
+END;
+$bonus$;
 ROLLBACK;

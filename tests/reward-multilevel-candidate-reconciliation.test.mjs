@@ -38,9 +38,28 @@ const edges=[
 ];
 const make=(patch={})=>({
   firstFiveLevelRound:130,
+  firstFiveLevelBlock:200,
   chain:{...chain},legacy:{...legacy},
   referralEdges:edges,roundActiveWallets:new Set([subject,inviter]),
   ...patch,
+});
+
+test('cutover requires both kinds of activity after launch and preserves the existing sponsor',()=>{
+  const review=block=>reconcileMultilevelActiveCandidate(make({firstFiveLevelBlock:block}));
+  for (const block of [null,0,199,221,231,300]) assert.equal(review(block).structurallyEligible,false);
+  assert.equal(review(220).structurallyEligible,true);
+  const nextReward={...chain.rewardedDapps[0],blockNumber:245,txId:tx(72)};
+  const after=reconcileMultilevelActiveCandidate(make({
+    firstFiveLevelBlock:225,
+    chain:{...chain,rewardedDapps:[...chain.rewardedDapps,nextReward]},
+  }));
+  assert.equal(after.structurallyEligible,true);
+  assert.equal(after.lineage.eventBlock,245);
+  assert.equal(after.lineage.ancestors[0].wallet,inviter);
+  const earlyVote=reconcileMultilevelActiveCandidate(make({
+    firstFiveLevelBlock:231,chain:{...chain,rewardedDapps:[nextReward]},
+  }));
+  assert.equal(earlyVote.structurallyEligible,false);
 });
 
 test('observed chain plus cleared legacy and event-time ancestors yields review only, NEVER a payout',()=>{

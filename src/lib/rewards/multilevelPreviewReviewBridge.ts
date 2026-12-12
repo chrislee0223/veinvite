@@ -35,6 +35,7 @@ function guardPreview(network:string) {
 
 export async function recordMultilevelPreviewReview(input:{
   firstFiveLevelRound:number|null;
+  firstFiveLevelBlock:number|null;
   chain:MultilevelChainScan;
   legacy:LegacyMembershipInput;
   /** Canonical historical graph edges, independent of user-supplied UI data. */

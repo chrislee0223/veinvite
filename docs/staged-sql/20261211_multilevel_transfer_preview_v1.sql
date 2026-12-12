@@ -14,15 +14,25 @@ FOR EACH ROW EXECUTE FUNCTION veinvite_multilevel_staging.forbid_money_history_m
 
 CREATE FUNCTION public.multilevel_preview_next_transfer_v1(p_network text)
 RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
-  SELECT jsonb_build_object('key',c.claim_leg_key,'wallet',e.recipient_wallet,
+  SELECT jsonb_build_object('key',c.claim_leg_key,'wallet',e.recipient_wallet,'component',c.component,
     'round',e.round_id,'amount',c.amount_wei::text,'created',c.created_at,'state',c.state,
+    'outstanding',(
+      SELECT coalesce(sum(due.gross_wei-coalesce(paid.amount,0)),0)::text
+      FROM veinvite_multilevel_staging.entitlements due
+      JOIN veinvite_multilevel_staging.round_books book USING(network,policy_version,round_id)
+      LEFT JOIN (
+        SELECT entitlement_key,sum(amount_wei) AS amount
+        FROM veinvite_multilevel_staging.claim_legs WHERE state='CONFIRMED' GROUP BY entitlement_key
+      ) paid USING(entitlement_key)
+      WHERE due.network=p_network AND book.lifecycle='SEALED'
+    ),
     'tx',j.tx_id,'raw',j.raw_tx,'operator',j.operator_wallet,'hash',j.manifest_hash,'checkpoint',j.checkpoint)
   FROM veinvite_multilevel_staging.claim_legs c
   JOIN veinvite_multilevel_staging.entitlements e USING(entitlement_key)
   JOIN veinvite_multilevel_staging.round_books b USING(network,policy_version,round_id)
   LEFT JOIN veinvite_multilevel_staging.transfer_journal j USING(claim_leg_key)
   WHERE e.network=p_network AND e.policy_version='multilevel-v1' AND b.lifecycle='SEALED'
-    AND c.component='BASE' AND c.state IN ('READY','SUBMITTED')
+    AND c.state IN ('READY','SUBMITTED')
   ORDER BY (c.state='SUBMITTED') DESC,c.created_at,c.claim_leg_key LIMIT 1;
 $$;
 
@@ -35,7 +45,7 @@ DECLARE leg veinvite_multilevel_staging.claim_legs;
 BEGIN
   SELECT c.* INTO STRICT leg FROM veinvite_multilevel_staging.claim_legs c
     JOIN veinvite_multilevel_staging.entitlements e USING(entitlement_key)
-    WHERE c.claim_leg_key=p_key AND c.component='BASE' AND e.network=p_network FOR UPDATE OF c;
+    WHERE c.claim_leg_key=p_key AND e.network=p_network FOR UPDATE OF c;
   IF leg.state IN ('SUBMITTED','CONFIRMED') THEN RETURN 'ALREADY_JOURNALED'; END IF;
   IF leg.state<>'READY' THEN RAISE EXCEPTION 'CLAIM_NOT_READY'; END IF;
   INSERT INTO veinvite_multilevel_staging.transfer_journal
@@ -57,7 +67,7 @@ BEGIN
   INTO STRICT item FROM veinvite_multilevel_staging.claim_legs c
     JOIN veinvite_multilevel_staging.transfer_journal j USING(claim_leg_key)
     JOIN veinvite_multilevel_staging.entitlements e USING(entitlement_key)
-    WHERE c.claim_leg_key=p_key AND e.network=p_network AND c.component='BASE' FOR UPDATE OF c;
+    WHERE c.claim_leg_key=p_key AND e.network=p_network FOR UPDATE OF c;
   confirmed:=to_timestamp(p_timestamp);
   IF item.tx_id IS DISTINCT FROM p_tx OR item.operator_wallet IS DISTINCT FROM p_operator OR
      item.recipient_wallet IS DISTINCT FROM p_wallet OR item.amount_wei::text IS DISTINCT FROM p_amount OR
@@ -70,7 +80,7 @@ BEGIN
   IF item.state<>'SUBMITTED' THEN RAISE EXCEPTION 'CLAIM_NOT_SUBMITTED'; END IF;
   UPDATE veinvite_multilevel_staging.claim_legs SET state='CONFIRMED',confirmed_at=confirmed,
     confirmed_block=p_block WHERE claim_leg_key=p_key;
-  IF item.x_share_wei>0 THEN
+  IF item.component='BASE' AND item.x_share_wei>0 THEN
     INSERT INTO veinvite_multilevel_staging.x_share_proofs(entitlement_key,claimed_base_at,post_deadline_at)
     VALUES(item.entitlement_key,confirmed,confirmed+interval '24 hours');
   END IF;

@@ -5,7 +5,8 @@ BEGIN;
 ALTER TABLE veinvite_multilevel_staging.claim_legs
   ADD COLUMN IF NOT EXISTS confirmed_at timestamptz;
 ALTER TABLE veinvite_multilevel_staging.x_share_proofs
-  ADD COLUMN IF NOT EXISTS verified_at timestamptz;
+  ADD COLUMN IF NOT EXISTS verified_at timestamptz,
+  ADD COLUMN IF NOT EXISTS share_token uuid NOT NULL DEFAULT gen_random_uuid() UNIQUE;
 
 ALTER TABLE veinvite_multilevel_staging.round_books
   DROP CONSTRAINT IF EXISTS round_not_final_without_fingerprint;
@@ -81,12 +82,16 @@ BEGIN
   IF TG_OP='UPDATE' AND (
     NEW.entitlement_key IS DISTINCT FROM OLD.entitlement_key
     OR NEW.claimed_base_at IS DISTINCT FROM OLD.claimed_base_at
-    OR OLD.verification_state='VERIFIED' AND NEW IS DISTINCT FROM OLD
+    OR NEW.share_token IS DISTINCT FROM OLD.share_token
+    OR (OLD.x_post_id IS NOT NULL AND
+        (NEW.x_post_id,NEW.x_author_id,NEW.x_post_created_at,NEW.verify_after_at)
+        IS DISTINCT FROM (OLD.x_post_id,OLD.x_author_id,OLD.x_post_created_at,OLD.verify_after_at))
+    OR OLD.verification_state IN ('VERIFIED','EXPIRED','REJECTED') AND NEW IS DISTINCT FROM OLD
   ) THEN
     RAISE EXCEPTION 'MULTILEVEL_X_PROOF_IDENTITY_IMMUTABLE';
   END IF;
   IF NEW.verification_state='VERIFIED' AND (
-    NEW.verified_at IS NULL OR NEW.verify_after_at IS NULL OR
+    NEW.x_post_created_at IS NULL OR NEW.verified_at IS NULL OR NEW.verify_after_at IS NULL OR
     NEW.verified_at<NEW.verify_after_at OR
     NEW.verified_at>clock_timestamp()+interval '1 minute'
   ) THEN
@@ -136,12 +141,15 @@ BEGIN
        OR NEW.component IS DISTINCT FROM OLD.component
        OR NEW.amount_wei IS DISTINCT FROM OLD.amount_wei
        OR NEW.claim_leg_key IS DISTINCT FROM OLD.claim_leg_key
+       OR NEW.created_at IS DISTINCT FROM OLD.created_at
+       OR (OLD.tx_id IS NOT NULL AND NEW.state IN ('READY','EXPIRED','RESERVED'))
        OR (OLD.tx_id IS NOT NULL AND NEW.tx_id IS DISTINCT FROM OLD.tx_id)
        OR OLD.state IN ('CONFIRMED','EXPIRED')
        OR (OLD.state='SUBMITTED' AND NEW.state NOT IN ('SUBMITTED','CONFIRMED','HELD_FOR_REVIEW'))
        OR (OLD.state='READY' AND NEW.state NOT IN ('READY','SUBMITTED','HELD_FOR_REVIEW','EXPIRED'))
        OR (OLD.state='RESERVED' AND NEW.state NOT IN ('RESERVED','READY','HELD_FOR_REVIEW','EXPIRED'))
-       OR (OLD.state='HELD_FOR_REVIEW' AND NEW.state NOT IN ('HELD_FOR_REVIEW','READY','EXPIRED'))
+       OR (OLD.state='HELD_FOR_REVIEW' AND NEW.state NOT IN ('HELD_FOR_REVIEW','READY','EXPIRED')
+           AND NOT (NEW.state='SUBMITTED' AND OLD.tx_id IS NOT NULL))
     THEN
       RAISE EXCEPTION 'MULTILEVEL_INVALID_CLAIM_TRANSITION';
     END IF;
@@ -198,14 +206,21 @@ GRANT EXECUTE ON FUNCTION public.multilevel_preview_reserve_base_claim_v1(text,t
 
 CREATE OR REPLACE FUNCTION public.multilevel_preview_list_base_claims_v1(
   p_network text, p_wallet text, p_after text DEFAULT NULL
-) RETURNS TABLE(key text, round bigint, category text, level smallint, base text, x_share text, state text)
+) RETURNS TABLE(key text, round bigint, category text, level smallint, base text, x_share text, state text,
+  x_state text, x_deadline timestamptz, x_check_at timestamptz, share_token uuid)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
   SELECT e.entitlement_key,e.round_id,e.category,e.level_no,
-    e.base_wei::text,e.x_share_wei::text,c.state
+    e.base_wei::text,e.x_share_wei::text,c.state,
+    CASE WHEN x.verification_state='OFFERED' AND x.post_deadline_at<now() THEN 'EXPIRED'
+         ELSE coalesce(bonus.state,x.verification_state) END,
+    x.post_deadline_at,x.verify_after_at,x.share_token
   FROM veinvite_multilevel_staging.entitlements e
   JOIN veinvite_multilevel_staging.round_books b USING(network,policy_version,round_id)
   LEFT JOIN veinvite_multilevel_staging.claim_legs c
     ON c.entitlement_key=e.entitlement_key AND c.component='BASE'
+  LEFT JOIN veinvite_multilevel_staging.x_share_proofs x ON x.entitlement_key=e.entitlement_key
+  LEFT JOIN veinvite_multilevel_staging.claim_legs bonus
+    ON bonus.entitlement_key=e.entitlement_key AND bonus.component='X'
   WHERE p_network IN ('testnet','testnet-staging') AND e.network=p_network
     AND e.recipient_wallet=lower(p_wallet) AND e.policy_version='multilevel-v1'
     AND b.lifecycle='SEALED' AND (p_after IS NULL OR e.entitlement_key>p_after)

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { enforceRateLimits } from '@/lib/rateLimitServer';
 import { supabaseAdmin } from '@/lib/supabaseServer';
 import { previewClaimNetwork } from '@/lib/rewards/multilevelPreviewConfig';
+import { checkPreviewXPost, linkedReferralKey } from '@/lib/rewards/multilevelPreviewX';
 import { requireWalletSession, WalletAuthenticationError } from '@/lib/walletAuthServer';
 
 function reply(status:number, result:string) {
@@ -19,7 +20,13 @@ export async function GET(request:NextRequest) {
       p_network:network,p_wallet:session.walletAddress.toLowerCase(),p_after:after,
     });
     if (error || !Array.isArray(data)) return reply(503,'CLAIM_UNAVAILABLE');
-    const rows=data.slice(0,25);
+    const page=data.slice(0,25);
+    const identity=page.some(row=>row.x_state==='OFFERED')
+      ? await linkedReferralKey(session.walletAddress.toLowerCase(),network) : null;
+    const rows=page.map(({share_token,...row})=>({
+      ...row,shareUrl:identity && share_token && row.x_state==='OFFERED'
+        ? 'https://veinvite.vercel.app/s/'+encodeURIComponent(identity.key)+'?xp='+share_token : null,
+    }));
     return NextResponse.json({rows,after:data.length>25 ? rows[24].key : null},
       {headers:{'Cache-Control':'private, no-store'}});
   } catch (error) {
@@ -34,15 +41,23 @@ export async function POST(request:NextRequest) {
 
   if (request.headers.get('origin')!==request.nextUrl.origin) return reply(403,'INVALID_ORIGIN');
   try {
-    const session=await requireWalletSession({request});
+    const body=await request.json().catch(()=>null);
+    if (typeof body?.wallet!=='string' || !/^0x[0-9a-f]{40}$/i.test(body.wallet))
+      return reply(400,'INVALID_WALLET');
+    const session=await requireWalletSession({request,expectedWallet:body.wallet});
     const wallet=session.walletAddress.toLowerCase();
     const limited=await enforceRateLimits([
       {scope:'multilevel_preview_base_claim',subject:wallet,limit:10,windowSeconds:60},
     ]);
     if (limited) return limited;
-    const body=await request.json().catch(()=>null);
     const key=body?.entitlementKey;
-    if (typeof key!=='string' || key.length<1 || key.length>420) return reply(400,'INVALID_ENTITLEMENT');
+    if (typeof key!=='string' || key.length<5 || key.length>400) return reply(400,'INVALID_ENTITLEMENT');
+    if (body.component==='X') {
+      const result=await checkPreviewXPost(wallet,key,body.postUrl);
+      if (['HOLDING','RESERVED','ALREADY_RECORDED'].includes(result)) return reply(200,result);
+      return reply(result==='RETRY'?503:422,result);
+    }
+    if (body.component!=='BASE') return reply(400,'INVALID_COMPONENT');
     const {data,error}=await supabaseAdmin.rpc('multilevel_preview_reserve_base_claim_v1',{
       p_network:network,p_wallet:wallet,p_entitlement_key:key,
     });

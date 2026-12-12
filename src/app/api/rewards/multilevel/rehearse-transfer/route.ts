@@ -1,7 +1,7 @@
 import {timingSafeEqual} from 'node:crypto';
 import {NextRequest,NextResponse} from 'next/server';
 import {previewClaimNetwork} from '@/lib/rewards/multilevelPreviewConfig';
-import {advanceTestnetBaseClaim} from '@/lib/rewards/multilevelPreviewTransfer';
+import {advanceTestnetClaim} from '@/lib/rewards/multilevelPreviewTransfer';
 
 export async function POST(request:NextRequest) {
   const reply=(status:number,result:string)=>NextResponse.json({result},{status,headers:{'Cache-Control':'no-store'}});
@@ -14,7 +14,7 @@ export async function POST(request:NextRequest) {
   const expected=Buffer.from('Bearer '+secret);
   if (supplied.length!==expected.length || !timingSafeEqual(supplied,expected)) return reply(401,'UNAUTHORIZED');
   try {
-    const result=await advanceTestnetBaseClaim();
+    const result=await advanceTestnetClaim();
     const blocked=['SIGNER_UNAVAILABLE','SIGNER_MISMATCH','POOL_UNAVAILABLE','DISABLED'].includes(result);
     return reply(blocked?503:200,result);
   } catch {

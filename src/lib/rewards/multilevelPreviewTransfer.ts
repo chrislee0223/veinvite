@@ -11,13 +11,16 @@ import {previewClaimNetwork} from './multilevelPreviewConfig';
 import {RewardTransactionVerificationError, verifyFinalizedRewardTransactionOnChain} from './transactionVerification';
 
 type Transfer = {
+  component:'BASE'|'X';
+  outstanding:string;
   key:string; round:number; wallet:string; amount:string; created:string;
   state:'READY'|'SUBMITTED'; tx:string|null; raw:string|null; operator:string|null;
   hash:string|null; checkpoint:number|null;
 };
 const abi=new Interface(['function distributeRewardWithProof(bytes32,uint256,address,string[],string[],string[],uint256[],string)']);
 function manifestFor(item:Transfer, network:string, pool:string):PayoutManifest {
-  const proof='VeInvite five-level base claim '+createHash('sha256').update(network+':'+item.key).digest('hex');
+  const prefix=item.component==='X'?'VeInvite five-level X claim ':'VeInvite five-level base claim ';
+  const proof=prefix+createHash('sha256').update(network+':'+item.key).digest('hex');
   const description='VeInvite five-level referral reward.';
   const proofTypes=['text','link'];
   const proofValues=[proof,'https://veinvite.vercel.app'];
@@ -39,13 +42,15 @@ async function rpc(name:string,args:Record<string,unknown>) {
   return data;
 }
 
-export async function advanceTestnetBaseClaim() {
+export async function advanceTestnetClaim() {
   const network=previewClaimNetwork();
   const config=getVeBetterNetworkConfig();
   if (!network || config.network!==network ||
       process.env.VEINVITE_MULTILEVEL_TESTNET_TRANSFERS_ENABLED!=='true') return 'DISABLED';
   const item=await rpc('multilevel_preview_next_transfer_v1',{p_network:network}) as Transfer|null;
   if (!item) return 'IDLE';
+  if (!['BASE','X'].includes(item.component) || !/^[1-9][0-9]*$/.test(item.outstanding) ||
+      BigInt(item.outstanding)<BigInt(item.amount)) throw new Error('Invalid outstanding claims');
   const pool=config.x2EarnRewardsPoolAddress.toLowerCase();
   const manifest=manifestFor(item,network,pool);
   const thor=ThorClient.at(config.nodeUrl);
@@ -57,7 +62,7 @@ export async function advanceTestnetBaseClaim() {
     if (status.network!==network || status.appId.toLowerCase()!==VEINVITE_APP_ID ||
         status.x2EarnRewardsPoolAddress.toLowerCase()!==pool || status.distributionPaused ||
         status.appAdmin.toLowerCase()===configured || !status.rewardDistributors.includes(configured) ||
-        BigInt(status.effectiveRewardPoolWei)<BigInt(item.amount)) return 'POOL_UNAVAILABLE';
+        BigInt(status.effectiveRewardPoolWei)<BigInt(item.outstanding)) return 'POOL_UNAVAILABLE';
     const clauses=manifest.clauses.map(({to,value,data})=>({to,value,data}));
     const [best,estimate]=await Promise.all([thor.blocks.getBestBlockCompressed(),thor.gas.estimateGas(clauses,configured)]);
     const gas=Number(estimate.totalGas);
@@ -93,7 +98,10 @@ export async function advanceTestnetBaseClaim() {
     if (error.code==='TX_RECEIPT_NOT_FOUND' || error.code==='TX_NOT_FINALIZED') return 'WAITING_FINALITY';
     if (error.code!=='TX_NOT_FOUND') throw error;
     const status=await readVeInviteRewardPoolStatus();
-    if (status.distributionPaused || !status.rewardDistributors.includes(item.operator)) return 'POOL_UNAVAILABLE';
+    if (status.network!==network || status.appId.toLowerCase()!==VEINVITE_APP_ID ||
+        status.x2EarnRewardsPoolAddress.toLowerCase()!==pool || status.distributionPaused ||
+        status.appAdmin.toLowerCase()===item.operator || !status.rewardDistributors.includes(item.operator) ||
+        BigInt(status.effectiveRewardPoolWei)<BigInt(item.outstanding)) return 'POOL_UNAVAILABLE';
     const sent=await thor.transactions.sendTransaction(signed);
     if (String(sent.id).toLowerCase()!==item.tx) throw new Error('Testnet broadcast ID mismatch');
     return 'WAITING_FINALITY';
