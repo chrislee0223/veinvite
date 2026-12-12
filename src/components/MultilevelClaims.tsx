@@ -73,7 +73,7 @@ export function MultilevelClaims({wallet,korean}:{wallet:string;korean:boolean})
   if (!rows.length) return null;
   const labels=korean ? {onboarding:'신규 초대',active:'활동',leader:'리더'} :
     {onboarding:'Onboarding',active:'Activity',leader:'Leader'};
-  return <section aria-label={korean?'5단계 보상':'Five-level rewards'}>
+  return <section aria-label={korean?'5단계 보상':'Five-level rewards'} style={{overflowWrap:'anywhere'}}>
     <h2>{korean?'5단계 보상 · 테스트넷':'Five-level rewards · Testnet'}</h2>
     {rows.map(row=><div key={row.key}>
       <strong>{korean?'라운드':'Round'} {row.round} · {labels[row.category]} {row.level>0 && (korean?row.level+'단계':'L'+row.level)}</strong>
@@ -89,8 +89,8 @@ export function MultilevelClaims({wallet,korean}:{wallet:string;korean:boolean})
             event.preventDefault();
             void claim(row.key,'X',String(new FormData(event.currentTarget).get('postUrl')));
           }}>
-            <label>{korean?'공유할 링크':'Link to share'}<input readOnly value={row.shareUrl} onFocus={event=>event.target.select()} /></label>
-            <label>{korean?'X 게시물 주소':'X post URL'}<input name="postUrl" required type="url" maxLength={2048} placeholder="https://x.com/…" /></label>
+            <label>{korean?'공유할 링크':'Link to share'}<input style={{display:'block',width:'100%'}} readOnly value={row.shareUrl} onFocus={event=>event.target.select()} /></label>
+            <label>{korean?'X 게시물 주소':'X post URL'}<input style={{display:'block',width:'100%'}} name="postUrl" required type="url" maxLength={2048} placeholder="https://x.com/…" /></label>
             <button type="submit" disabled={busy}>{korean?'게시물 등록':'Submit post'}</button>
           </form> : <p>{korean?'연결된 X 계정과 활성 초대 링크가 필요합니다.':'A linked X account and active referral link are required.'}</p>}
         </div>

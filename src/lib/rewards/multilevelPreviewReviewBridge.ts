@@ -11,7 +11,8 @@ import {
   fingerprintMultilevelChainObservation,
 } from '@/lib/rewards/multilevelPreviewEvidenceSnapshot';
 import type { MultilevelChainScan } from '@/lib/rewards/multilevelChainEvidenceReader';
-import type { LegacyMembershipInput } from '@/lib/rewards/multilevelLegacyEligibility';
+import { readPreviewReferralEvidence } from './multilevelLegacyEligibilityReader';
+import { readVeBetterRoundWindow } from '@/lib/vebetter/entryEligibility';
 import type { TrustedReferralEdge } from '@/lib/rewards/multilevelUplineSnapshot';
 import {reconcileMultilevelOnboardingCandidate,
   type TrustedNewOnboarding,
@@ -33,11 +34,20 @@ function guardPreview(network:string) {
   }
 }
 
+async function currentReferral(chain:MultilevelChainScan) {
+  guardPreview(chain?.network);
+  if (chain.network==='mainnet') throw new Error('MULTILEVEL_PREVIEW_ONLY');
+  const record=await readPreviewReferralEvidence({
+    network:chain.network,wallet:chain.wallet,earningRoundId:chain.earningRoundId,
+  });
+  if (!record) throw new Error('MULTILEVEL_MISSING_OR_AMBIGUOUS_INVITATION');
+  return record;
+}
+
 export async function recordMultilevelPreviewReview(input:{
   firstFiveLevelRound:number|null;
   firstFiveLevelBlock:number|null;
   chain:MultilevelChainScan;
-  legacy:LegacyMembershipInput;
   /** Canonical historical graph edges, independent of user-supplied UI data. */
   referralEdges:readonly TrustedReferralEdge[];
   /** Independently chain-observed qualified active participants for this round. */
@@ -49,8 +59,8 @@ export async function recordMultilevelPreviewReview(input:{
     'ALREADY_REVIEWED_NONPAYABLE' | 'STRUCTURALLY_REJECTED_NO_WRITE';
   proposed:ProposedMultilevelReview;
 }> {
-  guardPreview(input?.chain?.network);
-  const proposed=reconcileMultilevelActiveCandidate(input);
+  const {legacy}=await currentReferral(input.chain);
+  const proposed=reconcileMultilevelActiveCandidate({...input,legacy});
   if(!proposed.structurallyEligible) {
     return {status:'STRUCTURALLY_REJECTED_NO_WRITE',proposed};
   }
@@ -81,10 +91,8 @@ export async function recordMultilevelPreviewReview(input:{
 /** New onboarding review: same private nonpayable RPC, no new public API. */
 export async function recordMultilevelPreviewOnboardingReview(input:{
   chain:MultilevelChainScan;
-  onboarding:TrustedNewOnboarding;
   originalStartRound:number|null;
   firstFiveLevelRound:number|null;
-  originalStartMs:number|null;
   activatedAtMs:number|null;
   referralEdges:readonly TrustedReferralEdge[];
   roundActiveWallets:ReadonlySet<string>;
@@ -94,12 +102,41 @@ export async function recordMultilevelPreviewOnboardingReview(input:{
     'ALREADY_REVIEWED_NONPAYABLE'|'STRUCTURALLY_REJECTED_NO_WRITE';
   proposed:ProposedNewOnboardingReview;
 }> {
-  guardPreview(input?.chain?.network);
+  const {legacy,invitation,originalStartMs,inviter}=await currentReferral(input.chain);
   if (!isFiveLevelOnboarding(input.originalStartRound, input.firstFiveLevelRound,
-    input.chain.dappRoundId, input.originalStartMs, input.activatedAtMs)) {
+    input.chain.dappRoundId, originalStartMs, input.activatedAtMs) || !input.originalStartRound) {
     throw new Error('MULTILEVEL_ORIGINAL_MISSION_OUTSIDE_CUTOVER');
   }
-  const proposed=reconcileMultilevelOnboardingCandidate(input);
+  // A retry has its own entry block. Only the original invitation establishes
+  // the reward policy, even when the successful attempt started much later.
+  const original=await readVeBetterRoundWindow({roundId:input.originalStartRound});
+  const {data:history,error:historyError}=await supabaseAdmin.rpc('multilevel_preview_mission_history_v1',{
+    p_network:legacy.network,p_wallet:legacy.wallet,p_code:invitation.inviteCode,
+    p_dapp_round:input.chain.dappRoundId,p_vote_round:input.chain.earningRoundId,
+  });
+  if (historyError || !history || history.originalBlock!==invitation.activationBlock ||
+      Date.parse(history.originalStart)!==originalStartMs ||
+      original.network!==legacy.network || original.roundId!==input.originalStartRound ||
+      !invitation.activationBlock ||
+      invitation.activationBlock<original.voteStartBlock ||
+      invitation.activationBlock>original.voteEndBlock ||
+      !input.chain.activationBlock || input.chain.activationBlock<invitation.activationBlock ||
+      input.chain.activationBlock!==(input.originalStartRound===input.chain.dappRoundId
+        ? invitation.activationBlock : history.retryBlock)) {
+    throw new Error('MULTILEVEL_ORIGINAL_ACTIVATION_MISMATCH');
+  }
+  const onboarding:TrustedNewOnboarding={
+    inviteCode:invitation.inviteCode,network:legacy.network,
+    inviteeWallet:legacy.wallet,inviterWallet:inviter,status:invitation.status??'',
+    voteRoundId:invitation.voteRoundId,activationBlock:input.chain.activationBlock,
+    appsCompleted:invitation.appsCompleted,voteCompleted:invitation.voteCompleted,
+    vot3Converted:invitation.vot3Converted,sybilStatus:invitation.sybilStatus,
+    identityLinkStatus:invitation.identityLinkStatus,currentAssessment:legacy.currentAssessment,
+    hasActiveInvalidation:legacy.hasActiveInvalidation,
+    hasActiveInviteeWalletRestriction:legacy.hasActiveInviteeWalletRestriction,
+    hasPriorSuccessfulOnboarding:history.hasPriorSuccess,
+  };
+  const proposed=reconcileMultilevelOnboardingCandidate({...input,onboarding});
   if(!proposed.structurallyEligible){
     return {status:'STRUCTURALLY_REJECTED_NO_WRITE',proposed};
   }

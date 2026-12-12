@@ -39,3 +39,4 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f 20261211_multilevel_transfer_preview_v1.sql
           psql -X -v ON_ERROR_STOP=1 -f 20261212_multilevel_x_preview_v1.sql
           psql -X -v ON_ERROR_STOP=1 -f 20261119_multilevel_atomic_rehearsal_fixture_test.sql
+          psql -X -v ON_ERROR_STOP=1 -f 20261212_multilevel_history_fixture_test.sql
