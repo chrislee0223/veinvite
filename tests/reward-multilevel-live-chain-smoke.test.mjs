@@ -1,5 +1,5 @@
 /**
- * Read-only LIVE MAINNET smoke, gated to this development PR branch.
+ * Read-only LIVE MAINNET smoke, gated to the two multilevel development PR branches.
  * NEVER touches wallets or signs transactions; only public Thor event logs.
  * Does not use any real VeInvite invitee wallet; discovers arbitrary public
  * reward/vote logs in recent closed rounds and validates their ABI shape.
@@ -14,8 +14,10 @@ import {
   parseMultilevelRewardLog, parseMultilevelVoteLog,
 } from '../src/lib/rewards/multilevelChainLogProof.ts';
 
-const ACTIVE_ON_THIS_PR = process.env.GITHUB_HEAD_REF ===
-  'feature/multilevel-rewards-staging-20261119' &&
+const ACTIVE_ON_THIS_PR = [
+  'feature/multilevel-rewards-staging-20261119',
+  'feature/multilevel-integration-check-20261208',
+].includes(process.env.GITHUB_HEAD_REF) &&
   process.env.VERCEL_ENV === 'preview' &&
   process.env.VECHAIN_NETWORK === 'testnet';
 const NODE = 'https://mainnet.vechain.org';
