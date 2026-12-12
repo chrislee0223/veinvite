@@ -1,0 +1,116 @@
+'use client';
+
+import {useEffect, useState} from 'react';
+
+type Claim = {
+  key:string; round:number; category:'onboarding'|'active'|'leader'; level:number;
+  base:string; x_share:string; state:string|null;
+  x_state:string|null; x_deadline:string|null; x_check_at:string|null; shareUrl:string|null;
+  connectUrl:string|null;
+};
+const endpoint='/api/rewards/multilevel/claims';
+
+function b3tr(wei:string) {
+  const digits=wei.padStart(19,'0');
+  const fraction=digits.slice(-18).replace(/0+$/,'');
+  return BigInt(digits.slice(0,-18)).toString() + (fraction ? '.'+fraction : '');
+}
+
+async function readPage(wallet:string, after:string|null, signal?:AbortSignal) {
+  const query=new URLSearchParams({wallet});
+  if (after) query.set('after',after);
+  const response=await fetch(endpoint+'?'+query,{cache:'no-store',signal});
+  if (!response.ok) throw new Error('CLAIM_READ_FAILED');
+  return await response.json() as {rows:Claim[];after:string|null};
+}
+
+export function MultilevelClaims({wallet,korean}:{wallet:string;korean:boolean}) {
+  const [rows,setRows]=useState<Claim[]>([]);
+  const [after,setAfter]=useState<string|null>(null);
+  const [busy,setBusy]=useState(true);
+  const [failed,setFailed]=useState(false);
+  const [reload,setReload]=useState(0);
+  const [feedback,setFeedback]=useState<{key:string;message:string}|null>(null);
+  useEffect(()=>{
+    const controller=new AbortController();
+    setBusy(true);
+    readPage(wallet,null,controller.signal).then(page=>{
+      if (controller.signal.aborted) return;
+      setRows(page.rows); setAfter(page.after); setFailed(false);
+    }).catch(()=>{if (!controller.signal.aborted) setFailed(true);})
+      .finally(()=>{if (!controller.signal.aborted) setBusy(false);});
+    return ()=>controller.abort();
+  },[wallet,reload]);
+
+  async function more() {
+    setBusy(true);
+    try {
+      const page=await readPage(wallet,after);
+      setRows(previous=>[...previous,...page.rows]); setAfter(page.after);
+    } catch {setFailed(true);} finally {setBusy(false);}
+  }
+  async function claim(key:string,component:'BASE'|'X',postUrl?:string) {
+    setBusy(true);
+    setFeedback(null);
+    try {
+      const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({wallet,entitlementKey:key,component,postUrl})});
+      if (!response.ok) {
+        const error=await response.json().catch(()=>null);
+        const message=error?.result==='INVALID_POST'
+          ? (korean?'연결된 X 계정의 원본 게시물과 공유 링크를 확인해 주세요.':'Check the original post, linked account and share link.')
+          : error?.result==='EXPIRED'
+            ? (korean?'공유 기한이 지났습니다.':'The sharing window has closed.')
+            : (korean?'처리하지 못했습니다. 잠시 후 다시 확인해 주세요.':'Unable to process this request. Please retry.');
+        setFeedback({key,message});
+        setBusy(false);
+        return;
+      }
+      // Read the ledger again, including when another tab submitted first.
+      setReload(previous=>previous+1);
+    } catch {setFailed(true); setBusy(false);}
+  }
+  if (failed) return <p role="status">{korean?'보상 정보를 확인할 수 없습니다.':'Reward details are unavailable.'} <button type="button" disabled={busy} onClick={()=>setReload(x=>x+1)}>{korean?'다시 확인':'Retry'}</button></p>;
+  if (!rows.length) return null;
+  const labels=korean ? {onboarding:'신규 초대',active:'활동',leader:'리더'} :
+    {onboarding:'Onboarding',active:'Activity',leader:'Leader'};
+  return <section aria-label={korean?'5단계 보상':'Five-level rewards'} style={{overflowWrap:'anywhere'}}>
+    <h2>{korean?'5단계 보상 · 테스트넷':'Five-level rewards · Testnet'}</h2>
+    {rows.map(row=><div key={row.key}>
+      <strong>{korean?'라운드':'Round'} {row.round} · {labels[row.category]} {row.level>0 && (korean?row.level+'단계':'L'+row.level)}</strong>
+      <p>{korean?'기본 보상':'Base reward'} {b3tr(row.base)} B3TR · {korean?'X 공유 몫':'X share'} {b3tr(row.x_share)} B3TR</p>
+      {row.state===null ? <button type="button" disabled={busy} onClick={()=>claim(row.key,'BASE')}>{korean?'기본 보상 수령 신청':'Claim base reward'}</button>
+        : <span>{({CONFIRMED:korean?'지급 완료':'Confirmed',EXPIRED:korean?'만료':'Expired',
+          HELD_FOR_REVIEW:korean?'검토 중':'Under review',SUBMITTED:korean?'송금 확인 중':'Awaiting confirmation',
+          READY:korean?'수령 신청 접수':'Claim requested',RESERVED:korean?'예약됨':'Reserved'} as Record<string,string>)[row.state] ?? (korean?'상태 확인 중':'Checking status')}</span>}
+      {row.x_state==='OFFERED' && row.x_deadline && (
+        <div>
+          <p>{korean?'X 게시물 등록 기한':'Submit your X post by'} {new Date(row.x_deadline).toLocaleString()}</p>
+          {row.shareUrl ? <form onSubmit={event=>{
+            event.preventDefault();
+            void claim(row.key,'X',String(new FormData(event.currentTarget).get('postUrl')));
+          }}>
+            <label>{korean?'공유할 링크':'Link to share'}<input style={{display:'block',width:'100%'}} readOnly value={row.shareUrl} onFocus={event=>event.target.select()} /></label>
+            <label>{korean?'X 게시물 주소':'X post URL'}<input style={{display:'block',width:'100%'}} name="postUrl" required type="url" maxLength={2048} placeholder="https://x.com/…" /></label>
+            <button type="submit" disabled={busy}>{korean?'게시물 등록':'Submit post'}</button>
+          </form> : row.connectUrl
+            ? <a href={row.connectUrl}>{korean?'X 계정 연결':'Connect X account'}</a>
+            : <p>{korean?'연결된 X 계정과 활성 초대 링크가 필요합니다.':'A linked X account and active referral link are required.'}</p>}
+        </div>
+      )}
+      {row.x_state==='HOLDING' && row.x_check_at && <p>
+        {korean?'X 게시물 재확인 가능 시각':'Recheck your X post after'} {new Date(row.x_check_at).toLocaleString()}
+        <button type="button" disabled={busy} onClick={()=>claim(row.key,'X')}>{korean?'X 보상 확인':'Check X reward'}</button>
+      </p>}
+      {row.x_state && !['OFFERED','HOLDING'].includes(row.x_state) && <p>
+        {korean?'X 보상 ':'X reward '}
+        {({CONFIRMED:korean?'지급 완료':'Confirmed',EXPIRED:korean?'만료':'Expired',
+          READY:korean?'지급 대기':'Queued',SUBMITTED:korean?'송금 확인 중':'Awaiting confirmation',
+          REJECTED:korean?'검증 실패':'Rejected'} as Record<string,string>)[row.x_state] ?? (korean?'확인 중':'Pending')}
+      </p>}
+      {feedback?.key===row.key && <p role="status">{feedback.message}</p>}
+    </div>)}
+    <button type="button" disabled={busy} onClick={()=>setReload(x=>x+1)}>{korean?'보상 새로고침':'Refresh rewards'}</button>
+    {after && <button type="button" disabled={busy} onClick={more}>{korean?'더 보기':'Show more'}</button>}
+  </section>;
+}

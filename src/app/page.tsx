@@ -1,5 +1,6 @@
 import { ActiveWalletRewardReceiptNotice } from '@/components/ActiveWalletRewardReceiptNotice';
 import { HomeClient } from '@/components/HomeClient';
+import { previewClaimNetwork } from '@/lib/rewards/multilevelPreviewConfig';
 import { InviteStatusAutoRefresh } from '@/components/InviteStatusAutoRefresh';
 import { WalletSessionGate } from '@/components/WalletSessionGate';
 import { readWalletSessionBootstrapForFirstPaint } from '@/lib/walletSessionBootstrapServer';
@@ -42,7 +43,7 @@ export default async function HomePage() {
         }
       >
         <InviteStatusAutoRefresh />
-        <HomeClient initialRewardForecast={initialRewardForecast} />
+        <HomeClient initialRewardForecast={initialRewardForecast} showPreviewClaims={Boolean(previewClaimNetwork())} />
         <ActiveWalletRewardReceiptNotice />
       </WalletSessionGate>
     </>
