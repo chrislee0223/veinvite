@@ -94,7 +94,7 @@ BEGIN
     'multilevel-v1:' || p_network || ':' || p_round_id::text,0
   ));
   v_fingerprint:=encode(sha256(convert_to(p_manifest::text,'UTF8')),'hex');
-  SELECT lifecycle,input_fingerprint INTO v_book
+  SELECT lifecycle,input_fingerprint,participant_pool_wei INTO v_book
   FROM veinvite_multilevel_staging.round_books
   WHERE network=p_network AND policy_version='multilevel-v1'
     AND round_id=p_round_id FOR UPDATE;
@@ -137,12 +137,14 @@ BEGIN
       RAISE EXCEPTION 'MULTILEVEL_REHEARSAL_FABRICATED_CARRY:%',v_category;
     END IF;
   END LOOP;
-  v_on:=floor(v_participant*60/100)+v_prior_on;
-  v_active:=floor(v_participant*30/100)+v_prior_active;
-  v_leader:=floor(v_participant*10/100)+v_prior_leader;
-  v_dust:=v_participant-floor(v_participant*60/100)
-                          -floor(v_participant*30/100)
-                          -floor(v_participant*10/100);
+  IF v_participant IS DISTINCT FROM v_book.participant_pool_wei THEN
+    RAISE EXCEPTION 'MULTILEVEL_REHEARSAL_FUNDING_MISMATCH';
+  END IF;
+  -- numeric division can round before floor at B3TR scale. Match BigInt exactly.
+  v_on:=div(v_participant*60,100)+v_prior_on;
+  v_active:=div(v_participant*30,100)+v_prior_active;
+  v_leader:=div(v_participant*10,100)+v_prior_leader;
+  v_dust:=v_participant+v_prior_on+v_prior_active+v_prior_leader-v_on-v_active-v_leader;
   IF v_on<>veinvite_multilevel_staging.exact_wei_v1(
         p_manifest->'budgetByCategoryWei'->>'onboarding','onboardingBudget')
     OR v_active<>veinvite_multilevel_staging.exact_wei_v1(
@@ -212,7 +214,7 @@ BEGIN
     v_category:=v_entitlement->>'category';
     v_actor:=v_entitlement->>'recipientWallet';
     v_key:=v_entitlement->>'entitlementId';
-    IF v_gross<=0 OR v_base+v_x<>v_gross OR v_x<>floor(v_gross/10)
+    IF v_gross<=0 OR v_base+v_x<>v_gross OR v_x<>div(v_gross,10)
       OR v_actor !~ '^0x[0-9a-f]{40}$'
       OR v_key IS DISTINCT FROM (
         p_round_id::text || ':' || v_category || ':' ||

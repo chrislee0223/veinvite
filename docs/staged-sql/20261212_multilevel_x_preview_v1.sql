@@ -1,5 +1,18 @@
 -- Private preview only. Only the server can provide OAuth-bound X API observations.
 BEGIN;
+CREATE FUNCTION public.multilevel_preview_x_connect_v1(p_network text,p_wallet text,p_token uuid)
+RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
+  SELECT jsonb_build_object('recipient_wallet',e.recipient_wallet,'policy_version',e.policy_version,
+    'post_deadline_at',x.post_deadline_at)
+  FROM veinvite_multilevel_staging.x_share_proofs x
+  JOIN veinvite_multilevel_staging.entitlements e USING(entitlement_key)
+  WHERE p_network IN ('testnet','testnet-staging') AND e.network=p_network
+    AND e.policy_version='multilevel-v1' AND e.recipient_wallet=p_wallet AND x.share_token=p_token
+    AND x.verification_state='OFFERED' AND x.post_deadline_at>now();
+$$;
+REVOKE ALL ON FUNCTION public.multilevel_preview_x_connect_v1(text,text,uuid) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.multilevel_preview_x_connect_v1(text,text,uuid) TO service_role;
+
 CREATE FUNCTION public.multilevel_preview_x_offer_v1(p_network text,p_wallet text,p_key text)
 RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
   SELECT jsonb_build_object('token',x.share_token,'post',x.x_post_id,'state',x.verification_state,

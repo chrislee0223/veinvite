@@ -2,6 +2,15 @@ import 'server-only';
 import {supabaseAdmin} from '@/lib/supabaseServer';
 import {findVeInvitePromotionUrl, lookupXPromotionPost, parseXPostUrl} from './rewardXPromotionXApi';
 import {previewClaimNetwork} from './multilevelPreviewConfig';
+import {getVeBetterNetworkConfig} from '@/lib/vebetter/network';
+
+export async function previewConnectOffer(wallet:string,reference:string) {
+  const network=previewClaimNetwork();
+  if (!network || network!==getVeBetterNetworkConfig().network) return {data:null,error:null};
+  return supabaseAdmin.rpc('multilevel_preview_x_connect_v1',{
+    p_network:network,p_wallet:wallet,p_token:reference.slice(3),
+  });
+}
 
 export async function linkedReferralKey(wallet:string, network:string) {
   if (network!==previewClaimNetwork()) return null;
@@ -11,8 +20,8 @@ export async function linkedReferralKey(wallet:string, network:string) {
     supabaseAdmin.from('referral_links').select('referral_key')
       .eq('inviter_wallet',wallet).eq('status','ACTIVE').maybeSingle(),
   ]);
-  if (proof.error || link.error || !proof.data?.x_author_id || !link.data?.referral_key) return null;
-  return {author:proof.data.x_author_id as string, key:link.data.referral_key as string};
+  if (proof.error || link.error || !link.data?.referral_key) return null;
+  return {author:proof.data?.x_author_id as string|undefined, key:link.data.referral_key as string};
 }
 
 export async function checkPreviewXPost(wallet:string, key:string, url:unknown) {
@@ -29,7 +38,7 @@ export async function checkPreviewXPost(wallet:string, key:string, url:unknown) 
     typeof url==='string' && url.length<=2048 ? parseXPostUrl(url)?.postId : null;
   if (!postId) return 'INVALID_POST';
   const identity=await linkedReferralKey(wallet,network);
-  if (!identity) return 'LINK_REQUIRED';
+  if (!identity?.author) return 'LINK_REQUIRED';
   const post=await lookupXPromotionPost(postId);
   if (post.status==='RETRY') return 'RETRY';
   if (post.status!=='FOUND' || !post.isOriginalPost || post.authorId!==identity.author) return 'INVALID_POST';

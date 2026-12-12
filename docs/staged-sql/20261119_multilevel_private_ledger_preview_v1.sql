@@ -87,8 +87,8 @@ CREATE TABLE IF NOT EXISTS veinvite_multilevel_staging.entitlements (
   recipient_wallet text NOT NULL CHECK (recipient_wallet ~ '^0x[0-9a-f]{40}$'),
   level_no smallint NOT NULL,
   gross_wei numeric(78,0) NOT NULL CHECK (gross_wei > 0),
-  base_wei numeric(78,0) GENERATED ALWAYS AS (gross_wei - floor(gross_wei/10)) STORED,
-  x_share_wei numeric(78,0) GENERATED ALWAYS AS (floor(gross_wei/10)) STORED,
+  base_wei numeric(78,0) GENERATED ALWAYS AS (gross_wei - div(gross_wei,10)) STORED,
+  x_share_wei numeric(78,0) GENERATED ALWAYS AS (div(gross_wei,10)) STORED,
   created_at timestamptz NOT NULL DEFAULT now(),
   FOREIGN KEY (network,policy_version,round_id)
     REFERENCES veinvite_multilevel_staging.round_books(network,policy_version,round_id)

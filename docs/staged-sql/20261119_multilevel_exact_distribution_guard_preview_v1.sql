@@ -78,7 +78,7 @@ BEGIN
         AND source_round_id=NEW.round_id AND category=v_cat
         AND reason='EMPTY_CATEGORY_GENERAL';
     IF v_n=0 THEN
-      v_empty:=floor(v_budget/2);
+      v_empty:=div(v_budget,2);
       IF v_carry_sum<>v_empty OR
         v_return_sum<>v_budget-v_empty OR
         v_return_n<>(CASE WHEN v_budget-v_empty>0 THEN 1 ELSE 0 END) THEN
@@ -88,7 +88,7 @@ BEGIN
       IF v_carry_sum<>0 OR v_return_n<>0 THEN
         RAISE EXCEPTION 'MULTILEVEL_EXACT_NONEMPTY_CARRY_MISMATCH:%',v_cat;
       END IF;
-      v_per:=floor(v_budget/v_n);
+      v_per:=div(v_budget,v_n);
       FOR v_ev IN SELECT event_key,evidence
         FROM veinvite_multilevel_staging.verified_events
         WHERE network=NEW.network AND policy_version=NEW.policy_version
@@ -96,7 +96,7 @@ BEGIN
       LOOP
         v_split:=0;
         FOR v_level IN 1..5 LOOP
-          v_expected:=floor(v_per*v_weights[v_level]/100);
+          v_expected:=div(v_per*v_weights[v_level],100);
           v_split:=v_split+v_expected;
           v_item:=v_ev.evidence->'uplines'->(v_level-1);
           v_wallet:=v_item->>'wallet';
@@ -179,7 +179,7 @@ BEGIN
     AND source_round_id=NEW.round_id AND category='leader'
     AND reason='EMPTY_CATEGORY_GENERAL';
   IF v_n=0 THEN
-    v_empty:=floor(v_budget/2);
+    v_empty:=div(v_budget,2);
     IF v_carry_sum<>v_empty
       OR v_return_sum<>v_budget-v_empty
       OR v_return_n<>(CASE WHEN v_budget-v_empty>0 THEN 1 ELSE 0 END) THEN
@@ -204,7 +204,7 @@ BEGIN
       GROUP BY 1
     ) grouped WHERE grouped.n=v_high;
     IF v_winners<1 THEN RAISE EXCEPTION 'MULTILEVEL_EXACT_NO_LEADER'; END IF;
-    v_each:=floor(v_budget/v_winners);
+    v_each:=div(v_budget,v_winners);
     FOR v_winner IN
       SELECT wallet FROM (
         SELECT e.evidence#>>'{uplines,0,wallet}' AS wallet,

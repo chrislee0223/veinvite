@@ -6,6 +6,7 @@ type Claim = {
   key:string; round:number; category:'onboarding'|'active'|'leader'; level:number;
   base:string; x_share:string; state:string|null;
   x_state:string|null; x_deadline:string|null; x_check_at:string|null; shareUrl:string|null;
+  connectUrl:string|null;
 };
 const endpoint='/api/rewards/multilevel/claims';
 
@@ -92,7 +93,9 @@ export function MultilevelClaims({wallet,korean}:{wallet:string;korean:boolean})
             <label>{korean?'공유할 링크':'Link to share'}<input style={{display:'block',width:'100%'}} readOnly value={row.shareUrl} onFocus={event=>event.target.select()} /></label>
             <label>{korean?'X 게시물 주소':'X post URL'}<input style={{display:'block',width:'100%'}} name="postUrl" required type="url" maxLength={2048} placeholder="https://x.com/…" /></label>
             <button type="submit" disabled={busy}>{korean?'게시물 등록':'Submit post'}</button>
-          </form> : <p>{korean?'연결된 X 계정과 활성 초대 링크가 필요합니다.':'A linked X account and active referral link are required.'}</p>}
+          </form> : row.connectUrl
+            ? <a href={row.connectUrl}>{korean?'X 계정 연결':'Connect X account'}</a>
+            : <p>{korean?'연결된 X 계정과 활성 초대 링크가 필요합니다.':'A linked X account and active referral link are required.'}</p>}
         </div>
       )}
       {row.x_state==='HOLDING' && row.x_check_at && <p>

@@ -5,7 +5,7 @@ BEGIN;
 INSERT INTO veinvite_multilevel_staging.round_books(
  network,policy_version,round_id,participant_pool_wei,
  budget_onboarding_wei,budget_active_wei,budget_leader_wei
-) VALUES ('testnet','multilevel-v1',992131,0,0,0,0);
+) VALUES ('testnet','multilevel-v1',992131,1000,600,300,100);
 INSERT INTO veinvite_multilevel_staging.verified_events(
  network,policy_version,round_id,event_key,event_kind,actor_wallet,
  first_onboarded_round_id,rewarded_dapp_round_id,proof_version,
@@ -192,6 +192,9 @@ BEGIN
   SELECT key,share_token INTO STRICT target,token
     FROM public.multilevel_preview_list_base_claims_v1('testnet',wallet,NULL) WHERE base='378';
   IF public.multilevel_preview_x_offer_v1('testnet',signer,target) IS NOT NULL
+    OR public.multilevel_preview_x_connect_v1('testnet',wallet,token) IS NULL
+    OR public.multilevel_preview_x_connect_v1('testnet',signer,token) IS NOT NULL
+    OR public.multilevel_preview_x_connect_v1('mainnet',wallet,token) IS NOT NULL
     OR public.multilevel_preview_x_offer_v1('testnet-staging',wallet,target) IS NOT NULL
     OR has_function_privilege('authenticated',
       'public.multilevel_preview_record_x_v1(text,text,text,uuid,text,text,timestamptz)','EXECUTE')
@@ -202,6 +205,7 @@ BEGIN
      IS DISTINCT FROM 'HOLDING' THEN RAISE EXCEPTION 'Offer binding failed'; END IF;
   IF public.multilevel_preview_record_x_v1('testnet',wallet,target,token,'123','321',to_timestamp(stamp))
      IS DISTINCT FROM 'HOLDING' OR public.multilevel_preview_next_transfer_v1('testnet') IS NOT NULL
+     OR public.multilevel_preview_x_connect_v1('testnet',wallet,token) IS NOT NULL
     THEN RAISE EXCEPTION 'Premature X claim'; END IF;
   -- Another synthetic BASE receipt and its original post are more than 24 hours old.
   SELECT key INTO STRICT target FROM public.multilevel_preview_list_base_claims_v1('testnet',wallet,NULL)

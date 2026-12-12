@@ -3,6 +3,7 @@ import { enforceRateLimits } from '@/lib/rateLimitServer';
 import { supabaseAdmin } from '@/lib/supabaseServer';
 import { previewClaimNetwork } from '@/lib/rewards/multilevelPreviewConfig';
 import { checkPreviewXPost, linkedReferralKey } from '@/lib/rewards/multilevelPreviewX';
+import { xOAuthConfig } from '@/lib/rewards/rewardXPromotionOAuth';
 import { requireWalletSession, WalletAuthenticationError } from '@/lib/walletAuthServer';
 
 function reply(status:number, result:string) {
@@ -23,9 +24,12 @@ export async function GET(request:NextRequest) {
     const page=data.slice(0,25);
     const identity=page.some(row=>row.x_state==='OFFERED')
       ? await linkedReferralKey(session.walletAddress.toLowerCase(),network) : null;
+    const canConnect=identity && !identity.author && xOAuthConfig(request.nextUrl.origin);
     const rows=page.map(({share_token,...row})=>({
-      ...row,shareUrl:identity && share_token && row.x_state==='OFFERED'
+      ...row,shareUrl:identity?.author && share_token && row.x_state==='OFFERED'
         ? 'https://veinvite.vercel.app/s/'+encodeURIComponent(identity.key)+'?xp='+share_token : null,
+      connectUrl:canConnect && share_token && row.x_state==='OFFERED'
+        ? '/api/rewards/x-promotion/x-connect/start?inviteCode='+encodeURIComponent('ml:'+share_token) : null,
     }));
     return NextResponse.json({rows,after:data.length>25 ? rows[24].key : null},
       {headers:{'Cache-Control':'private, no-store'}});

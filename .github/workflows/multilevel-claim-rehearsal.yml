@@ -24,6 +24,9 @@ jobs:
       PGPASSWORD: disposable
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
       - working-directory: docs/staged-sql
         run: |
           psql -X -v ON_ERROR_STOP=1 -c 'CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;'
@@ -40,3 +43,4 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f 20261212_multilevel_x_preview_v1.sql
           psql -X -v ON_ERROR_STOP=1 -f 20261119_multilevel_atomic_rehearsal_fixture_test.sql
           psql -X -v ON_ERROR_STOP=1 -f 20261212_multilevel_history_fixture_test.sql
+      - run: node tests/multilevel-postgres-rehearsal.mjs
