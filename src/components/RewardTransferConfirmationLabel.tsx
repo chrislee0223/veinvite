@@ -15,6 +15,8 @@ import { markEarlyRewardTransferAcknowledged } from '@/lib/rewards/earlyRewardTr
 import { RewardXPromotionPanel } from './RewardXPromotionPanel';
 
 const FAST_CONFIRMATION_WINDOW_MS = 2 * 60 * 1000;
+const IMMEDIATE_CONFIRMATION_WINDOW_MS = 30_000;
+const IMMEDIATE_CONFIRMATION_POLL_MS = 2_000;
 const TX_ID_PATTERN = /^0x[0-9a-f]{64}$/iu;
 
 /**
@@ -52,9 +54,14 @@ export function TransferStatus({
 
     const scheduleNext = () => {
       if (disposed || timer !== null) return;
-      const interval = Date.now() - startedAt < FAST_CONFIRMATION_WINDOW_MS
-        ? REWARD_ACTION_PENDING_TRANSFER_POLL_MS
-        : REWARD_ACTION_IDLE_POLL_MS;
+      const elapsed = Date.now() - startedAt;
+      // Only the newly pending transfer gets the short burst; other reward
+      // polling and the existing two-minute backoff stay unchanged.
+      const interval = elapsed < IMMEDIATE_CONFIRMATION_WINDOW_MS
+        ? IMMEDIATE_CONFIRMATION_POLL_MS
+        : elapsed < FAST_CONFIRMATION_WINDOW_MS
+          ? REWARD_ACTION_PENDING_TRANSFER_POLL_MS
+          : REWARD_ACTION_IDLE_POLL_MS;
       timer = setTimeout(() => {
         timer = null;
         void poll();

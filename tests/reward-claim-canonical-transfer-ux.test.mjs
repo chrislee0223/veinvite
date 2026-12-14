@@ -107,3 +107,11 @@ test('optional X split errors cannot hide submitted transfer progress', async ()
   assert.match(progress, /transferConfirmed: '온체인 송금 확인 · 최종 확정 대기'/u);
   assert.match(progress, /transferConfirmed: 'On-chain transfer confirmed · Finality pending'/u);
 });
+
+test('new pending transfers use a bounded two-second confirmation burst only', () => {
+  assert.match(label, /IMMEDIATE_CONFIRMATION_WINDOW_MS = 30_000/u);
+  assert.match(label, /IMMEDIATE_CONFIRMATION_POLL_MS = 2_000/u);
+  assert.match(label, /elapsed < IMMEDIATE_CONFIRMATION_WINDOW_MS[\s\S]*IMMEDIATE_CONFIRMATION_POLL_MS[\s\S]*elapsed < FAST_CONFIRMATION_WINDOW_MS[\s\S]*REWARD_ACTION_PENDING_TRANSFER_POLL_MS[\s\S]*REWARD_ACTION_IDLE_POLL_MS/u);
+  assert.match(label, /if \(!transferConfirmed && !terminalAuth\) scheduleNext\(\)/u);
+  assert.match(label, /if \(disposed \|\| inFlight\) return/u);
+});
