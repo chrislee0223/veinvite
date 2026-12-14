@@ -265,26 +265,22 @@ async function loadActiveRewardState(
   }
 
   const roundId = positiveId(round.id, 'round id');
-  const payoutResult = await supabaseAdmin
-    .from('reward_payouts')
-    .select(
-      'id, invite_code, recipient_wallet, amount_wei, status, tx_id',
-    )
-    .eq('round_id', roundId)
-    .order('id', { ascending: true });
-
-  if (payoutResult.error) {
-    throw new Error(
-      `Reward payouts could not be loaded: ${payoutResult.error.message}`,
-    );
-  }
-
-  const exactSourceResult = await supabaseAdmin.rpc(
-    'read_reward_manifest_source',
-    {
+  // The exact-source RPC already returns the authoritative payout rows with
+  // lossless numeric strings. Do not fetch the same payout rows separately.
+  // The manifest metadata lookup is independent; preserve the cross-check
+  // below and run both reads concurrently while the payout lock is held.
+  const [exactSourceResult, manifestResult] = await Promise.all([
+    supabaseAdmin.rpc('read_reward_manifest_source', {
       p_round_id: roundId,
-    },
-  );
+    }),
+    supabaseAdmin
+      .from('reward_payout_manifests')
+      .select(
+        'id, round_id, manifest_version, network, app_id, x2earn_rewards_pool_address, operator_wallet, manifest_hash, payout_count, total_amount_wei, clauses, created_at',
+      )
+      .eq('round_id', roundId)
+      .maybeSingle(),
+  ]);
 
   if (exactSourceResult.error) {
     throw new Error(
@@ -323,14 +319,6 @@ async function loadActiveRewardState(
     ...exactSource.round,
   };
   const manifestPayouts = exactSource.payouts;
-
-  const manifestResult = await supabaseAdmin
-    .from('reward_payout_manifests')
-    .select(
-      'id, round_id, manifest_version, network, app_id, x2earn_rewards_pool_address, operator_wallet, manifest_hash, payout_count, total_amount_wei, clauses, created_at',
-    )
-    .eq('round_id', roundId)
-    .maybeSingle();
 
   if (manifestResult.error) {
     throw new Error(
@@ -716,12 +704,28 @@ async function signAndJournalTransaction({
   // any private key material is used. This closes the gap where the live pool,
   // emergency switch, or distributor registration changes after the round was
   // prepared but before its immutable transaction is signed.
+  const { nodeUrl } = getVeBetterNetworkConfig();
+  const thor = ThorClient.at(nodeUrl);
+  const clauses = manifest.clauses.map(
+    (clause) => ({
+      to: clause.to,
+      value: clause.value,
+      data: clause.data,
+    }),
+  );
+  // Gas estimation and block metadata are read-only preflight operations.
+  // Overlap them with fresh funding checks; no signing or journaling may
+  // happen until every result has returned and all safety checks pass.
   const [
     freshPool,
     outstandingLiabilityWei,
+    gasResult,
+    bestBlock,
   ] = await Promise.all([
     readVeInviteRewardPoolStatus(),
     readOutstandingRewardLiability(network, appId),
+    thor.gas.estimateGas(clauses, distributorAddress),
+    thor.blocks.getBestBlockCompressed(),
   ]);
 
   if (
@@ -784,23 +788,6 @@ async function signAndJournalTransaction({
       'Automatic payout is larger than the current reward pool balance.',
     );
   }
-
-  const { nodeUrl } = getVeBetterNetworkConfig();
-  const thor = ThorClient.at(nodeUrl);
-  const clauses = manifest.clauses.map(
-    (clause) => ({
-      to: clause.to,
-      value: clause.value,
-      data: clause.data,
-    }),
-  );
-  const [gasResult, bestBlock] = await Promise.all([
-    thor.gas.estimateGas(
-      clauses,
-      distributorAddress,
-    ),
-    thor.blocks.getBestBlockCompressed(),
-  ]);
 
   if (!bestBlock) {
     throw new Error(
@@ -877,22 +864,9 @@ async function signAndJournalTransaction({
       );
     }
 
-    const { error: submissionError } =
-      await supabaseAdmin.rpc(
-        'register_reward_payout_transaction_submission',
-        {
-          p_manifest_id: manifestId,
-          p_tx_id: txId,
-          p_operator_wallet:
-            distributorAddress,
-        },
-      );
-
-    if (submissionError) {
-      throw new Error(
-        `Automatic payout submission could not be registered: ${submissionError.message}`,
-      );
-    }
+    // The signed-transaction RPC atomically registers the matching submission
+    // in the same DB transaction (including exact retries). A second RPC is
+    // redundant; broadcast remains strictly after durable journal commit.
 
     return {
       txId,
@@ -1216,13 +1190,10 @@ export async function runAutomaticRewardPayout(
   }
 
   try {
-    let state = await loadActiveRewardState(
-      network,
-      pool.appId,
-    );
-    let queuedCount = await countQueuedRewards(
-      network,
-    );
+    let [state, queuedCount] = await Promise.all([
+      loadActiveRewardState(network, pool.appId),
+      countQueuedRewards(network),
+    ]);
 
     if (!state.round) {
       if (queuedCount < 1) {
