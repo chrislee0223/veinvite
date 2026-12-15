@@ -3,6 +3,8 @@ import {
   type ReferralLinkRecord,
 } from '@/lib/referralLinks';
 import type { InviteRecord } from '@/lib/types';
+import type { SupportedLocale } from '@/lib/i18n/locales';
+import { MISSION_VOTE_LABEL } from '@/lib/i18n/missionVoteLabel';
 
 const REFERRAL_LINK_SESSION_PREFIX = 'veinvite_referral_link_v1:';
 const B3TR_DECIMALS = 18n;
@@ -112,6 +114,7 @@ export function missionFlags(invite: InviteRecord): boolean[] {
 
 export function nextMissionLabel(
   invite: InviteRecord,
+  locale: SupportedLocale = 'en',
 ): string {
   const flags = missionFlags(invite);
   const next = flags.findIndex((done) => !done);
@@ -120,7 +123,7 @@ export function nextMissionLabel(
   if (next === 1) return 'dApp 2/3';
   if (next === 2) return 'dApp 3/3';
   if (next === 3) return 'VOT3';
-  if (next === 4) return 'Vote';
+  if (next === 4) return MISSION_VOTE_LABEL[locale];
   return '';
 }
 

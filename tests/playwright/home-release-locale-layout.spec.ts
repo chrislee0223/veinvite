@@ -78,6 +78,14 @@ async function checkReleaseLayout(page: Page, locale: SupportedLocale): Promise<
     } else {
       const xr = x.getBoundingClientRect();
       const sr = slot.getBoundingClientRect();
+      if (xr.width < 44 || xr.height < 44) problems.push('release touch target below 44px');
+      const content = slot.querySelector<HTMLElement>('.detailedCopy');
+      if (content) {
+        const cr = content.getBoundingClientRect();
+        if (xr.left < cr.right && xr.right > cr.left && xr.top < cr.bottom && xr.bottom > cr.top) {
+          problems.push('release target overlaps slot content');
+        }
+      }
       const rtl = getComputedStyle(document.documentElement).direction === 'rtl';
       if (rtl ? xr.left < sr.left - 1 || xr.left > sr.left + 21 :
         xr.right > sr.right + 1 || xr.right < sr.right - 21) {

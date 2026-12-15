@@ -63,3 +63,10 @@ test('transient first mission read can retry on the same invite without repeatin
   assert.match(source, /status === 404 \|\| status === 410[\s\S]*?'invalidLink'/);
   assert.match(source, /method: mode === 'sync' \? 'POST' : 'GET'/);
 });
+
+test('conversion links to the official dashboard only while unlocked and incomplete', () => {
+  assert.match(source, /const VEBETTER_CONVERSION_URL = 'https:\/\/governance\.vebetterdao\.org\/';/);
+  assert.match(source, /const conversionUnlocked = firstAppDone \|\| conversionDone;/);
+  assert.match(source, /actionHref=\{!conversionDone && conversionUnlocked \? VEBETTER_CONVERSION_URL : undefined\}/);
+  assert.match(source, /referrerPolicy="no-referrer"/);
+});
