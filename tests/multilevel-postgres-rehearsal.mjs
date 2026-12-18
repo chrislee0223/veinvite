@@ -95,6 +95,7 @@ execFileSync('psql',['-X','-v','ON_ERROR_STOP=1','-v','manifest='+JSON.stringify
 import {prepareSettlementUpload} from '../src/lib/rewards/multilevelSettlementUpload.ts';
 
 // Exercise actual DB limits, missing parts, corrupt uploads, and retries after a lost response.
+const localArgs=['-qAtX','-v','ON_ERROR_STOP=1'];
 for(const n of [1500,10000]) {
 const largeSetup=emptySetup.replace('1000,600,300,100','1000000000,600000000,300000000,100000000')+activity+`
   INSERT INTO veinvite_multilevel_staging.verified_events(
@@ -106,7 +107,6 @@ const largeSetup=emptySetup.replace('1000,600,300,100','1000000000,600000000,300
       'wallet','0x'||lpad(to_hex(j),40,'0'),'active',true) ORDER BY j) FROM generate_series(2,6) j))
   FROM generate_series(1,${n}) i;
 `;
-const localArgs=['-qAtX','-v','ON_ERROR_STOP=1'];
 const snapshot=execFileSync('psql',localArgs,{
   input:largeSetup+"SELECT public.multilevel_preview_round_input_v1('testnet',992131); ROLLBACK;",
   encoding:'utf8',maxBuffer:16*1024*1024,
