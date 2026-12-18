@@ -91,3 +91,49 @@ execFileSync('psql',['-X','-v','ON_ERROR_STOP=1','-v','manifest='+JSON.stringify
     ROLLBACK;
   `,stdio:['pipe','inherit','inherit'],
 });
+
+import {prepareSettlementUpload} from '../src/lib/rewards/multilevelSettlementUpload.ts';
+
+// Exercise actual DB limits, missing parts, corrupt uploads, and retries after a lost response.
+const n=1500;
+const largeSetup=emptySetup.replace('1000,600,300,100','1000000000,600000000,300000000,100000000')+activity+`
+  INSERT INTO veinvite_multilevel_staging.verified_events(
+    network,policy_version,round_id,event_key,event_kind,actor_wallet,first_onboarded_round_id,
+    rewarded_dapp_round_id,proof_version,chain_proof_fingerprint,identity_clearance_ref,evidence)
+  SELECT 'testnet','multilevel-v1',992131,'e'||i,'ONBOARDING','0x'||lpad(to_hex(i+100),40,'0'),
+    992131,992130,'fixture',encode(sha256(convert_to(i::text,'UTF8')),'hex'),'proof'||i,
+    jsonb_build_object('uplines',(SELECT jsonb_agg(jsonb_build_object(
+      'wallet','0x'||lpad(to_hex(j),40,'0'),'active',true) ORDER BY j) FROM generate_series(2,6) j))
+  FROM generate_series(1,${n}) i;
+`;
+const localArgs=['-qAtX','-v','ON_ERROR_STOP=1'];
+const snapshot=execFileSync('psql',localArgs,{
+  input:largeSetup+"SELECT public.multilevel_preview_round_input_v1('testnet',992131); ROLLBACK;",
+  encoding:'utf8',maxBuffer:16*1024*1024,
+});
+const big=buildMultilevelSettlementManifest(JSON.parse(snapshot));
+assert.equal(big.entitlements.length,5*n+1);
+const parts=prepareSettlementUpload(big);
+assert.ok(parts?.length>1);
+const digest=parts[0].p_digest;
+const upload=p=>`SELECT public.multilevel_preview_stage_v2('testnet',992131,'${digest}',${p.p_count},${p.p_index},'${p.p_chunk}');`;
+const seal=`public.multilevel_preview_seal_v2('testnet',992131,'${digest}',${parts.length})`;
+const fail=(stmt,reason)=>`DO $bad$ BEGIN
+  BEGIN PERFORM ${stmt}; RAISE EXCEPTION 'Unexpected acceptance';
+  EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'${reason}' THEN RAISE; END IF; END;
+END; $bad$;`;
+const all=parts.map(upload).join('\n');
+execFileSync('psql',localArgs,{input:largeSetup+upload(parts[0])+upload(parts[0])+
+  fail(seal,'INCOMPLETE_OR_CORRUPT_STAGE')+
+  fail(upload({...parts[0],p_chunk:'YQ=='}).slice(7,-1),'CONFLICTING_STAGE_PART')+
+  'SAVEPOINT corrupt;'+parts.slice(1).map(p=>upload({...p,p_chunk:'YQ=='})).join('\n')+
+  fail(seal,'INCOMPLETE_OR_CORRUPT_STAGE')+'ROLLBACK TO SAVEPOINT corrupt;'+all+
+  `DO $big$ BEGIN
+    IF ${seal} IS DISTINCT FROM 'REHEARSAL_SEALED_NO_PAYOUT' THEN RAISE EXCEPTION 'Seal failed'; END IF;
+  END; $big$;`+all+
+  `DO $big$ BEGIN
+    IF ${seal} IS DISTINCT FROM 'ALREADY_REHEARSED_NO_PAYOUT' THEN RAISE EXCEPTION 'Replay failed'; END IF;
+    IF (SELECT count(*) FROM veinvite_multilevel_staging.entitlements WHERE round_id=992131)<>${big.entitlements.length}
+      OR EXISTS(SELECT 1 FROM veinvite_multilevel_staging.upload_parts_v2 WHERE round_id=992131)
+      THEN RAISE EXCEPTION 'Incorrect ledger or leftover chunks'; END IF;
+  END; $big$; ROLLBACK;`,stdio:['pipe','inherit','inherit']});

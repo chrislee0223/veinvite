@@ -1,9 +1,9 @@
 import 'server-only';
+import {prepareSettlementUpload} from './multilevelSettlementUpload';
 import {isExactMultilevelPreviewNetwork} from '@/lib/rewards/multilevelPreviewNetworkInvariant';
 
 import {supabaseAdmin} from '@/lib/supabaseServer';
 import {
-  assertPreviewManifestCapacity,
   buildMultilevelSettlementManifest,
 } from '@/lib/rewards/multilevelSettlementManifest';
 import type { MultilevelRoundInput } from '@/lib/rewards/multilevelRewardPolicy';
@@ -47,14 +47,19 @@ export async function rehearseMultilevelSettlement(input:{
     throw new Error('MULTILEVEL_INCOMPLETE_REVIEW_SNAPSHOT');
   }
   const manifest=buildMultilevelSettlementManifest(round);
-  assertPreviewManifestCapacity(manifest);
-  const {data,error}=await supabaseAdmin.rpc(
-    'multilevel_preview_rehearse_settlement_v1',{
-      p_network:input.network,
-      p_round_id:input.roundId,
-      p_manifest:manifest,
-    },
-  );
+  const upload=prepareSettlementUpload(manifest);
+  const scope={p_network:input.network,p_round_id:input.roundId};
+  if(upload) {
+    for (const part of upload) {
+      const staged=await supabaseAdmin.rpc('multilevel_preview_stage_v2',{...scope,...part});
+      if(staged.error || staged.data!=='STAGED') throw new Error('MULTILEVEL_STAGE_FAILED');
+    }
+  }
+  const {data,error}=upload
+    ? await supabaseAdmin.rpc('multilevel_preview_seal_v2',{
+        ...scope,p_digest:upload[0].p_digest,p_count:upload.length,
+      })
+    : await supabaseAdmin.rpc('multilevel_preview_rehearse_settlement_v1',{...scope,p_manifest:manifest});
   if(error) {
     // Fails closed. No automatic retries, to avoid accidental conflict replay.
     throw new Error('MULTILEVEL_REHEARSAL_FAILED:'+error.code);

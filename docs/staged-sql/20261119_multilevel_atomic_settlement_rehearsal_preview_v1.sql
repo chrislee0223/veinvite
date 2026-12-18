@@ -59,10 +59,10 @@ CREATE UNIQUE INDEX IF NOT EXISTS multilevel_one_recipient_per_event_level
 -- The SQL transaction protects bookkeeping integrity, NOT upstream chain or
 -- identity trust. The verified_events rows must be independently reviewed.
 -- No payout signer, live wallet, claim leg or production API is connected.
-CREATE OR REPLACE FUNCTION public.multilevel_preview_rehearse_settlement_v1(
+CREATE OR REPLACE FUNCTION veinvite_multilevel_staging.seal_checked_v2(
   p_network text,
   p_round_id bigint,
-  p_manifest jsonb
+  p_manifest jsonb, p_chunked boolean
 ) RETURNS text
 LANGUAGE plpgsql SECURITY DEFINER
 SET search_path=pg_catalog
@@ -97,10 +97,10 @@ DECLARE
   v_db_count integer:=0;
   v_expected_carry numeric(78,0);
 BEGIN
-  IF p_network NOT IN ('testnet','testnet-staging')
+  IF p_network IS NULL OR p_network NOT IN ('testnet','testnet-staging')
     OR p_round_id IS NULL OR p_round_id<2
     OR p_manifest IS NULL OR jsonb_typeof(p_manifest)<>'object'
-    OR octet_length(p_manifest::text)>2000000 THEN
+    OR octet_length(p_manifest::text)>(CASE WHEN p_chunked THEN 45000000 ELSE 2000000 END) THEN
     RAISE EXCEPTION 'MULTILEVEL_REHEARSAL_PREVIEW_ONLY';
   END IF;
   IF (p_manifest->>'roundId') IS DISTINCT FROM p_round_id::text
@@ -111,8 +111,8 @@ BEGIN
     OR jsonb_typeof(p_manifest->'entitlements')<>'array'
     OR jsonb_typeof(p_manifest->'generalReturnDetails')<>'array'
     OR jsonb_array_length(p_manifest->'qualifiedEvents')>10000
-    OR jsonb_array_length(p_manifest->'entitlements')>10000
-    OR jsonb_array_length(p_manifest->'generalReturnDetails')>30000 THEN
+    OR jsonb_array_length(p_manifest->'entitlements')>(CASE WHEN p_chunked THEN 60000 ELSE 10000 END)
+    OR jsonb_array_length(p_manifest->'generalReturnDetails')>(CASE WHEN p_chunked THEN 60010 ELSE 30000 END) THEN
     RAISE EXCEPTION 'MULTILEVEL_REHEARSAL_BAD_MANIFEST_SHAPE';
   END IF;
   SELECT mode INTO v_control FROM veinvite_multilevel_staging.policy_control
@@ -321,13 +321,86 @@ BEGIN
 END;
 $rehearsal$;
 
-REVOKE ALL ON FUNCTION
-  public.multilevel_preview_rehearse_settlement_v1(text,bigint,jsonb)
+REVOKE ALL ON FUNCTION veinvite_multilevel_staging.seal_checked_v2(text,bigint,jsonb,boolean)
+  FROM PUBLIC,anon,authenticated,service_role;
+REVOKE ALL ON FUNCTION veinvite_multilevel_staging.exact_wei_v1(text,text)
   FROM PUBLIC,anon,authenticated;
-GRANT EXECUTE ON FUNCTION
-  public.multilevel_preview_rehearse_settlement_v1(text,bigint,jsonb)
-  TO service_role;
-REVOKE ALL ON FUNCTION
-  veinvite_multilevel_staging.exact_wei_v1(text,text)
-  FROM PUBLIC,anon,authenticated;
+
+CREATE OR REPLACE FUNCTION public.multilevel_preview_rehearse_settlement_v1(
+  p_network text,p_round_id bigint,p_manifest jsonb
+) RETURNS text LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog AS $$
+  SELECT veinvite_multilevel_staging.seal_checked_v2(p_network,p_round_id,p_manifest,false);
+$$;
+
+-- Staging never reserves funds. The full verified manifest is sealed in one transaction.
+CREATE TABLE IF NOT EXISTS veinvite_multilevel_staging.upload_parts_v2 (
+  network text NOT NULL CHECK(network IN ('testnet','testnet-staging')),
+  round_id bigint NOT NULL, digest text NOT NULL CHECK(digest ~ '^[0-9a-f]{64}$'),
+  part_no integer NOT NULL, parts integer NOT NULL CHECK(parts BETWEEN 1 AND 96),
+  payload bytea NOT NULL CHECK(octet_length(payload) BETWEEN 1 AND 393216),
+  received_at timestamptz NOT NULL DEFAULT now(),
+  CHECK(part_no>=0 AND part_no<parts),
+  PRIMARY KEY(network,round_id,digest,part_no)
+);
+ALTER TABLE veinvite_multilevel_staging.upload_parts_v2 ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON veinvite_multilevel_staging.upload_parts_v2 FROM PUBLIC,anon,authenticated,service_role;
+
+CREATE OR REPLACE FUNCTION public.multilevel_preview_stage_v2(
+  p_network text,p_round_id bigint,p_digest text,p_count integer,p_index integer,p_chunk text
+) RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+DECLARE raw bytea;
+BEGIN
+  IF p_network IS NULL OR p_network NOT IN ('testnet','testnet-staging') OR
+    p_chunk IS NULL OR length(p_chunk)>524288 OR NOT EXISTS(
+      SELECT 1 FROM veinvite_multilevel_staging.round_books b
+      JOIN veinvite_multilevel_staging.policy_control c USING(policy_version)
+      WHERE b.network=p_network AND b.round_id=p_round_id AND b.policy_version='multilevel-v1'
+      AND b.lifecycle IN ('DRAFT','SEALED') AND c.mode='STAGING_ONLY'
+    ) THEN RAISE EXCEPTION 'INVALID_STAGE_SCOPE'; END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended('multilevel-v1:'||p_network||':'||p_round_id::text,0));
+  raw:=decode(p_chunk,'base64');
+  IF p_index=0 THEN
+    DELETE FROM veinvite_multilevel_staging.upload_parts_v2
+      WHERE received_at<now()-interval '1 day';
+  END IF;
+  INSERT INTO veinvite_multilevel_staging.upload_parts_v2(network,round_id,digest,part_no,parts,payload)
+    VALUES(p_network,p_round_id,p_digest,p_index,p_count,raw) ON CONFLICT DO NOTHING;
+  IF NOT FOUND AND NOT EXISTS(
+    SELECT 1 FROM veinvite_multilevel_staging.upload_parts_v2
+    WHERE network=p_network AND round_id=p_round_id AND digest=p_digest AND part_no=p_index
+      AND parts=p_count AND payload=raw
+  ) THEN RAISE EXCEPTION 'CONFLICTING_STAGE_PART'; END IF;
+  RETURN 'STAGED';
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.multilevel_preview_seal_v2(
+  p_network text,p_round_id bigint,p_digest text,p_count integer
+) RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+DECLARE raw bytea; result text;
+BEGIN
+  IF p_network IS NULL OR p_network NOT IN ('testnet','testnet-staging') OR p_count IS NULL
+    OR p_count NOT BETWEEN 1 AND 96 THEN RAISE EXCEPTION 'INVALID_STAGE_SCOPE'; END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended('multilevel-v1:'||p_network||':'||p_round_id::text,0));
+  SELECT string_agg(payload,''::bytea ORDER BY part_no) INTO raw
+    FROM veinvite_multilevel_staging.upload_parts_v2
+    WHERE network=p_network AND round_id=p_round_id AND digest=p_digest
+    HAVING count(*)=p_count AND bool_and(parts=p_count);
+  IF raw IS NULL OR encode(sha256(raw),'hex') IS DISTINCT FROM p_digest THEN
+    RAISE EXCEPTION 'INCOMPLETE_OR_CORRUPT_STAGE';
+  END IF;
+  result:=veinvite_multilevel_staging.seal_checked_v2(
+    p_network,p_round_id,convert_from(raw,'UTF8')::jsonb,true);
+  DELETE FROM veinvite_multilevel_staging.upload_parts_v2
+    WHERE network=p_network AND round_id=p_round_id AND digest=p_digest;
+  RETURN result;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.multilevel_preview_rehearse_settlement_v1(text,bigint,jsonb),
+  public.multilevel_preview_stage_v2(text,bigint,text,integer,integer,text),
+  public.multilevel_preview_seal_v2(text,bigint,text,integer) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.multilevel_preview_rehearse_settlement_v1(text,bigint,jsonb),
+  public.multilevel_preview_stage_v2(text,bigint,text,integer,integer,text),
+  public.multilevel_preview_seal_v2(text,bigint,text,integer) TO service_role;
 COMMIT;
