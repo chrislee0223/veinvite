@@ -137,3 +137,50 @@ execFileSync('psql',localArgs,{input:largeSetup+upload(parts[0])+upload(parts[0]
       OR EXISTS(SELECT 1 FROM veinvite_multilevel_staging.upload_parts_v2 WHERE round_id=992131)
       THEN RAISE EXCEPTION 'Incorrect ledger or leftover chunks'; END IF;
   END; $big$; ROLLBACK;`,stdio:['pipe','inherit','inherit']});
+
+import {previewWalletClaims} from '../src/lib/rewards/multilevelWalletClaimsPreview.ts';
+const schema=readFileSync(new URL('../docs/staged-sql/20261218_multilevel_wallet_preview_v2.sql',import.meta.url),'utf8');
+execFileSync('psql',localArgs,{input:schema,stdio:['pipe','inherit','inherit']});
+const scope={network:'testnet',roundId:992131};
+const who=i=>'0x'+String(i).padStart(40,'0');
+const offsets=[{...scope,wallet:who(2),outstandingWei:'101'},{...scope,wallet:who(3),outstandingWei:'999'}];
+const initial=JSON.parse(execFileSync('psql',localArgs,{encoding:'utf8',
+  input:setup+activity+"SELECT public.multilevel_preview_round_input_v1('testnet',992131); ROLLBACK;"}));
+const manifest=buildMultilevelSettlementManifest(initial);
+const expected=previewWalletClaims(scope,manifest,offsets);
+const walletSetup=setup+activity+`
+ SELECT public.multilevel_preview_rehearse_settlement_v1('testnet',992131,:'manifest'::jsonb);
+ INSERT INTO veinvite_multilevel_staging.debts_v2 VALUES ('testnet','${who(2)}',101),('testnet','${who(3)}',999);
+`;
+const openWallet="SELECT veinvite_multilevel_staging.open_wallet_round_v2('testnet',992131,now()-interval '1 hour',now()+interval '1 hour');";
+const walletArgs=[...localArgs,'-v','manifest='+JSON.stringify(manifest)];
+const actual=execFileSync('psql',walletArgs,{encoding:'utf8',input:walletSetup+openWallet+openWallet+`
+ SELECT jsonb_agg(jsonb_build_object('wallet',wallet,'base',base::text,'parts',breakdown) ORDER BY wallet)
+ FROM veinvite_multilevel_staging.wallet_claims_v2 WHERE round_id=992131;
+ ROLLBACK;
+`});
+assert.deepEqual(JSON.parse(actual.trim().split('\n').at(-1)),expected.map(x=>({wallet:x.wallet,base:x.baseClaimWei,parts:x.breakdown})));
+execFileSync('psql',walletArgs,{input:walletSetup+openWallet+`
+ DO $w$
+ DECLARE t timestamptz; x jsonb;
+ BEGIN
+  IF public.multilevel_preview_request_wallet_v2('testnet',992131,'${who(2)}')<>'RESERVED'
+   THEN RAISE EXCEPTION 'Missing grouped claim'; END IF;
+  IF public.multilevel_preview_request_wallet_v2('testnet',992131,'${who(2)}')<>'ALREADY_RECORDED'
+   THEN RAISE EXCEPTION 'Duplicate grouped claim'; END IF;
+  IF public.multilevel_preview_request_wallet_v2('testnet',992131,'${who(3)}')<>'UNAVAILABLE'
+   THEN RAISE EXCEPTION 'Fully offset claim'; END IF;
+  t:=clock_timestamp();
+  PERFORM veinvite_multilevel_staging.confirm_wallet_v2('testnet',992131,'${who(2)}','synthetic',t);
+  PERFORM veinvite_multilevel_staging.confirm_wallet_v2('testnet',992131,'${who(2)}','synthetic',t);
+  x:=public.multilevel_preview_list_wallet_v2('testnet','${who(2)}');
+  IF jsonb_array_length(x->0->'offers') IS DISTINCT FROM 3 THEN RAISE EXCEPTION 'Expected three X offers'; END IF;
+  UPDATE veinvite_multilevel_staging.wallet_rounds_v2 SET closes=statement_timestamp() WHERE round_id=992131;
+  IF public.multilevel_preview_request_wallet_v2('testnet',992131,'${who(4)}')<>'UNAVAILABLE'
+    THEN RAISE EXCEPTION 'Late claim accepted'; END IF;
+  IF veinvite_multilevel_staging.close_wallet_round_v2('testnet',992131)<>135 THEN RAISE EXCEPTION 'Wrong return'; END IF;
+  IF veinvite_multilevel_staging.close_wallet_round_v2('testnet',992131)<>0 THEN RAISE EXCEPTION 'Duplicate return'; END IF;
+ END;
+ $w$;
+ ROLLBACK;
+`,stdio:['pipe','inherit','inherit']});
