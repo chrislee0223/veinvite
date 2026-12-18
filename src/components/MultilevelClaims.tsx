@@ -1,5 +1,7 @@
 'use client';
 
+import {WalletRoundCards} from './WalletRoundCards';
+import type {WalletRound} from '@/lib/rewards/multilevelSharePolicy';
 import {useEffect, useState} from 'react';
 
 type Claim = {
@@ -21,10 +23,11 @@ async function readPage(wallet:string, after:string|null, signal?:AbortSignal) {
   if (after) query.set('after',after);
   const response=await fetch(endpoint+'?'+query,{cache:'no-store',signal});
   if (!response.ok) throw new Error('CLAIM_READ_FAILED');
-  return await response.json() as {rows:Claim[];after:string|null};
+  return await response.json() as {waiting?:number|null;rounds?:WalletRound[];rows:Claim[];after:string|null};
 }
 
-export function MultilevelClaims({wallet,korean}:{wallet:string;korean:boolean}) {
+export function MultilevelClaims({wallet,korean,onDemand}:{wallet:string;korean:boolean;onDemand?:(d:{wallet:string;count:number})=>void}) {
+  const [rounds,setRounds]=useState<WalletRound[]|undefined>();
   const [rows,setRows]=useState<Claim[]>([]);
   const [after,setAfter]=useState<string|null>(null);
   const [busy,setBusy]=useState(true);
@@ -36,11 +39,12 @@ export function MultilevelClaims({wallet,korean}:{wallet:string;korean:boolean})
     setBusy(true);
     readPage(wallet,null,controller.signal).then(page=>{
       if (controller.signal.aborted) return;
-      setRows(page.rows); setAfter(page.after); setFailed(false);
+      if (page.waiting!=null) onDemand?.({wallet,count:page.waiting});
+      setRounds(page.rounds); setRows(page.rows); setAfter(page.after); setFailed(false);
     }).catch(()=>{if (!controller.signal.aborted) setFailed(true);})
       .finally(()=>{if (!controller.signal.aborted) setBusy(false);});
     return ()=>controller.abort();
-  },[wallet,reload]);
+  },[wallet,reload,onDemand]);
 
   async function more() {
     setBusy(true);
@@ -71,6 +75,7 @@ export function MultilevelClaims({wallet,korean}:{wallet:string;korean:boolean})
     } catch {setFailed(true); setBusy(false);}
   }
   if (failed) return <p role="status">{korean?'보상 정보를 확인할 수 없습니다.':'Reward details are unavailable.'} <button type="button" disabled={busy} onClick={()=>setReload(x=>x+1)}>{korean?'다시 확인':'Retry'}</button></p>;
+  if (rounds) return rounds.length?<WalletRoundCards rows={rounds} korean={korean} wallet={wallet} busy={busy} reload={()=>setReload(n=>n+1)}/>:null;
   if (!rows.length) return null;
   const labels=korean ? {onboarding:'신규 초대',active:'활동',leader:'리더'} :
     {onboarding:'Onboarding',active:'Activity',leader:'Leader'};

@@ -46,3 +46,46 @@ for (const locale of ['ko','en']) {
     expect(requests).toEqual(['BASE','X','X']);
   });
 }
+
+for(const locale of ['ko','en']) {
+  test('one base request and separate X posts / '+locale,async ({page})=>{
+    const ko=locale==='ko';
+    const wallet='0x'+'1'.repeat(40);
+    await page.setViewportSize({width:360,height:780});
+    const breakdown=['onboarding','active','leader'].map((category,i)=>({
+      category,baseClaimWei:String(BigInt(9*(i+1))*10n**18n),
+    }));
+    const offers=breakdown.map((item,i)=>({category:item.category,token:'token'+i,
+      link:'https://veinvite.vercel.app/s/abcdefghijklmnop?xp=token'+i,
+      amount:String(BigInt(i+1)*10n**18n),deadline:'2030-01-01T00:00:00Z',state:'OFFERED'}));
+    let state='OPEN';
+    let requests=0;
+    await page.route('**/api/rewards/multilevel/claims*',async route=>{
+      if(route.request().method()==='POST'){
+        expect(route.request().postDataJSON()).toEqual({wallet,component:'BASE',round:128});
+        state='RESERVED'; requests++;
+        await route.fulfill({json:{result:'RESERVED'}});return;
+      }
+      await route.fulfill({json:{after:null,rows:[],rounds:[{round:128,base:'54000000000000000000',
+        state,breakdown,offers:state==='CONFIRMED'?offers:[]}]}});
+    });
+    await page.goto('/qa/render?scenario=multilevel-claims&locale='+locale);
+    const card=page.getByRole('region',{name:ko?'라운드 보상':'Round rewards'});
+    await expect(card).toContainText('54.00 B3TR');
+    await card.getByRole('button',{name:ko?'한 번에 수령':'Claim all'}).click();
+    await expect(card).toContainText(ko?'수령 신청 접수':'Claim requested');
+    await expect(card.locator('form')).toHaveCount(0);
+    state='CONFIRMED';
+    await card.getByRole('button',{name:ko?'보상 새로고침':'Refresh rewards'}).click();
+    await expect(card.locator('form')).toHaveCount(3);
+    for(let i=0;i<3;i++){
+      const form=card.locator('form').nth(i);
+      await form.locator('summary').click();
+      await expect(form).toContainText('Round 128');
+      await expect(form).toContainText(offers[i].link);
+      await expect(form).toContainText(String(9*(i+1))+'.00 #B3TR');
+    }
+    expect(requests).toBe(1);
+    expect(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  });
+}

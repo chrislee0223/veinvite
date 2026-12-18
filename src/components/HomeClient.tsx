@@ -14,6 +14,7 @@ import {
   type AppTab,
 } from './AppBottomNavigation';
 import { AppHeader } from './AppHeader';
+import { PreviewRoundPool } from './PreviewRoundPool';
 import { PublicRewardForecastCard } from './PublicRewardForecastCard';
 import type { FirstPaintPublicRewardForecast } from '@/lib/rewards/publicRewardForecastFirstPaint';
 import {
@@ -101,7 +102,8 @@ const HOME_DATA_REFRESH_REQUESTED_EVENT =
 const HOME_DATA_REFRESH_SETTLED_EVENT =
   'veinvite-home-data-refresh-settled';
 
-export function HomeClient({ initialRewardForecast = null, showPreviewClaims = false }: {
+export function HomeClient({ initialRewardForecast = null, showPreviewClaims = false, previewV2 = false }: {
+  previewV2?: boolean;
   showPreviewClaims?: boolean;
   initialRewardForecast?: FirstPaintPublicRewardForecast | null;
 }) {
@@ -128,6 +130,7 @@ export function HomeClient({ initialRewardForecast = null, showPreviewClaims = f
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] =
     useState<TransientFeedback | null>(null);
+  const [demand,setDemand]=useState<{wallet:string;count:number}|null>(null);
   const [activeTab, setActiveTab] = useState<AppTab>('home');
   const [vercelShareToken, setVercelShareToken] = useState('');
   const [cancelTarget, setCancelTarget] =
@@ -976,7 +979,7 @@ export function HomeClient({ initialRewardForecast = null, showPreviewClaims = f
       {activeTab === 'home' ? (
         <section className="missionCard">
           <div className="cardGlow" />
-          {showPreviewClaims && wallet && <MultilevelClaims key={wallet} wallet={wallet} korean={locale==='ko'} />}
+          {showPreviewClaims && wallet && <MultilevelClaims onDemand={setDemand} key={wallet} wallet={wallet} korean={locale==='ko'} />}
 
           <div
             className={
@@ -988,7 +991,7 @@ export function HomeClient({ initialRewardForecast = null, showPreviewClaims = f
             <h1>{referral.homeTitle}</h1>
           </div>
 
-          <PublicRewardForecastCard locale={locale} initialForecast={initialRewardForecast} />
+          {previewV2?<PreviewRoundPool korean={locale==='ko'}/>:<PublicRewardForecastCard locale={locale} initialForecast={initialRewardForecast} />}
 
           {!wallet ? (
             <button
@@ -1046,6 +1049,8 @@ export function HomeClient({ initialRewardForecast = null, showPreviewClaims = f
                 <div className="slotsBlock">
                   <div className="slotsHeading">
                     <strong>{referral.slotsLabel}</strong>
+                    {previewV2 && demand && demand.wallet===wallet && demand.count>0 &&
+                      <small style={{color:'#ffcc78'}}>{locale==='ko'?'대기 '+demand.count+'명':demand.count+' waiting'}</small>}
                     <span>{displayedSlotInvites.size}/2</span>
                   </div>
                   <FriendSlot

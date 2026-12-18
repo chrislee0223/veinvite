@@ -1,3 +1,5 @@
+import {previewV2Network,trackPreviewVisit} from '@/lib/rewards/multilevelPreviewDemand';
+import {walletRounds,observeWalletPost} from '@/lib/rewards/multilevelWalletApi';
 import { NextRequest, NextResponse } from 'next/server';
 import { enforceRateLimits } from '@/lib/rateLimitServer';
 import { supabaseAdmin } from '@/lib/supabaseServer';
@@ -14,7 +16,18 @@ export async function GET(request:NextRequest) {
   const network=previewClaimNetwork();
   if (!network) return reply(404,'UNAVAILABLE');
   try {
+    if(previewV2Network() && request.nextUrl.searchParams.get('panel')==='pool') {
+      const {data,error}=await supabaseAdmin.rpc('multilevel_preview_pool_v2',{p_network:network});
+      if(error||!data) return reply(503,'UNAVAILABLE');
+      return NextResponse.json(data,{headers:{'Cache-Control':'no-store'}});
+    }
     const session=await requireWalletSession({request,expectedWallet:request.nextUrl.searchParams.get('wallet') ?? undefined});
+    if(process.env.VEINVITE_PREVIEW_WALLET_ROUNDS_V2==='true') {
+      const address=session.walletAddress.toLowerCase();
+      const [rounds,waiting]=await Promise.all([walletRounds(network,address),trackPreviewVisit(address,'VISIT')]);
+      return NextResponse.json({rows:[],after:null,rounds,waiting},
+        {headers:{'Cache-Control':'private, no-store'}});
+    }
     const after=request.nextUrl.searchParams.get('after');
     if (after && after.length>400) return reply(400,'INVALID_CURSOR');
     const {data,error}=await supabaseAdmin.rpc('multilevel_preview_list_base_claims_v1',{
@@ -54,6 +67,18 @@ export async function POST(request:NextRequest) {
       {scope:'multilevel_preview_base_claim',subject:wallet,limit:10,windowSeconds:60},
     ]);
     if (limited) return limited;
+    if(process.env.VEINVITE_PREVIEW_WALLET_ROUNDS_V2==='true') {
+      if(body.component==='X') {
+        const result=await observeWalletPost(network,wallet,body.token,body.postUrl);
+        return reply(['VERIFIED','HOLDING','RETURNED'].includes(result)?200:result==='RETRY'?503:422,result);
+      }
+      if(body.component!=='BASE'||!Number.isSafeInteger(body.round)||body.round<2) return reply(400,'INVALID_ROUND');
+      const round=await supabaseAdmin.rpc('multilevel_preview_request_wallet_v2',{
+        p_network:network,p_round_id:body.round,p_wallet:wallet,
+      });
+      if(round.error) return reply(503,'CLAIM_UNAVAILABLE');
+      return ['RESERVED','ALREADY_RECORDED'].includes(round.data)?reply(200,round.data):reply(404,'UNAVAILABLE');
+    }
     const key=body?.entitlementKey;
     if (typeof key!=='string' || key.length<5 || key.length>400) return reply(400,'INVALID_ENTITLEMENT');
     if (body.component==='X') {

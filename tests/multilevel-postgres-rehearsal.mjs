@@ -175,6 +175,16 @@ execFileSync('psql',walletArgs,{input:walletSetup+openWallet+`
   PERFORM veinvite_multilevel_staging.confirm_wallet_v2('testnet',992131,'${who(2)}','synthetic',t);
   x:=public.multilevel_preview_list_wallet_v2('testnet','${who(2)}');
   IF jsonb_array_length(x->0->'offers') IS DISTINCT FROM 3 THEN RAISE EXCEPTION 'Expected three X offers'; END IF;
+  t:=statement_timestamp()-interval '36 hours';
+  UPDATE veinvite_multilevel_staging.wallet_claims_v2 SET confirmed=t,requested=t-interval '1 minute' WHERE wallet='0x0000000000000000000000000000000000000002';
+  IF public.multilevel_preview_observe_v2('testnet','0x0000000000000000000000000000000000000002',(x#>>'{0,offers,0,token}')::uuid,'123',t+interval '1 hour',true)<>'VERIFIED'
+   THEN RAISE EXCEPTION 'Valid X post rejected'; END IF;
+  IF public.multilevel_preview_observe_v2('testnet','0x0000000000000000000000000000000000000002',(x#>>'{0,offers,1,token}')::uuid,'123',t+interval '1 hour',true)<>'INVALID_POST'
+   THEN RAISE EXCEPTION 'Cross-category reuse accepted'; END IF;
+  IF public.multilevel_preview_observe_v2('testnet','0x0000000000000000000000000000000000000002',(x#>>'{0,offers,1,token}')::uuid,'456',t+interval '20 hours',true)<>'HOLDING'
+   THEN RAISE EXCEPTION 'Early X approval'; END IF;
+  IF public.multilevel_preview_observe_v2('testnet','0x0000000000000000000000000000000000000002',(x#>>'{0,offers,1,token}')::uuid,'456',t+interval '20 hours',false)<>'RETURNED'
+   THEN RAISE EXCEPTION 'Invalid edit accepted'; END IF;
   UPDATE veinvite_multilevel_staging.wallet_rounds_v2 SET closes=statement_timestamp() WHERE round_id=992131;
   IF public.multilevel_preview_request_wallet_v2('testnet',992131,'${who(4)}')<>'UNAVAILABLE'
     THEN RAISE EXCEPTION 'Late claim accepted'; END IF;
@@ -184,3 +194,25 @@ execFileSync('psql',walletArgs,{input:walletSetup+openWallet+`
  $w$;
  ROLLBACK;
 `,stdio:['pipe','inherit','inherit']});
+
+execFileSync('psql',localArgs,{input:`BEGIN;
+ INSERT INTO veinvite_multilevel_staging.pool_windows_v2 VALUES('testnet',130,now()-interval '1 hour',now()+interval '1 hour',1000);
+ DO $d$
+ BEGIN
+  PERFORM public.multilevel_preview_visit_v2('testnet','${who(1)}','FULL','${who(2)}',130);
+  PERFORM public.multilevel_preview_visit_v2('testnet','${who(1)}','FULL','${who(2)}',130);
+  PERFORM public.multilevel_preview_visit_v2('testnet','${who(1)}','FULL','${who(3)}',130);
+  IF public.multilevel_preview_visit_v2('testnet','${who(2)}','VISIT',NULL,NULL)<>1
+   THEN RAISE EXCEPTION 'Duplicate visitor'; END IF;
+  PERFORM public.multilevel_preview_visit_v2('testnet','${who(1)}','JOINED',NULL,NULL);
+  PERFORM public.multilevel_preview_visit_v2('testnet','${who(1)}','FULL','${who(3)}',130);
+  IF EXISTS(SELECT FROM veinvite_multilevel_staging.demand_v2) THEN RAISE EXCEPTION 'Stale full status'; END IF;
+  PERFORM public.multilevel_preview_visit_v2('testnet','${who(4)}','FULL','${who(3)}',130);
+  UPDATE veinvite_multilevel_staging.pool_windows_v2 SET round_id=131;
+  IF public.multilevel_preview_visit_v2('testnet','${who(3)}','VISIT',NULL,NULL)<>1
+    THEN RAISE EXCEPTION 'Premature expiry'; END IF;
+  UPDATE veinvite_multilevel_staging.pool_windows_v2 SET round_id=132;
+  PERFORM public.multilevel_preview_visit_v2('testnet','${who(4)}','VISIT',NULL,NULL);
+  IF public.multilevel_preview_visit_v2('testnet','${who(3)}','VISIT',NULL,NULL)<>0
+    THEN RAISE EXCEPTION 'Expired demand revived'; END IF;
+ END; $d$; ROLLBACK;`,stdio:['pipe','inherit','inherit']});

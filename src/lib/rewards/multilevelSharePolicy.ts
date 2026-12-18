@@ -1,0 +1,48 @@
+import type {MultilevelCategory} from './multilevelRewardPolicy.ts';
+
+export const categories = ['onboarding','active','leader'] as const;
+export const labels = {
+  onboarding:['New invite','신규 초대'],
+  active:['Friend activity','친구 활동'],
+  leader:['Leader','리더'],
+} as const;
+
+export function displayB3tr(raw:string) {
+  if (!/^(0|[1-9][0-9]{0,77})$/.test(raw)) throw new Error('INVALID_AMOUNT');
+  const value=BigInt(raw);
+  if (value>0n && value<10n**16n) return '0.'+raw.padStart(18,'0').replace(/0+$/,'');
+  const cents=(value+5n*10n**15n)/10n**16n;
+  return (cents/100n).toString()+'.'+(cents%100n).toString().padStart(2,'0');
+}
+
+export type ShareFacts = {category:MultilevelCategory;round:number;base:string;link:string};
+const messages = {
+  onboarding:'I invited a friend to VeBetterDAO through VeInvite!',
+  active:'My friends kept using VeBetterDAO after joining through VeInvite!',
+  leader:'I invited the most friends to VeBetterDAO through VeInvite this round!',
+};
+export function shareCopy(f:ShareFacts) {
+  const reward=labels[f.category][0]+' reward';
+  return [messages[f.category],reward+' · '+displayB3tr(f.base)+' #B3TR',
+    'VeBetter Round '+f.round+' #VeBetterDAO',f.link].join('\n');
+}
+
+// Verify only positive evidence. Unreadable or incomplete observations remain pending.
+export function verifyShareContent(f:ShareFacts,text:string|undefined,links:readonly string[]) {
+  if (!text || !links.length) return 'RETRY';
+  const visible=text.replace(/https?:\/\/\S+/gi,' ').replace(/\s+/g,' ').toLowerCase();
+  const amount=displayB3tr(f.base).replace('.', '\\.');
+  const ok = links.includes(f.link) && /\bveinvite\b/.test(visible) &&
+    /(?:^|\s)#vebetterdao\b/.test(visible) &&
+    new RegExp('\\b'+labels[f.category][0].toLowerCase()+' reward\\b').test(visible) &&
+    new RegExp('\\bround '+f.round+'\\b').test(visible) &&
+    new RegExp('(?:^|\\s)'+amount+' #b3tr\\b').test(visible);
+  return ok?'VALID':'MISMATCH';
+}
+
+export type WalletRound = {
+  round:number; base:string; state:'OPEN'|'RESERVED'|'CONFIRMED';
+  breakdown:{category:MultilevelCategory;baseClaimWei:string}[];
+  offers:{category:MultilevelCategory;token:string;amount:string;deadline:string;
+    state:'OFFERED'|'HOLDING';checkAt:string|null;link?:string}[];
+};

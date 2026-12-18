@@ -184,3 +184,109 @@ REVOKE ALL ON FUNCTION public.multilevel_preview_request_wallet_v2(text,bigint,t
 GRANT EXECUTE ON FUNCTION public.multilevel_preview_request_wallet_v2(text,bigint,text),
  public.multilevel_preview_list_wallet_v2(text,text) TO service_role;
 COMMIT;
+
+BEGIN;
+-- Only trusted server observations. A timeout or missing response never proves deletion.
+CREATE FUNCTION public.multilevel_preview_observe_v2(p_network text,p_wallet text,p_token uuid,
+ p_post text,p_created timestamptz,p_valid boolean)
+RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+DECLARE o record; t timestamptz:=statement_timestamp(); next_state text;
+BEGIN
+ SELECT a.*,c.confirmed INTO o FROM veinvite_multilevel_staging.offers_v2 a
+ JOIN veinvite_multilevel_staging.wallet_claims_v2 c USING(network,round_id,wallet)
+ WHERE a.network=p_network AND a.wallet=p_wallet AND a.token=p_token
+ AND EXISTS(SELECT FROM veinvite_multilevel_staging.policy_control WHERE policy_version='multilevel-v1' AND mode='STAGING_ONLY')
+ FOR UPDATE OF a;
+ IF NOT FOUND OR p_post IS NULL OR p_post !~ '^[0-9]{1,32}$' OR p_created IS NULL OR p_valid IS NULL
+   OR p_created<o.confirmed OR p_created>o.confirmed+interval '24 hours' OR p_created>t
+ THEN RETURN 'UNAVAILABLE'; END IF;
+ IF o.post_id IS NOT NULL AND (p_post<>o.post_id OR p_created<>o.posted) THEN RETURN 'INVALID_POST'; END IF;
+ IF o.state IN ('VERIFIED','RETURNED') THEN RETURN o.state; END IF;
+ IF NOT p_valid THEN
+   IF o.state='OFFERED' THEN RETURN 'INVALID_POST'; END IF;
+   IF t>=p_created+interval '24 hours' THEN RETURN 'RETRY'; END IF;
+   next_state:='RETURNED';
+ ELSE
+   next_state:=CASE WHEN t>=p_created+interval '24 hours' THEN 'VERIFIED' ELSE 'HOLDING' END;
+ END IF;
+ UPDATE veinvite_multilevel_staging.offers_v2 SET post_id=p_post,posted=p_created,state=next_state
+ WHERE token=p_token;
+ RETURN next_state;
+EXCEPTION WHEN unique_violation THEN RETURN 'INVALID_POST';
+END;
+$$;
+REVOKE ALL ON FUNCTION public.multilevel_preview_observe_v2(text,text,uuid,text,timestamptz,boolean)
+ FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.multilevel_preview_observe_v2(text,text,uuid,text,timestamptz,boolean)
+ TO service_role;
+COMMIT;
+
+-- Private testnet-only participation projection. A trusted round source supplies the
+-- current window and the participant share, never the wallet balance.
+BEGIN;
+CREATE TABLE veinvite_multilevel_staging.pool_windows_v2(
+ network text NOT NULL CHECK(network IN ('testnet','testnet-staging')),
+ round_id bigint NOT NULL CHECK(round_id>0), opens timestamptz NOT NULL, closes timestamptz NOT NULL,
+ pool numeric(78,0) NOT NULL CHECK(pool>=0), PRIMARY KEY(network,round_id), CHECK(opens<closes)
+);
+CREATE TABLE veinvite_multilevel_staging.visitors_v2(
+ network text NOT NULL CHECK(network IN ('testnet','testnet-staging')),
+ wallet text NOT NULL CHECK(wallet ~ '^0x[0-9a-f]{40}$'), last_round bigint NOT NULL,
+ joined boolean NOT NULL DEFAULT false, PRIMARY KEY(network,wallet)
+);
+CREATE TABLE veinvite_multilevel_staging.demand_v2(
+ network text NOT NULL, visitor text NOT NULL, inviter text NOT NULL CHECK(inviter ~ '^0x[0-9a-f]{40}$'),
+ PRIMARY KEY(network,visitor,inviter), CHECK(visitor<>inviter),
+ FOREIGN KEY(network,visitor) REFERENCES veinvite_multilevel_staging.visitors_v2(network,wallet)
+);
+CREATE INDEX demand_by_inviter_v2 ON veinvite_multilevel_staging.demand_v2(network,inviter);
+ALTER TABLE veinvite_multilevel_staging.pool_windows_v2 ENABLE ROW LEVEL SECURITY;
+ALTER TABLE veinvite_multilevel_staging.visitors_v2 ENABLE ROW LEVEL SECURITY;
+ALTER TABLE veinvite_multilevel_staging.demand_v2 ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON veinvite_multilevel_staging.pool_windows_v2,veinvite_multilevel_staging.visitors_v2,
+ veinvite_multilevel_staging.demand_v2 FROM PUBLIC,anon,authenticated,service_role;
+
+CREATE FUNCTION public.multilevel_preview_visit_v2(p_network text,p_wallet text,
+ p_action text,p_inviter text,p_round_id bigint)
+RETURNS bigint LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+DECLARE r bigint; v record; number_waiting bigint;
+BEGIN
+ SELECT round_id INTO STRICT r FROM veinvite_multilevel_staging.pool_windows_v2
+ WHERE network=p_network AND opens<=statement_timestamp() AND closes>statement_timestamp()
+ AND EXISTS(SELECT FROM veinvite_multilevel_staging.policy_control WHERE policy_version='multilevel-v1' AND mode='STAGING_ONLY');
+ IF p_action IS NULL OR p_action NOT IN ('VISIT','FULL','JOINED') OR
+   (p_action='FULL' AND (p_round_id IS DISTINCT FROM r OR p_inviter IS NULL OR p_inviter=p_wallet))
+ THEN RAISE EXCEPTION 'INVALID_VISIT'; END IF;
+ INSERT INTO veinvite_multilevel_staging.visitors_v2(network,wallet,last_round)
+ VALUES(p_network,p_wallet,r) ON CONFLICT DO NOTHING;
+ SELECT * INTO STRICT v FROM veinvite_multilevel_staging.visitors_v2
+ WHERE network=p_network AND wallet=p_wallet FOR UPDATE;
+ IF v.last_round>r THEN RAISE EXCEPTION 'STALE_ROUND'; END IF;
+ IF v.last_round<r-1 OR p_action='JOINED' THEN
+   DELETE FROM veinvite_multilevel_staging.demand_v2 WHERE network=p_network AND visitor=p_wallet;
+ END IF;
+ IF v.last_round<>r OR (p_action='JOINED' AND NOT v.joined) THEN
+   UPDATE veinvite_multilevel_staging.visitors_v2 SET last_round=r,joined=(joined OR p_action='JOINED')
+   WHERE network=p_network AND wallet=p_wallet;
+ END IF;
+ IF p_action='FULL' AND NOT v.joined THEN
+   INSERT INTO veinvite_multilevel_staging.demand_v2 VALUES(p_network,p_wallet,p_inviter) ON CONFLICT DO NOTHING;
+ END IF;
+ SELECT count(*) INTO number_waiting FROM veinvite_multilevel_staging.demand_v2 d
+ JOIN veinvite_multilevel_staging.visitors_v2 u ON u.network=d.network AND u.wallet=d.visitor
+ WHERE d.network=p_network AND d.inviter=p_wallet AND NOT u.joined AND u.last_round>=r-1;
+ RETURN number_waiting;
+END;
+$$;
+CREATE FUNCTION public.multilevel_preview_pool_v2(p_network text)
+RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
+ SELECT (SELECT jsonb_build_object('round',round_id,'pool',pool::text,'closes',closes)
+ FROM veinvite_multilevel_staging.pool_windows_v2 WHERE network=p_network AND opens<=statement_timestamp()
+ AND closes>statement_timestamp() AND EXISTS(SELECT FROM veinvite_multilevel_staging.policy_control
+ WHERE policy_version='multilevel-v1' AND mode='STAGING_ONLY'));
+$$;
+REVOKE ALL ON FUNCTION public.multilevel_preview_visit_v2(text,text,text,text,bigint),
+ public.multilevel_preview_pool_v2(text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.multilevel_preview_visit_v2(text,text,text,text,bigint),
+ public.multilevel_preview_pool_v2(text) TO service_role;
+COMMIT;

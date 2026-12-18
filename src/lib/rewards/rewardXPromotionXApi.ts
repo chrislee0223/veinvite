@@ -19,6 +19,7 @@ type XUrlEntity = {
 };
 
 type XPostData = {
+  text?: string;
   id?: string;
   author_id?: string;
   created_at?: string;
@@ -32,6 +33,7 @@ type XPostData = {
 export type XPromotionPostLookup =
   | {
       status: 'FOUND';
+      text?: string;
       postId: string;
       authorId: string;
       createdAt: string;
@@ -316,6 +318,7 @@ export async function lookupXPromotionPost(
   return {
     status: 'FOUND',
     postId: data.id,
+    ...(typeof data.text==='string'?{text:data.text}:{}),
     authorId: data.author_id,
     createdAt: new Date(data.created_at).toISOString(),
     expandedUrls: safeExpandedUrls(data),
