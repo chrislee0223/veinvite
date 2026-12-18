@@ -1,6 +1,8 @@
 'use client';
 
 import { AppNetworkComingSoon } from './AppNetworkComingSoon';
+import {useContext} from 'react';
+import {PreviewV2} from './PreviewV2';
 import { AppNetworkHub } from './AppNetworkHub';
 import { GUIDE_COPY } from '@/lib/i18n/guideCopy';
 import { GUIDE_ELIGIBILITY_COPY } from '@/lib/i18n/guideEligibilityCopy';
@@ -25,11 +27,17 @@ export function AppGuide({ locale }: { locale: Locale }) {
 }
 
 export function InviteGuideContent({ locale }: { locale: Locale }) {
+  const preview=useContext(PreviewV2);
   const t = GUIDE_COPY[locale];
   const flow = GUIDE_FLOW_COPY[locale];
   const eligibility = GUIDE_ELIGIBILITY_COPY[locale];
   const missionStep = GUIDE_MISSION_STEP_COPY[locale];
   const rewardStep = GUIDE_REWARD_STEP_COPY[locale];
+  if (preview) return <section style={{padding:16}}>
+    <h2>{locale==='ko'?'친구 초대 안내':'Invite a friend'}</h2>
+    <p>{locale==='ko'?'VeBetter를 처음 사용하는 친구를 초대하세요. 동시에 두 명까지 참여할 수 있어요.':'Invite friends who are new to VeBetter. Up to two can participate at once.'}</p>
+    <p>{locale==='ko'?'미션을 마치면 다음 라운드에 확정된 보상을 한 번에 수령할 수 있어요.':'After missions are completed, claim confirmed rewards together in the following round.'}</p>
+  </section>;
   const steps = [
     {
       title: t.inviteStepTitle,

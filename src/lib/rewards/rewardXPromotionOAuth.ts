@@ -9,6 +9,12 @@ export const X_OAUTH_COOKIE = process.env.NODE_ENV === 'production'
   : 'veinvite_x_connect';
 const CALLBACK_PATH = '/api/rewards/x-promotion/x-connect/callback';
 const INVITE = /^[A-HJ-NP-Z2-9]{7}$/u;
+const PREVIEW_OFFER = /^ml:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
+
+export function isXConnectReference(reference: string) {
+  return INVITE.test(reference) ||
+    (process.env.VERCEL_ENV === 'preview' && PREVIEW_OFFER.test(reference));
+}
 const WALLET = /^0x[0-9a-f]{40}$/u;
 const STATE = /^[A-Za-z0-9_-]{32,96}$/u;
 const VERIFIER = /^[A-Za-z0-9_-]{43,128}$/u;
@@ -43,7 +49,7 @@ export function xOAuthConfig(expectedOrigin: string) {
 }
 
 export function createXConnectState(wallet: string, inviteCode: string): XConnectState {
-  if (!WALLET.test(wallet) || !INVITE.test(inviteCode)) {
+  if (!WALLET.test(wallet) || !isXConnectReference(inviteCode)) {
     throw new Error('Invalid wallet or invite code for X connection.');
   }
   return {
@@ -92,7 +98,7 @@ export function readXConnectState(cookie: string | undefined, secret: string): X
     const value = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as Partial<XConnectState>;
     if (typeof value.state !== 'string' || !STATE.test(value.state) ||
       typeof value.verifier !== 'string' || !VERIFIER.test(value.verifier) ||
-      typeof value.inviteCode !== 'string' || !INVITE.test(value.inviteCode) ||
+      typeof value.inviteCode !== 'string' || !isXConnectReference(value.inviteCode) ||
       typeof value.wallet !== 'string' || !WALLET.test(value.wallet) ||
       typeof value.expiresAt !== 'number' ||
       !Number.isSafeInteger(value.expiresAt) ||

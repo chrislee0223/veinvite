@@ -218,7 +218,9 @@ test('fresh payout uses one atomic signed journal call before broadcast', () => 
   assert.doesNotMatch(signer, /'register_reward_payout_transaction_submission'/);
   assert.match(signer, /if \(signedError\)[\s\S]*throw new Error/);
   const worker = basePayoutWorker.slice(basePayoutWorker.indexOf('export async function runAutomaticRewardPayout'));
-  assert.ok(worker.indexOf('const signed = await signAndJournalTransaction') < worker.indexOf('await broadcastSignedTransaction({\n        ...signed'));
+  const signedAt = worker.indexOf('const signed = await signAndJournalTransaction');
+  const broadcastAt = worker.search(/await broadcastSignedTransaction\(\{\s*\.\.\.signed\b/);
+  assert.ok(signedAt >= 0 && broadcastAt > signedAt);
 });
 
 test('active state uses exact payout source with concurrent manifest lookup', () => {

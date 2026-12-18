@@ -1,3 +1,4 @@
+import {previewV2Network,trackPreviewVisit} from '@/lib/rewards/multilevelPreviewDemand';
 import {
   NextRequest,
   NextResponse,
@@ -657,6 +658,9 @@ export async function POST(
     );
   }
 
+  if(previewV2Network() && entryCheck.entryClass==='returning_user') {
+    return NextResponse.json({outcome:'active_existing_user',entryClass:'active_existing_user'}, {status:422});
+  }
   if (
     entryCheck.entryClass ===
     'active_existing_user'
@@ -799,6 +803,7 @@ export async function POST(
     );
   }
 
+  if(previewV2Network()) await trackPreviewVisit(inviteeAddress,'JOINED');
   const claimedInvitation =
     rpcResultToInvitation(
       claimResult,

@@ -1,0 +1,261 @@
+// CI-only differential check against the disposable PostgreSQL service.
+import {execFileSync} from 'node:child_process';
+import {readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+import {buildMultilevelSettlementManifest} from '../src/lib/rewards/multilevelSettlementManifest.ts';
+
+assert.equal(process.env.PGHOST,'localhost');
+assert.equal(process.env.CI,'true');
+const fixture=readFileSync(new URL('../docs/staged-sql/20261119_multilevel_atomic_rehearsal_fixture_test.sql',import.meta.url),'utf8');
+const setup=fixture.slice(0,fixture.indexOf('DO $test$'));
+const activity=fixture.match(/INSERT INTO veinvite_multilevel_staging\.verified_round_activity[^;]+;/u)?.[0];
+assert.ok(activity && setup.includes('BEGIN;'));
+for (const participantPoolWei of ['1000000000000000001','12345678901234567890129','1000000000000000099']) {
+  const fundedRound=setup+activity+String.raw`
+    UPDATE veinvite_multilevel_staging.round_books
+    SET participant_pool_wei=:'pool'::numeric,budget_onboarding_wei=div(:'pool'::numeric*60,100),
+        budget_active_wei=div(:'pool'::numeric*30,100),budget_leader_wei=div(:'pool'::numeric*10,100),
+        budget_dust_wei=:'pool'::numeric-div(:'pool'::numeric*60,100)
+          -div(:'pool'::numeric*30,100)-div(:'pool'::numeric*10,100)
+    WHERE network='testnet' AND round_id=992131;
+  `;
+  const args=['-X','-v','ON_ERROR_STOP=1','-v','pool='+participantPoolWei];
+  const snapshot=execFileSync('psql',[...args,'-qAt'],{
+    input:fundedRound+"SELECT public.multilevel_preview_round_input_v1('testnet',992131); ROLLBACK;",
+    encoding:'utf8',
+  });
+  const round=JSON.parse(snapshot);
+  assert.equal(round.participantPoolWei,participantPoolWei);
+  assert.equal(round.onboardingEvents.length,1);
+  assert.equal(round.activeEvents.length,1);
+  const manifest=buildMultilevelSettlementManifest(round);
+  assert.equal(manifest.entitlements.length,11);
+  const sql=fundedRound+String.raw`
+    SELECT set_config('qa.manifest',:'manifest',true) IS NOT NULL;
+    DO $check$
+    DECLARE m jsonb:=current_setting('qa.manifest')::jsonb;
+    BEGIN
+      BEGIN
+        PERFORM public.multilevel_preview_rehearse_settlement_v1('testnet',992131,
+          jsonb_set(m,'{participantPoolWei}',to_jsonb(((m->>'participantPoolWei')::numeric+1)::text)));
+        RAISE EXCEPTION 'Unexpected extra funding accepted';
+      EXCEPTION WHEN raise_exception THEN
+        IF SQLERRM<>'MULTILEVEL_REHEARSAL_FUNDING_MISMATCH' THEN RAISE; END IF;
+      END;
+      PERFORM public.multilevel_preview_rehearse_settlement_v1('testnet',992131,m);
+      IF EXISTS (
+        SELECT 1 FROM jsonb_array_elements(m->'entitlements') entry
+        LEFT JOIN veinvite_multilevel_staging.entitlements e ON e.entitlement_key=entry->>'entitlementId'
+        WHERE e.base_wei::text IS DISTINCT FROM entry->>'baseClaimWei'
+           OR e.x_share_wei::text IS DISTINCT FROM entry->>'xShareHeldWei'
+      ) THEN RAISE EXCEPTION 'DB and application disagree on claim amounts'; END IF;
+    END;
+    $check$;
+    ROLLBACK;
+  `;
+  execFileSync('psql',[...args,'-v','manifest='+JSON.stringify(manifest)],
+    {input:sql,stdio:['pipe','inherit','inherit']});
+}
+
+// A round with no verified events must return every unit exactly once.
+const empty = buildMultilevelSettlementManifest({
+  roundId:992131, participantPoolWei:'1000', onboardingEvents:[], activeEvents:[],
+});
+const emptySetup = setup.slice(0, setup.indexOf('INSERT INTO veinvite_multilevel_staging.verified_events'));
+assert.ok(emptySetup.includes('round_books') && !emptySetup.includes('verified_events'));
+execFileSync('psql',['-X','-v','ON_ERROR_STOP=1','-v','manifest='+JSON.stringify(empty)], {
+  input:emptySetup+String.raw`
+    SELECT set_config('qa.empty_manifest',:'manifest',true) IS NOT NULL;
+    DO $empty$
+    DECLARE m jsonb:=current_setting('qa.empty_manifest')::jsonb;
+    BEGIN
+      BEGIN
+        PERFORM public.multilevel_preview_rehearse_settlement_v1('testnet',992131,
+          jsonb_set(m,'{categoryCarryNextWei,leader}',to_jsonb('50'::text)));
+        RAISE EXCEPTION 'Unexpected category carry accepted';
+      EXCEPTION WHEN raise_exception THEN
+        IF SQLERRM<>'MULTILEVEL_CATEGORY_CARRY_DISABLED:leader' THEN RAISE; END IF;
+      END;
+      IF public.multilevel_preview_rehearse_settlement_v1('testnet',992131,m)
+        IS DISTINCT FROM 'REHEARSAL_SEALED_NO_PAYOUT' THEN RAISE EXCEPTION 'Empty round failed'; END IF;
+      IF public.multilevel_preview_rehearse_settlement_v1('testnet',992131,m)
+        IS DISTINCT FROM 'ALREADY_REHEARSED_NO_PAYOUT' THEN RAISE EXCEPTION 'Replay failed'; END IF;
+      IF (SELECT coalesce(sum(amount_wei),0) FROM veinvite_multilevel_staging.return_ledger
+        WHERE network='testnet' AND source_round_id=992131 AND destination_round_id=992132
+        AND reason='EMPTY_CATEGORY_GENERAL')<>1000
+        OR EXISTS (SELECT 1 FROM veinvite_multilevel_staging.category_carry_forward
+          WHERE network='testnet' AND source_round_id=992131)
+        THEN RAISE EXCEPTION 'Invalid empty round return'; END IF;
+    END;
+    $empty$;
+    ROLLBACK;
+  `,stdio:['pipe','inherit','inherit'],
+});
+
+import {prepareSettlementUpload} from '../src/lib/rewards/multilevelSettlementUpload.ts';
+
+// Exercise actual DB limits, missing parts, corrupt uploads, and retries after a lost response.
+const localArgs=['-qAtX','-v','ON_ERROR_STOP=1'];
+for(const n of [1500,10000]) {
+const largeSetup=emptySetup.replace('1000,600,300,100','1000000000,600000000,300000000,100000000')+activity+`
+  INSERT INTO veinvite_multilevel_staging.verified_events(
+    network,policy_version,round_id,event_key,event_kind,actor_wallet,first_onboarded_round_id,
+    rewarded_dapp_round_id,proof_version,chain_proof_fingerprint,identity_clearance_ref,evidence)
+  SELECT 'testnet','multilevel-v1',992131,'e'||i,'ONBOARDING','0x'||lpad(to_hex(i+100),40,'0'),
+    992131,992130,'fixture',encode(sha256(convert_to(i::text,'UTF8')),'hex'),'proof'||i,
+    jsonb_build_object('uplines',(SELECT jsonb_agg(jsonb_build_object(
+      'wallet','0x'||lpad(to_hex(j),40,'0'),'active',true) ORDER BY j) FROM generate_series(2,6) j))
+  FROM generate_series(1,${n}) i;
+`;
+const snapshot=execFileSync('psql',localArgs,{
+  input:largeSetup+"SELECT public.multilevel_preview_round_input_v1('testnet',992131); ROLLBACK;",
+  encoding:'utf8',maxBuffer:16*1024*1024,
+});
+const big=buildMultilevelSettlementManifest(JSON.parse(snapshot));
+assert.equal(big.entitlements.length,5*n+1);
+const parts=prepareSettlementUpload(big);
+assert.ok(parts?.length>1);
+const digest=parts[0].p_digest;
+const upload=p=>`SELECT public.multilevel_preview_stage_v2('testnet',992131,'${digest}',${p.p_count},${p.p_index},'${p.p_chunk}');`;
+const seal=`public.multilevel_preview_seal_v2('testnet',992131,'${digest}',${parts.length})`;
+const fail=(stmt,reason)=>`DO $bad$ BEGIN
+  BEGIN PERFORM ${stmt}; RAISE EXCEPTION 'Unexpected acceptance';
+  EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'${reason}' THEN RAISE; END IF; END;
+END; $bad$;`;
+const all=parts.map(upload).join('\n');
+execFileSync('psql',localArgs,{input:largeSetup+upload(parts[0])+upload(parts[0])+
+  fail(seal,'INCOMPLETE_OR_CORRUPT_STAGE')+
+  fail(upload({...parts[0],p_chunk:'YQ=='}).slice(7,-1),'CONFLICTING_STAGE_PART')+
+  'SAVEPOINT corrupt;'+parts.slice(1).map(p=>upload({...p,p_chunk:'YQ=='})).join('\n')+
+  fail(seal,'INCOMPLETE_OR_CORRUPT_STAGE')+'ROLLBACK TO SAVEPOINT corrupt;'+all+
+  `DO $big$ BEGIN
+    IF ${seal} IS DISTINCT FROM 'REHEARSAL_SEALED_NO_PAYOUT' THEN RAISE EXCEPTION 'Seal failed'; END IF;
+  END; $big$;`+all+
+  `DO $big$ BEGIN
+    IF ${seal} IS DISTINCT FROM 'ALREADY_REHEARSED_NO_PAYOUT' THEN RAISE EXCEPTION 'Replay failed'; END IF;
+    IF (SELECT count(*) FROM veinvite_multilevel_staging.entitlements WHERE round_id=992131)<>${big.entitlements.length}
+      OR EXISTS(SELECT 1 FROM veinvite_multilevel_staging.upload_parts_v2 WHERE round_id=992131)
+      THEN RAISE EXCEPTION 'Incorrect ledger or leftover chunks'; END IF;
+  END; $big$; ROLLBACK;`,stdio:['pipe','inherit','inherit']});
+
+console.log('Verified PostgreSQL round',n,'events',big.entitlements.length,'entitlements',parts.length,'parts');
+}
+
+import {previewWalletClaims} from '../src/lib/rewards/multilevelWalletClaimsPreview.ts';
+const schema=readFileSync(new URL('../docs/staged-sql/20261218_multilevel_wallet_preview_v2.sql',import.meta.url),'utf8');
+execFileSync('psql',localArgs,{input:schema,stdio:['pipe','inherit','inherit']});
+const scope={network:'testnet',roundId:992131};
+const who=i=>'0x'+String(i).padStart(40,'0');
+const offsets=[{...scope,wallet:who(2),outstandingWei:'101'},{...scope,wallet:who(3),outstandingWei:'999'}];
+const initial=JSON.parse(execFileSync('psql',localArgs,{encoding:'utf8',
+  input:setup+activity+"SELECT public.multilevel_preview_round_input_v1('testnet',992131); ROLLBACK;"}));
+const manifest=buildMultilevelSettlementManifest(initial);
+const expected=previewWalletClaims(scope,manifest,offsets);
+const walletSetup=setup+activity+`
+ SELECT public.multilevel_preview_rehearse_settlement_v1('testnet',992131,:'manifest'::jsonb);
+ INSERT INTO veinvite_multilevel_staging.debts_v2 VALUES ('testnet','${who(2)}',101),('testnet','${who(3)}',999);
+`;
+const openWallet="SELECT veinvite_multilevel_staging.open_wallet_round_v2('testnet',992131,now()-interval '1 hour',now()+interval '1 hour');";
+const walletArgs=[...localArgs,'-v','manifest='+JSON.stringify(manifest)];
+const actual=execFileSync('psql',walletArgs,{encoding:'utf8',input:walletSetup+openWallet+openWallet+`
+ SELECT jsonb_agg(jsonb_build_object('wallet',wallet,'base',base::text,'parts',breakdown) ORDER BY wallet)
+ FROM veinvite_multilevel_staging.wallet_claims_v2 WHERE round_id=992131;
+ ROLLBACK;
+`});
+assert.deepEqual(JSON.parse(actual.trim().split('\n').at(-1)),expected.map(x=>({wallet:x.wallet,base:x.baseClaimWei,parts:x.breakdown})));
+execFileSync('psql',walletArgs,{input:walletSetup+openWallet+`
+ DO $w$
+ DECLARE t timestamptz; x jsonb;
+ BEGIN
+  IF public.multilevel_preview_request_wallet_v2('testnet',992131,'${who(2)}')<>'RESERVED'
+   THEN RAISE EXCEPTION 'Missing grouped claim'; END IF;
+  IF public.multilevel_preview_request_wallet_v2('testnet',992131,'${who(2)}')<>'ALREADY_RECORDED'
+   THEN RAISE EXCEPTION 'Duplicate grouped claim'; END IF;
+  IF public.multilevel_preview_request_wallet_v2('testnet',992131,'${who(3)}')<>'UNAVAILABLE'
+   THEN RAISE EXCEPTION 'Fully offset claim'; END IF;
+  t:=clock_timestamp();
+  PERFORM veinvite_multilevel_staging.confirm_wallet_v2('testnet',992131,'${who(2)}','synthetic',t);
+  PERFORM veinvite_multilevel_staging.confirm_wallet_v2('testnet',992131,'${who(2)}','synthetic',t);
+  x:=public.multilevel_preview_list_wallet_v2('testnet','${who(2)}');
+  IF jsonb_array_length(x->0->'offers') IS DISTINCT FROM 3 THEN RAISE EXCEPTION 'Expected three X offers'; END IF;
+  t:=statement_timestamp()-interval '36 hours';
+  UPDATE veinvite_multilevel_staging.wallet_claims_v2 SET confirmed=t,requested=t-interval '1 minute' WHERE wallet='0x0000000000000000000000000000000000000002';
+  IF public.multilevel_preview_observe_v2('testnet','0x0000000000000000000000000000000000000002',(x#>>'{0,offers,0,token}')::uuid,'123',t+interval '1 hour',true)<>'VERIFIED'
+   THEN RAISE EXCEPTION 'Valid X post rejected'; END IF;
+  IF public.multilevel_preview_observe_v2('testnet','0x0000000000000000000000000000000000000002',(x#>>'{0,offers,1,token}')::uuid,'123',t+interval '1 hour',true)<>'INVALID_POST'
+   THEN RAISE EXCEPTION 'Cross-category reuse accepted'; END IF;
+  IF public.multilevel_preview_observe_v2('testnet','0x0000000000000000000000000000000000000002',(x#>>'{0,offers,1,token}')::uuid,'456',t+interval '20 hours',true)<>'HOLDING'
+   THEN RAISE EXCEPTION 'Early X approval'; END IF;
+  IF public.multilevel_preview_observe_v2('testnet','0x0000000000000000000000000000000000000002',(x#>>'{0,offers,1,token}')::uuid,'456',t+interval '20 hours',false)<>'RETURNED'
+   THEN RAISE EXCEPTION 'Invalid edit accepted'; END IF;
+  UPDATE veinvite_multilevel_staging.wallet_rounds_v2 SET closes=statement_timestamp() WHERE round_id=992131;
+  IF public.multilevel_preview_request_wallet_v2('testnet',992131,'${who(4)}')<>'UNAVAILABLE'
+    THEN RAISE EXCEPTION 'Late claim accepted'; END IF;
+  IF veinvite_multilevel_staging.close_wallet_round_v2('testnet',992131)<>135 THEN RAISE EXCEPTION 'Wrong return'; END IF;
+  IF veinvite_multilevel_staging.close_wallet_round_v2('testnet',992131)<>0 THEN RAISE EXCEPTION 'Duplicate return'; END IF;
+ END;
+ $w$;
+ ROLLBACK;
+`,stdio:['pipe','inherit','inherit']});
+
+execFileSync('psql',localArgs,{input:`BEGIN;
+ INSERT INTO veinvite_multilevel_staging.pool_windows_v2 VALUES('testnet',130,now()-interval '1 hour',now()+interval '1 hour',1000);
+ DO $d$
+ BEGIN
+  PERFORM public.multilevel_preview_visit_v2('testnet','${who(1)}','FULL','${who(2)}',130);
+  PERFORM public.multilevel_preview_visit_v2('testnet','${who(1)}','FULL','${who(2)}',130);
+  PERFORM public.multilevel_preview_visit_v2('testnet','${who(1)}','FULL','${who(3)}',130);
+  IF public.multilevel_preview_visit_v2('testnet','${who(2)}','VISIT',NULL,NULL)<>1
+   THEN RAISE EXCEPTION 'Duplicate visitor'; END IF;
+  PERFORM public.multilevel_preview_visit_v2('testnet','${who(1)}','JOINED',NULL,NULL);
+  PERFORM public.multilevel_preview_visit_v2('testnet','${who(1)}','FULL','${who(3)}',130);
+  IF EXISTS(SELECT FROM veinvite_multilevel_staging.demand_v2) THEN RAISE EXCEPTION 'Stale full status'; END IF;
+  PERFORM public.multilevel_preview_visit_v2('testnet','${who(4)}','FULL','${who(3)}',130);
+  UPDATE veinvite_multilevel_staging.pool_windows_v2 SET round_id=131;
+  IF public.multilevel_preview_visit_v2('testnet','${who(3)}','VISIT',NULL,NULL)<>1
+    THEN RAISE EXCEPTION 'Premature expiry'; END IF;
+  UPDATE veinvite_multilevel_staging.pool_windows_v2 SET round_id=132;
+  PERFORM public.multilevel_preview_visit_v2('testnet','${who(4)}','VISIT',NULL,NULL);
+  IF public.multilevel_preview_visit_v2('testnet','${who(3)}','VISIT',NULL,NULL)<>0
+    THEN RAISE EXCEPTION 'Expired demand revived'; END IF;
+ END; $d$; ROLLBACK;`,stdio:['pipe','inherit','inherit']});
+
+execFileSync('psql',walletArgs,{input:walletSetup+openWallet+`
+ INSERT INTO veinvite_multilevel_staging.pool_windows_v2 VALUES('testnet',992131,now()-interval '1 hour',now()+interval '1 hour',1000);
+ INSERT INTO veinvite_multilevel_staging.members_v2(network,wallet,inviter,first_round,blocked,country,chosen_language) VALUES
+ ('testnet','${who(1)}',null,992120,false,'KR',null),
+ ('testnet','${who(2)}','${who(1)}',992122,false,'KR',null),
+ ('testnet','${who(3)}','${who(2)}',992122,true,null,null),
+ ('testnet','${who(4)}','${who(3)}',992122,false,null,'ja'),
+ ('testnet','${who(5)}','${who(4)}',992122,false,null,'en'),
+ ('testnet','${who(6)}','${who(5)}',992131,false,'KR',null),
+ ('testnet','${who(7)}','${who(6)}',992122,false,'KR',null);
+ UPDATE veinvite_multilevel_staging.members_v2 SET country='JP' WHERE wallet='${who(2)}';
+ SELECT veinvite_multilevel_staging.refresh_facts_v2();
+ DO $projection$ DECLARE s jsonb; c jsonb; ranks jsonb;
+ BEGIN
+  s:=public.multilevel_preview_stats_v2('testnet','${who(1)}',false);
+  IF jsonb_array_length(s->'levels') IS DISTINCT FROM 5 OR s#>>'{levels,0,estimate}' IS NOT NULL
+   OR s#>>'{levels,1,blocked}' IS DISTINCT FROM '1' OR s#>>'{levels,2,active}' IS DISTINCT FROM '1'
+   OR s#>>'{levels,4,eligible}' IS DISTINCT FROM '0'
+   THEN RAISE EXCEPTION 'Incorrect network projection: %',s; END IF;
+  c:=public.multilevel_preview_ranks_v2('testnet',true,false,'active',0);
+  IF c#>>'{rows,0,id}' IS DISTINCT FROM 'KR' OR c#>>'{rows,0,active}' IS DISTINCT FROM '2'
+   OR c#>>'{rows,1,rank}' IS DISTINCT FROM c#>>'{rows,2,rank}' OR c#>>'{rows,0,total}' IS NOT NULL
+   THEN RAISE EXCEPTION 'Incorrect country projection: %',c; END IF;
+  ranks:=public.multilevel_preview_ranks_v2('testnet',false,false,'total',0);
+  IF ranks#>>'{rows,0,id}' IS DISTINCT FROM '${who(5)}' OR ranks#>>'{rows,0,invited}' IS DISTINCT FROM '1'
+   THEN RAISE EXCEPTION 'Activity changed the leader: %',ranks; END IF;
+ END; $projection$;
+ ROLLBACK;`,stdio:['pipe','inherit','inherit']});
+
+const legacySetup=setup.replace('{"uplines"', '{"leaderOnly":true,"uplines"')+activity;
+const legacyInput=JSON.parse(execFileSync('psql',localArgs,{encoding:'utf8',
+  input:legacySetup+"SELECT public.multilevel_preview_round_input_v1('testnet',992131); ROLLBACK;"}));
+const legacy=buildMultilevelSettlementManifest(legacyInput);
+assert.equal(legacy.entitlements.filter(x=>x.category==='onboarding').length,0);
+assert.equal(legacy.entitlements.filter(x=>x.category==='leader').length,1);
+assert.equal(legacy.generalReturnNextWei,'600');
+execFileSync('psql',[...localArgs,'-v','manifest='+JSON.stringify(legacy)],{input:legacySetup+
+ "SELECT public.multilevel_preview_rehearse_settlement_v1('testnet',992131,:'manifest'::jsonb); ROLLBACK;",
+ stdio:['pipe','inherit','inherit']});

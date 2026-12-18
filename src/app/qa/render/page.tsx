@@ -1,4 +1,7 @@
+import {PreviewRoundPool} from '@/components/PreviewRoundPool';
+import {PreviewNetworkStats,PreviewRanks} from '@/components/PreviewRewardPanels';
 import { QaScenarioRenderer } from '@/qa/QaScenarioRenderer';
+import { MultilevelClaims } from '@/components/MultilevelClaims';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,6 +14,18 @@ type QaRenderPageProps = {
 
 export default async function QaRenderPage({ searchParams }: QaRenderPageProps) {
   const params = await searchParams;
+  if(process.env.VEINVITE_QA_STUDIO==='true' && params.scenario==='reward-panels-v2') {
+    const ko=params.locale==='ko';
+    const wallet='0x'+'1'.repeat(40);
+    return <main style={{width:'100%',maxWidth:480,padding:12,boxSizing:'border-box',background:'#081521',color:'white'}}>
+      <PreviewRoundPool korean={ko} fixture={{round:128,pool:'1000000000000000000000',successes:2,closes:'2030-01-01'}}/>
+      <PreviewNetworkStats wallet={wallet} root={wallet} ko={ko}/>
+      <PreviewRanks ko={ko}/>
+    </main>;
+  }
+  if (process.env.VEINVITE_QA_STUDIO==='true' && params.scenario==='multilevel-claims') {
+    return <MultilevelClaims wallet={'0x'+'1'.repeat(40)} korean={params.locale==='ko'} />;
+  }
 
   return (
     <QaScenarioRenderer

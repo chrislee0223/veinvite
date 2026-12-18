@@ -14,6 +14,8 @@ import {
   type AppTab,
 } from './AppBottomNavigation';
 import { AppHeader } from './AppHeader';
+import { PreviewRanks } from './PreviewRewardPanels';
+import { PreviewRoundPool } from './PreviewRoundPool';
 import { PublicRewardForecastCard } from './PublicRewardForecastCard';
 import type { FirstPaintPublicRewardForecast } from '@/lib/rewards/publicRewardForecastFirstPaint';
 import {
@@ -26,6 +28,7 @@ import {
   type TransientFeedbackKind,
 } from './TransientSnackbar';
 import { useWalletLauncher } from './WalletControl';
+import { MultilevelClaims } from './MultilevelClaims';
 import {
   publishHomeStartupState,
 } from '@/lib/homeStartupReadiness';
@@ -100,7 +103,9 @@ const HOME_DATA_REFRESH_REQUESTED_EVENT =
 const HOME_DATA_REFRESH_SETTLED_EVENT =
   'veinvite-home-data-refresh-settled';
 
-export function HomeClient({ initialRewardForecast = null }: {
+export function HomeClient({ initialRewardForecast = null, showPreviewClaims = false, previewV2 = false }: {
+  previewV2?: boolean;
+  showPreviewClaims?: boolean;
   initialRewardForecast?: FirstPaintPublicRewardForecast | null;
 }) {
   const {
@@ -126,6 +131,7 @@ export function HomeClient({ initialRewardForecast = null }: {
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] =
     useState<TransientFeedback | null>(null);
+  const [demand,setDemand]=useState<{wallet:string;count:number}|null>(null);
   const [activeTab, setActiveTab] = useState<AppTab>('home');
   const [vercelShareToken, setVercelShareToken] = useState('');
   const [cancelTarget, setCancelTarget] =
@@ -956,6 +962,15 @@ export function HomeClient({ initialRewardForecast = null }: {
     }
   };
 
+  function selectInvite(invite: InviteRecord, trigger: HTMLButtonElement) {
+    cancelTriggerRef.current = trigger;
+    setCancelVisible(false);
+    setCancelTarget(invite);
+  }
+  function copyLegacy(invite: InviteRecord) {
+    void copyUrl(legacyInviteUrl(invite), 'legacy_invite');
+  }
+
   return (
     <main className={`screen${activeTab === 'guide' ? ' networkScreen' : ''}`}>
       <AppHeader
@@ -974,6 +989,7 @@ export function HomeClient({ initialRewardForecast = null }: {
       {activeTab === 'home' ? (
         <section className="missionCard">
           <div className="cardGlow" />
+          {showPreviewClaims && wallet && <MultilevelClaims onDemand={setDemand} key={wallet} wallet={wallet} korean={locale==='ko'} />}
 
           <div
             className={
@@ -985,7 +1001,7 @@ export function HomeClient({ initialRewardForecast = null }: {
             <h1>{referral.homeTitle}</h1>
           </div>
 
-          <PublicRewardForecastCard locale={locale} initialForecast={initialRewardForecast} />
+          {previewV2?<PreviewRoundPool onTab={changeTab} korean={locale==='ko'}/>:<PublicRewardForecastCard locale={locale} initialForecast={initialRewardForecast} />}
 
           {!wallet ? (
             <button
@@ -1043,6 +1059,8 @@ export function HomeClient({ initialRewardForecast = null }: {
                 <div className="slotsBlock">
                   <div className="slotsHeading">
                     <strong>{referral.slotsLabel}</strong>
+                    {previewV2 && demand && demand.wallet===wallet && demand.count>0 &&
+                      <small style={{color:'#ffcc78'}}>{locale==='ko'?'대기 '+demand.count+'명':demand.count+' waiting'}</small>}
                     <span>{displayedSlotInvites.size}/2</span>
                   </div>
                   <FriendSlot
@@ -1052,25 +1070,13 @@ export function HomeClient({ initialRewardForecast = null }: {
                     progressCopy={progressCopy}
                     onShare={() => void shareUrl(permanentInviteUrl)}
                     shareDisabled={!referralLinkVerified || !permanentInviteUrl}
-                    onCopyLegacy={(invite) =>
-                      void copyUrl(
-                        legacyInviteUrl(invite),
-                        'legacy_invite',
-                      )}
-                    onCancelLegacy={(invite, trigger) => {
-                      cancelTriggerRef.current = trigger;
-                      setCancelVisible(false);
-                      setCancelTarget(invite);
-                    }}
+                    onCopyLegacy={copyLegacy}
+                    onCancelLegacy={selectInvite}
                     copyLabel={t.copyLink}
                     cancelLabel={t.cancelInvite}
                     releaseLabel={releaseCopy.confirm}
                     canaryReleaseEnabled={showingCanarySlots}
-                    onReleaseInvite={(invite, trigger) => {
-                      cancelTriggerRef.current = trigger;
-                      setCancelVisible(false);
-                      setCancelTarget(invite);
-                    }}
+                    onReleaseInvite={(invite, trigger) => selectInvite(invite, trigger)}
                   />
                   <FriendSlot
                     number={2}
@@ -1079,25 +1085,13 @@ export function HomeClient({ initialRewardForecast = null }: {
                     progressCopy={progressCopy}
                     onShare={() => void shareUrl(permanentInviteUrl)}
                     shareDisabled={!referralLinkVerified || !permanentInviteUrl}
-                    onCopyLegacy={(invite) =>
-                      void copyUrl(
-                        legacyInviteUrl(invite),
-                        'legacy_invite',
-                      )}
-                    onCancelLegacy={(invite, trigger) => {
-                      cancelTriggerRef.current = trigger;
-                      setCancelVisible(false);
-                      setCancelTarget(invite);
-                    }}
+                    onCopyLegacy={copyLegacy}
+                    onCancelLegacy={selectInvite}
                     copyLabel={t.copyLink}
                     cancelLabel={t.cancelInvite}
                     releaseLabel={releaseCopy.confirm}
                     canaryReleaseEnabled={showingCanarySlots}
-                    onReleaseInvite={(invite, trigger) => {
-                      cancelTriggerRef.current = trigger;
-                      setCancelVisible(false);
-                      setCancelTarget(invite);
-                    }}
+                    onReleaseInvite={(invite, trigger) => selectInvite(invite, trigger)}
                   />
                 </div>
               ) : (
@@ -1188,7 +1182,7 @@ export function HomeClient({ initialRewardForecast = null }: {
           <AppGuide locale={locale} />
         </div>
       ) : activeTab === 'leaderboard' ? (
-        <PublicLeaderboard locale={locale} wallet={wallet} />
+        previewV2?<PreviewRanks ko={locale==='ko'}/>:<PublicLeaderboard locale={locale} wallet={wallet} />
       ) : (
         <AppSettings
           locale={locale}
