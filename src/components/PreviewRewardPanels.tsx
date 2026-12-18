@@ -5,21 +5,26 @@ import {useEffect,useState} from 'react';
 import {displayB3tr} from '@/lib/rewards/multilevelSharePolicy';
 
 const endpoint='/api/rewards/multilevel/claims?';
-function usePanel<T>(query:string) {
+function usePanel<T extends {round:number;closes?:string}>(query:string) {
   const [result,setResult]=useState<{query:string;data:T|null}>();
   useEffect(()=>{
     const controller=new AbortController();
     let timer:ReturnType<typeof setTimeout>;
     async function load(){
+      let delay=60000;
       try {
         const response=await fetch(endpoint+query,{cache:'no-store',signal:controller.signal});
         if(!response.ok) throw new Error();
         const data=await response.json() as T;
+        delay=data.closes?Math.min(1800000,Math.max(1000,Date.parse(data.closes)-Date.now())):1800000;
         if(!controller.signal.aborted) setResult({query,data});
       } catch {
-        if(!controller.signal.aborted) setResult({query,data:null});
+        if(!controller.signal.aborted) setResult(old=>{
+          if(old?.query===query&&old.data?.closes&&Date.parse(old.data.closes)>Date.now()) return old;
+          return {query,data:null};
+        });
       } finally {
-        if(!controller.signal.aborted) timer=setTimeout(load,1800000);
+        if(!controller.signal.aborted) timer=setTimeout(load,delay);
       }
     }
     void load();

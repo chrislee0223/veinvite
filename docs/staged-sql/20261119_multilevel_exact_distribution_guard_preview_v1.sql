@@ -9,6 +9,9 @@ CREATE OR REPLACE FUNCTION veinvite_multilevel_staging.guard_upline_snapshot_v1(
 RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog AS $fn$
 DECLARE v_ancestor jsonb; v_wallet text; v_seen text[]; v_n int:=0;
 BEGIN
+  IF NEW.evidence ? 'leaderOnly' AND (jsonb_typeof(NEW.evidence->'leaderOnly')<>'boolean'
+    OR (NEW.evidence->>'leaderOnly'='true' AND NEW.event_kind<>'ONBOARDING'))
+  THEN RAISE EXCEPTION 'INVALID_LEADER_ONLY_EVENT'; END IF;
   IF jsonb_typeof(NEW.evidence->'uplines') IS DISTINCT FROM 'array'
      OR jsonb_array_length(NEW.evidence->'uplines')>5 THEN
     RAISE EXCEPTION 'MULTILEVEL_MISSING_REVIEWED_UPLINE_SNAPSHOT';
@@ -67,7 +70,7 @@ BEGIN
     SELECT count(*) INTO v_n
       FROM veinvite_multilevel_staging.verified_events
       WHERE network=NEW.network AND policy_version=NEW.policy_version
-        AND round_id=NEW.round_id AND event_kind=v_kind;
+        AND round_id=NEW.round_id AND event_kind=v_kind AND (evidence->>'leaderOnly') IS DISTINCT FROM 'true';
     SELECT coalesce(sum(amount_wei),0) INTO v_carry_sum
       FROM veinvite_multilevel_staging.category_carry_forward
       WHERE network=NEW.network AND policy_version=NEW.policy_version
@@ -91,7 +94,7 @@ BEGIN
       FOR v_ev IN SELECT event_key,evidence
         FROM veinvite_multilevel_staging.verified_events
         WHERE network=NEW.network AND policy_version=NEW.policy_version
-          AND round_id=NEW.round_id AND event_kind=v_kind
+          AND round_id=NEW.round_id AND event_kind=v_kind AND (evidence->>'leaderOnly') IS DISTINCT FROM 'true'
       LOOP
         v_split:=0;
         FOR v_level IN 1..5 LOOP

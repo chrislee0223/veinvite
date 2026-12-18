@@ -25,7 +25,7 @@ RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS
     FROM (
       SELECT v.event_key,v.event_kind,jsonb_build_object(
         'eventId',v.event_key,'actorWallet',v.actor_wallet,
-        'proofId',v.identity_clearance_ref,'uplines',v.evidence->'uplines') AS item
+        'proofId',v.identity_clearance_ref,'leaderOnly',coalesce(v.evidence->'leaderOnly','false'::jsonb),'uplines',v.evidence->'uplines') AS item
       FROM veinvite_multilevel_staging.verified_events v
       WHERE v.network=b.network AND v.policy_version=b.policy_version AND v.round_id=b.round_id
     ) items

@@ -95,7 +95,7 @@ execFileSync('psql',['-X','-v','ON_ERROR_STOP=1','-v','manifest='+JSON.stringify
 import {prepareSettlementUpload} from '../src/lib/rewards/multilevelSettlementUpload.ts';
 
 // Exercise actual DB limits, missing parts, corrupt uploads, and retries after a lost response.
-const n=1500;
+for(const n of [1500,10000]) {
 const largeSetup=emptySetup.replace('1000,600,300,100','1000000000,600000000,300000000,100000000')+activity+`
   INSERT INTO veinvite_multilevel_staging.verified_events(
     network,policy_version,round_id,event_key,event_kind,actor_wallet,first_onboarded_round_id,
@@ -137,6 +137,9 @@ execFileSync('psql',localArgs,{input:largeSetup+upload(parts[0])+upload(parts[0]
       OR EXISTS(SELECT 1 FROM veinvite_multilevel_staging.upload_parts_v2 WHERE round_id=992131)
       THEN RAISE EXCEPTION 'Incorrect ledger or leftover chunks'; END IF;
   END; $big$; ROLLBACK;`,stdio:['pipe','inherit','inherit']});
+
+console.log('Verified PostgreSQL round',n,'events',big.entitlements.length,'entitlements',parts.length,'parts');
+}
 
 import {previewWalletClaims} from '../src/lib/rewards/multilevelWalletClaimsPreview.ts';
 const schema=readFileSync(new URL('../docs/staged-sql/20261218_multilevel_wallet_preview_v2.sql',import.meta.url),'utf8');
@@ -245,3 +248,14 @@ execFileSync('psql',walletArgs,{input:walletSetup+openWallet+`
    THEN RAISE EXCEPTION 'Activity changed the leader: %',ranks; END IF;
  END; $projection$;
  ROLLBACK;`,stdio:['pipe','inherit','inherit']});
+
+const legacySetup=setup.replace('{"uplines"', '{"leaderOnly":true,"uplines"')+activity;
+const legacyInput=JSON.parse(execFileSync('psql',localArgs,{encoding:'utf8',
+  input:legacySetup+"SELECT public.multilevel_preview_round_input_v1('testnet',992131); ROLLBACK;"}));
+const legacy=buildMultilevelSettlementManifest(legacyInput);
+assert.equal(legacy.entitlements.filter(x=>x.category==='onboarding').length,0);
+assert.equal(legacy.entitlements.filter(x=>x.category==='leader').length,1);
+assert.equal(legacy.generalReturnNextWei,'600');
+execFileSync('psql',[...localArgs,'-v','manifest='+JSON.stringify(legacy)],{input:legacySetup+
+ "SELECT public.multilevel_preview_rehearse_settlement_v1('testnet',992131,:'manifest'::jsonb); ROLLBACK;",
+ stdio:['pipe','inherit','inherit']});

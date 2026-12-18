@@ -280,7 +280,7 @@ END;
 $$;
 CREATE FUNCTION public.multilevel_preview_pool_v2(p_network text)
 RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
- SELECT (SELECT jsonb_build_object('round',round_id,'pool',pool::text,'closes',closes,'successes',(SELECT count(*) FROM veinvite_multilevel_staging.verified_events e WHERE e.network=p_network AND e.round_id=p.round_id AND e.event_kind='ONBOARDING'))
+ SELECT (SELECT jsonb_build_object('round',round_id,'pool',pool::text,'closes',closes,'successes',(SELECT count(*) FROM veinvite_multilevel_staging.verified_events e WHERE e.network=p_network AND e.round_id=p.round_id AND e.event_kind='ONBOARDING' AND (e.evidence->>'leaderOnly') IS DISTINCT FROM 'true'))
  FROM veinvite_multilevel_staging.pool_windows_v2 p WHERE network=p_network AND opens<=statement_timestamp()
  AND closes>statement_timestamp() AND EXISTS(SELECT FROM veinvite_multilevel_staging.policy_control
  WHERE policy_version='multilevel-v1' AND mode='STAGING_ONLY'));
@@ -362,7 +362,7 @@ REVOKE ALL ON FUNCTION veinvite_multilevel_staging.refresh_facts_v2() FROM PUBLI
 CREATE FUNCTION public.multilevel_preview_stats_v2(p_network text,p_root text,p_self boolean)
 RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
  WITH current_pool AS (
-   SELECT round_id,pool FROM veinvite_multilevel_staging.pool_windows_v2 WHERE network=p_network
+   SELECT round_id,pool,closes FROM veinvite_multilevel_staging.pool_windows_v2 WHERE network=p_network
     AND opens<=statement_timestamp() AND closes>statement_timestamp()
  ), stats AS (
    SELECT p.round_id,d.depth,coalesce(f.total,0) AS total,coalesce(f.blocked,0) AS blocked,
@@ -375,7 +375,7 @@ RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS
    WHERE EXISTS(SELECT FROM veinvite_multilevel_staging.member_facts_v2 m
      WHERE m.network=p_network AND m.round_id=p.round_id AND m.wallet=p_root AND NOT m.blocked)
  )
- SELECT jsonb_build_object('round',s.round_id,'levels',jsonb_agg(jsonb_build_object(
+ SELECT jsonb_build_object('round',s.round_id,'closes',(SELECT closes FROM current_pool),'levels',jsonb_agg(jsonb_build_object(
    'depth',depth,'total',total,'blocked',blocked,'eligible',eligible,'active',active,
    'estimate',CASE WHEN p_self THEN (active*div(unit*(ARRAY[70,15,8,5,2])[depth],100))::text END
  ) ORDER BY depth),'qualified',CASE WHEN p_self THEN EXISTS(SELECT FROM veinvite_multilevel_staging.verified_round_activity v
@@ -386,7 +386,7 @@ $$;
 CREATE FUNCTION public.multilevel_preview_ranks_v2(p_network text,p_country boolean,p_all boolean,p_sort text,p_page integer)
 RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
  WITH window_now AS (
-  SELECT round_id FROM veinvite_multilevel_staging.pool_windows_v2
+  SELECT round_id,closes FROM veinvite_multilevel_staging.pool_windows_v2
   WHERE network=p_network AND opens<=statement_timestamp() AND closes>statement_timestamp()
  ), members AS (
   SELECT m.* FROM veinvite_multilevel_staging.member_facts_v2 m JOIN window_now USING(round_id)
@@ -424,7 +424,7 @@ RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS
  ), page AS (
    SELECT * FROM ranked ORDER BY place,id LIMIT 26 OFFSET (greatest(0,least(p_page,100000))*25)
  )
- SELECT jsonb_build_object('round',(SELECT round_id FROM window_now),'rows',coalesce(jsonb_agg(
+ SELECT jsonb_build_object('round',(SELECT round_id FROM window_now),'closes',(SELECT closes FROM window_now),'rows',coalesce(jsonb_agg(
    jsonb_build_object('id',id,'invited',invited,'active',active,'rank',place,'trophy',trophy) ||
    CASE WHEN p_country OR NOT p_all THEN '{}'::jsonb ELSE jsonb_build_object(
    'total',(onboarding+activity+leader)::text,'onboarding',onboarding::text,

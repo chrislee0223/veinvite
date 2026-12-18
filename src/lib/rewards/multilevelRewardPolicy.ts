@@ -21,6 +21,8 @@ export type VerifiedNetworkEvent = {
   /** Globally unique across both categories in this round. */
   eventId: string;
   actorWallet: string;
+  /** Reviewed pre-cutover mission completed now. Its onboarding is paid under the old policy. */
+  leaderOnly?: boolean;
   /** A durable evidence reference; producer must independently verify it. */
   proofId: string;
   /** Direct inviter first, then levels 2?5; absent levels may be null. */
@@ -108,6 +110,8 @@ function prepareEvents(
       item.proofId.length > 512) {
       throw new Error('INVALID_EVENT_PROOF:' + kind);
     }
+    if (item.leaderOnly !== undefined && (typeof item.leaderOnly !== 'boolean' ||
+        (item.leaderOnly && kind !== 'onboarding'))) throw new Error('INVALID_LEADER_ONLY_EVENT');
     if (seenEventIds.has(item.eventId)) throw new Error('DUPLICATE_EVENT_ID');
     seenEventIds.add(item.eventId);
 
@@ -134,7 +138,7 @@ function prepareEvents(
     if (kind === 'onboarding' && !uplines[0]?.wallet) {
       throw new Error('ONBOARDING_REQUIRES_DIRECT_INVITER');
     }
-    return { eventId: item.eventId, proofId: item.proofId, actorWallet, uplines };
+    return { eventId: item.eventId, proofId: item.proofId, actorWallet, uplines, leaderOnly:item.leaderOnly===true };
   }).sort((a,b) => a.eventId < b.eventId ? -1 : a.eventId > b.eventId ? 1 : 0);
 }
 
@@ -250,7 +254,7 @@ export function calculateMultilevelRound(
       returnWei(category,'ROUNDING_DUST',perEvent - splitTotal,event.eventId);
     }
   };
-  distribute('onboarding', onboardings);
+  distribute('onboarding', onboardings.filter(e=>!e.leaderOnly));
   distribute('active', activities);
 
   // Leader = most *direct* successful new onboardings this round; ties split.

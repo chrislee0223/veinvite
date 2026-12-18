@@ -262,3 +262,15 @@ test('empty categories return once, including odd budgets, without a second oper
   const next = run({pool:run().generalReturnNextWei});
   assert.deepEqual(next.budgetByCategoryWei, {onboarding:'600', active:'300', leader:'100'});
 });
+
+test('legacy completions affect the leader without double-paying onboarding',()=>{
+  const old=event('old',1,[[2,true]],{leaderOnly:true});
+  const out=run({onboarding:[old,event('new',3,[[4,true]])]});
+  assert.deepEqual(by(out,'onboarding',1).map(x=>[x.recipientWallet,x.grossWei]),[[wallet(4),'420']]);
+  assert.deepEqual(by(out,'leader',0).map(x=>x.grossWei),['50','50']);
+  assertBalanced(out);
+  const only=run({onboarding:[old]});
+  assert.equal(only.generalReturnNextWei,'900');
+  assert.equal(only.grossEntitlementsWei,'100');
+  assert.throws(()=>run({active:[old]}),/INVALID_LEADER_ONLY_EVENT/);
+});

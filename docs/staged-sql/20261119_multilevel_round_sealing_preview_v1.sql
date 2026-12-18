@@ -45,7 +45,7 @@ BEGIN
     SELECT 1 FROM veinvite_multilevel_staging.verified_events e
     WHERE e.network=NEW.network AND e.policy_version=NEW.policy_version
       AND e.round_id=NEW.round_id AND e.event_key=NEW.event_key
-      AND e.event_kind=upper(NEW.category)
+      AND e.event_kind=upper(NEW.category) AND (e.evidence->>'leaderOnly') IS DISTINCT FROM 'true'
   ) THEN
     RAISE EXCEPTION 'MULTILEVEL_MISSING_VERIFIED_EVENT';
   END IF;
