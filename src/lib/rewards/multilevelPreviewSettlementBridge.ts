@@ -3,6 +3,7 @@ import {isExactMultilevelPreviewNetwork} from '@/lib/rewards/multilevelPreviewNe
 
 import {supabaseAdmin} from '@/lib/supabaseServer';
 import {
+  assertPreviewManifestCapacity,
   buildMultilevelSettlementManifest,
 } from '@/lib/rewards/multilevelSettlementManifest';
 import type { MultilevelRoundInput } from '@/lib/rewards/multilevelRewardPolicy';
@@ -46,6 +47,7 @@ export async function rehearseMultilevelSettlement(input:{
     throw new Error('MULTILEVEL_INCOMPLETE_REVIEW_SNAPSHOT');
   }
   const manifest=buildMultilevelSettlementManifest(round);
+  assertPreviewManifestCapacity(manifest);
   const {data,error}=await supabaseAdmin.rpc(
     'multilevel_preview_rehearse_settlement_v1',{
       p_network:input.network,

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {buildMultilevelSettlementManifest} from '../src/lib/rewards/multilevelSettlementManifest.ts';
+import {assertPreviewManifestCapacity,buildMultilevelSettlementManifest} from '../src/lib/rewards/multilevelSettlementManifest.ts';
 
 const w=n=>'0x'+n.toString(16).padStart(40,'0');
 const onboarding={
@@ -63,4 +63,19 @@ test('manifest never adds another operation fee or X bonus above earned budget',
   assert.equal(m.totalBudgetWei,'1000');
   assert.equal(m.grossEntitlementsWei,
     m.entitlements.reduce((sum,v)=>sum+BigInt(v.grossWei),0n).toString());
+});
+
+test('preview rejects oversized rounds before submission, never truncates entitlements',()=>{
+  const build = count => buildMultilevelSettlementManifest({
+    roundId:130,participantPoolWei:String(1000n*10n**18n),
+    activeEvents:[],onboardingEvents:Array.from({length:count},(_,i)=>({
+      eventId:'e'+i,actorWallet:w(i+1),proofId:'proof:'+i,
+      uplines:Array.from({length:5},(_,j)=>({wallet:w(100000+j),active:true})),
+    })),
+  });
+  assert.doesNotThrow(()=>assertPreviewManifestCapacity(build(500)));
+  const large=build(1500);
+  assert.throws(()=>assertPreviewManifestCapacity(large),/PREVIEW_BYTE_LIMIT/);
+  assert.equal(large.entitlements.length,7501);
+  assert.throws(()=>assertPreviewManifestCapacity(build(2000)),/PREVIEW_ROW_LIMIT/);
 });

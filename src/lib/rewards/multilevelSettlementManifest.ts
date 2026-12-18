@@ -59,3 +59,22 @@ export function buildMultilevelSettlementManifest(
     qualifiedEvents,
   };
 }
+
+// Mirror the disposable rehearsal's SQL limits. PostgreSQL renders jsonb with
+// one space after each structural comma and colon, including nested entries.
+export function assertPreviewManifestCapacity(m: MultilevelSettlementManifest): void {
+  if (m.qualifiedEvents.length > 10000 || m.entitlements.length > 10000 ||
+      m.generalReturnDetails.length > 30000) {
+    throw new Error('MULTILEVEL_PREVIEW_ROW_LIMIT');
+  }
+  const json = JSON.stringify(m);
+  let bytes = new TextEncoder().encode(json).length;
+  let inString = false;
+  for (let i=0; i<json.length; i++) {
+    const ch = json[i];
+    if (inString && ch === '\\') { i++; continue; }
+    if (ch === '"') inString = !inString;
+    else if (!inString && (ch === ',' || ch === ':')) bytes++;
+  }
+  if (bytes > 2000000) throw new Error('MULTILEVEL_PREVIEW_BYTE_LIMIT');
+}
