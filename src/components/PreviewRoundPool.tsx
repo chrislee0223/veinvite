@@ -2,8 +2,8 @@
 import {useEffect,useState} from 'react';
 import {categories,labels,displayB3tr} from '@/lib/rewards/multilevelSharePolicy';
 
-type Pool={round:number;pool:string;closes:string};
-export function PreviewRoundPool({korean,fixture}:{korean:boolean;fixture?:Pool}) {
+type Pool={round:number;pool:string;successes:number;closes:string};
+export function PreviewRoundPool({korean,fixture,onTab}:{korean:boolean;fixture?:Pool;onTab?:(tab:"guide"|"leaderboard")=>void}) {
   const [pool,setPool]=useState<Pool|undefined>(fixture);
   useEffect(()=>{
     if(fixture) return;
@@ -43,12 +43,14 @@ export function PreviewRoundPool({korean,fixture}:{korean:boolean;fixture?:Pool}
       {pool?displayB3tr(pool.pool)+' B3TR':(korean?'확인 중':'Checking')}</div>
     {categories.map((key,i)=>{
       const percent=[60,30,10][i];
-      return <details key={key} style={{paddingBlock:10,borderTop:'1px solid #ffffff25'}}>
+      return <details name="reward-category" key={key} style={{paddingBlock:10,borderTop:'1px solid #ffffff25'}}>
         <summary style={{cursor:'pointer',fontSize:14}}>
           {labels[key][korean?1:0]} · {percent}%{' '}
           <strong style={{float:'right'}}>{pool?displayB3tr(String(BigInt(pool.pool)*BigInt(percent)/100n))+' B3TR':'…'}</strong>
         </summary>
         <p style={{fontSize:13,color:'#b8cdda'}}>{details[i]}</p>
+        {pool&&i===0&&pool.successes>0&&<small>{korean?'직접 초대 1명당 예상 보상':'Estimated per direct invite'} · {displayB3tr(String(BigInt(pool.pool)*60n/100n/BigInt(pool.successes)*70n/100n))} B3TR</small>}
+        {i>0&&onTab&&<button onClick={()=>onTab(i===1?'guide':'leaderboard')}>{i===1?(korean?'내 네트워크 확인하기':'My network'):(korean?'이번 라운드 순위 확인하기':'Round rankings')}</button>}
       </details>;
     })}
   </section>;

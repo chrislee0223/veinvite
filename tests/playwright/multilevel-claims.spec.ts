@@ -89,3 +89,37 @@ for(const locale of ['ko','en']) {
     expect(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
   });
 }
+
+for (const locale of ['ko','en']) {
+  test('round pool, activity denominator, leaderboard isolation / '+locale,async ({page})=>{
+    const ko=locale==='ko';
+    await page.setViewportSize({width:360,height:780});
+    await page.route('**/api/rewards/multilevel/claims*',async route=>{
+      const q=new URL(route.request().url()).searchParams;
+      if(q.get('panel')==='stats'){
+        await route.fulfill({json:{round:128,qualified:true,levels:[
+          {depth:1,total:120,blocked:0,active:40,eligible:100,estimate:'7000000000000000000'},
+        ]}});
+      } else {
+        const country=q.get('country')==='1';
+        await route.fulfill({json:{round:128,rows:[{id:country?'KR':'0x'+'2'.repeat(40),
+          rank:1,invited:3,active:5,total:'9000000000000000000',onboarding:'9000000000000000000',
+          activity:'0',leader:'0'}]}});
+      }
+    });
+    await page.goto('/qa/render?scenario=reward-panels-v2&locale='+locale);
+    const pool=page.getByRole('region',{name:ko?'이번 라운드 보상 풀':'Round reward pool'});
+    await expect(pool).toContainText('1000.00 B3TR');
+    await pool.locator('summary').first().click();
+    await expect(pool).toContainText('210.00 B3TR');
+    await pool.locator('summary').nth(1).click();
+    await expect(pool.locator('details[open]')).toHaveCount(1);
+    await expect(page.getByText(/40 \(40%\)/)).toBeVisible();
+    await page.getByRole('button',{name:ko?'전체 기간':'All time'}).click();
+    await expect(page.locator('tbody')).toContainText('9.00');
+    await page.getByRole('button',{name:ko?'국가별':'Countries'}).click();
+    await expect(page.locator('tbody')).toContainText('KR');
+    await expect(page.locator('table')).not.toContainText('B3TR');
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  });
+}

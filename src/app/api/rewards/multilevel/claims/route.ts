@@ -21,7 +21,27 @@ export async function GET(request:NextRequest) {
       if(error||!data) return reply(503,'UNAVAILABLE');
       return NextResponse.json(data,{headers:{'Cache-Control':'no-store'}});
     }
+    const query=request.nextUrl.searchParams;
+    if(previewV2Network() && query.get('panel')==='ranks') {
+      const page=Number(query.get('page')??0);
+      if(!Number.isSafeInteger(page)||page<0||page>100000) return reply(400,'INVALID_PAGE');
+      const {data,error}=await supabaseAdmin.rpc('multilevel_preview_ranks_v2',{
+        p_network:network,p_country:query.get('country')==='1',p_all:query.get('all')==='1',
+        p_sort:query.get('sort')??'total',p_page:page,
+      });
+      if(error||!data?.round) return reply(503,'UNAVAILABLE');
+      return NextResponse.json(data,{headers:{'Cache-Control':'no-store'}});
+    }
     const session=await requireWalletSession({request,expectedWallet:request.nextUrl.searchParams.get('wallet') ?? undefined});
+    if(previewV2Network() && query.get('panel')==='stats') {
+      const root=query.get('root')?.toLowerCase();
+      if(!root||!/^0x[0-9a-f]{40}$/.test(root)) return reply(400,'INVALID_ROOT');
+      const {data,error}=await supabaseAdmin.rpc('multilevel_preview_stats_v2',{
+        p_network:network,p_root:root,p_self:root===session.walletAddress.toLowerCase(),
+      });
+      if(error||!data) return reply(503,'UNAVAILABLE');
+      return NextResponse.json(data,{headers:{'Cache-Control':'private, no-store'}});
+    }
     if(process.env.VEINVITE_PREVIEW_WALLET_ROUNDS_V2==='true') {
       const address=session.walletAddress.toLowerCase();
       const [rounds,waiting]=await Promise.all([walletRounds(network,address),trackPreviewVisit(address,'VISIT')]);

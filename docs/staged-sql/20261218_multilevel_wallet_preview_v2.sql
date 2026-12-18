@@ -280,8 +280,8 @@ END;
 $$;
 CREATE FUNCTION public.multilevel_preview_pool_v2(p_network text)
 RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
- SELECT (SELECT jsonb_build_object('round',round_id,'pool',pool::text,'closes',closes)
- FROM veinvite_multilevel_staging.pool_windows_v2 WHERE network=p_network AND opens<=statement_timestamp()
+ SELECT (SELECT jsonb_build_object('round',round_id,'pool',pool::text,'closes',closes,'successes',(SELECT count(*) FROM veinvite_multilevel_staging.verified_events e WHERE e.network=p_network AND e.round_id=p.round_id AND e.event_kind='ONBOARDING'))
+ FROM veinvite_multilevel_staging.pool_windows_v2 p WHERE network=p_network AND opens<=statement_timestamp()
  AND closes>statement_timestamp() AND EXISTS(SELECT FROM veinvite_multilevel_staging.policy_control
  WHERE policy_version='multilevel-v1' AND mode='STAGING_ONLY'));
 $$;
@@ -289,4 +289,149 @@ REVOKE ALL ON FUNCTION public.multilevel_preview_visit_v2(text,text,text,text,bi
  public.multilevel_preview_pool_v2(text) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.multilevel_preview_visit_v2(text,text,text,text,bigint),
  public.multilevel_preview_pool_v2(text) TO service_role;
+COMMIT;
+
+-- Synthetic or reviewed import only. Never take network edges or countries from claim requests.
+BEGIN;
+CREATE TABLE veinvite_multilevel_staging.members_v2 (
+ network text NOT NULL CHECK(network IN ('testnet','testnet-staging')),
+ wallet text NOT NULL CHECK(wallet ~ '^0x[0-9a-f]{40}$'),
+ inviter text CHECK(inviter ~ '^0x[0-9a-f]{40}$' AND inviter<>wallet),
+ first_round bigint NOT NULL CHECK(first_round>0), blocked boolean NOT NULL DEFAULT false,
+ country text CHECK(country ~ '^[A-Z]{2}$'), chosen_language text,
+ legacy_base numeric(78,0) NOT NULL DEFAULT 0 CHECK(legacy_base>=0),
+ PRIMARY KEY(network,wallet)
+);
+ALTER TABLE veinvite_multilevel_staging.members_v2 ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON veinvite_multilevel_staging.members_v2 FROM PUBLIC,anon,authenticated,service_role;
+CREATE FUNCTION veinvite_multilevel_staging.freeze_country_v2() RETURNS trigger
+ LANGUAGE plpgsql SET search_path=pg_catalog AS $$
+BEGIN
+ IF OLD.country IS NOT NULL THEN NEW.country:=OLD.country; END IF;
+ RETURN NEW;
+END;
+$$;
+CREATE TRIGGER keep_first_country BEFORE UPDATE ON veinvite_multilevel_staging.members_v2
+ FOR EACH ROW EXECUTE FUNCTION veinvite_multilevel_staging.freeze_country_v2();
+
+-- Refresh these projections together in one transaction after a complete reviewed input change.
+CREATE MATERIALIZED VIEW veinvite_multilevel_staging.member_facts_v2 AS
+ SELECT p.network,p.round_id,m.wallet,m.inviter,m.first_round,m.blocked,m.legacy_base,
+ coalesce(m.country,CASE m.chosen_language WHEN 'ko' THEN 'KR' WHEN 'ja' THEN 'JP'
+   WHEN 'tr' THEN 'TR' ELSE 'Unknown' END) AS region,
+ NOT m.blocked AND coalesce(a.current_active,false) AS current_active,
+ NOT m.blocked AND a.ever_active AS ever_active
+ FROM veinvite_multilevel_staging.pool_windows_v2 p
+ JOIN veinvite_multilevel_staging.members_v2 m ON m.network=p.network AND m.first_round<=p.round_id
+ CROSS JOIN LATERAL (
+   SELECT bool_or(v.round_id=p.round_id) AS current_active,count(*)>0 AS ever_active
+   FROM veinvite_multilevel_staging.verified_round_activity v
+   WHERE v.network=p.network AND v.wallet=m.wallet AND v.round_id>m.first_round
+    AND v.round_id<=p.round_id AND v.policy_version='multilevel-v1'
+    AND v.round_id>=(SELECT min(round_id) FROM veinvite_multilevel_staging.pool_windows_v2 WHERE network=p.network)
+ ) a WHERE p.opens<=statement_timestamp() AND p.closes>statement_timestamp();
+CREATE UNIQUE INDEX member_facts_identity_v2 ON veinvite_multilevel_staging.member_facts_v2(network,round_id,wallet);
+CREATE INDEX activity_lookup_v2 ON veinvite_multilevel_staging.verified_round_activity(network,wallet,round_id);
+CREATE MATERIALIZED VIEW veinvite_multilevel_staging.network_facts_v2 AS
+ WITH RECURSIVE paths AS (
+   SELECT network,round_id,wallet,inviter AS root,first_round,blocked,current_active,ever_active,
+    1 AS depth,ARRAY[wallet,inviter] AS visited
+   FROM veinvite_multilevel_staging.member_facts_v2 WHERE inviter IS NOT NULL
+   UNION ALL
+   SELECT p.network,p.round_id,p.wallet,m.inviter,p.first_round,p.blocked,p.current_active,p.ever_active,
+    p.depth+1,p.visited||m.inviter
+   FROM paths p JOIN veinvite_multilevel_staging.member_facts_v2 m
+    ON m.network=p.network AND m.round_id=p.round_id AND m.wallet=p.root
+   WHERE p.depth<5 AND m.inviter IS NOT NULL AND NOT m.inviter=ANY(p.visited)
+ )
+ SELECT network,round_id,root,depth,count(*) AS total,count(*) FILTER(WHERE blocked) AS blocked,
+   count(*) FILTER(WHERE NOT blocked AND first_round<round_id) AS eligible,
+   count(*) FILTER(WHERE NOT blocked AND first_round=round_id) AS fresh,
+   count(*) FILTER(WHERE current_active) AS active,count(*) FILTER(WHERE ever_active) AS lifetime
+ FROM paths GROUP BY network,round_id,root,depth;
+CREATE UNIQUE INDEX network_facts_identity_v2 ON veinvite_multilevel_staging.network_facts_v2(network,round_id,root,depth);
+REVOKE ALL ON veinvite_multilevel_staging.network_facts_v2,veinvite_multilevel_staging.member_facts_v2 FROM PUBLIC,anon,authenticated,service_role;
+CREATE FUNCTION veinvite_multilevel_staging.refresh_facts_v2() RETURNS void LANGUAGE plpgsql SET search_path=pg_catalog AS $$
+BEGIN
+ REFRESH MATERIALIZED VIEW veinvite_multilevel_staging.member_facts_v2;
+ REFRESH MATERIALIZED VIEW veinvite_multilevel_staging.network_facts_v2;
+END;
+$$;
+REVOKE ALL ON FUNCTION veinvite_multilevel_staging.refresh_facts_v2() FROM PUBLIC,anon,authenticated,service_role;
+
+CREATE FUNCTION public.multilevel_preview_stats_v2(p_network text,p_root text,p_self boolean)
+RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
+ WITH current_pool AS (
+   SELECT round_id,pool FROM veinvite_multilevel_staging.pool_windows_v2 WHERE network=p_network
+    AND opens<=statement_timestamp() AND closes>statement_timestamp()
+ ), stats AS (
+   SELECT p.round_id,d.depth,coalesce(f.total,0) AS total,coalesce(f.blocked,0) AS blocked,
+   coalesce(f.active,0) AS active,coalesce(f.eligible,0) AS eligible,
+   div(div(p.pool*30,100),greatest(1,(SELECT count(*) FROM veinvite_multilevel_staging.member_facts_v2 a
+    WHERE a.network=p_network AND a.round_id=p.round_id AND a.current_active AND a.inviter IS NOT NULL))) AS unit
+   FROM current_pool p CROSS JOIN generate_series(1,5) d(depth)
+   LEFT JOIN veinvite_multilevel_staging.network_facts_v2 f ON f.network=p_network
+    AND f.round_id=p.round_id AND f.root=p_root AND f.depth=d.depth
+   WHERE EXISTS(SELECT FROM veinvite_multilevel_staging.member_facts_v2 m
+     WHERE m.network=p_network AND m.round_id=p.round_id AND m.wallet=p_root AND NOT m.blocked)
+ )
+ SELECT jsonb_build_object('round',s.round_id,'levels',jsonb_agg(jsonb_build_object(
+   'depth',depth,'total',total,'blocked',blocked,'eligible',eligible,'active',active,
+   'estimate',CASE WHEN p_self THEN (active*div(unit*(ARRAY[70,15,8,5,2])[depth],100))::text END
+ ) ORDER BY depth),'qualified',CASE WHEN p_self THEN EXISTS(SELECT FROM veinvite_multilevel_staging.verified_round_activity v
+  WHERE v.network=p_network AND v.round_id=s.round_id AND v.wallet=p_root) END)
+ FROM stats s GROUP BY s.round_id;
+$$;
+
+CREATE FUNCTION public.multilevel_preview_ranks_v2(p_network text,p_country boolean,p_all boolean,p_sort text,p_page integer)
+RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
+ WITH window_now AS (
+  SELECT round_id FROM veinvite_multilevel_staging.pool_windows_v2
+  WHERE network=p_network AND opens<=statement_timestamp() AND closes>statement_timestamp()
+ ), members AS (
+  SELECT m.* FROM veinvite_multilevel_staging.member_facts_v2 m JOIN window_now USING(round_id)
+  WHERE m.network=p_network AND NOT m.blocked
+ ), payments AS (
+  SELECT c.wallet,sum((b->>'baseClaimWei')::numeric) FILTER(WHERE b->>'category'='onboarding') AS onboarding,
+    sum((b->>'baseClaimWei')::numeric) FILTER(WHERE b->>'category'='active') AS activity,
+    sum((b->>'baseClaimWei')::numeric) FILTER(WHERE b->>'category'='leader') AS leader
+  FROM veinvite_multilevel_staging.wallet_claims_v2 c CROSS JOIN LATERAL jsonb_array_elements(c.breakdown) b
+  WHERE p_all AND NOT p_country AND c.network=p_network AND c.confirmed IS NOT NULL GROUP BY c.wallet
+ ), invites AS (
+   SELECT root,coalesce(sum(CASE WHEN p_all THEN total-blocked ELSE fresh END) FILTER(WHERE depth=1),0) AS invited,
+     sum(CASE WHEN p_all THEN lifetime ELSE active END) AS active
+   FROM veinvite_multilevel_staging.network_facts_v2 JOIN window_now USING(round_id)
+   WHERE network=p_network AND NOT p_country GROUP BY root
+ ), stats AS (
+   SELECT m.wallet AS id,coalesce(i.invited,0) AS invited,coalesce(i.active,0) AS active,
+    coalesce(p.onboarding,0)+m.legacy_base AS onboarding,coalesce(p.activity,0) AS activity,
+    coalesce(p.leader,0) AS leader,EXISTS(SELECT FROM veinvite_multilevel_staging.entitlements e
+      JOIN veinvite_multilevel_staging.round_books b USING(network,policy_version,round_id)
+      WHERE e.network=p_network AND e.round_id=m.round_id-1 AND b.lifecycle='SEALED'
+       AND e.category='leader' AND e.recipient_wallet=m.wallet) AS trophy
+   FROM members m LEFT JOIN invites i ON i.root=m.wallet LEFT JOIN payments p USING(wallet)
+   WHERE NOT p_country
+   UNION ALL
+   SELECT region,count(*) FILTER(WHERE inviter IS NOT NULL AND (p_all OR first_round=round_id)),
+    count(*) FILTER(WHERE CASE WHEN p_all THEN ever_active ELSE current_active END),0,0,0,false
+   FROM members WHERE p_country GROUP BY region
+ ), ranked AS (
+   SELECT *,rank() OVER(ORDER BY CASE
+    WHEN p_country AND p_sort<>'invited' THEN active WHEN p_country OR NOT p_all THEN invited
+    WHEN p_sort='onboarding' THEN onboarding WHEN p_sort='activity' THEN activity
+    WHEN p_sort='leader' THEN leader ELSE onboarding+activity+leader END DESC) AS place
+   FROM stats WHERE invited+active>0 OR (p_all AND onboarding+activity+leader>0)
+ ), page AS (
+   SELECT * FROM ranked ORDER BY place,id LIMIT 26 OFFSET (greatest(0,least(p_page,100000))*25)
+ )
+ SELECT jsonb_build_object('round',(SELECT round_id FROM window_now),'rows',coalesce(jsonb_agg(
+   jsonb_build_object('id',id,'invited',invited,'active',active,'rank',place,'trophy',trophy) ||
+   CASE WHEN p_country OR NOT p_all THEN '{}'::jsonb ELSE jsonb_build_object(
+   'total',(onboarding+activity+leader)::text,'onboarding',onboarding::text,
+   'activity',activity::text,'leader',leader::text) END ORDER BY place,id),'[]'::jsonb)) FROM page;
+$$;
+REVOKE ALL ON FUNCTION public.multilevel_preview_stats_v2(text,text,boolean),
+ public.multilevel_preview_ranks_v2(text,boolean,boolean,text,integer) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.multilevel_preview_stats_v2(text,text,boolean),
+ public.multilevel_preview_ranks_v2(text,boolean,boolean,text,integer) TO service_role;
 COMMIT;

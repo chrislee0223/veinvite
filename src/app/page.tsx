@@ -1,3 +1,4 @@
+import {PreviewV2} from '@/components/PreviewV2';
 import {previewV2Network} from '@/lib/rewards/multilevelPreviewDemand';
 import { ActiveWalletRewardReceiptNotice } from '@/components/ActiveWalletRewardReceiptNotice';
 import { HomeClient } from '@/components/HomeClient';
@@ -44,7 +45,9 @@ export default async function HomePage() {
         }
       >
         <InviteStatusAutoRefresh />
+        <PreviewV2 enabled={Boolean(previewV2Network())}>
         <HomeClient initialRewardForecast={initialRewardForecast} showPreviewClaims={Boolean(previewClaimNetwork())} previewV2={Boolean(previewV2Network())} />
+        </PreviewV2>
         <ActiveWalletRewardReceiptNotice />
       </WalletSessionGate>
     </>

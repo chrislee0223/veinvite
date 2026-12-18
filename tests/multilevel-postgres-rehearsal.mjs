@@ -216,3 +216,32 @@ execFileSync('psql',localArgs,{input:`BEGIN;
   IF public.multilevel_preview_visit_v2('testnet','${who(3)}','VISIT',NULL,NULL)<>0
     THEN RAISE EXCEPTION 'Expired demand revived'; END IF;
  END; $d$; ROLLBACK;`,stdio:['pipe','inherit','inherit']});
+
+execFileSync('psql',walletArgs,{input:walletSetup+openWallet+`
+ INSERT INTO veinvite_multilevel_staging.pool_windows_v2 VALUES('testnet',992131,now()-interval '1 hour',now()+interval '1 hour',1000);
+ INSERT INTO veinvite_multilevel_staging.members_v2(network,wallet,inviter,first_round,blocked,country,chosen_language) VALUES
+ ('testnet','${who(1)}',null,992120,false,'KR',null),
+ ('testnet','${who(2)}','${who(1)}',992122,false,'KR',null),
+ ('testnet','${who(3)}','${who(2)}',992122,true,null,null),
+ ('testnet','${who(4)}','${who(3)}',992122,false,null,'ja'),
+ ('testnet','${who(5)}','${who(4)}',992122,false,null,'en'),
+ ('testnet','${who(6)}','${who(5)}',992131,false,'KR',null),
+ ('testnet','${who(7)}','${who(6)}',992122,false,'KR',null);
+ UPDATE veinvite_multilevel_staging.members_v2 SET country='JP' WHERE wallet='${who(2)}';
+ SELECT veinvite_multilevel_staging.refresh_facts_v2();
+ DO $projection$ DECLARE s jsonb; c jsonb; ranks jsonb;
+ BEGIN
+  s:=public.multilevel_preview_stats_v2('testnet','${who(1)}',false);
+  IF jsonb_array_length(s->'levels') IS DISTINCT FROM 5 OR s#>>'{levels,0,estimate}' IS NOT NULL
+   OR s#>>'{levels,1,blocked}' IS DISTINCT FROM '1' OR s#>>'{levels,2,active}' IS DISTINCT FROM '1'
+   OR s#>>'{levels,4,eligible}' IS DISTINCT FROM '0'
+   THEN RAISE EXCEPTION 'Incorrect network projection: %',s; END IF;
+  c:=public.multilevel_preview_ranks_v2('testnet',true,false,'active',0);
+  IF c#>>'{rows,0,id}' IS DISTINCT FROM 'KR' OR c#>>'{rows,0,active}' IS DISTINCT FROM '2'
+   OR c#>>'{rows,1,rank}' IS DISTINCT FROM c#>>'{rows,2,rank}' OR c#>>'{rows,0,total}' IS NOT NULL
+   THEN RAISE EXCEPTION 'Incorrect country projection: %',c; END IF;
+  ranks:=public.multilevel_preview_ranks_v2('testnet',false,false,'total',0);
+  IF ranks#>>'{rows,0,id}' IS DISTINCT FROM '${who(5)}' OR ranks#>>'{rows,0,invited}' IS DISTINCT FROM '1'
+   THEN RAISE EXCEPTION 'Activity changed the leader: %',ranks; END IF;
+ END; $projection$;
+ ROLLBACK;`,stdio:['pipe','inherit','inherit']});
