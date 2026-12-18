@@ -208,3 +208,48 @@ test('fresh payout broadcast skips only the redundant existence lookup', () => {
     /Automatic reward rebroadcast failed:/,
   );
 });
+
+test('fresh payout uses one atomic signed journal call before broadcast', () => {
+  const signer = basePayoutWorker.slice(
+    basePayoutWorker.indexOf('async function signAndJournalTransaction'),
+    basePayoutWorker.indexOf('function isNotFoundError'),
+  );
+  assert.match(signer, /await supabaseAdmin\.rpc\([\s\S]*'register_reward_payout_signed_transaction'/);
+  assert.doesNotMatch(signer, /'register_reward_payout_transaction_submission'/);
+  assert.match(signer, /if \(signedError\)[\s\S]*throw new Error/);
+  const worker = basePayoutWorker.slice(basePayoutWorker.indexOf('export async function runAutomaticRewardPayout'));
+  const signedAt = worker.indexOf('const signed = await signAndJournalTransaction');
+  const broadcastAt = worker.search(/await broadcastSignedTransaction\(\{\s*\.\.\.signed\b/);
+  assert.ok(signedAt >= 0 && broadcastAt > signedAt);
+});
+
+test('active state uses exact payout source with concurrent manifest lookup', () => {
+  const reader = basePayoutWorker.slice(
+    basePayoutWorker.indexOf('async function loadActiveRewardState'),
+    basePayoutWorker.indexOf('async function prepareRewardRound'),
+  );
+  assert.match(reader, /\[exactSourceResult, manifestResult\] = await Promise\.all/);
+  assert.doesNotMatch(reader, /\.from\('reward_payouts'\)/);
+  assert.match(reader, /const manifestPayouts = exactSource\.payouts/);
+  assert.match(reader, /Boolean\(baseManifest\) !== Boolean\(exactManifest\)/);
+});
+
+test('read-only gas preflight overlaps fresh safety checks but all checks precede signing', () => {
+  const signer = basePayoutWorker.slice(
+    basePayoutWorker.indexOf('async function signAndJournalTransaction'),
+    basePayoutWorker.indexOf('function isNotFoundError'),
+  );
+  assert.match(signer, /await Promise\.all\(\[[\s\S]*readVeInviteRewardPoolStatus\(\)[\s\S]*readOutstandingRewardLiability\(network, appId\)[\s\S]*thor\.gas\.estimateGas[\s\S]*thor\.blocks\.getBestBlockCompressed/);
+  const keyIndex = signer.indexOf('Hex.of(privateKeyHex).bytes');
+  assert.ok(keyIndex > 0);
+  for (const check of [
+    'freshPool.mainnetFundedRewardsEnabled',
+    'freshPool.distributionPaused',
+    'freshPool.rewardDistributors.includes',
+    'freshPoolBalanceWei < outstandingLiability',
+    'estimatedGas > Math.floor(blockGasLimit * 0.8)',
+  ]) {
+    const index = signer.indexOf(check);
+    assert.ok(index >= 0 && index < keyIndex, check);
+  }
+});

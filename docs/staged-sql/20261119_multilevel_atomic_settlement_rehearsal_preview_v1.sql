@@ -93,7 +93,6 @@ DECLARE
   v_carry numeric(78,0);
   v_total_claim numeric(78,0):=0;
   v_total_return numeric(78,0):=0;
-  v_total_carry numeric(78,0):=0;
   v_count integer:=0;
   v_db_count integer:=0;
   v_expected_carry numeric(78,0);
@@ -300,21 +299,14 @@ BEGIN
       p_manifest->'categoryCarryNextWei'->>v_category,'carry:'||v_category
     );
     IF v_carry>0 THEN
-      INSERT INTO veinvite_multilevel_staging.category_carry_forward(
-        network,policy_version,source_round_id,destination_round_id,
-        category,amount_wei
-      ) VALUES(
-        p_network,'multilevel-v1',p_round_id,p_round_id+1,
-        v_category,v_carry
-      );
+      RAISE EXCEPTION 'MULTILEVEL_CATEGORY_CARRY_DISABLED:%',v_category;
     END IF;
-    v_total_carry:=v_total_carry+v_carry;
   END LOOP;
   IF v_total_claim<>veinvite_multilevel_staging.exact_wei_v1(
         p_manifest->>'grossEntitlementsWei','grossEntitlementsWei')
     OR v_total_return<>veinvite_multilevel_staging.exact_wei_v1(
         p_manifest->>'generalReturnNextWei','generalReturnNextWei')
-    OR v_total_claim+v_total_return+v_total_carry
+    OR v_total_claim+v_total_return
         <>v_participant+v_prior_on+v_prior_active+v_prior_leader THEN
     RAISE EXCEPTION 'MULTILEVEL_REHEARSAL_TOTAL_RECONCILIATION_FAILED';
   END IF;

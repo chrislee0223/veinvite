@@ -78,10 +78,10 @@ test('onboarding direct inviter is paid despite inactivity; inactive uplines nev
   assert.equal(by(out, 'onboarding', 2).length, 0);
   assert.equal(by(out, 'onboarding', 3)[0].grossWei, '48');
   assert.equal(by(out, 'onboarding', 5).length, 0);
-  assert.equal(out.categoryCarryNextWei.active, '150');
-  // Empty active category: 150 same-category carry, 150 general.
+  assert.equal(out.categoryCarryNextWei.active, '0');
+  // Empty active category: all 300 return to the general pool.
   // New onboarding missing ancestors: 132 general.
-  assert.equal(out.generalReturnNextWei, '282');
+  assert.equal(out.generalReturnNextWei, '432');
   assertBalanced(out);
 });
 
@@ -97,12 +97,12 @@ test('active network requires each upstream inviter to be active in same round',
   assertBalanced(out);
 });
 
-test('no category participants => half retained in same category, half general', () => {
+test('no category participants => all funds return to the general pool', () => {
   const out = run();
   assert.deepEqual(out.categoryCarryNextWei, {
-    onboarding: '300', active: '150', leader: '50',
+    onboarding: '0', active: '0', leader: '0',
   });
-  assert.equal(out.generalReturnNextWei, '500');
+  assert.equal(out.generalReturnNextWei, '1000');
   assert.equal(out.entitlements.length, 0);
   assertBalanced(out);
 });
@@ -239,4 +239,26 @@ test('tiny and odd budgets conserve every Wei, including zero-valued category ba
     });
     assertBalanced(out);
   }
+});
+
+test('empty categories return once, including odd budgets, without a second operator fee', () => {
+  for (const pool of ['0','1','9','11','101','1000','1000000000000000000001']) {
+    for (const onboarding of [[], [event('first', 1, [[2,true]])]]) {
+      for (const active of [[], [event('later', 3, [[4,true]])]]) {
+        const out = run({pool,onboarding,active});
+        assertBalanced(out);
+        assert.deepEqual(Object.values(out.categoryCarryNextWei), ['0','0','0']);
+        const returns = out.generalReturnDetails;
+        assert.equal(new Set(returns.map(item => item.returnId)).size, returns.length);
+        for (const [category, amount] of Object.entries(out.budgetByCategoryWei)) {
+          const entries = returns.filter(item => item.category === category && item.reason === 'EMPTY_CATEGORY_GENERAL');
+          const empty = (category === 'active' ? active : onboarding).length === 0;
+          assert.deepEqual(entries.map(item => item.amountWei), empty && amount !== '0' ? [amount] : []);
+        }
+        if (!onboarding.length && !active.length) assert.equal(out.generalReturnNextWei, pool);
+      }
+    }
+  }
+  const next = run({pool:run().generalReturnNextWei});
+  assert.deepEqual(next.budgetByCategoryWei, {onboarding:'600', active:'300', leader:'100'});
 });

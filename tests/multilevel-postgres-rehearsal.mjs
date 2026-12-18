@@ -56,3 +56,38 @@ for (const participantPoolWei of ['1000000000000000001','12345678901234567890129
   execFileSync('psql',[...args,'-v','manifest='+JSON.stringify(manifest)],
     {input:sql,stdio:['pipe','inherit','inherit']});
 }
+
+// A round with no verified events must return every unit exactly once.
+const empty = buildMultilevelSettlementManifest({
+  roundId:992131, participantPoolWei:'1000', onboardingEvents:[], activeEvents:[],
+});
+const emptySetup = setup.slice(0, setup.indexOf('INSERT INTO veinvite_multilevel_staging.verified_events'));
+assert.ok(emptySetup.includes('round_books') && !emptySetup.includes('verified_events'));
+execFileSync('psql',['-X','-v','ON_ERROR_STOP=1','-v','manifest='+JSON.stringify(empty)], {
+  input:emptySetup+String.raw`
+    SELECT set_config('qa.empty_manifest',:'manifest',true) IS NOT NULL;
+    DO $empty$
+    DECLARE m jsonb:=current_setting('qa.empty_manifest')::jsonb;
+    BEGIN
+      BEGIN
+        PERFORM public.multilevel_preview_rehearse_settlement_v1('testnet',992131,
+          jsonb_set(m,'{categoryCarryNextWei,leader}',to_jsonb('50'::text)));
+        RAISE EXCEPTION 'Unexpected category carry accepted';
+      EXCEPTION WHEN raise_exception THEN
+        IF SQLERRM<>'MULTILEVEL_CATEGORY_CARRY_DISABLED:leader' THEN RAISE; END IF;
+      END;
+      IF public.multilevel_preview_rehearse_settlement_v1('testnet',992131,m)
+        IS DISTINCT FROM 'REHEARSAL_SEALED_NO_PAYOUT' THEN RAISE EXCEPTION 'Empty round failed'; END IF;
+      IF public.multilevel_preview_rehearse_settlement_v1('testnet',992131,m)
+        IS DISTINCT FROM 'ALREADY_REHEARSED_NO_PAYOUT' THEN RAISE EXCEPTION 'Replay failed'; END IF;
+      IF (SELECT coalesce(sum(amount_wei),0) FROM veinvite_multilevel_staging.return_ledger
+        WHERE network='testnet' AND source_round_id=992131 AND destination_round_id=992132
+        AND reason='EMPTY_CATEGORY_GENERAL')<>1000
+        OR EXISTS (SELECT 1 FROM veinvite_multilevel_staging.category_carry_forward
+          WHERE network='testnet' AND source_round_id=992131)
+        THEN RAISE EXCEPTION 'Invalid empty round return'; END IF;
+    END;
+    $empty$;
+    ROLLBACK;
+  `,stdio:['pipe','inherit','inherit'],
+});

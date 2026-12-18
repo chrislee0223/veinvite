@@ -1,6 +1,6 @@
 -- VeInvite EXACT-DISTRIBUTION GUARD. Preview-only; NEVER production.
 -- Independent SQL verification of 70/15/8/5/2, direct onboarding exception,
--- qualified uplines, leader ties, individual event dust and empty-category 50:50.
+-- qualified uplines, leader ties, individual event dust and full general returns for empty categories.
 -- This is accounting validation of a trusted review snapshot, not proof that
 -- the upstream wallet graph or onchain identity verification is authentic.
 BEGIN;
@@ -51,7 +51,7 @@ DECLARE v_ev record; v_item jsonb; v_wallet text; v_active boolean;
 DECLARE v_eligible boolean; v_expected_reason text;
 DECLARE v_payout_n integer; v_payout_sum numeric(78,0); v_payout_wallet text;
 DECLARE v_return_n integer; v_return_sum numeric(78,0); v_return_reason text;
-DECLARE v_carry_sum numeric(78,0); v_empty numeric(78,0);
+DECLARE v_carry_sum numeric(78,0);
 DECLARE v_high integer; v_winners integer; v_each numeric(78,0);
 DECLARE v_winner record; v_leader_count integer; v_global_dust numeric(78,0);
 BEGIN
@@ -78,10 +78,9 @@ BEGIN
         AND source_round_id=NEW.round_id AND category=v_cat
         AND reason='EMPTY_CATEGORY_GENERAL';
     IF v_n=0 THEN
-      v_empty:=div(v_budget,2);
-      IF v_carry_sum<>v_empty OR
-        v_return_sum<>v_budget-v_empty OR
-        v_return_n<>(CASE WHEN v_budget-v_empty>0 THEN 1 ELSE 0 END) THEN
+      IF v_carry_sum<>0 OR
+        v_return_sum<>v_budget OR
+        v_return_n<>(CASE WHEN v_budget>0 THEN 1 ELSE 0 END) THEN
         RAISE EXCEPTION 'MULTILEVEL_EXACT_EMPTY_CATEGORY_MISMATCH:%',v_cat;
       END IF;
     ELSE
@@ -179,10 +178,9 @@ BEGIN
     AND source_round_id=NEW.round_id AND category='leader'
     AND reason='EMPTY_CATEGORY_GENERAL';
   IF v_n=0 THEN
-    v_empty:=div(v_budget,2);
-    IF v_carry_sum<>v_empty
-      OR v_return_sum<>v_budget-v_empty
-      OR v_return_n<>(CASE WHEN v_budget-v_empty>0 THEN 1 ELSE 0 END) THEN
+    IF v_carry_sum<>0
+      OR v_return_sum<>v_budget
+      OR v_return_n<>(CASE WHEN v_budget>0 THEN 1 ELSE 0 END) THEN
       RAISE EXCEPTION 'MULTILEVEL_EXACT_EMPTY_LEADER';
     END IF;
   ELSE

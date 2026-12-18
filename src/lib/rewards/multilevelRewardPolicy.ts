@@ -195,7 +195,8 @@ export function calculateMultilevelRound(
   };
   returnWei('general','ROUNDING_DUST',
     total - budget.onboarding - budget.active - budget.leader);
-  const carry = { ...ZERO };
+  // Retain the legacy manifest shape. New rounds never earmark returns.
+  const carry = ZERO;
   const entries: MultilevelEntitlement[] = [];
   let grossTotal = 0n;
 
@@ -213,9 +214,7 @@ export function calculateMultilevelRound(
     grossTotal += amount;
   };
   const emptyCategory = (category: MultilevelCategory) => {
-    carry[category] += budget[category] / 2n;
-    returnWei(category,'EMPTY_CATEGORY_GENERAL',
-      budget[category] - budget[category] / 2n);
+    returnWei(category, 'EMPTY_CATEGORY_GENERAL', budget[category]);
   };
 
   const ids = new Set<string>();
