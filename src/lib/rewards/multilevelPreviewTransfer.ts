@@ -47,7 +47,9 @@ export async function advanceTestnetClaim() {
   const config=getVeBetterNetworkConfig();
   if (!network || config.network!==network ||
       process.env.VEINVITE_MULTILEVEL_TESTNET_TRANSFERS_ENABLED!=='true') return 'DISABLED';
-  const item=await rpc('multilevel_preview_next_transfer_v1',{p_network:network}) as Transfer|null;
+  const grouped=process.env.VEINVITE_PREVIEW_WALLET_ROUNDS_V2==='true';
+  if(grouped && (network!=='testnet'||process.env.VEINVITE_TESTNET_GROUPED_TRANSFERS_ENABLED!=='true')) return 'DISABLED';
+  const item=await rpc(grouped?'multilevel_preview_next_transfer_v2':'multilevel_preview_next_transfer_v1',{p_network:network}) as Transfer|null;
   if (!item) return 'IDLE';
   if (!['BASE','X'].includes(item.component) || !/^[1-9][0-9]*$/.test(item.outstanding) ||
       BigInt(item.outstanding)<BigInt(item.amount)) throw new Error('Invalid outstanding claims');
@@ -74,7 +76,7 @@ export async function advanceTestnetClaim() {
     try {
       if (Address.ofPrivateKey(bytes).toString().toLowerCase()!==configured) return 'SIGNER_MISMATCH';
       const signed=Transaction.of(body).sign(bytes);
-      return await rpc('multilevel_preview_journal_transfer_v1',{
+      return await rpc(grouped?'multilevel_preview_journal_transfer_v2':'multilevel_preview_journal_transfer_v1',{
         p_network:network,p_key:item.key,p_hash:manifest.manifestHash,p_checkpoint:best.number,
         p_tx:signed.id.toString().toLowerCase(),p_raw:Hex.of(signed.encoded).toString().toLowerCase(),p_operator:configured,
       });
@@ -88,7 +90,7 @@ export async function advanceTestnetClaim() {
     const receipt=await verifyFinalizedRewardTransactionOnChain({
       txId:item.tx,operatorWallet:item.operator,manifest,manifestCreatedAt:item.created,
     });
-    return await rpc('multilevel_preview_confirm_transfer_v1',{
+    return await rpc(grouped?'multilevel_preview_confirm_transfer_v2':'multilevel_preview_confirm_transfer_v1',{
       p_network:network,p_key:item.key,p_tx:receipt.txId,p_operator:receipt.txOrigin,
       p_amount:receipt.totalAmountWei,p_wallet:item.wallet,p_hash:item.hash,p_block:receipt.blockNumber,
       p_finalized:receipt.finalizedHeadNumber,p_timestamp:receipt.blockTimestamp,

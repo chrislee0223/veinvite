@@ -259,3 +259,65 @@ assert.equal(legacy.generalReturnNextWei,'600');
 execFileSync('psql',[...localArgs,'-v','manifest='+JSON.stringify(legacy)],{input:legacySetup+
  "SELECT public.multilevel_preview_rehearse_settlement_v1('testnet',992131,:'manifest'::jsonb); ROLLBACK;",
  stdio:['pipe','inherit','inherit']});
+
+const workers=readFileSync(new URL('../docs/staged-sql/20261220_multilevel_workers_preview_v2.sql',import.meta.url),'utf8');
+execFileSync('psql',localArgs,{input:workers,stdio:['pipe','inherit','inherit']});
+execFileSync('psql',walletArgs,{input:walletSetup+`
+ INSERT INTO veinvite_multilevel_staging.pool_windows_v2 VALUES
+ ('testnet',992132,now()-interval '2 days',now()+interval '1 hour',1000);
+ DO $worker$
+ DECLARE
+  who text:='${who(2)}'; op text:='${who(9)}'; tx text:='0x'||repeat('a',64); h text:=repeat('b',64);
+  ts bigint:=floor(extract(epoch FROM now()-interval '36 hours'));
+  job jsonb; x jsonb; tick jsonb; k text; amount text;
+ BEGIN
+  IF public.multilevel_preview_next_transfer_v2('mainnet') IS NOT NULL OR
+   has_function_privilege('anon','public.multilevel_preview_tick_v2(text)','EXECUTE')
+   THEN RAISE EXCEPTION 'Unsafe permissions'; END IF;
+  tick:=public.multilevel_preview_tick_v2('testnet');
+  IF tick->>'state' IS DISTINCT FROM 'OPEN' OR tick->>'round' IS DISTINCT FROM '992131'
+    THEN RAISE EXCEPTION 'Wrong claim round'; END IF;
+  PERFORM public.multilevel_preview_tick_v2('testnet');
+  -- Seed an earlier request before the worker runs. A retry must not enqueue twice.
+  UPDATE veinvite_multilevel_staging.wallet_claims_v2 SET requested=to_timestamp(ts-30) WHERE wallet=who;
+  IF public.multilevel_preview_request_wallet_v2('testnet',992131,who)<>'ALREADY_RECORDED'
+   THEN RAISE EXCEPTION 'Missing request'; END IF;
+  UPDATE veinvite_multilevel_staging.wallet_rounds_v2 SET closes=now();
+  UPDATE veinvite_multilevel_staging.pool_windows_v2 SET closes=now();
+  INSERT INTO veinvite_multilevel_staging.pool_windows_v2 VALUES ('testnet',992133,now(),now()+interval '7 days',1000);
+  tick:=public.multilevel_preview_tick_v2('testnet');
+  IF tick->>'returned' IS DISTINCT FROM '135' OR tick->>'state' IS DISTINCT FROM 'WAITING_FOR_SEAL'
+   THEN RAISE EXCEPTION 'Invalid expiry %',tick; END IF;
+  IF public.multilevel_preview_tick_v2('testnet')->>'returned' IS DISTINCT FROM '0'
+   OR (SELECT sum(amount) FROM veinvite_multilevel_staging.refunds_v2)<>135
+   THEN RAISE EXCEPTION 'Refund repeated'; END IF;
+  job:=public.multilevel_preview_next_transfer_v2('testnet');
+  k:=job->>'key'; amount:=job->>'amount';
+  IF job->>'component' IS DISTINCT FROM 'BASE' OR amount IS DISTINCT FROM '${expected.find(x=>x.wallet===who(2)).baseClaimWei}'
+   THEN RAISE EXCEPTION 'Wrong payout'; END IF;
+  IF public.multilevel_preview_journal_transfer_v2('testnet',k,tx,'0xab',op,h,7)<>'JOURNALED'
+   THEN RAISE EXCEPTION 'Missing journal'; END IF;
+  IF public.multilevel_preview_journal_transfer_v2('testnet',k,tx,'0xcd',op,h,7)<>'ALREADY_JOURNALED'
+   OR public.multilevel_preview_next_transfer_v2('testnet')->>'raw' IS DISTINCT FROM '0xab'
+   THEN RAISE EXCEPTION 'Replaced signed transaction'; END IF;
+  BEGIN
+   PERFORM public.multilevel_preview_confirm_transfer_v2('testnet',k,tx,op,who,'0',h,8,9,ts);
+   RAISE EXCEPTION 'Accepted wrong amount';
+  EXCEPTION WHEN no_data_found THEN NULL; END;
+  BEGIN
+   PERFORM public.multilevel_preview_confirm_transfer_v2('testnet',k,tx,op,who,amount,h,8,7,ts);
+   RAISE EXCEPTION 'Accepted unfinalized payment';
+  EXCEPTION WHEN no_data_found THEN NULL; END;
+  PERFORM public.multilevel_preview_confirm_transfer_v2('testnet',k,tx,op,who,amount,h,8,9,ts);
+  IF public.multilevel_preview_confirm_transfer_v2('testnet',k,tx,op,who,amount,h,8,9,ts)<>'ALREADY_CONFIRMED'
+   THEN RAISE EXCEPTION 'Duplicate payment'; END IF;
+  x:=public.multilevel_preview_due_x_v2('testnet');
+  IF jsonb_array_length(x->'offers') IS DISTINCT FROM 3 THEN RAISE EXCEPTION 'Missing offers'; END IF;
+  IF public.multilevel_preview_due_x_v2('testnet') IS NOT NULL THEN RAISE EXCEPTION 'Duplicate lookup'; END IF;
+  PERFORM public.multilevel_preview_observe_v2('testnet',who,(x#>>'{offers,0,token}')::uuid,'123',to_timestamp(ts+60),true);
+  job:=public.multilevel_preview_next_transfer_v2('testnet');
+  IF job->>'component' IS DISTINCT FROM 'X' OR job->>'key'=k THEN RAISE EXCEPTION 'Missing separate share'; END IF;
+  IF (SELECT count(*) FROM veinvite_multilevel_staging.transfers_v2)<>2 THEN RAISE EXCEPTION 'Duplicate transfer'; END IF;
+ END; $worker$;
+ ROLLBACK;`,stdio:['pipe','inherit','inherit']});
+console.log('Verified rollover, journal replay, receipt reconciliation and independent share queue');

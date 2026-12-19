@@ -76,3 +76,23 @@ test('unbound, cross-network or wrong-wallet records fail closed',()=>{
     })),{eligible:false,reason:'NO_COMPLETED_ONBOARDING'});
   }
 });
+
+import {prepareLegacySnapshot} from '../src/lib/rewards/multilevelLegacySnapshot.ts';
+const member={...input(),country:null,inviter:null,chosenLanguage:'ko',paidBaseWei:'500',outstandingWei:'9'};
+const total={round:130,count:1,network:'mainnet',paidBaseWei:'500',outstandingWei:'9'};
+test('legacy snapshot preserves history and debt without creating claims',()=>{
+  const x=prepareLegacySnapshot([member],total);
+  assert.equal(x.members[0].legacy_base,'500');
+  assert.equal(x.debts[0].outstanding,'9');
+  assert.equal(x.members[0].first_round,129);
+  assert.equal(x.members[0].blocked,false);
+  assert.equal(prepareLegacySnapshot([{...member,hasActiveInvalidation:true}],total).members[0].blocked,true);
+  assert.deepEqual(Object.keys(x),['members','debts']);
+});
+test('cutover stops for inconsistent totals, cycles, missing links or unresolved reviews',()=>{
+  assert.throws(()=>prepareLegacySnapshot([{...member,inviter:wallet}],total),/CYCLE/);
+  assert.throws(()=>prepareLegacySnapshot([{...member,inviter:'0x'+'1'.repeat(40)}],total),/MISSING_PARENT/);
+  assert.throws(()=>prepareLegacySnapshot([member],{...total,outstandingWei:'8'}),/TOTAL_MISMATCH/);
+  assert.throws(()=>prepareLegacySnapshot([{...member,currentAssessment:null}],total),/SYBIL/);
+  assert.throws(()=>prepareLegacySnapshot([member,member],{...total,count:2}),/INVALID_MEMBER/);
+});

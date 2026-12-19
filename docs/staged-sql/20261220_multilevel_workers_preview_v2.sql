@@ -1,0 +1,185 @@
+-- Disposable testnet only, installed after the wallet and v1 journal schemas.
+BEGIN;
+CREATE TABLE veinvite_multilevel_staging.transfers_v2(
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+ network text NOT NULL,round_id bigint NOT NULL,wallet text NOT NULL,
+ leg text NOT NULL CHECK(leg IN ('BASE','onboarding','active','leader')),
+ amount numeric(78,0) NOT NULL CHECK(amount>0),
+ created timestamptz NOT NULL, UNIQUE(network,round_id,wallet,leg),
+ FOREIGN KEY(network,round_id,wallet) REFERENCES veinvite_multilevel_staging.wallet_claims_v2
+);
+CREATE TABLE veinvite_multilevel_staging.journal_v2(
+ id uuid PRIMARY KEY REFERENCES veinvite_multilevel_staging.transfers_v2,
+ tx text UNIQUE NOT NULL CHECK(tx ~ '^0x[0-9a-f]{64}$'),
+ raw text NOT NULL CHECK(raw ~ '^0x([0-9a-f]{2})+$' AND length(raw)<=32768),
+ signer text NOT NULL CHECK(signer ~ '^0x[0-9a-f]{40}$'),
+ hash text NOT NULL CHECK(hash ~ '^[0-9a-f]{64}$'),
+ checkpoint bigint NOT NULL CHECK(checkpoint>0)
+);
+CREATE TABLE veinvite_multilevel_staging.receipts_v2(
+ id uuid PRIMARY KEY REFERENCES veinvite_multilevel_staging.journal_v2,
+ height bigint NOT NULL, paid timestamptz NOT NULL
+);
+CREATE TABLE veinvite_multilevel_staging.refunds_v2(
+ network text NOT NULL,round_id bigint NOT NULL,wallet text NOT NULL,leg text NOT NULL,
+ amount numeric(78,0) NOT NULL CHECK(amount>0),
+ recorded timestamptz NOT NULL DEFAULT statement_timestamp(),
+ PRIMARY KEY(network,round_id,wallet,leg),
+ FOREIGN KEY(network,round_id,wallet) REFERENCES veinvite_multilevel_staging.wallet_claims_v2
+);
+DO $init$
+DECLARE rel text;
+BEGIN
+ FOREACH rel IN ARRAY ARRAY['transfers_v2','journal_v2','receipts_v2','refunds_v2'] LOOP
+  EXECUTE format('ALTER TABLE veinvite_multilevel_staging.%I ENABLE ROW LEVEL SECURITY',rel);
+  EXECUTE format('REVOKE ALL ON veinvite_multilevel_staging.%I FROM PUBLIC,anon,authenticated,service_role',rel);
+  EXECUTE format('CREATE TRIGGER immutable BEFORE UPDATE OR DELETE ON veinvite_multilevel_staging.%I
+    FOR EACH ROW EXECUTE FUNCTION veinvite_multilevel_staging.forbid_money_history_mutation_v1()',rel);
+ END LOOP;
+END;
+$init$;
+CREATE FUNCTION veinvite_multilevel_staging.enqueue_v2() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog AS $$
+BEGIN
+ IF TG_TABLE_NAME='wallet_claims_v2' THEN
+  IF NEW.requested IS NOT NULL AND OLD.requested IS NULL THEN
+   INSERT INTO veinvite_multilevel_staging.transfers_v2(network,round_id,wallet,leg,amount,created)
+   VALUES(NEW.network,NEW.round_id,NEW.wallet,'BASE',NEW.base,NEW.requested);
+  ELSIF NEW.returned IS NOT NULL AND OLD.returned IS NULL THEN
+   INSERT INTO veinvite_multilevel_staging.refunds_v2(network,round_id,wallet,leg,amount)
+   VALUES(NEW.network,NEW.round_id,NEW.wallet,'BASE',NEW.base+NEW.held);
+  END IF;
+ ELSIF NEW.state='VERIFIED' AND OLD.state<>'VERIFIED' THEN
+  INSERT INTO veinvite_multilevel_staging.transfers_v2(network,round_id,wallet,leg,amount,created)
+  VALUES(NEW.network,NEW.round_id,NEW.wallet,NEW.category,NEW.amount,statement_timestamp());
+ ELSIF NEW.state='RETURNED' AND OLD.state<>'RETURNED' THEN
+  INSERT INTO veinvite_multilevel_staging.refunds_v2(network,round_id,wallet,leg,amount)
+  VALUES(NEW.network,NEW.round_id,NEW.wallet,NEW.category,NEW.amount);
+ END IF;
+ RETURN NEW;
+END;
+$$;
+-- Refuse an in-flight installation. Historical submissions must be reconciled first.
+LOCK TABLE veinvite_multilevel_staging.wallet_claims_v2 IN SHARE ROW EXCLUSIVE MODE;
+DO $$ BEGIN
+ IF EXISTS(SELECT FROM veinvite_multilevel_staging.wallet_claims_v2 WHERE requested IS NOT NULL OR returned IS NOT NULL)
+ THEN RAISE EXCEPTION 'RECONCILE_PRIOR_CLAIMS'; END IF;
+END; $$;
+CREATE TRIGGER enqueue_base AFTER UPDATE OF requested,returned ON veinvite_multilevel_staging.wallet_claims_v2
+ FOR EACH ROW EXECUTE FUNCTION veinvite_multilevel_staging.enqueue_v2();
+CREATE TRIGGER enqueue_x AFTER UPDATE OF state ON veinvite_multilevel_staging.offers_v2
+ FOR EACH ROW EXECUTE FUNCTION veinvite_multilevel_staging.enqueue_v2();
+
+CREATE FUNCTION veinvite_multilevel_staging.enabled_v2(net text) RETURNS boolean
+LANGUAGE sql STABLE SET search_path=pg_catalog AS $$
+ SELECT coalesce(net IN ('testnet','testnet-staging'),false) AND EXISTS(
+  SELECT FROM veinvite_multilevel_staging.policy_control WHERE policy_version='multilevel-v1' AND mode='STAGING_ONLY');
+$$;
+CREATE FUNCTION public.multilevel_preview_next_transfer_v2(p_network text)
+RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
+ SELECT jsonb_build_object('key',q.id,'wallet',q.wallet,'component',CASE WHEN q.leg='BASE' THEN 'BASE' ELSE 'X' END,
+  'round',q.round_id,'amount',q.amount::text,'created',q.created,'state',CASE WHEN j.id IS NULL THEN 'READY' ELSE 'SUBMITTED' END,
+  'tx',j.tx,'raw',j.raw,'operator',j.signer,'hash',j.hash,'checkpoint',j.checkpoint,
+  'outstanding',((SELECT coalesce(sum(base+held),0) FROM veinvite_multilevel_staging.wallet_claims_v2 WHERE network=p_network)
+   -(SELECT coalesce(sum(amount),0) FROM veinvite_multilevel_staging.refunds_v2 WHERE network=p_network)
+   -(SELECT coalesce(sum(amount),0) FROM veinvite_multilevel_staging.transfers_v2 JOIN veinvite_multilevel_staging.receipts_v2 USING(id)
+     WHERE network=p_network))::text)
+ FROM veinvite_multilevel_staging.transfers_v2 q LEFT JOIN veinvite_multilevel_staging.journal_v2 j USING(id)
+ LEFT JOIN veinvite_multilevel_staging.receipts_v2 r USING(id)
+ WHERE q.network=p_network AND r.id IS NULL AND veinvite_multilevel_staging.enabled_v2(p_network)
+ ORDER BY (j.id IS NOT NULL) DESC,q.created,q.id LIMIT 1;
+$$;
+CREATE FUNCTION public.multilevel_preview_journal_transfer_v2(
+ p_network text,p_key text,p_tx text,p_raw text,p_operator text,p_hash text,p_checkpoint bigint
+) RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+BEGIN
+ PERFORM 1 FROM veinvite_multilevel_staging.transfers_v2 WHERE id=p_key::uuid AND network=p_network
+ AND veinvite_multilevel_staging.enabled_v2(p_network) FOR UPDATE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'UNAVAILABLE'; END IF;
+ INSERT INTO veinvite_multilevel_staging.journal_v2 VALUES(p_key::uuid,p_tx,p_raw,p_operator,p_hash,p_checkpoint)
+ ON CONFLICT(id) DO NOTHING;
+ RETURN CASE WHEN FOUND THEN 'JOURNALED' ELSE 'ALREADY_JOURNALED' END;
+END;
+$$;
+CREATE FUNCTION public.multilevel_preview_confirm_transfer_v2(
+ p_network text,p_key text,p_tx text,p_operator text,p_wallet text,p_amount text,p_hash text,
+ p_block bigint,p_finalized bigint,p_timestamp bigint
+) RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+DECLARE q record; paid_at timestamptz:=to_timestamp(p_timestamp);
+BEGIN
+ SELECT t.* INTO STRICT q FROM veinvite_multilevel_staging.transfers_v2 t
+ JOIN veinvite_multilevel_staging.journal_v2 j USING(id)
+ WHERE t.network=p_network AND t.id=p_key::uuid AND j.tx=p_tx AND j.signer=p_operator AND j.hash=p_hash
+ AND t.wallet=p_wallet AND t.amount::text=p_amount AND p_block>j.checkpoint AND p_finalized>=p_block
+ AND paid_at BETWEEN t.created AND clock_timestamp() AND veinvite_multilevel_staging.enabled_v2(p_network)
+ FOR UPDATE OF t;
+ IF EXISTS(SELECT FROM veinvite_multilevel_staging.receipts_v2 WHERE id=q.id AND height=p_block AND paid=paid_at)
+ THEN RETURN 'ALREADY_CONFIRMED'; END IF;
+ INSERT INTO veinvite_multilevel_staging.receipts_v2 VALUES(q.id,p_block,paid_at);
+ IF q.leg='BASE' THEN
+  PERFORM veinvite_multilevel_staging.confirm_wallet_v2(p_network,q.round_id,q.wallet,p_tx,paid_at);
+ END IF;
+ RETURN 'CONFIRMED';
+END;
+$$;
+
+-- One scheduled invocation, one author. Absence from a timeline is never proof of deletion.
+ALTER TABLE veinvite_multilevel_staging.offers_v2 ADD COLUMN checked timestamptz;
+CREATE INDEX pending_x_v2 ON veinvite_multilevel_staging.offers_v2(network,checked,posted)
+ WHERE state IN ('OFFERED','HOLDING');
+CREATE FUNCTION public.multilevel_preview_due_x_v2(p_network text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+DECLARE target record; result jsonb; t timestamptz:=statement_timestamp();
+BEGIN
+ IF NOT veinvite_multilevel_staging.enabled_v2(p_network) THEN RAISE EXCEPTION 'DISABLED'; END IF;
+ PERFORM pg_advisory_xact_lock(hashtextextended('x-v2:'||p_network,0));
+ SELECT a.wallet,a.round_id,c.confirmed INTO target FROM veinvite_multilevel_staging.offers_v2 a
+ JOIN veinvite_multilevel_staging.wallet_claims_v2 c USING(network,round_id,wallet)
+ WHERE a.network=p_network AND (a.checked IS NULL OR a.checked<=t-interval '15 minutes')
+ AND ((a.state='HOLDING' AND a.posted<=t-interval '24 hours') OR
+  (a.state='OFFERED' AND (a.checked IS NULL OR a.checked<=t-interval '2 hours')))
+ ORDER BY (a.state='HOLDING') DESC,a.checked NULLS FIRST,c.confirmed,a.token LIMIT 1;
+ IF NOT FOUND THEN RETURN NULL; END IF;
+ WITH picked AS (
+  UPDATE veinvite_multilevel_staging.offers_v2 SET checked=t WHERE network=p_network
+   AND wallet=target.wallet AND round_id=target.round_id
+   AND ((state='HOLDING' AND posted<=t-interval '24 hours') OR state='OFFERED')
+  RETURNING token,post_id
+ ) SELECT jsonb_agg(jsonb_build_object('token',token,'post',post_id)) INTO result FROM picked;
+ RETURN jsonb_build_object('wallet',target.wallet,'opened',target.confirmed,'offers',result);
+END;
+$$;
+
+CREATE FUNCTION public.multilevel_preview_tick_v2(p_network text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+DECLARE w record; old_round bigint; released numeric:=0; t timestamptz:=statement_timestamp();
+BEGIN
+ IF NOT veinvite_multilevel_staging.enabled_v2(p_network) THEN RAISE EXCEPTION 'DISABLED'; END IF;
+ PERFORM pg_advisory_xact_lock(hashtextextended('wallet-v2:'||p_network,0));
+ FOR old_round IN SELECT DISTINCT c.round_id FROM veinvite_multilevel_staging.wallet_claims_v2 c
+  JOIN veinvite_multilevel_staging.wallet_rounds_v2 b USING(network,round_id)
+  WHERE c.network=p_network AND b.closes<=t AND c.returned IS NULL AND c.requested IS NULL AND c.base>0
+ LOOP
+  released:=released+veinvite_multilevel_staging.close_wallet_round_v2(p_network,old_round);
+ END LOOP;
+ SELECT * INTO STRICT w FROM veinvite_multilevel_staging.pool_windows_v2
+  WHERE network=p_network AND opens<=t AND t<closes;
+ IF NOT EXISTS(SELECT FROM veinvite_multilevel_staging.round_books WHERE network=p_network
+  AND policy_version='multilevel-v1' AND round_id=w.round_id-1 AND lifecycle='SEALED')
+ THEN RETURN jsonb_build_object('state','WAITING_FOR_SEAL','returned',released::text); END IF;
+ PERFORM veinvite_multilevel_staging.open_wallet_round_v2(p_network,w.round_id-1,w.opens,w.closes);
+ RETURN jsonb_build_object('state','OPEN','round',w.round_id-1,'returned',released::text);
+END;
+$$;
+REVOKE ALL ON FUNCTION veinvite_multilevel_staging.enabled_v2(text),veinvite_multilevel_staging.enqueue_v2()
+ FROM PUBLIC,anon,authenticated,service_role;
+REVOKE ALL ON FUNCTION public.multilevel_preview_tick_v2(text),public.multilevel_preview_due_x_v2(text),
+ public.multilevel_preview_next_transfer_v2(text),
+ public.multilevel_preview_journal_transfer_v2(text,text,text,text,text,text,bigint),
+ public.multilevel_preview_confirm_transfer_v2(text,text,text,text,text,text,text,bigint,bigint,bigint)
+ FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.multilevel_preview_tick_v2(text),public.multilevel_preview_due_x_v2(text),
+ public.multilevel_preview_next_transfer_v2(text),
+ public.multilevel_preview_journal_transfer_v2(text,text,text,text,text,text,bigint),
+ public.multilevel_preview_confirm_transfer_v2(text,text,text,text,text,text,text,bigint,bigint,bigint)
+ TO service_role;
+COMMIT;
