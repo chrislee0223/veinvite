@@ -168,7 +168,8 @@ BEGIN
   AND policy_version='multilevel-v1' AND round_id=w.round_id-1 AND lifecycle='SEALED')
  THEN RETURN jsonb_build_object('state','WAITING_FOR_SEAL','returned',released::text); END IF;
  PERFORM veinvite_multilevel_staging.open_wallet_round_v2(p_network,w.round_id-1,w.opens,w.closes);
- RETURN jsonb_build_object('state','OPEN','round',w.round_id-1,'returned',released::text);
+ RETURN jsonb_build_object('state','OPEN','round',w.round_id-1,'returned',released::text,
+    'funding',veinvite_multilevel_staging.fund_v2(p_network,w.round_id));
 END;
 $$;
 REVOKE ALL ON FUNCTION veinvite_multilevel_staging.enabled_v2(text),veinvite_multilevel_staging.enqueue_v2()
@@ -183,4 +184,75 @@ GRANT EXECUTE ON FUNCTION public.multilevel_preview_tick_v2(text),public.multile
  public.multilevel_preview_journal_transfer_v2(text,text,text,text,text,text,bigint),
  public.multilevel_preview_confirm_transfer_v2(text,text,text,text,text,text,text,bigint,bigint,bigint)
  TO service_role;
+
+-- Optional funding path. Only an independently reconciled NEW allocation is accepted.
+-- Never supply the full wallet balance, an existing budget or a user-submitted value.
+CREATE TABLE veinvite_multilevel_staging.fresh_v2(
+ network text NOT NULL,round_id bigint NOT NULL,amount numeric(78,0) NOT NULL CHECK(amount>=0 AND amount<1e78),
+ reference text UNIQUE NOT NULL CHECK(length(reference)>0),
+ PRIMARY KEY(network,round_id),
+ FOREIGN KEY(network,round_id) REFERENCES veinvite_multilevel_staging.pool_windows_v2
+);
+CREATE TABLE veinvite_multilevel_staging.credit_v2(
+ network text NOT NULL,round_id bigint NOT NULL,wallet text NOT NULL,leg text NOT NULL,
+ destination bigint NOT NULL CHECK(destination>round_id),
+ PRIMARY KEY(network,round_id,wallet,leg),
+ FOREIGN KEY(network,round_id,wallet,leg) REFERENCES veinvite_multilevel_staging.refunds_v2,
+ FOREIGN KEY(network,destination) REFERENCES veinvite_multilevel_staging.fresh_v2
+);
+CREATE TABLE veinvite_multilevel_staging.funded_v2(
+ network text NOT NULL,round_id bigint NOT NULL,
+ fresh numeric(78,0) NOT NULL,expired numeric(78,0) NOT NULL,prior numeric(78,0) NOT NULL,
+ PRIMARY KEY(network,round_id),
+ FOREIGN KEY(network,round_id) REFERENCES veinvite_multilevel_staging.fresh_v2
+);
+DO $init$
+DECLARE rel text;
+BEGIN
+ FOREACH rel IN ARRAY ARRAY['fresh_v2','credit_v2','funded_v2'] LOOP
+  EXECUTE format('ALTER TABLE veinvite_multilevel_staging.%I ENABLE ROW LEVEL SECURITY',rel);
+  EXECUTE format('REVOKE ALL ON veinvite_multilevel_staging.%I FROM PUBLIC,anon,authenticated,service_role',rel);
+  EXECUTE format('CREATE TRIGGER immutable BEFORE UPDATE OR DELETE ON veinvite_multilevel_staging.%I
+    FOR EACH ROW EXECUTE FUNCTION veinvite_multilevel_staging.forbid_money_history_mutation_v1()',rel);
+ END LOOP;
+END;
+$init$;
+CREATE FUNCTION veinvite_multilevel_staging.fund_v2(net text,r bigint) RETURNS text
+LANGUAGE plpgsql SET search_path=pg_catalog AS $$
+DECLARE deposit numeric; expired numeric; prior numeric; total numeric; a numeric; b numeric; c numeric;
+BEGIN
+ PERFORM pg_advisory_xact_lock(hashtextextended('wallet-v2:'||net,0));
+ SELECT amount INTO deposit FROM veinvite_multilevel_staging.fresh_v2 WHERE network=net AND round_id=r;
+ IF NOT FOUND THEN RETURN 'NO_NEW_ALLOCATION'; END IF;
+ IF EXISTS(SELECT FROM veinvite_multilevel_staging.funded_v2 WHERE network=net AND round_id=r)
+ THEN RETURN 'ALREADY_FUNDED'; END IF;
+ IF NOT veinvite_multilevel_staging.enabled_v2(net) OR NOT EXISTS(
+   SELECT FROM veinvite_multilevel_staging.round_books WHERE network=net AND round_id=r-1
+   AND policy_version='multilevel-v1' AND lifecycle='SEALED')
+ THEN RAISE EXCEPTION 'PRIOR_ROUND_UNSEALED'; END IF;
+ -- The blank window is a reservation. A nonzero pool or existing book cannot be topped up.
+ PERFORM 1 FROM veinvite_multilevel_staging.pool_windows_v2 WHERE network=net AND round_id=r AND pool=0
+ AND opens<=statement_timestamp() AND closes>statement_timestamp() FOR UPDATE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'PREEXISTING_OR_CLOSED_POOL'; END IF;
+ INSERT INTO veinvite_multilevel_staging.credit_v2
+ SELECT f.network,f.round_id,f.wallet,f.leg,r FROM veinvite_multilevel_staging.refunds_v2 f
+ WHERE f.network=net AND f.round_id<r AND NOT EXISTS(
+  SELECT FROM veinvite_multilevel_staging.credit_v2 h WHERE h.network=f.network
+  AND h.round_id=f.round_id AND h.wallet=f.wallet AND h.leg=f.leg);
+ SELECT coalesce(sum(f.amount),0) INTO expired FROM veinvite_multilevel_staging.refunds_v2 f
+ JOIN veinvite_multilevel_staging.credit_v2 h USING(network,round_id,wallet,leg)
+ WHERE h.network=net AND h.destination=r;
+ SELECT coalesce(sum(amount_wei),0) INTO prior FROM veinvite_multilevel_staging.return_ledger
+ WHERE network=net AND destination_round_id=r AND policy_version='multilevel-v1';
+ total:=deposit+expired+prior;
+ a:=div(total*60,100); b:=div(total*30,100); c:=div(total*10,100);
+ INSERT INTO veinvite_multilevel_staging.round_books(network,policy_version,round_id,participant_pool_wei,
+  budget_onboarding_wei,budget_active_wei,budget_leader_wei,budget_dust_wei)
+ VALUES(net,'multilevel-v1',r,total,a,b,c,total-a-b-c);
+ UPDATE veinvite_multilevel_staging.pool_windows_v2 SET pool=total WHERE network=net AND round_id=r;
+ INSERT INTO veinvite_multilevel_staging.funded_v2 VALUES(net,r,deposit,expired,prior);
+ RETURN 'FUNDED';
+END;
+$$;
+REVOKE ALL ON FUNCTION veinvite_multilevel_staging.fund_v2(text,bigint) FROM PUBLIC,anon,authenticated,service_role;
 COMMIT;

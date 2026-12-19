@@ -262,7 +262,8 @@ execFileSync('psql',[...localArgs,'-v','manifest='+JSON.stringify(legacy)],{inpu
 
 const workers=readFileSync(new URL('../docs/staged-sql/20261220_multilevel_workers_preview_v2.sql',import.meta.url),'utf8');
 execFileSync('psql',localArgs,{input:workers,stdio:['pipe','inherit','inherit']});
-execFileSync('psql',walletArgs,{input:walletSetup+`
+const nextEmpty=buildMultilevelSettlementManifest({roundId:992132,participantPoolWei:'1000',onboardingEvents:[],activeEvents:[]});
+execFileSync('psql',[...walletArgs,'-v','emptyround='+JSON.stringify(nextEmpty)],{input:walletSetup+`
  INSERT INTO veinvite_multilevel_staging.pool_windows_v2 VALUES
  ('testnet',992132,now()-interval '2 days',now()+interval '1 hour',1000);
  DO $worker$
@@ -284,7 +285,7 @@ execFileSync('psql',walletArgs,{input:walletSetup+`
    THEN RAISE EXCEPTION 'Missing request'; END IF;
   UPDATE veinvite_multilevel_staging.wallet_rounds_v2 SET closes=now();
   UPDATE veinvite_multilevel_staging.pool_windows_v2 SET closes=now();
-  INSERT INTO veinvite_multilevel_staging.pool_windows_v2 VALUES ('testnet',992133,now(),now()+interval '7 days',1000);
+  INSERT INTO veinvite_multilevel_staging.pool_windows_v2 VALUES ('testnet',992133,now(),now()+interval '7 days',0);
   tick:=public.multilevel_preview_tick_v2('testnet');
   IF tick->>'returned' IS DISTINCT FROM '135' OR tick->>'state' IS DISTINCT FROM 'WAITING_FOR_SEAL'
    THEN RAISE EXCEPTION 'Invalid expiry %',tick; END IF;
@@ -319,5 +320,19 @@ execFileSync('psql',walletArgs,{input:walletSetup+`
   IF job->>'component' IS DISTINCT FROM 'X' OR job->>'key'=k THEN RAISE EXCEPTION 'Missing separate share'; END IF;
   IF (SELECT count(*) FROM veinvite_multilevel_staging.transfers_v2)<>2 THEN RAISE EXCEPTION 'Duplicate transfer'; END IF;
  END; $worker$;
+ INSERT INTO veinvite_multilevel_staging.round_books(network,policy_version,round_id,participant_pool_wei,
+  budget_onboarding_wei,budget_active_wei,budget_leader_wei) VALUES('testnet','multilevel-v1',992132,1000,600,300,100);
+ SELECT public.multilevel_preview_rehearse_settlement_v1('testnet',992132,:'emptyround'::jsonb);
+ INSERT INTO veinvite_multilevel_staging.fresh_v2 VALUES('testnet',992133,865,'synthetic-deposit');
+ DO $fund$ BEGIN
+  IF public.multilevel_preview_tick_v2('testnet')->>'funding' IS DISTINCT FROM 'FUNDED'
+   THEN RAISE EXCEPTION 'No carry'; END IF;
+  IF public.multilevel_preview_tick_v2('testnet')->>'funding' IS DISTINCT FROM 'ALREADY_FUNDED'
+   THEN RAISE EXCEPTION 'Repeated allocation'; END IF;
+  IF NOT EXISTS(SELECT FROM veinvite_multilevel_staging.round_books WHERE network='testnet' AND round_id=992133
+    AND participant_pool_wei=2000 AND budget_onboarding_wei=1200 AND budget_active_wei=600 AND budget_leader_wei=200)
+   OR public.multilevel_preview_pool_v2('testnet')->>'pool' IS DISTINCT FROM '2000'
+   THEN RAISE EXCEPTION 'Incorrect general pool'; END IF;
+ END; $fund$;
  ROLLBACK;`,stdio:['pipe','inherit','inherit']});
 console.log('Verified rollover, journal replay, receipt reconciliation and independent share queue');
