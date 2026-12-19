@@ -289,7 +289,7 @@ execFileSync('psql',walletArgs,{input:walletSetup+`
   IF tick->>'returned' IS DISTINCT FROM '135' OR tick->>'state' IS DISTINCT FROM 'WAITING_FOR_SEAL'
    THEN RAISE EXCEPTION 'Invalid expiry %',tick; END IF;
   IF public.multilevel_preview_tick_v2('testnet')->>'returned' IS DISTINCT FROM '0'
-   OR (SELECT sum(amount) FROM veinvite_multilevel_staging.refunds_v2)<>135
+   OR (SELECT sum(f.amount) FROM veinvite_multilevel_staging.refunds_v2 f) IS DISTINCT FROM 135
    THEN RAISE EXCEPTION 'Refund repeated'; END IF;
   job:=public.multilevel_preview_next_transfer_v2('testnet');
   k:=job->>'key'; amount:=job->>'amount';

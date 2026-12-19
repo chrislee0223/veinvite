@@ -149,6 +149,7 @@ BEGIN
 END;
 $$;
 
+-- The returned delta is diagnostic. Use the durable refund ledger for reconciliation.
 CREATE FUNCTION public.multilevel_preview_tick_v2(p_network text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
 DECLARE w record; old_round bigint; released numeric:=0; t timestamptz:=statement_timestamp();
