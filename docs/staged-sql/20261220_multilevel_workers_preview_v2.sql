@@ -256,3 +256,33 @@ END;
 $$;
 REVOKE ALL ON FUNCTION veinvite_multilevel_staging.fund_v2(text,bigint) FROM PUBLIC,anon,authenticated,service_role;
 COMMIT;
+
+-- Private diagnostics only. Never return identities, post IDs, amounts or signed bytes.
+BEGIN;
+CREATE FUNCTION public.multilevel_preview_health_v2(p_network text)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
+DECLARE t timestamptz:=statement_timestamp(); w record;
+BEGIN
+ IF NOT veinvite_multilevel_staging.enabled_v2(p_network) THEN RAISE EXCEPTION 'DISABLED'; END IF;
+ SELECT * INTO STRICT w FROM veinvite_multilevel_staging.pool_windows_v2
+ WHERE network=p_network AND opens<=t AND t<closes;
+ RETURN jsonb_build_object(
+  'funded',EXISTS(SELECT FROM veinvite_multilevel_staging.funded_v2 WHERE network=p_network AND round_id=w.round_id),
+  'opened',EXISTS(SELECT FROM veinvite_multilevel_staging.wallet_rounds_v2 WHERE network=p_network
+   AND round_id=w.round_id-1 AND opens=w.opens AND closes=w.closes),
+  'stalePayments',(SELECT count(*) FROM veinvite_multilevel_staging.transfers_v2 q
+    LEFT JOIN veinvite_multilevel_staging.receipts_v2 r USING(id)
+    WHERE q.network=p_network AND r.id IS NULL AND q.created<=t-interval '15 minutes'),
+  'staleShares',(SELECT count(*) FROM veinvite_multilevel_staging.offers_v2 o
+    JOIN veinvite_multilevel_staging.wallet_claims_v2 c USING(network,round_id,wallet)
+    WHERE o.network=p_network AND ((o.state='OFFERED' AND c.confirmed<=t-interval '24 hours')
+     OR (o.state='HOLDING' AND o.posted<=t-interval '25 hours'))),
+  'expiredClaims',(SELECT count(*) FROM veinvite_multilevel_staging.wallet_claims_v2 c
+    JOIN veinvite_multilevel_staging.wallet_rounds_v2 b USING(network,round_id)
+    WHERE c.network=p_network AND b.closes<=t AND c.requested IS NULL AND c.returned IS NULL AND c.base>0)
+ );
+END;
+$$;
+REVOKE ALL ON FUNCTION public.multilevel_preview_health_v2(text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.multilevel_preview_health_v2(text) TO service_role;
+COMMIT;

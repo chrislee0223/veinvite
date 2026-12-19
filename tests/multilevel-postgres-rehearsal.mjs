@@ -292,6 +292,8 @@ execFileSync('psql',[...walletArgs,'-v','emptyround='+JSON.stringify(nextEmpty)]
   IF public.multilevel_preview_tick_v2('testnet')->>'returned' IS DISTINCT FROM '0'
    OR (SELECT sum(f.amount) FROM veinvite_multilevel_staging.refunds_v2 f) IS DISTINCT FROM 135
    THEN RAISE EXCEPTION 'Refund repeated'; END IF;
+  IF public.multilevel_preview_health_v2('testnet')->>'stalePayments' IS DISTINCT FROM '1'
+   THEN RAISE EXCEPTION 'Missing delayed transfer alarm'; END IF;
   job:=public.multilevel_preview_next_transfer_v2('testnet');
   k:=job->>'key'; amount:=job->>'amount';
   IF job->>'component' IS DISTINCT FROM 'BASE' OR amount IS DISTINCT FROM '${expected.find(x=>x.wallet===who(2)).baseClaimWei}'
@@ -333,6 +335,9 @@ execFileSync('psql',[...walletArgs,'-v','emptyround='+JSON.stringify(nextEmpty)]
     AND participant_pool_wei=2000 AND budget_onboarding_wei=1200 AND budget_active_wei=600 AND budget_leader_wei=200)
    OR public.multilevel_preview_pool_v2('testnet')->>'pool' IS DISTINCT FROM '2000'
    THEN RAISE EXCEPTION 'Incorrect general pool'; END IF;
+  IF public.multilevel_preview_health_v2('testnet') IS DISTINCT FROM
+    '{"funded":true,"opened":true,"stalePayments":0,"staleShares":2,"expiredClaims":0}'::jsonb
+   THEN RAISE EXCEPTION 'Unexpected alarms %',public.multilevel_preview_health_v2('testnet'); END IF;
  END; $fund$;
  ROLLBACK;`,stdio:['pipe','inherit','inherit']});
 console.log('Verified rollover, journal replay, receipt reconciliation and independent share queue');

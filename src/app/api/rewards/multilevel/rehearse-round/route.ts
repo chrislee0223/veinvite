@@ -1,7 +1,8 @@
 import {timingSafeEqual} from 'node:crypto';
 import {NextRequest,NextResponse} from 'next/server';
 import {previewV2Network} from '@/lib/rewards/multilevelPreviewDemand';
-import {advancePreviewRound,advancePreviewShares} from '@/lib/rewards/multilevelPreviewWorker';
+import {runPreviewCycle} from '@/lib/rewards/multilevelCycle';
+import {advancePreviewRound,advancePreviewShares,previewWorkerHealth} from '@/lib/rewards/multilevelPreviewWorker';
 
 export async function POST(request:NextRequest) {
   const reply=(status:number,result:unknown)=>NextResponse.json({result},{status,headers:{'Cache-Control':'no-store'}});
@@ -14,7 +15,15 @@ export async function POST(request:NextRequest) {
   const expected=Buffer.from('Bearer '+secret);
   if (supplied.length!==expected.length || !timingSafeEqual(supplied,expected)) return reply(401,'UNAUTHORIZED');
   try {
-    if(request.nextUrl.searchParams.get('task')==='shares') {
+    const task=request.nextUrl.searchParams.get('task');
+    if(task==='cycle'){
+      const result=await runPreviewCycle({round:advancePreviewRound,shares:advancePreviewShares,health:previewWorkerHealth});
+      if(!result.ok) console.warn('VeInvite preview worker alerts',result.alarms);
+      return reply(result.ok?200:503,result);
+    }
+    if(task==='health') return reply(200,await previewWorkerHealth());
+    if(task && task!=='shares' && task!=='round') return reply(400,'UNKNOWN_TASK');
+    if(task==='shares') {
       const state=await advancePreviewShares();
       return reply(['UNAVAILABLE','BUDGET_LIMIT','DISABLED'].includes(state)?503:200,state);
     }

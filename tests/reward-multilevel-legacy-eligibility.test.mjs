@@ -96,3 +96,29 @@ test('cutover stops for inconsistent totals, cycles, missing links or unresolved
   assert.throws(()=>prepareLegacySnapshot([{...member,currentAssessment:null}],total),/SYBIL/);
   assert.throws(()=>prepareLegacySnapshot([member,member],{...total,count:2}),/INVALID_MEMBER/);
 });
+
+import {reviewLegacyCutover} from '../src/lib/rewards/multilevelLegacySnapshot.ts';
+const parent={network:'mainnet',wallet:'0x'+'1'.repeat(40),verifiedNoParent:true,
+ paidBaseWei:'500',outstandingWei:'1234567890123456789012'};
+const child={...member,inviter:parent.wallet,paidBaseWei:'0',outstandingWei:'0'};
+const totals={...total,rootCount:1,outstandingWei:parent.outstandingWei};
+test('preserve top-level debt without inventing an onboarding event',()=>{
+ const result=reviewLegacyCutover([child],[parent],totals);
+ assert.equal(result.accounts[0].outstanding,parent.outstandingWei);
+ assert.equal(result.links.length,1);
+ assert.equal(result.links[0].inviter,parent.wallet);
+ assert.equal(result.payable,false);
+ assert.throws(()=>reviewLegacyCutover([child],[{...parent,verifiedNoParent:false}],totals),/UNVERIFIED_ROOT/);
+ assert.throws(()=>reviewLegacyCutover([child],[parent],{...totals,outstandingWei:'0'}),/TOTAL_MISMATCH/);
+});
+test('active invalidation overrides CLEAR and inconsistent block order remains on hold',()=>{
+ const blocked=reviewLegacyCutover([{...child,hasActiveInvalidation:true}],[parent],totals);
+ assert.equal(blocked.links[0].restricted,true);
+ assert.equal(blocked.links[0].firstRound,null);
+ const held=reviewLegacyCutover([{...child,invitation:{...invitation,appsCompletedBlock:201}}],[parent],totals);
+ assert.equal(held.holds[0].reason,'INCOMPLETE_LEGACY_PROOF');
+ assert.equal(held.links[0].firstRound,null);
+ assert.equal(held.accounts[0].outstanding,parent.outstandingWei);
+ const pending=reviewLegacyCutover([{...child,invitation:{...invitation,rewardStatus:'ELIGIBLE'}}],[parent],totals);
+ assert.equal(pending.holds[0].reason,'RECONCILE_LEGACY_CLAIM');
+});

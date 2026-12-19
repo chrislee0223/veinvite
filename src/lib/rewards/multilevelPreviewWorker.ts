@@ -29,3 +29,11 @@ export async function advancePreviewShares() {
   const author=identity.author;
   return scanShares(due,author,identity.key,()=>readBoundAuthorPosts(author,due.opened),verify);
 }
+
+export async function previewWorkerHealth() {
+  const network=previewV2Network();
+  if(!network) throw new Error('DISABLED');
+  const {data,error}=await supabaseAdmin.rpc('multilevel_preview_health_v2',{p_network:network});
+  if(error||!data) throw new Error('HEALTH_UNAVAILABLE');
+  return data;
+}
