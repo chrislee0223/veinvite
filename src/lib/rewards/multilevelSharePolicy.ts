@@ -42,7 +42,8 @@ export function verifyShareContent(f:ShareFacts,text:string|undefined,links:read
 
 export type WalletRound = {
   round:number; base:string; connectUrl?:string; state:'OPEN'|'RESERVED'|'CONFIRMED';
-  breakdown:{category:MultilevelCategory;baseClaimWei:string}[];
+  breakdown:{category:MultilevelCategory;baseClaimWei:string;xShareHeldWei?:string}[];
+  shareResults?:{category:MultilevelCategory;amount:string;state:'QUEUED'|'PAID'|'RETURNED'|'REVIEW'}[];
   offers:{category:MultilevelCategory;token:string;amount:string;deadline:string;
     state:'OFFERED'|'HOLDING';checkAt:string|null;link?:string}[];
 };

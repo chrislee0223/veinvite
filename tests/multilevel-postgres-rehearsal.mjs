@@ -262,6 +262,11 @@ execFileSync('psql',[...localArgs,'-v','manifest='+JSON.stringify(legacy)],{inpu
 
 const workers=readFileSync(new URL('../docs/staged-sql/20261220_multilevel_workers_preview_v2.sql',import.meta.url),'utf8');
 execFileSync('psql',localArgs,{input:workers,stdio:['pipe','inherit','inherit']});
+for(const suffix of ['preview_v2','fixture_test']){
+  const file=new URL('../docs/staged-sql/20261220_multilevel_wallet_share_status_'+suffix+'.sql',import.meta.url);
+  execFileSync('psql',localArgs,{input:readFileSync(file,'utf8'),stdio:['pipe','inherit','inherit']});
+}
+console.log('Verified wallet X queue, receipt, return and network isolation');
 const nextEmpty=buildMultilevelSettlementManifest({roundId:992132,participantPoolWei:'1000',onboardingEvents:[],activeEvents:[]});
 execFileSync('psql',[...walletArgs,'-v','emptyround='+JSON.stringify(nextEmpty)],{input:walletSetup+`
  INSERT INTO veinvite_multilevel_staging.pool_windows_v2 VALUES

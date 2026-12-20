@@ -53,7 +53,7 @@ for(const locale of ['ko','en']) {
     const wallet='0x'+'1'.repeat(40);
     await page.setViewportSize({width:360,height:780});
     const breakdown=['onboarding','active','leader'].map((category,i)=>({
-      category,baseClaimWei:String(BigInt(9*(i+1))*10n**18n),
+      category,baseClaimWei:String(BigInt(9*(i+1))*10n**18n),xShareHeldWei:String(BigInt(i+1)*10n**18n),
     }));
     const offers=breakdown.map((item,i)=>({category:item.category,token:'token'+i,
       link:'https://veinvite.vercel.app/s/abcdefghijklmnop?xp=token'+i,
@@ -72,6 +72,9 @@ for(const locale of ['ko','en']) {
     await page.goto('/qa/render?scenario=multilevel-claims&locale='+locale);
     const card=page.getByRole('region',{name:ko?'라운드 보상':'Round rewards'});
     await expect(card).toContainText('54.00 B3TR');
+    await expect(card).toContainText(ko?'이번 라운드가 끝나기 전에':'Claim before this round ends');
+    await expect(card).toContainText(ko?'X 공유 조건 충족 시 별도 지급 · 1.00 B3TR':'Separate reward for qualifying X post · 1.00 B3TR');
+    await expect(card.getByRole('link')).toHaveCount(0);
     await card.getByRole('button',{name:ko?'한 번에 수령':'Claim all'}).click();
     await expect(card).toContainText(ko?'수령 신청 접수':'Claim requested');
     await expect(card.locator('form')).toHaveCount(0);
@@ -141,3 +144,41 @@ test('one X connection for all three rewards',async ({page})=>{
   await expect(card.getByRole('link')).toHaveCount(1);
   await expect(card.locator('form')).toHaveCount(0);
 });
+
+for(const locale of ['ko','en']){
+  test('registered X post can be rechecked without exposing another claim action / '+locale,async({page})=>{
+    const ko=locale==='ko';
+    await page.setViewportSize({width:360,height:780});
+    const breakdown=['onboarding','active','leader'].map(category=>({category,baseClaimWei:'9000000000000000000'}));
+    const amount='1000000000000000000';
+    const results=[{category:'active',state:'QUEUED',amount},{category:'leader',state:'RETURNED',amount}];
+    let submissions=0;
+    await page.route('**/api/rewards/multilevel/claims*',async route=>{
+      if(route.request().method()==='POST'){
+        expect(route.request().postDataJSON()).toEqual({wallet:'0x'+'1'.repeat(40),component:'X',token:'same-post'});
+        submissions++;
+        results[0].state='PAID';
+        results.push({category:'onboarding',state:'QUEUED',amount});
+        return route.fulfill({json:{result:'VERIFIED'}});
+      }
+      const offers=submissions?[]:[{category:'onboarding',state:'HOLDING',token:'same-post',amount,
+        deadline:'2020-01-01T00:00:00Z',checkAt:'2020-01-02T00:00:00Z'}];
+      return route.fulfill({json:{rows:[],after:null,rounds:[{round:128,state:'CONFIRMED',
+        base:'27000000000000000000',breakdown,offers,shareResults:results}]}});
+    });
+    await page.goto('/qa/render?scenario=multilevel-claims&locale='+locale);
+    const card=page.getByRole('region',{name:ko?'라운드 보상':'Round rewards'});
+    await expect(card).toContainText(ko?'게시물 등록 완료':'Post registered');
+    await expect(card).toContainText(ko?'X 보상 지급 대기':'X reward pending payment');
+    await expect(card).not.toContainText(ko?'X 보상 지급 완료':'X reward paid');
+    await expect(card.locator('form, a, input')).toHaveCount(0);
+    await card.getByRole('button',{name:ko?'X 보상 확인':'Check X reward'}).click();
+    await expect(card).toContainText(ko?'X 보상 지급 완료':'X reward paid');
+    await expect(card).toContainText(ko?'보상 풀로 반환 완료':'Returned to the reward pool');
+    await expect(card).toContainText(ko?'X 보상 지급 대기':'X reward pending payment');
+    await expect(card).toContainText('27.00 B3TR');
+    await expect(card.getByRole('button')).toHaveCount(1);
+    expect(submissions).toBe(1);
+    expect(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  });
+}

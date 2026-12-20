@@ -162,7 +162,20 @@ test('three independent shares, one identity and wallet read, one timeline and t
  const writes=calls.filter(c=>c[0]==='multilevel_preview_observe_v2').map(c=>c[1]);
  assert.deepEqual(writes.map(w=>w.p_post),['1','2','3']);
  assert.ok(writes.every(w=>w.p_valid===true));
- offers.forEach((o,i)=>{o.post=String(i+1);o.state='HOLDING'});
+ offers.forEach((o,i)=>{o.post=String(i+1);o.state='HOLDING';o.registeredPost=o.post;o.checkAt='2000-01-01T00:00:00Z'});
+ const {observeWalletPost,walletRounds}=await import('../src/lib/rewards/multilevelWalletApi.ts');
+ const [card]=await walletRounds('testnet',wallet);
+ assert.equal(Object.hasOwn(card.offers[0],'registeredPost'),false);
+ const verify=(url)=>observeWalletPost('testnet',wallet,'token0',url);
+ assert.equal(await verify('https://x.com/sample/status/321'),'INVALID_POST');
+ assert.equal(reads,4);
+ offers[0].checkAt=new Date(Date.now()+60000).toISOString();
+ assert.equal(await verify(),'HOLDING');
+ assert.equal(reads,4);
+ offers[0].checkAt='2000-01-01T00:00:00Z';
+ assert.equal(await verify(),'HOLDING');
+ assert.equal(reads,5);
+ assert.equal(calls.at(-1)[1].p_post,'1');
  for(const status of [403,404,429,500]){
   calls.length=0;
   globalThis.fetch=async()=>new Response(null,{status});
