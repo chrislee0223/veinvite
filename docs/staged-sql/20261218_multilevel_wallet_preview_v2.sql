@@ -311,6 +311,7 @@ BEGIN
  RETURN NEW;
 END;
 $$;
+REVOKE EXECUTE ON FUNCTION veinvite_multilevel_staging.freeze_country_v2() FROM PUBLIC,anon,authenticated,service_role;
 CREATE TRIGGER keep_first_country BEFORE UPDATE ON veinvite_multilevel_staging.members_v2
  FOR EACH ROW EXECUTE FUNCTION veinvite_multilevel_staging.freeze_country_v2();
 
