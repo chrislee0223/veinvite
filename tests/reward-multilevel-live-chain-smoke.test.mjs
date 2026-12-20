@@ -231,6 +231,12 @@ test('public testnet payout prerequisites (read only)',{skip:!ACTIVE_ON_THIS_PR,
   const thor=ThorClient.at(cfg.nodeUrl);
   const best=await thor.blocks.getBestBlockCompressed();
   assert.ok(best&&Number.isSafeInteger(best.number)&&best.number>0);
+  // Compare public roles without logging a full address or assuming wallet control.
+  const mainApps=ThorClient.at(NODE).contracts.load('0x8392b7ccc763db03b47afcd8e8f5e24f9cf0554d',[
+    {type:'function',name:'appAdmin',stateMutability:'view',
+      inputs:[{name:'appId',type:'bytes32'}],outputs:[{name:'',type:'address'}]},
+  ]);
+  const mainAdmin=await mainApps.read.appAdmin(APP_ID).then(([a])=>a.toLowerCase()).catch(()=>null);
   // These contracts are a separate deployment on the same chain. Never mix balances.
   for(const [profile,apps,pool] of [
     ['testnet',cfg.x2EarnAppsAddress,cfg.x2EarnRewardsPoolAddress],
@@ -258,7 +264,10 @@ test('public testnet payout prerequisites (read only)',{skip:!ACTIVE_ON_THIS_PR,
         separateDistributor:usable>0,allocation:String(team)==='20',unpaused:paused===false,
         funded:balance>0n&&balance<=total};
       const blockers=Object.keys(checks).filter(k=>!checks[k]);
-      sub.diagnostic('Testnet payout snapshot '+JSON.stringify({profile,block:best.number,unavailable,
+      const account=checks.registered?admin.toLowerCase():null;
+      const adminHint=account?account.slice(0,8)+'...'+account.slice(-6):null;
+      const sameAdminAsMain=account&&mainAdmin?account===mainAdmin:null;
+      sub.diagnostic('Testnet payout snapshot '+JSON.stringify({profile,adminHint,sameAdminAsMain,block:best.number,unavailable,
         separateDistributors:usable,team:String(team),paused,balanceWei:String(balance),blockers}));
       assert.ok(results.some(r=>r.status==='fulfilled'),'No testnet contract view returned data');
     });
