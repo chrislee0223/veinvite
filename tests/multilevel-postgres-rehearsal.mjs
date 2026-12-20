@@ -370,6 +370,38 @@ for(const suffix of ['preview_v2','fixture_test']){
 }
 console.log('Verified independent payouts, lease recovery, delayed finality and alert transitions');
 
+for(const suffix of ['preview_v2','fixture_test']){
+  const file=new URL('../docs/staged-sql/20261221_multilevel_x_evidence_'+suffix+'.sql',import.meta.url);
+  execFileSync('psql',localArgs,{input:readFileSync(file,'utf8'),stdio:['pipe','inherit','inherit']});
+}
+console.log('Verified independent X windows, authenticated observations, recovery and refunds');
+
+// Each run rolls back. In the second case the same X returns predate the window opening.
+const splitSetup=readFileSync(new URL('../docs/staged-sql/20261221_multilevel_x_evidence_fixture_test.sql',import.meta.url),'utf8')
+  .split('SELECT (SELECT count(*) FROM veinvite_multilevel_staging.refunds_v2) AS returned_legs')[0];
+assert.ok(splitSetup.includes('END;\n$lifecycle$;')&&!splitSetup.includes('ROLLBACK;'));
+const splitBook=buildMultilevelSettlementManifest({roundId:992218,participantPoolWei:'1000',onboardingEvents:[],activeEvents:[]});
+for(const [opening,refund] of [["now()-interval '1 hour'",0],['clock_timestamp()',6]]){
+  execFileSync('psql',[...localArgs,'-v','book='+JSON.stringify(splitBook)],{input:splitSetup+`
+   INSERT INTO veinvite_multilevel_staging.round_books(network,policy_version,round_id,participant_pool_wei,
+     budget_onboarding_wei,budget_active_wei,budget_leader_wei) VALUES('testnet','multilevel-v1',992218,1000,600,300,100);
+   SELECT public.multilevel_preview_rehearse_settlement_v1('testnet',992218,:'book'::jsonb);
+   INSERT INTO veinvite_multilevel_staging.pool_windows_v2 VALUES
+     ('testnet',992219,${opening},now()+interval '6 days',0);
+   INSERT INTO veinvite_multilevel_staging.fresh_v2 VALUES('testnet',992219,100,'test-split');
+   DO $carry$ BEGIN
+     IF veinvite_multilevel_staging.fund_v2('testnet',992219)<>'FUNDED'
+     THEN RAISE EXCEPTION 'not funded'; END IF;
+     IF veinvite_multilevel_staging.fund_v2('testnet',992219)<>'ALREADY_FUNDED'
+      OR NOT EXISTS(SELECT FROM veinvite_multilevel_staging.funded_v2
+       WHERE round_id=992219 AND expired=${refund} AND prior=1000 AND fresh=100)
+      OR NOT EXISTS(SELECT FROM veinvite_multilevel_staging.pool_windows_v2
+       WHERE round_id=992219 AND pool=1100+${refund})
+     THEN RAISE EXCEPTION 'incorrect X carry'; END IF;
+   END; $carry$; ROLLBACK;`,stdio:['pipe','inherit','inherit']});
+}
+console.log('Verified current pool protection and one-time X carry into the next allocation');
+
 // Only the disposable Actions PostgreSQL service sees committed synthetic seed data.
 // Hold the first reservation open until the second session returns a different job.
 if(process.env.GITHUB_ACTIONS==='true' && process.env.PGUSER==='postgres' && process.env.PGPASSWORD==='disposable'){

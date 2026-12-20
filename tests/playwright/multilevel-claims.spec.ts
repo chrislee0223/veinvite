@@ -188,3 +188,28 @@ for(const locale of ['ko','en']){
     expect(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
   });
 }
+
+for(const locale of ['ko','en']){
+  test('a delayed X check leaves the base paid and explains only the returned leg / '+locale,async({page})=>{
+    const ko=locale==='ko';
+    const amount='1000000000000000000';
+    await page.setViewportSize({width:360,height:780});
+    await page.route('**/api/rewards/multilevel/claims*',route=>route.fulfill({json:{rows:[],after:null,rounds:[{
+      round:130,state:'CONFIRMED',base:'27000000000000000000',
+      breakdown:['onboarding','active','leader'].map(category=>({category,baseClaimWei:'9000000000000000000'})),
+      offers:[{category:'onboarding',token:'original',state:'HOLDING',amount,review:true,
+        deadline:'2025-01-01T00:00:00Z',checkAt:'2025-01-02T00:00:00Z'}],
+      shareResults:[{category:'active',amount,state:'RETURNED',reason:'UNSHARED'},
+        {category:'leader',amount,state:'PAID'}],
+    }]}}));
+    await page.goto('/qa/render?scenario=multilevel-claims&locale='+locale);
+    const card=page.getByRole('region',{name:ko?'라운드 보상':'Round rewards'});
+    await expect(card).toContainText('27.00 B3TR');
+    await expect(card).toContainText(ko?'X 확인이 늦어지고 있어요':'X verification is delayed');
+    await expect(card).toContainText(ko?'기한 내 공유 없음':'No qualifying share');
+    await expect(card).toContainText(ko?'X 보상 지급 완료':'X reward paid');
+    await expect(card.getByRole('button',{name:ko?'한 번에 수령':'Claim all'})).toHaveCount(0);
+    await expect(card.locator('form, a, input')).toHaveCount(0);
+    expect(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  });
+}

@@ -13,6 +13,9 @@ for(const category of categories) test('independent '+category+' share requires 
     assert.equal(verifyShareContent(f,copy.replace(bad,''),[f.link]),'MISMATCH');
   }
   assert.equal(verifyShareContent(f,copy.replace('Round 128','Round 1280'),[f.link]),'MISMATCH');
+  for(const invalid of ['Round 128.5','Round 128/129','Round 128-129','Round 128 Round 128','Round 128 and Round 131','Round 128abc']){
+    assert.equal(verifyShareContent(f,copy.replace('Round 128',invalid),[f.link]),'MISMATCH');
+  }
   assert.equal(verifyShareContent(f,copy,[f.link+'1']),'MISMATCH');
   assert.equal(verifyShareContent({...f,category:categories[(categories.indexOf(category)+1)%3]},copy,[f.link]),'MISMATCH');
 });

@@ -10,6 +10,13 @@ const shareStatus={
   REVIEW:['X reward under review','X 보상 확인 중'],
 } as const;
 
+const returnReason={
+  UNSHARED:['No qualifying share during the posting window','기한 내 공유 없음'],
+  PRIVATE:['Account set to private during the 24-hour period','24시간 이내 계정 비공개 전환'],
+  DELETED:['Post deleted during the 24-hour period','24시간 이내 게시물 삭제'],
+  EDITED:['Required details removed during the 24-hour period','24시간 이내 필수 내용 변경'],
+} as const;
+
 export function WalletRoundCards({rows,korean,wallet,reload,busy}:{
   rows:WalletRound[];korean:boolean;wallet:string;reload:()=>void;busy:boolean;
 }) {
@@ -69,6 +76,7 @@ export function WalletRoundCards({rows,korean,wallet,reload,busy}:{
           if(result) return <div key={category} style={{borderTop:'1px solid #94a3b855',paddingBlock:12}}>
             <b>{labels[category][lang]} · {displayB3tr(result.amount)} B3TR</b>
             <p role="status">{shareStatus[result.state][lang]}</p>
+            {result.state==='RETURNED'&&result.reason&&<p>{returnReason[result.reason]?.[lang]}</p>}
           </div>;
           const offer=row.offers.find(o=>o.category===category);
           const part=row.breakdown.find(p=>p.category===category);
@@ -80,6 +88,8 @@ export function WalletRoundCards({rows,korean,wallet,reload,busy}:{
             <b>{labels[category][lang]} · {displayB3tr(offer.amount)} B3TR</b>
             <p>{offer.state==='HOLDING'?(korean?'확인 예정':'Check after'):(korean?'공유 마감':'Share by')}
               {' '}{new Date(offer.checkAt??offer.deadline).toLocaleString(korean?'ko-KR':'en-US')}</p>
+            {offer.review&&<p role="status">{korean?'X 확인이 늦어지고 있어요. 이 항목은 지급이나 반환 없이 다시 확인합니다.':
+              'X verification is delayed. We will check again before paying or returning this reward.'}</p>}
             {offer.state==='HOLDING'&&<>
               <p role="status">{korean?'게시물 등록 완료 · 24시간 공개 유지 확인 중':
                 'Post registered · Checking the 24-hour public period'}</p>

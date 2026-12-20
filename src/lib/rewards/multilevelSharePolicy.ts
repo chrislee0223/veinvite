@@ -32,10 +32,12 @@ export function verifyShareContent(f:ShareFacts,text:string|undefined,links:read
   if (!text || !links.length) return 'RETRY';
   const visible=text.replace(/https?:\/\/\S+/gi,' ').replace(/\s+/g,' ').toLowerCase();
   const amount=displayB3tr(f.base).replace('.', '\\.');
-  const ok = links.includes(f.link) && /\bveinvite\b/.test(visible) &&
+  const rounds=[...visible.matchAll(/\bround\s+([0-9]\S*)/g)];
+  const ok = Number.isSafeInteger(f.round) && f.round>0 &&
+    rounds.length===1 && rounds[0][1]===String(f.round) &&
+    links.includes(f.link) && /\bveinvite\b/.test(visible) &&
     /(?:^|\s)#vebetterdao\b/.test(visible) &&
     new RegExp('\\b'+labels[f.category][0].toLowerCase()+' reward\\b').test(visible) &&
-    new RegExp('\\bround '+f.round+'\\b').test(visible) &&
     new RegExp('(?:^|\\s)'+amount+' #b3tr\\b').test(visible);
   return ok?'VALID':'MISMATCH';
 }
@@ -43,7 +45,7 @@ export function verifyShareContent(f:ShareFacts,text:string|undefined,links:read
 export type WalletRound = {
   round:number; base:string; connectUrl?:string; state:'OPEN'|'RESERVED'|'CONFIRMED';
   breakdown:{category:MultilevelCategory;baseClaimWei:string;xShareHeldWei?:string}[];
-  shareResults?:{category:MultilevelCategory;amount:string;state:'QUEUED'|'PAID'|'RETURNED'|'REVIEW'}[];
+  shareResults?:{category:MultilevelCategory;amount:string;reason?:'UNSHARED'|'PRIVATE'|'DELETED'|'EDITED'|null;state:'QUEUED'|'PAID'|'RETURNED'|'REVIEW'}[];
   offers:{category:MultilevelCategory;token:string;amount:string;deadline:string;
-    state:'OFFERED'|'HOLDING';checkAt:string|null;link?:string}[];
+    review?:boolean;state:'OFFERED'|'HOLDING';checkAt:string|null;link?:string}[];
 };

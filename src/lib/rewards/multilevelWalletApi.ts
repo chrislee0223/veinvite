@@ -1,17 +1,18 @@
 import 'server-only';
+import {createHash} from 'node:crypto';
 import {supabaseAdmin} from '@/lib/supabaseServer';
 import {linkedReferralKey} from './multilevelPreviewX';
-import {parseXPostUrl,lookupXPromotionPost} from './rewardXPromotionXApi';
+import {parseXPostUrl,lookupXPromotionPost,groupedAuthorVisibility} from './rewardXPromotionXApi';
 import {verifyShareContent,type WalletRound} from './multilevelSharePolicy';
 
 async function loadWallet(network:string,wallet:string) {
   const {data,error}=await supabaseAdmin.rpc('multilevel_preview_list_wallet_v2',{p_network:network,p_wallet:wallet});
   if(error || !Array.isArray(data)) throw new Error('ROUND_READ_FAILED');
   // Keep provider IDs server-side. Only the registered post may be checked again.
-  const registered=new Map<string,string>();
+  const registered=new Map<string,{id:string;posted?:string}>();
   const rows=(data as WalletRound[]).map(row=>({...row,offers:row.offers.map(raw=>{
-    const {registeredPost,...offer}=raw as typeof raw & {registeredPost?:string|null};
-    if(offer.state==='HOLDING'&&typeof registeredPost==='string') registered.set(offer.token,registeredPost);
+    const {registeredPost,posted,...offer}=raw as typeof raw & {registeredPost?:string|null;posted?:string};
+    if(offer.state==='HOLDING'&&typeof registeredPost==='string') registered.set(offer.token,{id:registeredPost,posted});
     return offer;
   })}));
   const identity=rows.some(r=>r.offers.length)?await linkedReferralKey(wallet,network):null;
@@ -42,35 +43,86 @@ export async function observeWalletPost(network:string,wallet:string,token:unkno
   const id=typeof url==='string'&&url.length<=2048?parseXPostUrl(url)?.postId:undefined;
   if(url!==undefined&&!id) return 'INVALID_POST';
   const batch=await prepareWalletPostChecks(network,wallet);
-  return batch?batch.verify(token,id):'UNAVAILABLE';
+  return batch?.author?batch.verify(token,id):'UNAVAILABLE';
 }
 
 // Scope the snapshot to one request. The SQL observer still locks and validates every offer.
-export async function prepareWalletPostChecks(network:string,wallet:string) {
+export async function prepareWalletPostChecks(network:string,wallet:string,scan?:string) {
   const {rows,identity,registered}=await loadWallet(network,wallet);
-  const author=identity?.author;
-  if(!identity||!author) return null;
-  return {author,key:identity.key,verify:async (token:string,requested?:string)=>{
+  if(!identity) return null;
+  const author=identity.author;
+  const binding=createHash('sha256').update(JSON.stringify([network,wallet,author??null,identity.key])).digest('hex');
+  let profile:ReturnType<typeof groupedAuthorVisibility>|undefined;
+  const visibility=()=>profile??=groupedAuthorVisibility(author??'');
+  async function observe(token:string,kind:'PUBLIC'|'EDITED'|'PRIVATE'|'ABSENT'|'UNLINKED'|'CANDIDATE',id?:string,created?:string){
+    const {data,error}=await supabaseAdmin.rpc('multilevel_preview_share_check_v2',{
+      p_network:network,p_wallet:wallet,p_token:token,p_binding:binding,p_kind:kind,
+      p_post:id??null,p_created:created??null,p_scan:scan??null,
+    });
+    return error?'RETRY':String(data);
+  }
+  async function absent(token:string){
+    if(!scan||registered.has(token)) return 'RETRY';
+    if(!author) return observe(token,'UNLINKED');
+    return await visibility()==='PUBLIC'?observe(token,'ABSENT'):'RETRY';
+  }
+  return {author,key:identity.key,absent,verify:async (token:string,requested?:string)=>{
     const row=rows.find(r=>r.offers.some(o=>o.token===token));
     const offer=row?.offers.find(o=>o.token===token);
     const part=row?.breakdown.find(b=>b.category===offer?.category);
-    if(!row||!offer?.link||!part) return 'UNAVAILABLE';
-    const id=offer.state==='HOLDING'?registered.get(token):requested;
-    if(!id||!/^[0-9]{1,32}$/.test(id)||requested!==undefined&&requested!==id) return 'INVALID_POST';
-    if(offer.state==='HOLDING'){
-      const due=Date.parse(offer.checkAt??'');
+    if(!author||!row||!offer?.link||!part) return 'UNAVAILABLE';
+    const held=registered.get(token);
+    const id=offer.state==='HOLDING'?held?.id:requested;
+    if(!id||!/^\d{1,32}$/.test(id)||requested!==undefined&&requested!==id) return 'INVALID_POST';
+    const due=Date.parse(offer.checkAt??'');
+    if(held){
       if(!Number.isFinite(due)) return 'UNAVAILABLE';
-      if(due>Date.now()) return 'HOLDING';
+      if(!scan&&due>Date.now()) return 'HOLDING';
     }
-    const post=await lookupXPromotionPost(id);
-    if(post.status!=='FOUND') return 'RETRY';
-    if(post.authorId!==author || !post.isOriginalPost || post.postId!==id) return 'INVALID_POST';
-    const result=verifyShareContent({round:row.round,category:part.category,base:part.baseClaimWei,link:offer.link},
-      post.text,post.expandedUrls);
-    if(result==='RETRY') return result;
-    const {data,error}=await supabaseAdmin.rpc('multilevel_preview_observe_v2',{
-      p_network:network,p_wallet:wallet,p_token:token,p_post:id,p_created:post.createdAt,p_valid:result==='VALID',
-    });
-    return error?'RETRY':String(data);
+    // A failed lookup after discovering a candidate must not later become an automatic absence.
+    const retry=async()=>{
+      if(!held) await observe(token,'CANDIDATE');
+      return 'RETRY';
+    };
+    const post=await lookupXPromotionPost(id,true);
+    if(post.status!=='FOUND'){
+      if(scan&&held?.posted&&due>Date.now()&&(post.status==='NOT_FOUND'||post.httpStatus===403)&&
+        await visibility()==='PRIVATE') return observe(token,'PRIVATE',id,held.posted);
+      return retry();
+    }
+    if(post.authorId!==author||!post.isOriginalPost||post.postId!==id) return 'INVALID_POST';
+    if(post.protectedAuthor!==false){
+      if(held?.posted&&scan&&post.protectedAuthor===true&&due>Date.now())
+        return observe(token,'PRIVATE',id,held.posted);
+      return retry();
+    }
+    // A revision has its own ID. Bind the reward to the original publication time
+    // and check each linked edition, even when a later edit restored the content.
+    const editions=post.editions;
+    if(!editions?.length||held&&editions[0]!==held.id) return retry();
+    const facts={round:row.round,category:part.category,base:part.baseClaimWei,link:offer.link};
+    let published:string|undefined;
+    let last=-1;
+    for(const version of editions){
+      const entry=version===id?post:await lookupXPromotionPost(version,true);
+      if(entry.status!=='FOUND'||entry.authorId!==author||entry.protectedAuthor!==false||
+        !entry.isOriginalPost||entry.editions?.[0]!==editions[0]||Date.parse(entry.createdAt)<last) return retry();
+      published??=entry.createdAt;
+      last=Date.parse(entry.createdAt);
+      if(last>=Date.parse(published)+86400000) break;
+      const result=verifyShareContent(facts,entry.text,entry.expandedUrls);
+      const fullLinks=typeof entry.text==='string'&&
+        (entry.text.match(/https?:\/\/\S+/gi)??[]).length===entry.expandedUrls.length;
+      const removedLink=!!held&&version!==held.id&&fullLinks&&!entry.expandedUrls.includes(facts.link);
+      if(result==='RETRY'&&!removedLink) return retry();
+      if(result==='MISMATCH'||removedLink){
+        if(!held) return 'INVALID_POST';
+        // Only a complete revision for this binding can establish a content violation.
+        if(!scan||Date.now()>=due||!fullLinks) return 'RETRY';
+        return observe(token,'EDITED',held.id,published);
+      }
+    }
+    if(!published||held?.posted&&Date.parse(held.posted)!==Date.parse(published)) return retry();
+    return observe(token,'PUBLIC',editions[0],published);
   }};
 }

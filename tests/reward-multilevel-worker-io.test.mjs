@@ -46,7 +46,7 @@ globalThis.fixture={operator,tx,config:{network:'testnet',nodeUrl:'https://testn
      return {data:next?{...next,lease:'ticket-'+next.key}:null};
    }
    const data={
-    multilevel_preview_due_x_v2:due,multilevel_preview_list_wallet_v2:rows,multilevel_preview_observe_v2:'HOLDING',
+    multilevel_preview_due_x_v2:due,multilevel_preview_list_wallet_v2:rows,multilevel_preview_share_check_v2:'HOLDING',
     multilevel_preview_next_transfer_v1:item,multilevel_preview_journal_transfer_v1:'JOURNALED',
     multilevel_preview_payment_watch_v2:{raised:[],resolved:[]},
     multilevel_preview_commit_send_v2:globalThis.fixture.commit??'JOURNALED',
@@ -220,27 +220,28 @@ test('three independent shares, one identity and wallet read, one timeline and t
  calls.length=0;
  const opened='2026-12-01T00:00:00Z';
  const offers=categories.map((category,i)=>({category,token:'token'+i,state:'OFFERED',post:null}));
- due={wallet,opened,offers};
+ due={wallet,opened,offers,scan:'sweep'};
  rows=[{round:130,offers,breakdown:categories.map(category=>({category,baseClaimWei:'9000000000000000000'}))}];
  const posts=offers.map(({category,token},i)=>{
   const link='https://veinvite.vercel.app/s/abcdefghijklmnop?xp='+token;
-  return {id:String(i+1),author_id:'42',created_at:opened,entities:{urls:[{expanded_url:link}]},
+  return {id:String(i+1),edit_history_tweet_ids:[String(i+1)],author_id:'42',created_at:opened,entities:{urls:[{expanded_url:link}]},
    text:shareCopy({category,round:130,base:'9000000000000000000',link})};
  });
  let reads=0;
  globalThis.fetch=async url=>{
   reads++;
   const path=new URL(url).pathname;
-  return Response.json({data:path.includes('/users/')?posts:posts.find(p=>path.endsWith('/'+p.id))});
+  return Response.json({data:path.includes('/users/')?posts:posts.find(p=>path.endsWith('/'+p.id)),
+    includes:{users:[{id:'42',protected:false}]}});
  };
  assert.equal(await advancePreviewShares(),'CHECKED');
  assert.equal(reads,4);
  for(const name of ['multilevel_preview_list_wallet_v2','reward_x_promotion_oauth_proofs','referral_links'])
   assert.equal(calls.filter(c=>c[0]===name).length,1);
- const writes=calls.filter(c=>c[0]==='multilevel_preview_observe_v2').map(c=>c[1]);
+ const writes=calls.filter(c=>c[0]==='multilevel_preview_share_check_v2').map(c=>c[1]);
  assert.deepEqual(writes.map(w=>w.p_post),['1','2','3']);
- assert.ok(writes.every(w=>w.p_valid===true));
- offers.forEach((o,i)=>{o.post=String(i+1);o.state='HOLDING';o.registeredPost=o.post;o.checkAt='2000-01-01T00:00:00Z'});
+ assert.ok(writes.every(w=>w.p_kind==='PUBLIC'&&w.p_scan==='sweep'));
+ offers.forEach((o,i)=>{o.post=String(i+1);o.state='HOLDING';o.registeredPost=o.post;o.posted=opened;o.checkAt='2000-01-01T00:00:00Z'});
  const {observeWalletPost,walletRounds}=await import('../src/lib/rewards/multilevelWalletApi.ts');
  const [card]=await walletRounds('testnet',wallet);
  assert.equal(Object.hasOwn(card.offers[0],'registeredPost'),false);
@@ -258,7 +259,7 @@ test('three independent shares, one identity and wallet read, one timeline and t
   calls.length=0;
   globalThis.fetch=async()=>new Response(null,{status});
   assert.equal(await advancePreviewShares(),'PENDING');
-  assert.ok(!calls.some(c=>c[0]==='multilevel_preview_observe_v2'));
+  assert.ok(!calls.some(c=>c[0]==='multilevel_preview_share_check_v2'));
  }
 });
 
@@ -281,4 +282,100 @@ test('grouped X binding uses one current offer and rejects expired or unrelated 
  offer.deadline='2000-01-01T00:00:00Z';
  assert.equal((await check()).data,null);
  assert.equal(calls.some(([name])=>name==='multilevel_preview_x_connect_v1'),false);
+});
+
+test('automatic absence requires a complete window and a readable public account',async()=>{
+ globalThis.fixture.noAuthor=false;
+ const opened='2026-12-01T00:00:00Z';
+ const offers=[{category:'leader',token:'leg1',post:null,state:'OFFERED'}];
+ due={wallet,opened,scan:'closed-window',offers};
+ rows=[{round:130,offers,breakdown:[{category:'leader',baseClaimWei:'10'}]}];
+ const writes=()=>calls.filter(([name])=>name==='multilevel_preview_share_check_v2').map(([,args])=>args);
+ let profile={id:'42',protected:false};
+ let page;
+ globalThis.fetch=async raw=>{
+   const url=new URL(raw);
+   if(url.pathname.endsWith('/tweets')){
+     assert.equal(url.searchParams.get('end_time'),'2026-12-02T00:00:01.000Z');
+     return Response.json(page);
+   }
+   assert.equal(url.pathname,'/2/users/42');
+   return Response.json({data:profile});
+ };
+ for(page of [{},{meta:{result_count:0,next_token:'more'}},{meta:{result_count:1}},
+   {errors:[{}],meta:{result_count:0}},{data:[{author_id:'42',id:'11'}],meta:{result_count:1}}]){
+   calls.length=0;
+   await advancePreviewShares();
+   assert.deepEqual(writes(),[]);
+ }
+ page={meta:{result_count:0}};
+ for(profile of [{id:'42',protected:true},{id:'52',protected:false},{id:'42'}]){
+   calls.length=0;await advancePreviewShares();assert.deepEqual(writes(),[]);
+ }
+ profile={id:'42',protected:false};
+ await advancePreviewShares();
+ assert.deepEqual(writes().map(a=>[a.p_token,a.p_kind,a.p_scan]),[['leg1','ABSENT','closed-window']]);
+ calls.length=0;
+ globalThis.fixture.noAuthor=true;
+ await advancePreviewShares();
+ assert.equal(writes()[0].p_kind,'UNLINKED');
+ globalThis.fixture.noAuthor=false;
+});
+
+test('in-window account protection is distinct from a 404, a late privacy change or provider errors',async()=>{
+ const opened=new Date(Date.now()-30*3600000).toISOString();
+ const posted=new Date(Date.now()-13*3600000).toISOString();
+ const offers=[{category:'active',token:'sharing',post:'411',registeredPost:'411',posted,
+   state:'HOLDING',checkAt:new Date(Date.now()+11*3600000).toISOString()}];
+ due={wallet,opened,scan:'during',offers};
+ rows=[{round:130,offers,breakdown:[{category:'active',baseClaimWei:'100'}]}];
+ const kinds=()=>calls.filter(([name])=>name==='multilevel_preview_share_check_v2').map(([,args])=>args.p_kind);
+ let protectedUser=false;
+ globalThis.fetch=async url=>new URL(url).pathname.includes('/users/')?
+   Response.json({data:{id:'42',protected:protectedUser}}):new Response(null,{status:404});
+ calls.length=0;await advancePreviewShares();assert.deepEqual(kinds(),[]);
+ protectedUser=true;
+ calls.length=0;await advancePreviewShares();assert.deepEqual(kinds(),['PRIVATE']);
+ offers[0].checkAt='2020-01-01T00:00:00Z';
+ calls.length=0;await advancePreviewShares();assert.deepEqual(kinds(),[]);
+});
+
+test('revisions are checked against the first publication even if the latest post was restored',async()=>{
+ const posted=new Date(Date.now()-13*3600000).toISOString();
+ const offers=[{category:'leader',token:'edit',post:'501',registeredPost:'501',posted,
+   state:'HOLDING',checkAt:new Date(Date.now()+11*3600000).toISOString()}];
+ due={wallet,opened:posted,scan:'during',offers};
+ rows=[{round:130,offers,breakdown:[{category:'leader',baseClaimWei:'100'}]}];
+ const link='https://veinvite.vercel.app/s/abcdefghijklmnop?xp=edit';
+ const text=shareCopy({category:'leader',base:'100',round:130,link});
+ const editions=['501','502','503'];
+ let change;
+ globalThis.fetch=async raw=>{
+   const id=new URL(raw).pathname.split('/').at(-1);
+   if(id==='502'&&change===null) return new Response(null,{status:429});
+   const created_at=new Date(Date.parse(posted)+1000*editions.indexOf(id)).toISOString();
+   return Response.json({data:{id,author_id:'42',created_at,text:id==='502'?change:text,
+     edit_history_tweet_ids:editions,entities:{urls:[{expanded_url:link}]}},
+     includes:{users:[{id:'42',protected:false}]}});
+ };
+ for(const [body,expected] of [[null,[]],[text.replace('Round 130','Round 130.5'),['EDITED']],[text+' OK',['PUBLIC']]]){
+    change=body;calls.length=0;await advancePreviewShares();
+    const writes=calls.filter(([name])=>name==='multilevel_preview_share_check_v2').map(([,args])=>args);
+    assert.deepEqual(writes.map(a=>a.p_kind),expected);
+    assert.ok(writes.every(a=>a.p_created===posted&&a.p_post==='501'));
+ }
+});
+
+test('an unreadable matching candidate is protected before absence can be considered',async()=>{
+ const opened='2026-12-01T00:00:00Z';
+ const offers=[{category:'active',token:'kept',post:null,state:'OFFERED'}];
+ due={wallet,opened,scan:'query',offers};
+ rows=[{round:130,offers,breakdown:[{category:'active',baseClaimWei:'100'}]}];
+ const link='https://veinvite.vercel.app/s/abcdefghijklmnop?xp=kept';
+ globalThis.fetch=async raw=>new URL(raw).pathname.endsWith('/tweets')?
+   Response.json({data:[{author_id:'42',id:'811',edit_history_tweet_ids:['811'],created_at:opened,
+    text:link,entities:{urls:[{expanded_url:link}]}}],meta:{result_count:1}}):new Response(null,{status:503});
+ calls.length=0;await advancePreviewShares();
+ const writes=calls.filter(([name])=>name==='multilevel_preview_share_check_v2');
+ assert.deepEqual(writes.map(([,a])=>a.p_kind),['CANDIDATE']);
 });

@@ -5,7 +5,7 @@ import {previewV2Network} from './multilevelPreviewDemand';
 import {prepareWalletPostChecks} from './multilevelWalletApi';
 import {readBoundAuthorPosts} from './rewardXPromotionAuthorTimeline';
 
-type Due = {wallet:string;opened:string;offers:{token:string;post:string|null}[]};
+type Due = {scan:string;wallet:string;opened:string;offers:{token:string;post:string|null}[]};
 
 export async function advancePreviewRound() {
   const network=previewV2Network();
@@ -22,10 +22,16 @@ export async function advancePreviewShares() {
   if(error) throw new Error('SHARE_QUEUE_REVIEW');
   if(!data) return 'IDLE';
   const due=data as Due;
-  const batch=await prepareWalletPostChecks(network,due.wallet);
+  if(!due.scan) throw new Error('SHARE_QUEUE_REVIEW');
+  const batch=await prepareWalletPostChecks(network,due.wallet,due.scan);
   if(!batch) return 'LINK_REQUIRED';
-  const {author,key,verify}=batch;
-  return scanShares(due,author,key,()=>readBoundAuthorPosts(author,due.opened),verify);
+  const {author,key,verify,absent}=batch;
+  if(!author){
+    if(Date.now()<Date.parse(due.opened)+25*3600000) return 'LINK_REQUIRED';
+    const states=await Promise.all(due.offers.map(o=>o.post?'RETRY':absent(o.token)));
+    return states.every(state=>state==='RETURNED')?'CHECKED':'PENDING';
+  }
+  return scanShares(due,author,key,()=>readBoundAuthorPosts(author,due.opened,true),verify,absent);
 }
 
 export async function previewWorkerHealth() {
