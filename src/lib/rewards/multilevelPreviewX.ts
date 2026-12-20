@@ -1,4 +1,5 @@
 import 'server-only';
+import type {WalletRound} from './multilevelSharePolicy';
 import {supabaseAdmin} from '@/lib/supabaseServer';
 import {findVeInvitePromotionUrl, lookupXPromotionPost, parseXPostUrl} from './rewardXPromotionXApi';
 import {previewClaimNetwork} from './multilevelPreviewConfig';
@@ -7,6 +8,17 @@ import {getVeBetterNetworkConfig} from '@/lib/vebetter/network';
 export async function previewConnectOffer(wallet:string,reference:string) {
   const network=previewClaimNetwork();
   if (!network || network!==getVeBetterNetworkConfig().network) return {data:null,error:null};
+  if(process.env.VEINVITE_PREVIEW_WALLET_ROUNDS_V2==='true'){
+    const {data,error}=await supabaseAdmin.rpc('multilevel_preview_list_wallet_v2',{p_network:network,p_wallet:wallet});
+    if(error||!Array.isArray(data)||!reference.startsWith('ml:')) return {data:null,error};
+    const token=reference.slice(3);
+    for(const row of data as WalletRound[]){
+      if(row.state!=='CONFIRMED') continue;
+      const offer=row.offers.find(o=>o.token===token && o.state==='OFFERED' && Date.parse(o.deadline)>Date.now());
+      if(offer) return {data:{recipient_wallet:wallet,policy_version:'multilevel-v1',post_deadline_at:offer.deadline},error:null};
+    }
+    return {data:null,error:null};
+  }
   return supabaseAdmin.rpc('multilevel_preview_x_connect_v1',{
     p_network:network,p_wallet:wallet,p_token:reference.slice(3),
   });

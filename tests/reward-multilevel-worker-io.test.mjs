@@ -37,7 +37,7 @@ globalThis.fixture={operator,tx,config:{network:'testnet',nodeUrl:'mock',x2EarnR
  failure:'TX_NOT_FOUND',
  thor:{blocks:{getBestBlockCompressed:async()=>({number:10,gasLimit:10000})},gas:{estimateGas:async()=>({totalGas:100})},
  transactions:{buildTransactionBody:async()=>({}),sendTransaction:async x=>{sent.push(x);return x}}},
- db:{from(name){calls.push([name]);return {select(){return this},eq(){return this},maybeSingle:async()=>({data:{referral_key:'abcdefghijklmnop',x_author_id:'42'}})}},
+ db:{from(name){calls.push([name]);return {select(){return this},eq(){return this},maybeSingle:async()=>({data:{referral_key:'abcdefghijklmnop',x_author_id:globalThis.fixture.noAuthor?null:'42'}})}},
  async rpc(name,args){
    calls.push([name,args]);
    const data={
@@ -128,4 +128,25 @@ test('three independent shares, one identity and wallet read, one timeline and t
   assert.equal(await advancePreviewShares(),'PENDING');
   assert.ok(!calls.some(c=>c[0]==='multilevel_preview_observe_v2'));
  }
+});
+
+test('grouped X binding uses one current offer and rejects expired or unrelated references',async()=>{
+ const {previewConnectOffer}=await import('../src/lib/rewards/multilevelPreviewX.ts');
+ const {walletRounds}=await import('../src/lib/rewards/multilevelWalletApi.ts');
+ globalThis.fixture.noAuthor=true;
+ const token='aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa';
+ const offer={token,state:'OFFERED',deadline:new Date(Date.now()+60000).toISOString()};
+ rows=[{round:130,state:'CONFIRMED',offers:[offer,{...offer,token:'other'}]}];
+ assert.equal((await walletRounds('testnet',wallet,false))[0].connectUrl,undefined);
+ const [batch]=await walletRounds('testnet',wallet,true);
+ assert.equal(new URL(batch.connectUrl,'https://example.org').searchParams.get('inviteCode'),'ml:'+token);
+ const check=()=>previewConnectOffer(wallet,'ml:'+token);
+ assert.equal((await check()).data.recipient_wallet,wallet);
+ assert.equal((await previewConnectOffer(wallet,'ml:wrong')).data,null);
+ offer.state='HOLDING';
+ assert.equal((await check()).data,null);
+ offer.state='OFFERED';
+ offer.deadline='2000-01-01T00:00:00Z';
+ assert.equal((await check()).data,null);
+ assert.equal(calls.some(([name])=>name==='multilevel_preview_x_connect_v1'),false);
 });

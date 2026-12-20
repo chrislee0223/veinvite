@@ -44,7 +44,7 @@ export async function GET(request:NextRequest) {
     }
     if(process.env.VEINVITE_PREVIEW_WALLET_ROUNDS_V2==='true') {
       const address=session.walletAddress.toLowerCase();
-      const [rounds,waiting]=await Promise.all([walletRounds(network,address),trackPreviewVisit(address,'VISIT')]);
+      const [rounds,waiting]=await Promise.all([walletRounds(network,address,Boolean(xOAuthConfig(request.nextUrl.origin))),trackPreviewVisit(address,'VISIT')]);
       return NextResponse.json({rows:[],after:null,rounds,waiting},
         {headers:{'Cache-Control':'private, no-store'}});
     }

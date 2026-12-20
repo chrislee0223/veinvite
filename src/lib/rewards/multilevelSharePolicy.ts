@@ -41,7 +41,7 @@ export function verifyShareContent(f:ShareFacts,text:string|undefined,links:read
 }
 
 export type WalletRound = {
-  round:number; base:string; state:'OPEN'|'RESERVED'|'CONFIRMED';
+  round:number; base:string; connectUrl?:string; state:'OPEN'|'RESERVED'|'CONFIRMED';
   breakdown:{category:MultilevelCategory;baseClaimWei:string}[];
   offers:{category:MultilevelCategory;token:string;amount:string;deadline:string;
     state:'OFFERED'|'HOLDING';checkAt:string|null;link?:string}[];

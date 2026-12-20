@@ -1,6 +1,6 @@
 'use client';
 
-import {useState} from 'react';
+import {useEffect,useState} from 'react';
 import {categories,displayB3tr,labels,shareCopy,type WalletRound} from '@/lib/rewards/multilevelSharePolicy';
 
 export function WalletRoundCards({rows,korean,wallet,reload,busy}:{
@@ -9,6 +9,16 @@ export function WalletRoundCards({rows,korean,wallet,reload,busy}:{
   const [loading,setLoading]=useState(false);
   const [error,setError]=useState(false);
   const lang=korean?1:0;
+  const [now,setNow]=useState(()=>Date.now());
+  const nextDeadline=Math.min(...rows.flatMap(r=>r.offers.filter(o=>o.state==='OFFERED')
+    .map(o=>Date.parse(o.deadline)).filter(t=>t>now)));
+  useEffect(()=>{
+    if(!Number.isFinite(nextDeadline)) return;
+    const timer=setTimeout(()=>setNow(Date.now()),Math.min(86400000,Math.max(0,nextDeadline-Date.now())));
+    return ()=>clearTimeout(timer);
+  },[nextDeadline,now]);
+  const connect=rows.find(r=>r.connectUrl&&r.offers.some(o=>o.state==='OFFERED'&&Date.parse(o.deadline)>now));
+  const action={display:'inline-flex',minHeight:44,alignItems:'center',fontWeight:700,color:'inherit'} as const;
   async function submit(body:Record<string,unknown>) {
     if(busy||loading) return;
     setError(false);setLoading(true);
@@ -36,6 +46,7 @@ export function WalletRoundCards({rows,korean,wallet,reload,busy}:{
       {row.state==='CONFIRMED'&&row.offers.length>0&&<>
         <p>{korean?'수령 후 24시간 이내에 항목별로 X에 공유하고 24시간 공개로 유지하세요.':
           'Share each reward on X within 24 hours of receipt and keep it public for 24 hours.'}</p>
+        {row===connect&&<a href={row.connectUrl} style={action}>{korean?'X 계정 연결':'Connect X account'}</a>}
         {categories.map(category=>{
           const offer=row.offers.find(o=>o.category===category);
           const part=row.breakdown.find(p=>p.category===category);
@@ -47,12 +58,15 @@ export function WalletRoundCards({rows,korean,wallet,reload,busy}:{
               {' '}{new Date(offer.checkAt??offer.deadline).toLocaleString(korean?'ko-KR':'en-US')}</p>
             {text?<form onSubmit={e=>{e.preventDefault();void submit({component:'X',token:offer.token,
               postUrl:new FormData(e.currentTarget).get('postUrl')});}}>
+              {offer.state==='OFFERED'&&Date.parse(offer.deadline)>now&&
+                <a href={'https://x.com/intent/post?text='+encodeURIComponent(text)} target="_blank" rel="noopener noreferrer"
+                  style={action}>{korean?'X에 공유하기':'Share on X'}</a>}
               {offer.state==='OFFERED'&&<details><summary>{korean?'X 공유 문구 미리보기':'Preview X post'}</summary>
                 <p style={{whiteSpace:'pre-wrap'}}>{text}</p></details>}
               <label>{korean?'X 게시물 주소':'X post URL'}<input required type="url" name="postUrl"
                 style={{width:'100%',boxSizing:'border-box',display:'block'}}/></label>
               <button disabled={busy||loading}>{korean?'게시물 확인':'Verify post'}</button>
-            </form>:<p>{korean?'연결된 X 계정과 초대 링크가 필요해요.':'A linked X account and referral link are required.'}</p>}
+            </form>:connect?null:<p>{korean?'연결된 X 계정과 초대 링크가 필요해요.':'A linked X account and referral link are required.'}</p>}
           </div>;
         })}
       </>}

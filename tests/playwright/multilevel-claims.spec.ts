@@ -80,6 +80,10 @@ for(const locale of ['ko','en']) {
     await expect(card.locator('form')).toHaveCount(3);
     for(let i=0;i<3;i++){
       const form=card.locator('form').nth(i);
+      const href=await form.getByRole('link',{name:ko?'X에 공유하기':'Share on X'}).getAttribute('href');
+      const intent=new URL(href!);
+      expect(intent.origin+intent.pathname).toBe('https://x.com/intent/post');
+      expect(intent.searchParams.get('text')).toContain(offers[i].link);
       await form.locator('summary').click();
       await expect(form).toContainText('Round 128');
       await expect(form).toContainText(offers[i].link);
@@ -123,3 +127,17 @@ for (const locale of ['ko','en']) {
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
   });
 }
+
+test('one X connection for all three rewards',async ({page})=>{
+  const connectUrl='/api/rewards/x-promotion/x-connect/start?inviteCode=ml%3Atoken0';
+  const breakdown=['onboarding','active','leader'].map(category=>({category,baseClaimWei:'9000000000000000000'}));
+  const offers=breakdown.map(({category},i)=>({category,token:'token'+i,amount:'1000000000000000000',
+    deadline:'2030-01-01T00:00:00Z',state:'OFFERED'}));
+  await page.route('**/api/rewards/multilevel/claims*',route=>route.fulfill({json:{rows:[],after:null,
+    rounds:[{round:128,base:'27000000000000000000',state:'CONFIRMED',breakdown,offers,connectUrl}]}}));
+  await page.goto('/qa/render?scenario=multilevel-claims&locale=ko');
+  const card=page.getByRole('region',{name:'라운드 보상'});
+  await expect(card.getByRole('link',{name:'X 계정 연결'})).toHaveAttribute('href',connectUrl);
+  await expect(card.getByRole('link')).toHaveCount(1);
+  await expect(card.locator('form')).toHaveCount(0);
+});

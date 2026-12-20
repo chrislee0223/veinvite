@@ -17,8 +17,18 @@ async function loadWallet(network:string,wallet:string) {
   return {rows,identity};
 }
 
-export async function walletRounds(network:string,wallet:string):Promise<WalletRound[]> {
-  return (await loadWallet(network,wallet)).rows;
+export async function walletRounds(network:string,wallet:string,oauthReady=false):Promise<WalletRound[]> {
+  const {rows,identity}=await loadWallet(network,wallet);
+  if(oauthReady&&identity&&!identity.author){
+    for(const row of rows){
+      if(row.state!=='CONFIRMED') continue;
+      const offer=row.offers.find(o=>o.state==='OFFERED'&&Date.parse(o.deadline)>Date.now());
+      if(!offer) continue;
+      row.connectUrl='/api/rewards/x-promotion/x-connect/start?inviteCode='+encodeURIComponent('ml:'+offer.token);
+      break;
+    }
+  }
+  return rows;
 }
 
 export async function observeWalletPost(network:string,wallet:string,token:unknown,url:unknown) {
