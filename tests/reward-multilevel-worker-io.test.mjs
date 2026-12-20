@@ -50,7 +50,7 @@ globalThis.fixture={operator,tx,config:{network:'testnet',nodeUrl:'https://testn
  }}};
 const original=globalThis.fetch;
 globalThis.fetch=async()=>{throw Error('No network')};
-const env={VEBETTER_ALLOW_NODE_OVERRIDE:'false',VEBETTER_ALLOW_CONTRACT_OVERRIDE:'false',VERCEL_ENV:'preview',VECHAIN_NETWORK:'testnet',VEINVITE_PREVIEW_WALLET_ROUNDS_V2:'true',
+const env={VEINVITE_GROUPED_TRANSFER_TARGET:'testnet',VEBETTER_ALLOW_NODE_OVERRIDE:'false',VEBETTER_ALLOW_CONTRACT_OVERRIDE:'false',VERCEL_ENV:'preview',VECHAIN_NETWORK:'testnet',VEINVITE_PREVIEW_WALLET_ROUNDS_V2:'true',
  NEXT_PUBLIC_SUPABASE_URL:'https://bpppslplhmppxzvdkwxs.supabase.co',
  VEINVITE_MULTILEVEL_PREVIEW_SETTLEMENT_REHEARSAL_ENABLED:'true',VEINVITE_TESTNET_GROUPED_TRANSFERS_ENABLED:'true',
  VEINVITE_MULTILEVEL_TESTNET_TRANSFERS_ENABLED:'true',VEINVITE_MULTILEVEL_TESTNET_SIGNER_ADDRESS:operator,
@@ -91,6 +91,30 @@ test('no transfer ledger access with a substituted node or contract override',as
    assert.equal(calls.length,count);
    assert.equal(sent.length,0);
  } finally {config.nodeUrl=url; Object.assign(process.env,env)}
+});
+test('staging requires explicit selection and cannot reuse the other deployment ledger',async()=>{
+ const start=calls.length;
+ const {config,pool}=globalThis.fixture;
+ try {
+   process.env.VECHAIN_NETWORK=config.network='testnet-staging';
+   delete process.env.VEINVITE_GROUPED_TRANSFER_TARGET;
+   assert.equal(await advanceTestnetClaim(),'DISABLED');
+   process.env.VEINVITE_GROUPED_TRANSFER_TARGET='testnet';
+   assert.equal(await advanceTestnetClaim(),'DISABLED');
+   process.env.VEINVITE_GROUPED_TRANSFER_TARGET='testnet-staging';
+   config.network='testnet';
+   assert.equal(await advanceTestnetClaim(),'DISABLED');
+   assert.equal(calls.length,start);
+   config.network='testnet-staging';
+   item={component:'BASE',round:131,wallet,key:'sandbox',created:'2026-12-01T00:00:00Z',
+     amount:'100',outstanding:'120',state:'READY'};
+   assert.equal(await advanceTestnetClaim(),'POOL_UNAVAILABLE');
+   assert.equal(calls.at(-1)[1].p_network,'testnet-staging');
+   pool.network='testnet-staging';
+   assert.equal(await advanceTestnetClaim(),'JOURNALED');
+   assert.equal(calls.at(-1)[1].p_network,'testnet-staging');
+   assert.equal(sent.length,0);
+ } finally {item=null; config.network=pool.network='testnet'; Object.assign(process.env,env)}
 });
 test('reserve before sending, recover the same mock transfer, check rotation and finality',async()=>{
  item={component:'BASE',round:130,wallet,key:'example',created:'2026-12-01T00:00:00Z',amount:'0',outstanding:'120',state:'READY'};

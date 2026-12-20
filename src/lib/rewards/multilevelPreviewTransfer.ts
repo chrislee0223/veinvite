@@ -51,7 +51,11 @@ export async function advanceTestnetClaim() {
   if (config.network!==network || config.nodeUrl!=='https://testnet.vechain.org' ||
       process.env.VEINVITE_MULTILEVEL_TESTNET_TRANSFERS_ENABLED!=='true') return 'DISABLED';
   const grouped=process.env.VEINVITE_PREVIEW_WALLET_ROUNDS_V2==='true';
-  if(grouped && (network!=='testnet'||process.env.VEINVITE_TESTNET_GROUPED_TRANSFERS_ENABLED!=='true')) return 'DISABLED';
+  if(grouped){
+    // Same chain, different contracts and ledgers. Never infer approval from the node URL.
+    const target=process.env.VEINVITE_GROUPED_TRANSFER_TARGET??'testnet';
+    if(process.env.VEINVITE_TESTNET_GROUPED_TRANSFERS_ENABLED!=='true'||target!==network) return 'DISABLED';
+  }
   const item=await rpc(grouped?'multilevel_preview_next_transfer_v2':'multilevel_preview_next_transfer_v1',{p_network:network}) as Transfer|null;
   if (!item) return 'IDLE';
   if (!Number.isSafeInteger(item.round)||item.round<1||!item.key||
