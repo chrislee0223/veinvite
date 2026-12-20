@@ -231,28 +231,36 @@ test('public testnet payout prerequisites (read only)',{skip:!ACTIVE_ON_THIS_PR,
   const thor=ThorClient.at(cfg.nodeUrl);
   const best=await thor.blocks.getBestBlockCompressed();
   assert.ok(best&&Number.isSafeInteger(best.number)&&best.number>0);
-  const fields=[
-    ['appAdmin','address'],['rewardDistributors','address[]'],['teamAllocationPercentage','uint256'],
-    ['isDistributionPaused','bool'],['isRewardsPoolEnabled','bool'],['rewardsPoolBalance','uint256'],
-    ['availableFunds','uint256'],['totalBalance','uint256'],
-  ];
-  const results=await Promise.allSettled(fields.map(async ([name,type],i)=>{
-    const address=i<3?cfg.x2EarnAppsAddress:cfg.x2EarnRewardsPoolAddress;
-    const contract=thor.contracts.load(address,[{type:'function',name,stateMutability:'view',
-      inputs:[{name:'appId',type:'bytes32'}],outputs:[{name:'',type}]}]);
-    const [value]=await contract.read[name](APP_ID);
-    assert.notEqual(value,undefined);
-    return value;
-  }));
-  const unavailable=fields.filter((_,i)=>results[i].status==='rejected').map(([name])=>name);
-  const [admin,distributors,team,paused,enabled,rewards,funds,total]=results.map(r=>r.value);
-  const usable=distributors?.filter(a=>!/^0x0{40}$/i.test(a)&&a.toLowerCase()!==admin?.toLowerCase()).length;
-  const balance=enabled===true?rewards:enabled===false?funds:undefined;
-  const checks={views:!unavailable.length,registered:!!admin&&!/^0x0{40}$/i.test(admin),
-    separateDistributor:usable>0,allocation:String(team)==='20',unpaused:paused===false,
-    funded:balance>0n&&balance<=total};
-  const blockers=Object.keys(checks).filter(k=>!checks[k]);
-  t.diagnostic('Testnet payout snapshot '+JSON.stringify({block:best.number,unavailable,
-    separateDistributors:usable,team:String(team),paused,balanceWei:String(balance),blockers}));
-  assert.ok(results.some(r=>r.status==='fulfilled'),'No testnet contract view returned data');
+  // These contracts are a separate deployment on the same chain. Never mix balances.
+  for(const [profile,apps,pool] of [
+    ['testnet',cfg.x2EarnAppsAddress,cfg.x2EarnRewardsPoolAddress],
+    ['testnet-staging','0x0b54a094b877a25bdc95b4431eaa1e2206b1ddfe','0x2d2a2207c68a46fc79325d7718e639d1047b0d8b'],
+  ]){
+    await t.test(profile,async sub=>{
+      const fields=[
+        ['appAdmin','address'],['rewardDistributors','address[]'],['teamAllocationPercentage','uint256'],
+        ['isDistributionPaused','bool'],['isRewardsPoolEnabled','bool'],['rewardsPoolBalance','uint256'],
+        ['availableFunds','uint256'],['totalBalance','uint256'],
+      ];
+      const results=await Promise.allSettled(fields.map(async ([name,type],i)=>{
+        const address=i<3?apps:pool;
+        const contract=thor.contracts.load(address,[{type:'function',name,stateMutability:'view',
+          inputs:[{name:'appId',type:'bytes32'}],outputs:[{name:'',type}]}]);
+        const [value]=await contract.read[name](APP_ID);
+        assert.notEqual(value,undefined);
+        return value;
+      }));
+      const unavailable=fields.filter((_,i)=>results[i].status==='rejected').map(([name])=>name);
+      const [admin,distributors,team,paused,enabled,rewards,funds,total]=results.map(r=>r.value);
+      const usable=distributors?.filter(a=>!/^0x0{40}$/i.test(a)&&a.toLowerCase()!==admin?.toLowerCase()).length;
+      const balance=enabled===true?rewards:enabled===false?funds:undefined;
+      const checks={views:!unavailable.length,registered:!!admin&&!/^0x0{40}$/i.test(admin),
+        separateDistributor:usable>0,allocation:String(team)==='20',unpaused:paused===false,
+        funded:balance>0n&&balance<=total};
+      const blockers=Object.keys(checks).filter(k=>!checks[k]);
+      sub.diagnostic('Testnet payout snapshot '+JSON.stringify({profile,block:best.number,unavailable,
+        separateDistributors:usable,team:String(team),paused,balanceWei:String(balance),blockers}));
+      assert.ok(results.some(r=>r.status==='fulfilled'),'No testnet contract view returned data');
+    });
+  }
 });
