@@ -402,6 +402,12 @@ for(const [opening,refund] of [["now()-interval '1 hour'",0],['clock_timestamp()
 }
 console.log('Verified current pool protection and one-time X carry into the next allocation');
 
+for (const suffix of ['preview_v2','fixture_test']) {
+  const file=new URL('../docs/staged-sql/20261221_multilevel_pool_status_'+suffix+'.sql',import.meta.url);
+  execFileSync('psql',localArgs,{input:readFileSync(file,'utf8'),stdio:['pipe','inherit','inherit']});
+}
+console.log('Verified pending, delayed, retry, carry, solvency and one-time pool publication');
+
 // Only the disposable Actions PostgreSQL service sees committed synthetic seed data.
 // Hold the first reservation open until the second session returns a different job.
 if(process.env.GITHUB_ACTIONS==='true' && process.env.PGUSER==='postgres' && process.env.PGPASSWORD==='disposable'){

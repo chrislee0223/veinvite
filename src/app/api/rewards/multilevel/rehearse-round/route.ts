@@ -16,6 +16,11 @@ export async function POST(request:NextRequest) {
   if (supplied.length!==expected.length || !timingSafeEqual(supplied,expected)) return reply(401,'UNAUTHORIZED');
   try {
     const task=request.nextUrl.searchParams.get('task');
+    if(task==='funding'){
+      const {advancePreviewFunding}=await import('@/lib/rewards/multilevelPreviewFunding');
+      const state=await advancePreviewFunding();
+      return reply(['DISABLED','WINDOW_REQUIRED','READ_FAILED','REVIEW'].includes(state.phase)?503:200,state);
+    }
     if(task==='cycle'){
       const result=await runPreviewCycle({round:advancePreviewRound,shares:advancePreviewShares,health:previewWorkerHealth});
       try { await recordPreviewAlarms(result.alarms); }

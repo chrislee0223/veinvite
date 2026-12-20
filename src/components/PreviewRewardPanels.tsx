@@ -1,37 +1,10 @@
 'use client';
 
 import {getVeChainExplorerAddressUrl} from '@/lib/vechainExplorer';
-import {useEffect,useState} from 'react';
+import {useState} from 'react';
 import {displayB3tr} from '@/lib/rewards/multilevelSharePolicy';
 
-const endpoint='/api/rewards/multilevel/claims?';
-function usePanel<T extends {round:number;closes?:string}>(query:string) {
-  const [result,setResult]=useState<{query:string;data:T|null}>();
-  useEffect(()=>{
-    const controller=new AbortController();
-    let timer:ReturnType<typeof setTimeout>;
-    async function load(){
-      let delay=60000;
-      try {
-        const response=await fetch(endpoint+query,{cache:'no-store',signal:controller.signal});
-        if(!response.ok) throw new Error();
-        const data=await response.json() as T;
-        delay=data.closes?Math.min(1800000,Math.max(1000,Date.parse(data.closes)-Date.now())):1800000;
-        if(!controller.signal.aborted) setResult({query,data});
-      } catch {
-        if(!controller.signal.aborted) setResult(old=>{
-          if(old?.query===query&&old.data?.closes&&Date.parse(old.data.closes)>Date.now()) return old;
-          return {query,data:null};
-        });
-      } finally {
-        if(!controller.signal.aborted) timer=setTimeout(load,delay);
-      }
-    }
-    void load();
-    return ()=>{controller.abort();clearTimeout(timer);};
-  },[query]);
-  return query===result?.query?result.data:undefined;
-}
+import {usePreviewPanel,poolMessage,type PoolState} from './usePreviewPanel';
 
 type RankRow={rank:number;id:string;active:number;invited:number;trophy:boolean;
   total:string;onboarding:string;activity:string;leader:string};
@@ -42,7 +15,7 @@ export function PreviewRanks({ko}:{ko:boolean}){
   const [all,setAll]=useState(false);
   const [sort,setSort]=useState('total');
   const [page,setPage]=useState(0);
-  const data=usePanel<{rows:RankRow[];round:number}>('panel=ranks&country='+Number(country)+'&all='+Number(all)+'&sort='+sort+'&page='+page);
+  const data=usePreviewPanel<{rows:RankRow[];round:number}>('panel=ranks&country='+Number(country)+'&all='+Number(all)+'&sort='+sort+'&page='+page)?.data;
   const change=(metric:string)=>{setSort(metric);setPage(0);};
   return <section className="previewRanks">
     <h2>{ko?'리더보드':'Leaderboard'}{data&&!all?' · '+data.round:''}</h2>
@@ -81,20 +54,23 @@ export function PreviewRanks({ko}:{ko:boolean}){
 
 type Level={depth:number;total:number;active:number;blocked:number;eligible:number;estimate:string|null};
 export function PreviewNetworkStats({wallet,root,ko}:{wallet:string;root:string;ko:boolean}){
-  const data=usePanel<{round:number;levels:Level[];qualified:boolean|null}>('panel=stats&wallet='+encodeURIComponent(wallet)+'&root='+encodeURIComponent(root));
-  if(!data) return null;
+  const response=usePreviewPanel<{round:number;poolState:PoolState;levels:Level[];qualified:boolean|null}>('panel=stats&wallet='+encodeURIComponent(wallet)+'&root='+encodeURIComponent(root));
+  const data=response?.data;
+  if(!data) return response?.retry?<p role="status">{poolMessage('RETRY',ko)}</p>:null;
   const count=(field:'total'|'active'|'blocked'|'eligible')=>data.levels.reduce((a,l)=>a+l[field],0);
   const total=count('total'),active=count('active'),blocked=count('blocked'),eligible=count('eligible');
   const percentage=eligible?Math.round(1000*active/eligible)/10+'%':'—';
   const self=wallet.toLowerCase()===root.toLowerCase()&&data.qualified!==null;
-  const estimate=data.levels.reduce((a,l)=>a+BigInt(l.estimate??0),0n);
+  const known=data.poolState==='READY'&&data.levels.length>0&&data.levels.every(l=>
+    typeof l.estimate==='string'&&/^(0|[1-9]\d{0,77})$/.test(l.estimate));
+  const estimate=known?data.levels.reduce((a,l)=>a+BigInt(l.estimate!),0n):null;
   return <details style={{fontSize:13,background:'#102137',padding:12,borderRadius:14,maxHeight:'40%',overflowY:'auto',flexShrink:0}}>
     <summary style={{cursor:'pointer'}}>{ko?'전체':'Total'} {total} · {ko?'유효':'Eligible'} {total-blocked} · {ko?'활동':'Active'} {active} ({percentage}) · {ko?'차단':'Blocked'} {blocked}
-      {self&&<div>{!data.qualified?'🔒 ':''}{ko?'예상 친구 활동 보상':'Estimated friend activity reward'} {displayB3tr(String(estimate))} B3TR</div>}
+      {self&&<div>{!data.qualified?'🔒 ':''}{ko?'예상 친구 활동 보상':'Estimated friend activity reward'} {estimate===null?poolMessage(response?.retry?'RETRY':data.poolState,ko):displayB3tr(String(estimate))+' B3TR'}</div>}
     </summary>
     {self&&!data.qualified&&<p>{ko?'이번 라운드에 dApp 보상을 받고 투표하면 참여할 수 있어요.':'Earn a dApp reward and vote this round to qualify.'}</p>}
     {data.levels.map(l=><p key={l.depth}>{ko?l.depth+'단계':'Level '+l.depth} · {ko?'활동':'Active'} {l.active}/{l.total}
-      {self&&l.estimate!==null?' · '+displayB3tr(l.estimate)+' B3TR':''}</p>)}
+      {self&&known&&l.estimate!==null?' · '+displayB3tr(l.estimate)+' B3TR':''}</p>)}
     {self&&<small>{ko?'예상 보상은 주기적으로 갱신됩니다.':'Estimates update periodically.'}</small>}
   </details>;
 }
