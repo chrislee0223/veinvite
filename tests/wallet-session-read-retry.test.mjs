@@ -125,3 +125,83 @@ test('session resiliency stays GET-only and distinguishes precheck versus cookie
     assert.match(code, /return resolveBrowserLocale\(/);
   }
 });
+
+import {
+  submitWalletProofOnce, WalletProofDeliveryInterrupted, walletVerificationDiagnostic,
+} from '../src/lib/walletPostSign.ts';
+
+const accountB = '0x' + 'b'.repeat(40);
+const accountA = '0x' + 'a'.repeat(40);
+
+test('interrupted proof delivery can recover only B from the server without a second POST', async () => {
+  for (const session of [
+    { authenticated: true, walletAddress: accountB.toUpperCase() },
+    { authenticated: true, walletAddress: accountA },
+    { authenticated: false, walletAddress: accountB },
+    { authenticated: true },
+    {},
+  ]) {
+    const calls = [];
+    const result = submitWalletProofOnce({
+      wallet: accountB,
+      send: async () => { calls.push('POST'); throw new WalletProofDeliveryInterrupted(); },
+      readSession: async () => { calls.push('GET'); return session; },
+      assertCurrent: () => {},
+    });
+    if (session.authenticated && session.walletAddress?.toLowerCase() === accountB) {
+      assert.equal(await result, null);
+    } else {
+      await assert.rejects(result, WalletProofDeliveryInterrupted);
+    }
+    assert.deepEqual(calls, ['POST', 'GET']);
+  }
+});
+
+test('a denied proof or cancellation cannot recover from a cookie', async () => {
+  let reads = 0;
+  const options = {
+    wallet: accountB, assertCurrent: () => {},
+    readSession: async () => { reads++; return { authenticated: true, walletAddress: accountB }; },
+  };
+  for (const status of [400, 401, 403, 409, 429, 500]) {
+    const denied = { response: { ok: false, status } };
+    assert.equal(await submitWalletProofOnce({ ...options, send: async () => denied }), denied);
+  }
+  await assert.rejects(submitWalletProofOnce({
+    ...options, send: async () => { throw new DOMException('cancelled', 'AbortError'); },
+  }), { name: 'AbortError' });
+  await assert.rejects(submitWalletProofOnce({
+    ...options, assertCurrent: () => { throw Error('stale'); },
+    send: async () => { throw new WalletProofDeliveryInterrupted(); },
+  }), /stale/);
+  assert.equal(reads, 0);
+});
+
+test('B changing to C during the recovery GET invalidates the result', async () => {
+  let live = true;
+  await assert.rejects(submitWalletProofOnce({
+    wallet: accountB, send: async () => { throw new WalletProofDeliveryInterrupted(); },
+    assertCurrent: () => { if (!live) throw Error('stale'); },
+    readSession: async () => { live = false; return { authenticated: true, walletAddress: accountB }; },
+  }), /stale/);
+});
+
+test('diagnostic tags are bounded and never contain raw failure data', () => {
+  assert.equal(walletVerificationDiagnostic('AUTH_VERIFY_TRANSPORT'), 'transport');
+  assert.equal(walletVerificationDiagnostic('AUTH_CERTIFICATE_SIGNER_MISMATCH'), 'signer_mismatch');
+  assert.equal(walletVerificationDiagnostic(accountB), 'other_verification');
+});
+
+test('the launcher keeps a live provider reference across Home teardown and checks the wallet on participation', async () => {
+  const read = path => readFile('src/' + path, 'utf8');
+  const [app, control, gate, api] = await Promise.all([
+    read('components/AppProviders.tsx'), read('components/WalletControl.tsx'),
+    read('components/WalletSessionGate.tsx'), read('app/api/auth/restriction/route.ts'),
+  ]);
+  assert.match(app, /<WalletActionProvider>\{children\}<\/WalletActionProvider>/);
+  assert.match(control, /useContext\(WalletActionContext\) \?\? standalone/);
+  assert.match(control, /readCurrentWallet: \(\) => walletRef\.current/);
+  assert.match(gate, /'X-VeInvite-Expected-Wallet': wallet/);
+  assert.match(api, /expected\.toLowerCase\(\) !== session\.walletAddress\.toLowerCase\(\)[\s\S]*409[\s\S]*loadActiveSybilV2Restriction\(\{/);
+  assert.match(gate, /payload\.authenticated !== true/);
+});

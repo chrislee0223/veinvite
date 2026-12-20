@@ -17,6 +17,7 @@ import { RuntimeVersionGuard } from './RuntimeVersionGuard';
 import { RouteScopedInviteEnhancements } from './RouteScopedInviteEnhancements';
 import { SecondaryPageLayoutPolish } from './SecondaryPageLayoutPolish';
 import { StartupHydrationPlaceholders } from './StartupHydrationPlaceholders';
+import { WalletActionProvider } from './WalletControl';
 import { WalletConnectionResume } from './WalletConnectionResume';
 import { WalletCountryObservationSync } from './WalletCountryObservationSync';
 import { WalletLanguagePreferenceSync } from './WalletLanguagePreferenceSync';
@@ -104,7 +105,7 @@ export function AppProviders({
         <WalletLanguagePreferenceSync />
         <WalletCountryObservationSync />
         <NetworkIdleWarmup />
-        {children}
+        <WalletActionProvider>{children}</WalletActionProvider>
         <SecondaryPageLayoutPolish />
         <LeaderboardMovementColorPolish />
         <LegalNavigationMemory />

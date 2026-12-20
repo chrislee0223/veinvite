@@ -13,6 +13,8 @@ import {
 } from '@vechain/vechain-kit';
 import { useWallet as useDappKitWallet } from '@vechain/dapp-kit-react';
 
+import { useWalletActionPending } from '@/components/WalletControl';
+import { fetchWalletSessionWithTransientRetry } from '@/lib/walletSessionReadRetry';
 import { Brand } from '@/components/Brand';
 import { HeldMissionProgressPanel } from '@/components/HeldMissionProgressPanel';
 import { SybilAppealForm } from '@/components/SybilAppealForm';
@@ -132,11 +134,19 @@ function initialLocale(): Locale {
   );
 }
 
-async function readWalletRestriction(): Promise<RestrictionKind | null> {
-  const response = await fetch('/api/auth/restriction', {
-    method: 'GET',
-    cache: 'no-store',
-    credentials: 'include',
+async function readWalletRestriction(wallet: string): Promise<RestrictionKind | null> {
+  const signal = AbortSignal.timeout(15_000);
+  // A switch in another tab can replace the cookie between the session GET
+  // and this lookup. The server checks ownership before reading restrictions.
+  const response = await fetchWalletSessionWithTransientRetry({
+    signal,
+    fetchSession: () => fetch('/api/auth/restriction', {
+      method: 'GET',
+      cache: 'no-store',
+      credentials: 'include',
+      headers: { 'X-VeInvite-Expected-Wallet': wallet },
+      signal,
+    }),
   });
 
   let payload: RestrictionResponse;
@@ -155,12 +165,10 @@ async function readWalletRestriction(): Promise<RestrictionKind | null> {
     );
   }
 
-  const kind = payload.restrictionKind ?? null;
-  if (!payload.restricted || !kind) {
-    return null;
-  }
-
-  if (!RESTRICTION_KINDS.has(kind)) {
+  if (payload.authenticated !== true) throw new Error('Wallet session unavailable.');
+  const kind = payload.restrictionKind;
+  if (payload.restricted === false && kind === null) return null;
+  if (payload.restricted !== true || !kind || !RESTRICTION_KINDS.has(kind)) {
     throw new Error(
       'VeInvite returned an unknown participation restriction.',
     );
@@ -186,7 +194,28 @@ function WalletSessionBrandSurface() {
   );
 }
 
-export function WalletSessionSurface({
+export function walletRecoveryHint(code: string, locale: 'ko' | 'en') {
+  const ko = locale === 'ko';
+  switch (code) {
+    case 'AUTH_VERIFY_TRANSPORT':
+    case 'AUTH_VERIFY_RESPONSE':
+      return ko
+        ? '서명 후 서버 응답을 확인하지 못했어요. 연결 상태를 확인하고 다시 시도하면 로그인 여부부터 확인해요.'
+        : 'The verification response was interrupted. Check your connection and try again. We’ll check your session first.';
+    case 'AUTH_SESSION_COOKIE_PERSISTENCE_FAILED':
+      return ko
+        ? '서명 후 로그인 상태를 확인하지 못했어요. 이 브라우저에서 VeInvite 쿠키를 허용했는지 확인하고 다시 시도해 주세요.'
+        : 'We could not confirm your session after signing. Check that this browser allows VeInvite cookies and try again.';
+    case 'AUTH_WALLET_PROVIDER':
+      return ko
+        ? '지갑 계정 정보를 동기화하고 있어요. VeWorld에서 사용할 계정을 확인한 뒤 다시 시도해 주세요.'
+        : 'The connected account is still syncing. Check the selected account in VeWorld and try again.';
+    default:
+      return null;
+  }
+}
+
+function WalletSessionSurface({
   locale,
   hasError,
   isSlow = false,
@@ -212,10 +241,17 @@ export function WalletSessionSurface({
   // attempts with the same wallet state. Require an explicit wallet reconnect.
   const needsWalletReconnect =
     hasError &&
-    errorCode === 'AUTH_CERTIFICATE_SIGNATURE_INVALID';
+    (errorCode === 'AUTH_CERTIFICATE_SIGNATURE_INVALID' ||
+     errorCode === 'AUTH_CERTIFICATE_SIGNER_MISMATCH' ||
+     errorCode === 'AUTH_MESSAGE_SIGNER_MISMATCH' ||
+     errorCode === 'AUTH_VERIFY_WALLET_CHANGED');
   const switchT = WALLET_SWITCH_COPY[
     isLocale(locale) ? locale : 'en'
   ];
+
+  const recoveryHint = hasError && errorCode && (locale === 'ko' || locale === 'en')
+    ? walletRecoveryHint(errorCode, locale)
+    : null;
 
   return (
     <div
@@ -309,15 +345,17 @@ export function WalletSessionSurface({
               ? t.slowVerificationDescription
               : needsWalletReconnect
                 ? t.certificateSignatureDescription
-                : hasError && errorCode === 'AUTH_RATE_LIMITED'
-              ? t.rateLimitDescription
-              : hasError && errorCode === 'AUTH_VERIFICATION_SLOW'
-                ? t.slowVerificationDescription
-                : hasError && errorCode === 'AUTH_PARTICIPATION_CHECK'
-                  ? t.participationErrorDescription
-                  : hasError
-                    ? t.errorDescription
-                    : t.checkingDescription}
+                : recoveryHint ?? (
+                    hasError && errorCode === 'AUTH_RATE_LIMITED'
+                      ? t.rateLimitDescription
+                      : hasError && errorCode === 'AUTH_VERIFICATION_SLOW'
+                        ? t.slowVerificationDescription
+                        : hasError && errorCode === 'AUTH_PARTICIPATION_CHECK'
+                          ? t.participationErrorDescription
+                          : hasError
+                            ? t.errorDescription
+                            : t.checkingDescription
+                  )}
         </span>
 
         {hasError && !walletMismatch && errorCode ? (
@@ -599,6 +637,7 @@ export function WalletSessionGate({
   qaPreview?: WalletSessionQaPreview | null;
 }) {
   const previewMode = qaPreview !== null;
+  const walletActionPending = useWalletActionPending();
   const initialWallet =
     initialSessionWallet?.toLowerCase() ?? null;
   const {
@@ -865,7 +904,7 @@ export function WalletSessionGate({
     try {
       await ensureWalletSession(walletAddress);
       checkingParticipation = true;
-      const activeRestriction = await readWalletRestriction();
+      const activeRestriction = await readWalletRestriction(walletAddress);
 
       if (attemptRef.current !== attempt) {
         return;
@@ -925,6 +964,7 @@ export function WalletSessionGate({
     const sessionWallet = sessionWalletRef.current;
 
     if (
+      errorDetails?.code === 'AUTH_SESSION_WALLET_MISMATCH' ||
       isWalletSessionMismatch(
         sessionWallet,
         walletAddress,
@@ -951,6 +991,7 @@ export function WalletSessionGate({
     await verify();
   }, [
     clearWalletSession,
+    errorDetails?.code,
     isDisconnecting,
     previewMode,
     verify,
@@ -973,6 +1014,7 @@ export function WalletSessionGate({
         return;
       }
 
+      autoAttemptedWalletRef.current = walletAddress;
       void verify();
     };
 
@@ -1015,6 +1057,11 @@ export function WalletSessionGate({
     walletAddress,
   ]);
 
+  const refreshWalletRestriction = useCallback(async () => {
+    if (!walletAddress) throw new Error('Wallet disconnected.');
+    return readWalletRestriction(walletAddress);
+  }, [walletAddress]);
+
   useLiveWalletRestriction<RestrictionKind>({
     enabled:
       !previewMode &&
@@ -1025,7 +1072,7 @@ export function WalletSessionGate({
     verifiedWallet,
     walletAddressRef,
     sessionWalletRef,
-    readRestriction: readWalletRestriction,
+    readRestriction: refreshWalletRestriction,
     setRestrictionKind,
   });
 
@@ -1143,7 +1190,7 @@ export function WalletSessionGate({
     ]);
 
   useEffect(() => {
-    if (previewMode || !walletAddress) {
+    if (previewMode || !walletAddress || walletActionPending || isDisconnecting) {
       return;
     }
 
@@ -1162,6 +1209,8 @@ export function WalletSessionGate({
   }, [
     previewMode,
     walletAddress,
+    walletActionPending,
+    isDisconnecting,
     verify,
   ]);
 
@@ -1274,10 +1323,11 @@ export function WalletSessionGate({
   const isSlow = state === 'slow';
   const walletMismatch =
     hasError &&
-    isWalletSessionMismatch(
-      sessionWalletRef.current,
-      walletAddress,
-    );
+    (errorDetails?.code === 'AUTH_SESSION_WALLET_MISMATCH' ||
+     isWalletSessionMismatch(
+       sessionWalletRef.current,
+       walletAddress,
+     ));
 
   return (
     <WalletSessionSurface
