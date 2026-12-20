@@ -133,6 +133,6 @@ test('manual friend-release modal is covered by the production QA state in all l
   assert.match(specs, /width: 320, height: 740/);
   assert.match(specs, /width: 320, height: 568/);
   assert.match(specs, /page\.getByRole\('dialog'\)/);
-  assert.match(polish, /\.screen \.modalCard \.cancelConfirm \{[\s\S]*?min-height: 44px/);
+  assert.match(polish, /\.screen \.modalCard \.cancelConfirm \{[\s\S]*?min-height: 48px/);
   assert.match(polish, /html\[dir='rtl'\] \.screen \.slotReleaseButton/);
 });
