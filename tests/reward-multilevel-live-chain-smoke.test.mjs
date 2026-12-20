@@ -243,33 +243,54 @@ test('public testnet payout prerequisites (read only)',{skip:!ACTIVE_ON_THIS_PR,
     ['testnet-staging','0x0b54a094b877a25bdc95b4431eaa1e2206b1ddfe','0x2d2a2207c68a46fc79325d7718e639d1047b0d8b'],
   ]){
     await t.test(profile,async sub=>{
-      const fields=[
+      const appFields=[
         ['appAdmin','address'],['rewardDistributors','address[]'],['teamAllocationPercentage','uint256'],
+      ];
+      const poolFields=[
         ['isDistributionPaused','bool'],['isRewardsPoolEnabled','bool'],['rewardsPoolBalance','uint256'],
         ['availableFunds','uint256'],['totalBalance','uint256'],
       ];
-      const results=await Promise.allSettled(fields.map(async ([name,type],i)=>{
-        const address=i<3?apps:pool;
+      const listingFields=[
+        // appAdmin can already be set before the first successful endorsement.
+        // Keep the submission, endorsement, and voting states distinct.
+        ['appExists','bool'],['isAppUnendorsed','bool'],['isBlacklisted','bool'],
+        ['isEligible','bool'],['getScoreAtTimepoint','uint256'],['endorsementScoreThreshold','uint256'],
+      ];
+      const fields=[...appFields,...poolFields,...listingFields];
+      const results=await Promise.allSettled(fields.map(async field=>{
+        const [name,type]=field;
+        const address=poolFields.includes(field)?pool:apps;
+        const atBlock=name==='isEligible'||name==='getScoreAtTimepoint';
+        const inputs=name==='endorsementScoreThreshold'?[]:[{name:'appId',type:'bytes32'}];
+        const args=inputs.length?[APP_ID]:[];
+        if(atBlock){
+          inputs.push({name:'timepoint',type:'uint256'});
+          args.push(BigInt(best.number-1));
+        }
         const contract=thor.contracts.load(address,[{type:'function',name,stateMutability:'view',
-          inputs:[{name:'appId',type:'bytes32'}],outputs:[{name:'',type}]}]);
-        const [value]=await contract.read[name](APP_ID);
+          inputs,outputs:[{name:'',type}]}]);
+        const [value]=await contract.read[name](...args);
         assert.notEqual(value,undefined);
         return value;
       }));
       const unavailable=fields.filter((_,i)=>results[i].status==='rejected').map(([name])=>name);
-      const [admin,distributors,team,paused,enabled,rewards,funds,total]=results.map(r=>r.value);
+      const [admin,distributors,team,paused,enabled,rewards,funds,total,
+        exists,pendingEndorsement,blacklisted,eligible,score,threshold]=results.map(r=>r.value);
+      const listing={appExists:exists??null,pendingEndorsement:pendingEndorsement??null,
+        blacklisted:blacklisted??null,eligibilityBlock:best.number-1,eligible:eligible??null,
+        score:score==null?null:String(score),threshold:threshold==null?null:String(threshold)};
       const usable=distributors?.filter(a=>!/^0x0{40}$/i.test(a)&&a.toLowerCase()!==admin?.toLowerCase()).length;
       const balance=enabled===true?rewards:enabled===false?funds:undefined;
-      const checks={views:!unavailable.length,registered:!!admin&&!/^0x0{40}$/i.test(admin),
+      const checks={views:results.slice(0,appFields.length+poolFields.length).every(r=>r.status==='fulfilled'),adminAssigned:!!admin&&!/^0x0{40}$/i.test(admin),
         separateDistributor:usable>0,allocation:String(team)==='20',unpaused:paused===false,
         funded:balance>0n&&balance<=total};
       const blockers=Object.keys(checks).filter(k=>!checks[k]);
-      const account=checks.registered?admin.toLowerCase():null;
+      const account=checks.adminAssigned?admin.toLowerCase():null;
       const adminHint=account?account.slice(0,8)+'...'+account.slice(-6):null;
       const sameAdminAsMain=account&&mainAdmin?account===mainAdmin:null;
-      sub.diagnostic('Testnet payout snapshot '+JSON.stringify({profile,adminHint,sameAdminAsMain,block:best.number,unavailable,
+      sub.diagnostic('Testnet payout snapshot '+JSON.stringify({profile,adminHint,sameAdminAsMain,block:best.number,listing,unavailable,
         separateDistributors:usable,team:String(team),paused,balanceWei:String(balance),blockers}));
-      assert.ok(results.some(r=>r.status==='fulfilled'),'No testnet contract view returned data');
+      assert.ok(checks.views,'Incomplete testnet payout snapshot: '+unavailable.join(', '));
     });
   }
 });
