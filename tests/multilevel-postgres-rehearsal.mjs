@@ -341,3 +341,19 @@ execFileSync('psql',[...walletArgs,'-v','emptyround='+JSON.stringify(nextEmpty)]
  END; $fund$;
  ROLLBACK;`,stdio:['pipe','inherit','inherit']});
 console.log('Verified rollover, journal replay, receipt reconciliation and independent share queue');
+
+execFileSync('psql',localArgs,{input:`BEGIN;
+ DO $alarm$
+ BEGIN
+  IF public.multilevel_preview_alarm_v2('testnet',ARRAY['PAYMENT_DELAY','PAYMENT_DELAY'])
+    IS DISTINCT FROM '{"raised":["PAYMENT_DELAY"],"resolved":[]}'::jsonb THEN RAISE EXCEPTION 'Missing alarm'; END IF;
+  IF public.multilevel_preview_alarm_v2('testnet',ARRAY['PAYMENT_DELAY'])
+    IS DISTINCT FROM '{"raised":[],"resolved":[]}'::jsonb THEN RAISE EXCEPTION 'Repeated alarm'; END IF;
+  IF public.multilevel_preview_alarm_v2('testnet',ARRAY[]::text[])
+    IS DISTINCT FROM '{"raised":[],"resolved":["PAYMENT_DELAY"]}'::jsonb THEN RAISE EXCEPTION 'Missing recovery'; END IF;
+  BEGIN
+   PERFORM public.multilevel_preview_alarm_v2('mainnet',ARRAY['PAYMENT_DELAY']);
+   RAISE EXCEPTION 'Wrong network';
+  EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'INVALID_ALARM' THEN RAISE; END IF; END;
+ END; $alarm$; ROLLBACK;`,stdio:['pipe','inherit','inherit']});
+console.log('Verified isolated alarm transitions and deduplication');

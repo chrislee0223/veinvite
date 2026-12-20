@@ -2,8 +2,7 @@ import 'server-only';
 import {scanShares} from './multilevelShareScan';
 import {supabaseAdmin} from '@/lib/supabaseServer';
 import {previewV2Network} from './multilevelPreviewDemand';
-import {observeWalletPost} from './multilevelWalletApi';
-import {linkedReferralKey} from './multilevelPreviewX';
+import {prepareWalletPostChecks} from './multilevelWalletApi';
 import {readBoundAuthorPosts} from './rewardXPromotionAuthorTimeline';
 
 type Due = {wallet:string;opened:string;offers:{token:string;post:string|null}[]};
@@ -23,11 +22,10 @@ export async function advancePreviewShares() {
   if(error) throw new Error('SHARE_QUEUE_REVIEW');
   if(!data) return 'IDLE';
   const due=data as Due;
-  const identity=await linkedReferralKey(due.wallet,network);
-  if(!identity?.author) return 'LINK_REQUIRED';
-  const verify=(token:string,id:string)=>observeWalletPost(network,due.wallet,token,'https://x.com/i/status/'+id);
-  const author=identity.author;
-  return scanShares(due,author,identity.key,()=>readBoundAuthorPosts(author,due.opened),verify);
+  const batch=await prepareWalletPostChecks(network,due.wallet);
+  if(!batch) return 'LINK_REQUIRED';
+  const {author,key,verify}=batch;
+  return scanShares(due,author,key,()=>readBoundAuthorPosts(author,due.opened),verify);
 }
 
 export async function previewWorkerHealth() {
@@ -36,4 +34,14 @@ export async function previewWorkerHealth() {
   const {data,error}=await supabaseAdmin.rpc('multilevel_preview_health_v2',{p_network:network});
   if(error||!data) throw new Error('HEALTH_UNAVAILABLE');
   return data;
+}
+
+export async function recordPreviewAlarms(codes:string[]) {
+  const network=previewV2Network();
+  if(!network) throw new Error('DISABLED');
+  const {data,error}=await supabaseAdmin.rpc('multilevel_preview_alarm_v2',{p_network:network,p_codes:codes});
+  if(error||!Array.isArray(data?.raised)||!Array.isArray(data?.resolved)) throw new Error('ALARM_LEDGER_FAILED');
+  // The existing server error integration receives only allow-listed codes.
+  if(data.raised.length) console.error('VeInvite preview worker alerts',data.raised);
+  if(data.resolved.length) console.info('VeInvite preview worker recovered',data.resolved);
 }

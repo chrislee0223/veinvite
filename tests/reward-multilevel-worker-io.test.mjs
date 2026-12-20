@@ -1,0 +1,131 @@
+// Exercise server modules in a dedicated node:test process with no provider, signer or DB.
+import {registerHooks} from 'node:module';
+import {test,after} from 'node:test';
+import assert from 'node:assert/strict';
+
+const services={
+ 'server-only':'',
+ '@/lib/supabaseServer':'export const supabaseAdmin=globalThis.fixture.db',
+ '@/lib/rateLimitServer':'export const enforceRateLimits=async()=>null',
+ '@/lib/rewards/rewardXPromotionApiBudget':'export const reserveXApiReadBudget=async()=>true',
+ '@/lib/vebetter/network':'export const getVeBetterNetworkConfig=()=>globalThis.fixture.config',
+ './onchainPool':'export const VEINVITE_APP_ID="app";export const readVeInviteRewardPoolStatus=async()=>globalThis.fixture.pool',
+ './payoutManifest':'export const PAYOUT_MANIFEST_VERSION_V3=3',
+ './transactionVerification':`export class RewardTransactionVerificationError extends Error {}
+ export async function verifyFinalizedRewardTransactionOnChain(){
+   if(globalThis.fixture.receipt) return globalThis.fixture.receipt;
+   throw Object.assign(new RewardTransactionVerificationError(),{code:globalThis.fixture.failure});
+ }`,
+ '@vechain/sdk-core':`export const Address={ofPrivateKey:()=>globalThis.fixture.operator};
+ export const Hex={of:v=>({bytes:new Uint8Array(1),toString:()=>'0xab'})};
+ export const Transaction={of:()=>({sign:()=>globalThis.fixture.tx}),decode:()=>globalThis.fixture.tx}`,
+ '@vechain/sdk-network':`export const ThorClient={at:()=>globalThis.fixture.thor}`,
+ ethers:`export class Interface{encodeFunctionData(_,args){return JSON.stringify(args)}}`,
+};
+const hooks=registerHooks({resolve(id,ctx,next){
+ if(Object.hasOwn(services,id)) return {shortCircuit:true,url:'data:text/javascript,'+encodeURIComponent(services[id])};
+ if(id.startsWith('./')&&!id.endsWith('.ts')&&ctx.parentURL?.includes('/lib/rewards/')) return next(id+'.ts',ctx);
+ return next(id,ctx);
+}});
+const wallet='0x'+'2'.repeat(40),operator='0x'+'3'.repeat(40),pool='0x'+'4'.repeat(40);
+const tx={id:'0x'+'1'.repeat(64),encoded:'synthetic'};
+const calls=[],sent=[];
+let item,due,rows;
+globalThis.fixture={operator,tx,config:{network:'testnet',nodeUrl:'mock',x2EarnRewardsPoolAddress:pool},
+ pool:{network:'testnet',appId:'app',x2EarnRewardsPoolAddress:pool,appAdmin:wallet,rewardDistributors:[operator],
+ effectiveRewardPoolWei:'1000',distributionPaused:false},
+ failure:'TX_NOT_FOUND',
+ thor:{blocks:{getBestBlockCompressed:async()=>({number:10,gasLimit:10000})},gas:{estimateGas:async()=>({totalGas:100})},
+ transactions:{buildTransactionBody:async()=>({}),sendTransaction:async x=>{sent.push(x);return x}}},
+ db:{from(name){calls.push([name]);return {select(){return this},eq(){return this},maybeSingle:async()=>({data:{referral_key:'abcdefghijklmnop',x_author_id:'42'}})}},
+ async rpc(name,args){
+   calls.push([name,args]);
+   const data={
+    multilevel_preview_due_x_v2:due,multilevel_preview_list_wallet_v2:rows,multilevel_preview_observe_v2:'HOLDING',
+    multilevel_preview_next_transfer_v2:item,multilevel_preview_journal_transfer_v2:'JOURNALED',
+    multilevel_preview_confirm_transfer_v2:'CONFIRMED'
+   };
+   if(!Object.hasOwn(data,name)) throw Error('Unexpected RPC');
+   return {data:data[name]};
+ }}};
+const original=globalThis.fetch;
+globalThis.fetch=async()=>{throw Error('No network')};
+const env={VERCEL_ENV:'preview',VECHAIN_NETWORK:'testnet',VEINVITE_PREVIEW_WALLET_ROUNDS_V2:'true',
+ NEXT_PUBLIC_SUPABASE_URL:'https://bpppslplhmppxzvdkwxs.supabase.co',
+ VEINVITE_MULTILEVEL_PREVIEW_SETTLEMENT_REHEARSAL_ENABLED:'true',VEINVITE_TESTNET_GROUPED_TRANSFERS_ENABLED:'true',
+ VEINVITE_MULTILEVEL_TESTNET_TRANSFERS_ENABLED:'true',VEINVITE_MULTILEVEL_TESTNET_SIGNER_ADDRESS:operator,
+ VEINVITE_MULTILEVEL_TESTNET_SIGNER_KEY:'mock',VEINVITE_PREVIEW_X_WORKER_ENABLED:'true',
+ VEINVITE_X_PROMOTION_DISCOVERY_MODE:'live',VEINVITE_X_PROMOTION_DISCOVERY_STRATEGY:'author',
+ VEINVITE_X_PROMOTION_DAILY_READ_CALLS:'1',X_API_BEARER_TOKEN:'mock'};
+const old={...process.env};
+Object.assign(process.env,env);
+after(()=>{hooks.deregister();globalThis.fetch=original;delete globalThis.fixture;
+ for(const key of Object.keys(env)) if(key in old) process.env[key]=old[key]; else delete process.env[key]});
+const {advanceTestnetClaim}=await import('../src/lib/rewards/multilevelPreviewTransfer.ts');
+const {advancePreviewShares}=await import('../src/lib/rewards/multilevelPreviewWorker.ts');
+const {shareCopy,categories}=await import('../src/lib/rewards/multilevelSharePolicy.ts');
+
+test('production and missing grouped approval cannot access the test ledger',async()=>{
+ process.env.VERCEL_ENV='production';
+ assert.equal(await advanceTestnetClaim(),'DISABLED');
+ assert.equal(await advancePreviewShares(),'DISABLED');
+ process.env.VERCEL_ENV='preview';
+ process.env.VEINVITE_TESTNET_GROUPED_TRANSFERS_ENABLED='false';
+ assert.equal(await advanceTestnetClaim(),'DISABLED');
+ assert.equal(calls.length,0);
+ Object.assign(process.env,env);
+});
+test('reserve before sending, recover the same mock transfer, check rotation and finality',async()=>{
+ item={component:'BASE',round:130,wallet,key:'example',created:'2026-12-01T00:00:00Z',amount:'0',outstanding:'120',state:'READY'};
+ await assert.rejects(advanceTestnetClaim(),/Invalid outstanding/);
+ item.amount='100';
+ assert.equal(await advanceTestnetClaim(),'JOURNALED');
+ const journal=calls.at(-1)[1];
+ assert.equal(sent.length,0);
+ Object.assign(item,{state:'SUBMITTED',raw:journal.p_raw,tx:journal.p_tx,operator,hash:journal.p_hash,checkpoint:10});
+ process.env.VEINVITE_MULTILEVEL_TESTNET_SIGNER_ADDRESS=wallet;
+ assert.equal(await advanceTestnetClaim(),'SIGNER_MISMATCH');
+ assert.equal(sent.length,0);
+ Object.assign(process.env,env);
+ assert.equal(await advanceTestnetClaim(),'WAITING_FINALITY');
+ assert.deepEqual(sent,[tx]);
+ globalThis.fixture.failure='TX_NOT_FINALIZED';
+ assert.equal(await advanceTestnetClaim(),'WAITING_FINALITY');
+ assert.equal(sent.length,1);
+ globalThis.fixture.receipt={txId:tx.id,txOrigin:operator,totalAmountWei:'100',blockNumber:11,finalizedHeadNumber:12,blockTimestamp:1800000000};
+ assert.equal(await advanceTestnetClaim(),'CONFIRMED');
+ assert.equal(calls.at(-1)[1].p_wallet,wallet);
+ assert.equal(sent.length,1);
+});
+test('three independent shares, one identity and wallet read, one timeline and three post checks',async()=>{
+ calls.length=0;
+ const opened='2026-12-01T00:00:00Z';
+ const offers=categories.map((category,i)=>({category,token:'token'+i,state:'OFFERED',post:null}));
+ due={wallet,opened,offers};
+ rows=[{round:130,offers,breakdown:categories.map(category=>({category,baseClaimWei:'9000000000000000000'}))}];
+ const posts=offers.map(({category,token},i)=>{
+  const link='https://veinvite.vercel.app/s/abcdefghijklmnop?xp='+token;
+  return {id:String(i+1),author_id:'42',created_at:opened,entities:{urls:[{expanded_url:link}]},
+   text:shareCopy({category,round:130,base:'9000000000000000000',link})};
+ });
+ let reads=0;
+ globalThis.fetch=async url=>{
+  reads++;
+  const path=new URL(url).pathname;
+  return Response.json({data:path.includes('/users/')?posts:posts.find(p=>path.endsWith('/'+p.id))});
+ };
+ assert.equal(await advancePreviewShares(),'CHECKED');
+ assert.equal(reads,4);
+ for(const name of ['multilevel_preview_list_wallet_v2','reward_x_promotion_oauth_proofs','referral_links'])
+  assert.equal(calls.filter(c=>c[0]===name).length,1);
+ const writes=calls.filter(c=>c[0]==='multilevel_preview_observe_v2').map(c=>c[1]);
+ assert.deepEqual(writes.map(w=>w.p_post),['1','2','3']);
+ assert.ok(writes.every(w=>w.p_valid===true));
+ offers.forEach((o,i)=>{o.post=String(i+1);o.state='HOLDING'});
+ for(const status of [403,404,429,500]){
+  calls.length=0;
+  globalThis.fetch=async()=>new Response(null,{status});
+  assert.equal(await advancePreviewShares(),'PENDING');
+  assert.ok(!calls.some(c=>c[0]==='multilevel_preview_observe_v2'));
+ }
+});

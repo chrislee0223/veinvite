@@ -51,7 +51,11 @@ export async function advanceTestnetClaim() {
   if(grouped && (network!=='testnet'||process.env.VEINVITE_TESTNET_GROUPED_TRANSFERS_ENABLED!=='true')) return 'DISABLED';
   const item=await rpc(grouped?'multilevel_preview_next_transfer_v2':'multilevel_preview_next_transfer_v1',{p_network:network}) as Transfer|null;
   if (!item) return 'IDLE';
-  if (!['BASE','X'].includes(item.component) || !/^[1-9][0-9]*$/.test(item.outstanding) ||
+  if (!Number.isSafeInteger(item.round)||item.round<1||!item.key||
+      !/^0x[0-9a-f]{40}$/.test(item.wallet)||/^0x0{40}$/.test(item.wallet)||
+      typeof item.amount!=='string'||!/^[1-9][0-9]{0,77}$/.test(item.amount)||
+      typeof item.outstanding!=='string'||!Number.isFinite(Date.parse(item.created))||
+      !['BASE','X'].includes(item.component) || !/^[1-9][0-9]*$/.test(item.outstanding) ||
       BigInt(item.outstanding)<BigInt(item.amount)) throw new Error('Invalid outstanding claims');
   const pool=config.x2EarnRewardsPoolAddress.toLowerCase();
   const manifest=manifestFor(item,network,pool);
@@ -99,6 +103,10 @@ export async function advanceTestnetClaim() {
     if (!(error instanceof RewardTransactionVerificationError)) throw error;
     if (error.code==='TX_RECEIPT_NOT_FOUND' || error.code==='TX_NOT_FINALIZED') return 'WAITING_FINALITY';
     if (error.code!=='TX_NOT_FOUND') throw error;
+    // Reconcile already-finalized receipts even after rotation, but never broadcast
+    // an unsigned-off old journal entry under a different configured operator.
+    if (process.env.VEINVITE_MULTILEVEL_TESTNET_SIGNER_ADDRESS?.toLowerCase()!==item.operator)
+      return 'SIGNER_MISMATCH';
     const status=await readVeInviteRewardPoolStatus();
     if (status.network!==network || status.appId.toLowerCase()!==VEINVITE_APP_ID ||
         status.x2EarnRewardsPoolAddress.toLowerCase()!==pool || status.distributionPaused ||

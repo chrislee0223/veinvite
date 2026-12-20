@@ -286,3 +286,32 @@ $$;
 REVOKE ALL ON FUNCTION public.multilevel_preview_health_v2(text) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.multilevel_preview_health_v2(text) TO service_role;
 COMMIT;
+
+BEGIN;
+CREATE TABLE veinvite_multilevel_staging.worker_alarm_v2(
+ network text PRIMARY KEY CHECK(network IN ('testnet','testnet-staging')),
+ codes text[] NOT NULL, checked_at timestamptz NOT NULL
+);
+ALTER TABLE veinvite_multilevel_staging.worker_alarm_v2 ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON veinvite_multilevel_staging.worker_alarm_v2 FROM PUBLIC,anon,authenticated,service_role;
+CREATE FUNCTION public.multilevel_preview_alarm_v2(p_network text,p_codes text[])
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+DECLARE previous text[]; current_codes text[];
+BEGIN
+ IF NOT veinvite_multilevel_staging.enabled_v2(p_network) OR p_codes IS NULL OR cardinality(p_codes)>16
+   OR EXISTS(SELECT FROM unnest(p_codes) x WHERE x IS NULL OR x NOT IN
+   ('ROUND_NOT_OPEN','ROUND_FAILED','X_DISABLED','X_BUDGET_LIMIT','X_LINK_REQUIRED','X_UNAVAILABLE',
+    'FUNDING_UNVERIFIED','HEALTH_UNAVAILABLE','PAYMENT_DELAY','X_REVIEW','EXPIRY_DELAY'))
+ THEN RAISE EXCEPTION 'INVALID_ALARM'; END IF;
+ PERFORM pg_advisory_xact_lock(hashtextextended('alarms-v2:'||p_network,0));
+ current_codes:=ARRAY(SELECT DISTINCT unnest(p_codes) ORDER BY 1);
+ SELECT codes INTO previous FROM veinvite_multilevel_staging.worker_alarm_v2 WHERE network=p_network;
+ INSERT INTO veinvite_multilevel_staging.worker_alarm_v2 VALUES(p_network,current_codes,clock_timestamp())
+ ON CONFLICT(network) DO UPDATE SET codes=EXCLUDED.codes,checked_at=EXCLUDED.checked_at;
+ RETURN jsonb_build_object('raised',ARRAY(SELECT unnest(current_codes) EXCEPT SELECT unnest(previous)),
+  'resolved',ARRAY(SELECT unnest(previous) EXCEPT SELECT unnest(current_codes)));
+END;
+$$;
+REVOKE ALL ON FUNCTION public.multilevel_preview_alarm_v2(text,text[]) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.multilevel_preview_alarm_v2(text,text[]) TO service_role;
+COMMIT;

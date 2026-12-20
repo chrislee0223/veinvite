@@ -2,7 +2,7 @@ import {timingSafeEqual} from 'node:crypto';
 import {NextRequest,NextResponse} from 'next/server';
 import {previewV2Network} from '@/lib/rewards/multilevelPreviewDemand';
 import {runPreviewCycle} from '@/lib/rewards/multilevelCycle';
-import {advancePreviewRound,advancePreviewShares,previewWorkerHealth} from '@/lib/rewards/multilevelPreviewWorker';
+import {advancePreviewRound,advancePreviewShares,previewWorkerHealth,recordPreviewAlarms} from '@/lib/rewards/multilevelPreviewWorker';
 
 export async function POST(request:NextRequest) {
   const reply=(status:number,result:unknown)=>NextResponse.json({result},{status,headers:{'Cache-Control':'no-store'}});
@@ -18,7 +18,11 @@ export async function POST(request:NextRequest) {
     const task=request.nextUrl.searchParams.get('task');
     if(task==='cycle'){
       const result=await runPreviewCycle({round:advancePreviewRound,shares:advancePreviewShares,health:previewWorkerHealth});
-      if(!result.ok) console.warn('VeInvite preview worker alerts',result.alarms);
+      try { await recordPreviewAlarms(result.alarms); }
+      catch {
+        console.error('VeInvite preview alarm ledger unavailable');
+        return reply(503,{ok:false,alarms:[...result.alarms,'ALARM_LEDGER_FAILED']});
+      }
       return reply(result.ok?200:503,result);
     }
     if(task==='health') return reply(200,await previewWorkerHealth());
