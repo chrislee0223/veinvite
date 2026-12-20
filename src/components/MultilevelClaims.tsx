@@ -18,10 +18,12 @@ function b3tr(wei:string) {
   return BigInt(digits.slice(0,-18)).toString() + (fraction ? '.'+fraction : '');
 }
 
-async function readPage(wallet:string, after:string|null, signal?:AbortSignal) {
+async function readPage(wallet:string, after:string|null, signal?:AbortSignal, payments=false) {
   const query=new URLSearchParams({wallet});
+  if (payments) query.set('panel','payments');
   if (after) query.set('after',after);
   const response=await fetch(endpoint+'?'+query,{cache:'no-store',signal});
+  if (response.status===401 || response.status===403) throw new Error('SESSION_REQUIRED');
   if (!response.ok) throw new Error('CLAIM_READ_FAILED');
   return await response.json() as {waiting?:number|null;rounds?:WalletRound[];rows:Claim[];after:string|null};
 }
@@ -36,14 +38,48 @@ export function MultilevelClaims({wallet,korean,onDemand}:{wallet:string;korean:
   const [feedback,setFeedback]=useState<{key:string;message:string}|null>(null);
   useEffect(()=>{
     const controller=new AbortController();
+    let timer:ReturnType<typeof setTimeout>|undefined;
+    let pending=false,reading=false,delay=3000;
+    const stopped=()=>controller.signal.aborted;
+    async function refresh(background:boolean) {
+      if(reading||stopped()) return;
+      reading=true;
+      try {
+        const page=await readPage(wallet,null,controller.signal,background);
+        if(stopped()) return;
+        if(page.waiting!=null) onDemand?.({wallet,count:page.waiting});
+        setRounds(page.rounds); setRows(page.rows); setAfter(page.after); setFailed(false);
+        pending=!!page.rounds?.some(row=>row.state==='RESERVED'||
+          row.shareResults?.some(share=>share.state==='QUEUED'));
+      } catch(error) {
+        // Preserve the last known status on a transient failure. Never resubmit a claim.
+        if(!stopped() && (!background||error instanceof Error&&error.message==='SESSION_REQUIRED')) {
+          pending=false;
+          setFailed(true);
+        }
+      } finally {
+        reading=false;
+        if(!stopped()) {
+          if(!background) setBusy(false);
+          if(pending&&!document.hidden) {
+            timer=setTimeout(()=>void refresh(true),delay);
+            delay=Math.min(60000,delay*2);
+          }
+        }
+      }
+    }
+    function visibilityChanged() {
+      clearTimeout(timer);
+      if(pending&&!document.hidden) void refresh(true);
+    }
     setBusy(true);
-    readPage(wallet,null,controller.signal).then(page=>{
-      if (controller.signal.aborted) return;
-      if (page.waiting!=null) onDemand?.({wallet,count:page.waiting});
-      setRounds(page.rounds); setRows(page.rows); setAfter(page.after); setFailed(false);
-    }).catch(()=>{if (!controller.signal.aborted) setFailed(true);})
-      .finally(()=>{if (!controller.signal.aborted) setBusy(false);});
-    return ()=>controller.abort();
+    void refresh(false);
+    document.addEventListener('visibilitychange',visibilityChanged);
+    return ()=>{
+      controller.abort();
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange',visibilityChanged);
+    };
   },[wallet,reload,onDemand]);
 
   async function more() {

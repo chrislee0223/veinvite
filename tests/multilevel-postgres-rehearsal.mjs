@@ -1,5 +1,6 @@
 // CI-only differential check against the disposable PostgreSQL service.
-import {execFileSync} from 'node:child_process';
+import {execFileSync,spawn} from 'node:child_process';
+import {createInterface} from 'node:readline';
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {buildMultilevelSettlementManifest} from '../src/lib/rewards/multilevelSettlementManifest.ts';
@@ -362,3 +363,40 @@ execFileSync('psql',localArgs,{input:`BEGIN;
   EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'INVALID_ALARM' THEN RAISE; END IF; END;
  END; $alarm$; ROLLBACK;`,stdio:['pipe','inherit','inherit']});
 console.log('Verified isolated alarm transitions and deduplication');
+
+for(const suffix of ['preview_v2','fixture_test']){
+  const file=new URL('../docs/staged-sql/20261220_multilevel_independent_transfers_'+suffix+'.sql',import.meta.url);
+  execFileSync('psql',localArgs,{input:readFileSync(file,'utf8'),stdio:['pipe','inherit','inherit']});
+}
+console.log('Verified independent payouts, lease recovery, delayed finality and alert transitions');
+
+// Only the disposable Actions PostgreSQL service sees committed synthetic seed data.
+// Hold the first reservation open until the second session returns a different job.
+if(process.env.GITHUB_ACTIONS==='true' && process.env.PGUSER==='postgres' && process.env.PGPASSWORD==='disposable'){
+  const sql=input=>execFileSync('psql',localArgs,{input,encoding:'utf8',timeout:10000}).trim();
+  sql(`BEGIN;
+    INSERT INTO veinvite_multilevel_staging.wallet_rounds_v2 VALUES
+     ('testnet',992216,now()-interval '1 day',now()+interval '1 day');
+    INSERT INTO veinvite_multilevel_staging.wallet_claims_v2(network,round_id,wallet,gross,deducted,base,held,breakdown)
+    SELECT 'testnet',992216,'0x'||repeat(i::text,40),60,0,54,6,
+     '[{"category":"onboarding","baseClaimWei":"54","xShareHeldWei":"6"}]'::jsonb
+    FROM generate_series(3,4) i;
+    UPDATE veinvite_multilevel_staging.wallet_claims_v2 SET requested=now()
+     WHERE network='testnet' AND round_id=992216;
+    COMMIT;`);
+  const take="SELECT public.multilevel_preview_take_transfer_v2('testnet','SEND')->>'key';";
+  const first=spawn('psql',localArgs,{stdio:['pipe','pipe','inherit'],timeout:15000});
+  const lines=createInterface({input:first.stdout});
+  try {
+    first.stdin.write('BEGIN; '+take+'\n');
+    const {value:key}=await lines[Symbol.asyncIterator]().next();
+    assert.match(key,/^[0-9a-f-]{36}$/);
+    const other=sql("BEGIN; SET LOCAL lock_timeout='2s'; "+take+" ROLLBACK;");
+    assert.match(other,/^[0-9a-f-]{36}$/);
+    assert.notEqual(other,key);
+    console.log('Two simultaneous database sessions reserved different transfers');
+  } finally {
+    lines.close();
+    first.stdin.end('ROLLBACK;\n');
+  }
+}

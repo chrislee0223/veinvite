@@ -11,6 +11,7 @@ import {previewClaimNetwork} from './multilevelPreviewConfig';
 import {RewardTransactionVerificationError, verifyFinalizedRewardTransactionOnChain} from './transactionVerification';
 
 type Transfer = {
+  lease?:string;
   component:'BASE'|'X';
   outstanding:string;
   key:string; round:number; wallet:string; amount:string; created:string;
@@ -42,22 +43,70 @@ async function rpc(name:string,args:Record<string,unknown>) {
   return data;
 }
 
-export async function advanceTestnetClaim() {
+function transferContext() {
   const network=previewClaimNetwork();
   // A sandbox label alone is insufficient when the node or contracts can be replaced.
   if(!network || process.env.VEBETTER_ALLOW_NODE_OVERRIDE==='true' ||
-      process.env.VEBETTER_ALLOW_CONTRACT_OVERRIDE==='true') return 'DISABLED';
+      process.env.VEBETTER_ALLOW_CONTRACT_OVERRIDE==='true') return null;
   const config=getVeBetterNetworkConfig();
   if (config.network!==network || config.nodeUrl!=='https://testnet.vechain.org' ||
-      process.env.VEINVITE_MULTILEVEL_TESTNET_TRANSFERS_ENABLED!=='true') return 'DISABLED';
+      process.env.VEINVITE_MULTILEVEL_TESTNET_TRANSFERS_ENABLED!=='true') return null;
   const grouped=process.env.VEINVITE_PREVIEW_WALLET_ROUNDS_V2==='true';
   if(grouped){
     // Same chain, different contracts and ledgers. Never infer approval from the node URL.
     const target=process.env.VEINVITE_GROUPED_TRANSFER_TARGET??'testnet';
-    if(process.env.VEINVITE_TESTNET_GROUPED_TRANSFERS_ENABLED!=='true'||target!==network) return 'DISABLED';
+    if(process.env.VEINVITE_TESTNET_GROUPED_TRANSFERS_ENABLED!=='true'||target!==network) return null;
   }
-  const item=await rpc(grouped?'multilevel_preview_next_transfer_v2':'multilevel_preview_next_transfer_v1',{p_network:network}) as Transfer|null;
+  return {network,config,grouped};
+}
+
+type Context=NonNullable<ReturnType<typeof transferContext>>;
+type Lane='SEND'|'CHECK';
+
+async function checkDelay(network:string) {
+  const result=await rpc('multilevel_preview_payment_watch_v2',{p_network:network});
+  if(!Array.isArray(result?.raised)||!Array.isArray(result?.resolved)) throw new Error('ALARM_LEDGER_FAILED');
+  if(result.raised.includes('PAYMENT_DELAY')) console.error('VeInvite preview worker alerts',['PAYMENT_DELAY']);
+  if(result.resolved.includes('PAYMENT_DELAY')) console.info('VeInvite preview worker recovered',['PAYMENT_DELAY']);
+  return 'IDLE';
+}
+
+// A bounded pass. Each slot commits independently even if another provider call stalls or fails.
+export async function advanceTestnetTransfers() {
+  const context=transferContext();
+  if(!context) return 'DISABLED';
+  if(!context.grouped) return advanceTestnetClaim();
+  const attempts=await Promise.allSettled([
+    advanceTestnetClaim('SEND'),advanceTestnetClaim('SEND'),
+    advanceTestnetClaim('CHECK'),advanceTestnetClaim('CHECK'),checkDelay(context.network),
+  ]);
+  const results=attempts.map(a=>a.status==='fulfilled'?a.value:'TRANSFER_REVIEW_REQUIRED');
+  for(const blocked of ['TRANSFER_REVIEW_REQUIRED','SIGNER_MISMATCH','POOL_UNAVAILABLE','SIGNER_UNAVAILABLE','DISABLED']) {
+    if(results.includes(blocked)) return blocked;
+  }
+  if(results.every(value=>value==='IDLE')) return 'IDLE';
+  return results.includes('WAITING_FINALITY')?'WAITING_FINALITY':'PROCESSED';
+}
+
+export async function advanceTestnetClaim(lane:Lane='SEND') {
+  const context=transferContext();
+  if(!context) return 'DISABLED';
+  const {grouped,network}=context;
+  const item=(grouped
+    ? await rpc('multilevel_preview_take_transfer_v2',{p_network:network,p_lane:lane})
+    : await rpc('multilevel_preview_next_transfer_v1',{p_network:network})) as Transfer|null;
   if (!item) return 'IDLE';
+  if (!grouped) return processTransfer(item,context);
+  if (!item.lease || item.state!==(lane==='SEND'?'READY':'SUBMITTED')) throw new Error('Invalid transfer lease');
+  try {
+    return await processTransfer(item,context);
+  } finally {
+    // A receipt deletes its own work. If release fails, the lease still expires.
+    await rpc('multilevel_preview_release_transfer_v2',{p_network:network,p_key:item.key,p_lease:item.lease});
+  }
+}
+
+async function processTransfer(item:Transfer,{network,config,grouped}:Context) {
   if (!Number.isSafeInteger(item.round)||item.round<1||!item.key||
       !/^0x[0-9a-f]{40}$/.test(item.wallet)||/^0x0{40}$/.test(item.wallet)||
       typeof item.amount!=='string'||!/^[1-9][0-9]{0,77}$/.test(item.amount)||
@@ -84,14 +133,25 @@ export async function advanceTestnetClaim() {
       throw new Error('Testnet gas or checkpoint unavailable');
     const body=await thor.transactions.buildTransactionBody(clauses,estimate.totalGas);
     const bytes=Hex.of(secret).bytes;
-    try {
-      if (Address.ofPrivateKey(bytes).toString().toLowerCase()!==configured) return 'SIGNER_MISMATCH';
-      const signed=Transaction.of(body).sign(bytes);
-      return await rpc(grouped?'multilevel_preview_journal_transfer_v2':'multilevel_preview_journal_transfer_v1',{
-        p_network:network,p_key:item.key,p_hash:manifest.manifestHash,p_checkpoint:best.number,
-        p_tx:signed.id.toString().toLowerCase(),p_raw:Hex.of(signed.encoded).toString().toLowerCase(),p_operator:configured,
-      });
-    } finally {bytes.fill(0);}
+    const signed=(()=>{
+      try {
+        if (Address.ofPrivateKey(bytes).toString().toLowerCase()!==configured) return null;
+        return Transaction.of(body).sign(bytes);
+      } finally {bytes.fill(0);}
+    })();
+    if(!signed) return 'SIGNER_MISMATCH';
+    const tx=signed.id.toString().toLowerCase();
+    const args={
+      p_network:network,p_key:item.key,p_hash:manifest.manifestHash,p_checkpoint:best.number,
+      p_tx:tx,p_raw:Hex.of(signed.encoded).toString().toLowerCase(),p_operator:configured,
+    };
+    if(!grouped) return rpc('multilevel_preview_journal_transfer_v1',args);
+    const committed=await rpc('multilevel_preview_commit_send_v2',{...args,p_lease:item.lease});
+    if(committed!=='JOURNALED') throw new Error('Transfer lease lost');
+    // A lost acknowledgement can only be recovered with the same journaled bytes.
+    const sent=await thor.transactions.sendTransaction(signed);
+    if (String(sent.id).toLowerCase()!==tx) throw new Error('Testnet broadcast ID mismatch');
+    return 'WAITING_FINALITY';
   }
   if (item.state!=='SUBMITTED' || !item.tx || !item.raw || !item.operator || !item.checkpoint ||
       manifest.manifestHash!==item.hash) throw new Error('Incomplete testnet submission');
@@ -101,11 +161,13 @@ export async function advanceTestnetClaim() {
     const receipt=await verifyFinalizedRewardTransactionOnChain({
       txId:item.tx,operatorWallet:item.operator,manifest,manifestCreatedAt:item.created,
     });
-    return await rpc(grouped?'multilevel_preview_confirm_transfer_v2':'multilevel_preview_confirm_transfer_v1',{
+    const result=await rpc(grouped?'multilevel_preview_confirm_transfer_v2':'multilevel_preview_confirm_transfer_v1',{
       p_network:network,p_key:item.key,p_tx:receipt.txId,p_operator:receipt.txOrigin,
       p_amount:receipt.totalAmountWei,p_wallet:item.wallet,p_hash:item.hash,p_block:receipt.blockNumber,
       p_finalized:receipt.finalizedHeadNumber,p_timestamp:receipt.blockTimestamp,
     });
+    if(grouped&&result!=='CONFIRMED'&&result!=='ALREADY_CONFIRMED') throw new Error('Receipt unavailable');
+    return result;
   } catch (error) {
     if (!(error instanceof RewardTransactionVerificationError)) throw error;
     if (error.code==='TX_RECEIPT_NOT_FOUND' || error.code==='TX_NOT_FINALIZED') return 'WAITING_FINALITY';

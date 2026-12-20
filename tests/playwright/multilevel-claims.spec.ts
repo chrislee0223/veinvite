@@ -76,10 +76,13 @@ for(const locale of ['ko','en']) {
     await expect(card).toContainText(ko?'X 공유 조건 충족 시 별도 지급 · 1.00 B3TR':'Separate reward for qualifying X post · 1.00 B3TR');
     await expect(card.getByRole('link')).toHaveCount(0);
     await card.getByRole('button',{name:ko?'한 번에 수령':'Claim all'}).click();
-    await expect(card).toContainText(ko?'수령 신청 접수':'Claim requested');
+    await expect(card).toContainText(ko?'지급 처리 중':'Payment processing');
+    await expect(card.getByRole('button',{name:ko?'한 번에 수령':'Claim all'})).toHaveCount(0);
     await expect(card.locator('form')).toHaveCount(0);
     state='CONFIRMED';
-    await card.getByRole('button',{name:ko?'보상 새로고침':'Refresh rewards'}).click();
+    const poll=await page.waitForRequest(r=>new URL(r.url()).searchParams.get('panel')==='payments',{timeout:12000});
+    expect(poll.method()).toBe('GET');
+    await expect(card).toContainText(ko?'지급 완료':'Payment complete',{timeout:12000});
     await expect(card.locator('form')).toHaveCount(3);
     for(let i=0;i<3;i++){
       const form=card.locator('form').nth(i);
@@ -178,6 +181,9 @@ for(const locale of ['ko','en']){
     await expect(card).toContainText(ko?'X 보상 지급 대기':'X reward pending payment');
     await expect(card).toContainText('27.00 B3TR');
     await expect(card.getByRole('button')).toHaveCount(1);
+    results.at(-1)!.state='PAID';
+    await expect(card).not.toContainText(ko?'X 보상 지급 대기':'X reward pending payment',{timeout:12000});
+    await expect(card.getByText(ko?'X 보상 지급 완료':'X reward paid',{exact:false})).toHaveCount(2);
     expect(submissions).toBe(1);
     expect(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
   });

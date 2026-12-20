@@ -59,7 +59,7 @@ export function WalletRoundCards({rows,korean,wallet,reload,busy}:{
       {row.state==='OPEN'?<button className="primaryAction" disabled={busy||loading}
         onClick={()=>void submit({component:'BASE',round:row.round})}>
         {korean?'한 번에 수령':'Claim all'}</button>:
-      <p role="status">{row.state==='RESERVED'?(korean?'수령 신청 접수':'Claim requested'):(korean?'수령 완료':'Claim confirmed')}</p>}
+      <p role="status">{row.state==='RESERVED'?(korean?'지급 처리 중':'Payment processing'):(korean?'지급 완료':'Payment complete')}</p>}
       {row.state==='CONFIRMED'&&<>
         {row.offers.some(o=>o.state==='OFFERED'&&Date.parse(o.deadline)>now)&&<p>{korean?'수령 후 24시간 이내에 항목별로 X에 공유하고 24시간 공개로 유지하세요.':
           'Share each reward on X within 24 hours of receipt and keep it public for 24 hours.'}</p>}

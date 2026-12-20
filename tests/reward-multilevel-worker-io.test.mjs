@@ -13,6 +13,7 @@ const services={
  './payoutManifest':'export const PAYOUT_MANIFEST_VERSION_V3=3',
  './transactionVerification':`export class RewardTransactionVerificationError extends Error {}
  export async function verifyFinalizedRewardTransactionOnChain(){
+   if(globalThis.fixture.wait) await globalThis.fixture.wait;
    if(globalThis.fixture.receipt) return globalThis.fixture.receipt;
    throw Object.assign(new RewardTransactionVerificationError(),{code:globalThis.fixture.failure});
  }`,
@@ -40,9 +41,16 @@ globalThis.fixture={operator,tx,config:{network:'testnet',nodeUrl:'https://testn
  db:{from(name){calls.push([name]);return {select(){return this},eq(){return this},maybeSingle:async()=>({data:{referral_key:'abcdefghijklmnop',x_author_id:globalThis.fixture.noAuthor?null:'42'}})}},
  async rpc(name,args){
    calls.push([name,args]);
+   if(name==='multilevel_preview_take_transfer_v2'){
+     const next=globalThis.fixture.lanes?globalThis.fixture.lanes[args.p_lane].shift():item;
+     return {data:next?{...next,lease:'ticket-'+next.key}:null};
+   }
    const data={
     multilevel_preview_due_x_v2:due,multilevel_preview_list_wallet_v2:rows,multilevel_preview_observe_v2:'HOLDING',
-    multilevel_preview_next_transfer_v2:item,multilevel_preview_journal_transfer_v2:'JOURNALED',
+    multilevel_preview_next_transfer_v1:item,multilevel_preview_journal_transfer_v1:'JOURNALED',
+    multilevel_preview_payment_watch_v2:{raised:[],resolved:[]},
+    multilevel_preview_commit_send_v2:globalThis.fixture.commit??'JOURNALED',
+    multilevel_preview_release_transfer_v2:true,
     multilevel_preview_confirm_transfer_v2:'CONFIRMED'
    };
    if(!Object.hasOwn(data,name)) throw Error('Unexpected RPC');
@@ -61,17 +69,19 @@ const old={...process.env};
 Object.assign(process.env,env);
 after(()=>{hooks.deregister();globalThis.fetch=original;delete globalThis.fixture;
  for(const key of Object.keys(env)) if(key in old) process.env[key]=old[key]; else delete process.env[key]});
-const {advanceTestnetClaim}=await import('../src/lib/rewards/multilevelPreviewTransfer.ts');
+const {advanceTestnetClaim,advanceTestnetTransfers}=await import('../src/lib/rewards/multilevelPreviewTransfer.ts');
 const {advancePreviewShares}=await import('../src/lib/rewards/multilevelPreviewWorker.ts');
 const {shareCopy,categories}=await import('../src/lib/rewards/multilevelSharePolicy.ts');
 
 test('production and missing grouped approval cannot access the test ledger',async()=>{
  process.env.VERCEL_ENV='production';
  assert.equal(await advanceTestnetClaim(),'DISABLED');
+ assert.equal(await advanceTestnetTransfers(),'DISABLED');
  assert.equal(await advancePreviewShares(),'DISABLED');
  process.env.VERCEL_ENV='preview';
  process.env.VEINVITE_TESTNET_GROUPED_TRANSFERS_ENABLED='false';
  assert.equal(await advanceTestnetClaim(),'DISABLED');
+ assert.equal(await advanceTestnetTransfers(),'DISABLED');
  assert.equal(calls.length,0);
  Object.assign(process.env,env);
 });
@@ -111,32 +121,100 @@ test('staging requires explicit selection and cannot reuse the other deployment 
    assert.equal(await advanceTestnetClaim(),'POOL_UNAVAILABLE');
    assert.equal(calls.at(-1)[1].p_network,'testnet-staging');
    pool.network='testnet-staging';
-   assert.equal(await advanceTestnetClaim(),'JOURNALED');
+   assert.equal(await advanceTestnetClaim(),'WAITING_FINALITY');
    assert.equal(calls.at(-1)[1].p_network,'testnet-staging');
-   assert.equal(sent.length,0);
+   assert.deepEqual(sent.splice(0),[tx]);
  } finally {item=null; config.network=pool.network='testnet'; Object.assign(process.env,env)}
 });
 test('reserve before sending, recover the same mock transfer, check rotation and finality',async()=>{
  item={component:'BASE',round:130,wallet,key:'example',created:'2026-12-01T00:00:00Z',amount:'0',outstanding:'120',state:'READY'};
  await assert.rejects(advanceTestnetClaim(),/Invalid outstanding/);
  item.amount='100';
- assert.equal(await advanceTestnetClaim(),'JOURNALED');
- const journal=calls.at(-1)[1];
- assert.equal(sent.length,0);
+ assert.equal(await advanceTestnetClaim(),'WAITING_FINALITY');
+ const journal=calls.findLast(([name])=>name==='multilevel_preview_commit_send_v2')[1];
+ assert.equal(journal.p_lease,'ticket-example');
+ assert.deepEqual(sent,[tx]);
  Object.assign(item,{state:'SUBMITTED',raw:journal.p_raw,tx:journal.p_tx,operator,hash:journal.p_hash,checkpoint:10});
  process.env.VEINVITE_MULTILEVEL_TESTNET_SIGNER_ADDRESS=wallet;
- assert.equal(await advanceTestnetClaim(),'SIGNER_MISMATCH');
- assert.equal(sent.length,0);
+ assert.equal(await advanceTestnetClaim('CHECK'),'SIGNER_MISMATCH');
+ assert.equal(sent.length,1);
  Object.assign(process.env,env);
- assert.equal(await advanceTestnetClaim(),'WAITING_FINALITY');
- assert.deepEqual(sent,[tx]);
+ assert.equal(await advanceTestnetClaim('CHECK'),'WAITING_FINALITY');
+ assert.deepEqual(sent,[tx,tx]);
  globalThis.fixture.failure='TX_NOT_FINALIZED';
- assert.equal(await advanceTestnetClaim(),'WAITING_FINALITY');
- assert.equal(sent.length,1);
+ assert.equal(await advanceTestnetClaim('CHECK'),'WAITING_FINALITY');
+ assert.equal(sent.length,2);
  globalThis.fixture.receipt={txId:tx.id,txOrigin:operator,totalAmountWei:'100',blockNumber:11,finalizedHeadNumber:12,blockTimestamp:1800000000};
- assert.equal(await advanceTestnetClaim(),'CONFIRMED');
- assert.equal(calls.at(-1)[1].p_wallet,wallet);
- assert.equal(sent.length,1);
+ assert.equal(await advanceTestnetClaim('CHECK'),'CONFIRMED');
+ assert.equal(calls.findLast(([name])=>name==='multilevel_preview_confirm_transfer_v2')[1].p_wallet,wallet);
+ assert.equal(sent.length,2);
+});
+test('B broadcasts during a stalled check for A, and C losing its lease cannot broadcast',async()=>{
+ const f=globalThis.fixture;
+ const oldItem=item;
+ const ready={component:'BASE',round:130,wallet:'0x'+'5'.repeat(40),key:'B',created:item.created,amount:'90',outstanding:'210',state:'READY'};
+ calls.length=sent.length=0;
+ const gate=Promise.withResolvers();
+ f.wait=gate.promise;
+ delete f.receipt;
+ f.failure='TX_NOT_FINALIZED';
+ f.lanes={SEND:[ready],CHECK:[oldItem]};
+ try {
+   const pass=advanceTestnetTransfers();
+   await new Promise(resolve=>setImmediate(resolve));
+   assert.deepEqual(sent,[tx]);
+   assert.equal(calls.find(([name])=>name==='multilevel_preview_commit_send_v2')[1].p_key,'B');
+   assert.equal(calls.some(([name,args])=>name==='multilevel_preview_release_transfer_v2'&&args.p_key===oldItem.key),false);
+   gate.resolve();
+   assert.equal(await pass,'WAITING_FINALITY');
+   assert.deepEqual(calls.filter(([name])=>name==='multilevel_preview_take_transfer_v2').map(([,args])=>args.p_lane),['SEND','SEND','CHECK','CHECK']);
+   assert.equal(calls.filter(([name])=>name==='multilevel_preview_release_transfer_v2').length,2);
+   f.lanes={SEND:[{...ready,key:'C'}],CHECK:[]};
+   f.commit='STALE';
+   assert.equal(await advanceTestnetTransfers(),'TRANSFER_REVIEW_REQUIRED');
+   assert.equal(sent.length,1);
+   delete f.commit;
+   f.lanes={SEND:[{...ready,key:'D',outstanding:'1001'}],CHECK:[]};
+   assert.equal(await advanceTestnetTransfers(),'POOL_UNAVAILABLE');
+   assert.equal(sent.length,1);
+   assert.equal(await advanceTestnetTransfers(),'IDLE');
+ } finally {gate.resolve();delete f.wait;delete f.lanes;delete f.commit}
+});
+test('lost broadcast response never signs a replacement and failures stay isolated',async()=>{
+ const f=globalThis.fixture;
+ const transactions=f.thor.transactions;
+ const orig=transactions.sendTransaction;
+ calls.length=sent.length=0;
+ try {
+   transactions.sendTransaction=async x=>{sent.push(x);throw Error('provider timeout')};
+   const ready={component:'BASE',round:130,wallet,key:'example',created:item.created,amount:'100',outstanding:'120',state:'READY'};
+   f.lanes={SEND:[ready],CHECK:[]};
+   assert.equal(await advanceTestnetTransfers(),'TRANSFER_REVIEW_REQUIRED');
+   assert.equal(calls.at(-1)[0],'multilevel_preview_release_transfer_v2');
+   transactions.sendTransaction=orig;
+   f.lanes={SEND:[],CHECK:[item]};
+   f.failure='TX_RECEIPT_NOT_FOUND';
+   assert.equal(await advanceTestnetTransfers(),'WAITING_FINALITY');
+   assert.deepEqual(sent,[tx]);
+   f.lanes={SEND:[],CHECK:[item]};
+   f.failure='TX_NOT_FOUND';
+   assert.equal(await advanceTestnetTransfers(),'WAITING_FINALITY');
+   assert.deepEqual(sent,[tx,tx]);
+   assert.equal(calls.filter(([name])=>name==='multilevel_preview_commit_send_v2').length,1);
+   f.lanes={SEND:[{...ready,key:'D'}],CHECK:[{...item,hash:'invalid'}]};
+   assert.equal(await advanceTestnetTransfers(),'TRANSFER_REVIEW_REQUIRED');
+   assert.equal(sent.length,3);
+ } finally {transactions.sendTransaction=orig;delete f.lanes}
+});
+test('v1 remains a single journal-only pass',async()=>{
+ calls.length=sent.length=0;
+ process.env.VEINVITE_PREVIEW_WALLET_ROUNDS_V2='false';
+ try {
+   item={...item,state:'READY'};
+   assert.equal(await advanceTestnetTransfers(),'JOURNALED');
+   assert.deepEqual(calls.map(([name])=>name),['multilevel_preview_next_transfer_v1','multilevel_preview_journal_transfer_v1']);
+   assert.equal(sent.length,0);
+ } finally {Object.assign(process.env,env)}
 });
 test('three independent shares, one identity and wallet read, one timeline and three post checks',async()=>{
  calls.length=0;
