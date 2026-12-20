@@ -31,7 +31,7 @@ const wallet='0x'+'2'.repeat(40),operator='0x'+'3'.repeat(40),pool='0x'+'4'.repe
 const tx={id:'0x'+'1'.repeat(64),encoded:'synthetic'};
 const calls=[],sent=[];
 let item,due,rows;
-globalThis.fixture={operator,tx,config:{network:'testnet',nodeUrl:'mock',x2EarnRewardsPoolAddress:pool},
+globalThis.fixture={operator,tx,config:{network:'testnet',nodeUrl:'https://testnet.vechain.org',x2EarnRewardsPoolAddress:pool},
  pool:{network:'testnet',appId:'app',x2EarnRewardsPoolAddress:pool,appAdmin:wallet,rewardDistributors:[operator],
  effectiveRewardPoolWei:'1000',distributionPaused:false},
  failure:'TX_NOT_FOUND',
@@ -50,7 +50,7 @@ globalThis.fixture={operator,tx,config:{network:'testnet',nodeUrl:'mock',x2EarnR
  }}};
 const original=globalThis.fetch;
 globalThis.fetch=async()=>{throw Error('No network')};
-const env={VERCEL_ENV:'preview',VECHAIN_NETWORK:'testnet',VEINVITE_PREVIEW_WALLET_ROUNDS_V2:'true',
+const env={VEBETTER_ALLOW_NODE_OVERRIDE:'false',VEBETTER_ALLOW_CONTRACT_OVERRIDE:'false',VERCEL_ENV:'preview',VECHAIN_NETWORK:'testnet',VEINVITE_PREVIEW_WALLET_ROUNDS_V2:'true',
  NEXT_PUBLIC_SUPABASE_URL:'https://bpppslplhmppxzvdkwxs.supabase.co',
  VEINVITE_MULTILEVEL_PREVIEW_SETTLEMENT_REHEARSAL_ENABLED:'true',VEINVITE_TESTNET_GROUPED_TRANSFERS_ENABLED:'true',
  VEINVITE_MULTILEVEL_TESTNET_TRANSFERS_ENABLED:'true',VEINVITE_MULTILEVEL_TESTNET_SIGNER_ADDRESS:operator,
@@ -74,6 +74,23 @@ test('production and missing grouped approval cannot access the test ledger',asy
  assert.equal(await advanceTestnetClaim(),'DISABLED');
  assert.equal(calls.length,0);
  Object.assign(process.env,env);
+});
+test('no transfer ledger access with a substituted node or contract override',async()=>{
+ const count=calls.length;
+ const {config}=globalThis.fixture;
+ const url=config.nodeUrl;
+ try {
+   config.nodeUrl='https://mainnet.vechain.org';
+   assert.equal(await advanceTestnetClaim(),'DISABLED');
+   config.nodeUrl=url;
+   for(const key of ['VEBETTER_ALLOW_NODE_OVERRIDE','VEBETTER_ALLOW_CONTRACT_OVERRIDE']){
+     process.env[key]='true';
+     assert.equal(await advanceTestnetClaim(),'DISABLED');
+     process.env[key]='false';
+   }
+   assert.equal(calls.length,count);
+   assert.equal(sent.length,0);
+ } finally {config.nodeUrl=url; Object.assign(process.env,env)}
 });
 test('reserve before sending, recover the same mock transfer, check rotation and finality',async()=>{
  item={component:'BASE',round:130,wallet,key:'example',created:'2026-12-01T00:00:00Z',amount:'0',outstanding:'120',state:'READY'};

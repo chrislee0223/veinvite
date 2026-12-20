@@ -44,8 +44,11 @@ async function rpc(name:string,args:Record<string,unknown>) {
 
 export async function advanceTestnetClaim() {
   const network=previewClaimNetwork();
+  // A sandbox label alone is insufficient when the node or contracts can be replaced.
+  if(!network || process.env.VEBETTER_ALLOW_NODE_OVERRIDE==='true' ||
+      process.env.VEBETTER_ALLOW_CONTRACT_OVERRIDE==='true') return 'DISABLED';
   const config=getVeBetterNetworkConfig();
-  if (!network || config.network!==network ||
+  if (config.network!==network || config.nodeUrl!=='https://testnet.vechain.org' ||
       process.env.VEINVITE_MULTILEVEL_TESTNET_TRANSFERS_ENABLED!=='true') return 'DISABLED';
   const grouped=process.env.VEINVITE_PREVIEW_WALLET_ROUNDS_V2==='true';
   if(grouped && (network!=='testnet'||process.env.VEINVITE_TESTNET_GROUPED_TRANSFERS_ENABLED!=='true')) return 'DISABLED';

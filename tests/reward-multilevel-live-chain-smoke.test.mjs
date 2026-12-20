@@ -1,6 +1,6 @@
 /**
- * Read-only LIVE MAINNET smoke, gated to the two multilevel development PR branches.
- * NEVER touches wallets or signs transactions; only public Thor event logs.
+ * Read-only mainnet and testnet checks, gated to the two multilevel development PR branches.
+ * NEVER touches wallets or signs transactions; only public event logs and view calls.
  * Does not use any real VeInvite invitee wallet; discovers arbitrary public
  * reward/vote logs in recent closed rounds and validates their ABI shape.
  * Safe to keep dormant on other branches and on deployed production runtime.
@@ -217,4 +217,42 @@ test('official VeChain FINAL revision covers at least one completed round', {
     }
   }
   assert.ok(found,'no recently closed round is consensus FINAL on this node');
+});
+
+// Distinguish a working read path from a funded and authorized test deployment.
+// Never sign, request secrets, or submit a transaction from CI.
+test('public testnet payout prerequisites (read only)',{skip:!ACTIVE_ON_THIS_PR,timeout:60000},async t=>{
+  const {getVeBetterNetworkConfig}=await import('../src/lib/vebetter/network.ts');
+  const cfg=getVeBetterNetworkConfig();
+  assert.equal(cfg.network,'testnet');
+  assert.equal(cfg.nodeUrl,'https://testnet.vechain.org');
+  assert.equal(cfg.x2EarnAppsAddress.toLowerCase(),'0x1ae6eee231bcf8229d42626b4d663d45a6abd889');
+  assert.equal(cfg.x2EarnRewardsPoolAddress.toLowerCase(),'0x23bca0fa2e0028c09bd962ec7f521e84b3b2561a');
+  const thor=ThorClient.at(cfg.nodeUrl);
+  const best=await thor.blocks.getBestBlockCompressed();
+  assert.ok(best&&Number.isSafeInteger(best.number)&&best.number>0);
+  const fields=[
+    ['appAdmin','address'],['rewardDistributors','address[]'],['teamAllocationPercentage','uint256'],
+    ['isDistributionPaused','bool'],['isRewardsPoolEnabled','bool'],['rewardsPoolBalance','uint256'],
+    ['availableFunds','uint256'],['totalBalance','uint256'],
+  ];
+  const results=await Promise.allSettled(fields.map(async ([name,type],i)=>{
+    const address=i<3?cfg.x2EarnAppsAddress:cfg.x2EarnRewardsPoolAddress;
+    const contract=thor.contracts.load(address,[{type:'function',name,stateMutability:'view',
+      inputs:[{name:'appId',type:'bytes32'}],outputs:[{name:'',type}]}]);
+    const [value]=await contract.read[name](APP_ID);
+    assert.notEqual(value,undefined);
+    return value;
+  }));
+  const unavailable=fields.filter((_,i)=>results[i].status==='rejected').map(([name])=>name);
+  const [admin,distributors,team,paused,enabled,rewards,funds,total]=results.map(r=>r.value);
+  const usable=distributors?.filter(a=>!/^0x0{40}$/i.test(a)&&a.toLowerCase()!==admin?.toLowerCase()).length;
+  const balance=enabled===true?rewards:enabled===false?funds:undefined;
+  const checks={views:!unavailable.length,registered:!!admin&&!/^0x0{40}$/i.test(admin),
+    separateDistributor:usable>0,allocation:String(team)==='20',unpaused:paused===false,
+    funded:balance>0n&&balance<=total};
+  const blockers=Object.keys(checks).filter(k=>!checks[k]);
+  t.diagnostic('Testnet payout snapshot '+JSON.stringify({block:best.number,unavailable,
+    separateDistributors:usable,team:String(team),paused,balanceWei:String(balance),blockers}));
+  assert.ok(results.some(r=>r.status==='fulfilled'),'No testnet contract view returned data');
 });
