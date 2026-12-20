@@ -219,13 +219,13 @@ for(const locale of ['ko','en']){
     const ko=locale==='ko';
     await page.setViewportSize({width:360,height:780});
     await page.clock.install({time:new Date('2026-12-21T00:00:00Z')});
-    await page.clock.pauseAt(new Date('2026-12-21T00:00:05Z'));
+    // Let the app finish its startup animation and both first reads before advancing time.
     let phase='CHECKING',round=129;
     const wei=(v:number)=>String(BigInt(v)*10n**18n);
     await page.route('**/api/rewards/multilevel/claims*',async route=>{
       const stats=new URL(route.request().url()).searchParams.get('panel')==='stats';
       if(phase==='FAIL') return route.fulfill({status:503,body:'offline'});
-      const closes=round===129?'2026-12-21T00:01:00Z':'2026-12-28T00:00:00Z';
+      const closes=round===129?'2026-12-21T00:02:00Z':'2026-12-28T00:00:00Z';
       const amount=(n:number)=>phase==='READY'?wei(round===129?n:0):null;
       await route.fulfill({json:stats?{round,closes,poolState:phase,qualified:true,
         levels:[{depth:1,total:1,active:1,eligible:1,blocked:0,estimate:amount(2310)}]}:
@@ -234,6 +234,7 @@ for(const locale of ['ko','en']){
     await page.goto('/qa/render?scenario=pool-watch-v2&locale='+locale);
     const pool=page.getByRole('region',{name:ko?'이번 라운드 보상 풀':'Round reward pool'});
     const stats=page.locator('summary').filter({hasText:ko?'예상 친구 활동 보상':'Estimated friend activity reward'});
+    await expect(pool).toContainText('129');
     const checking=ko?'보상 풀 확인 중':'Checking reward pool';
     const delayed=ko?'보상 풀 확인 지연 중':'Reward pool confirmation delayed';
     const retry=ko?'보상 풀 재확인 중':'Rechecking reward pool';
@@ -248,7 +249,7 @@ for(const locale of ['ko','en']){
     phase='READY';await page.clock.fastForward(16000);
     for(const amount of [11000,6600,3300,1100]) await expect(pool).toContainText(amount+'.00 B3TR');
     await expect(stats).toContainText('2310.00 B3TR');
-    round=130;phase='CHECKING';await page.clock.fastForward(9000);
+    round=130;phase='CHECKING';await page.clock.fastForward(121000);
     await expect(pool).toContainText('130');
     for(const panel of [pool,stats]){
       await expect(panel).toContainText(checking);
