@@ -35,6 +35,13 @@ export async function GET(request: NextRequest) {
       );
     }
 
+    // Older clients may omit this request constraint. The authenticated
+    // session is always the sole source of the wallet we look up.
+    const expected = request.headers.get('x-veinvite-expected-wallet');
+    if (expected !== null && expected.toLowerCase() !== session.walletAddress.toLowerCase()) {
+      return noStoreJson({ error: 'Wallet changed during participation check.' }, 409);
+    }
+
     const restriction = await loadActiveSybilV2Restriction({
       walletAddress: session.walletAddress,
       network: getVeBetterNetwork(),

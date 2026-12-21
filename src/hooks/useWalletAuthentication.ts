@@ -2,6 +2,8 @@
 
 import {
   useCallback,
+  useLayoutEffect,
+  useRef,
   useState,
 } from 'react';
 import * as Sentry from '@sentry/nextjs';
@@ -27,6 +29,11 @@ import {
 } from '@/lib/productAnalytics';
 import { USAGE_ANALYTICS_WALLET_AUTH_EVENT } from '@/lib/usageAnalyticsPreference';
 import { walletAuthFailureBucket } from '@/lib/walletAuthAnalyticsFailure';
+import {
+  submitWalletProofOnce,
+  WalletProofDeliveryInterrupted,
+  walletVerificationDiagnostic,
+} from '@/lib/walletPostSign';
 import { fetchWalletSessionWithTransientRetry } from '@/lib/walletSessionReadRetry';
 
 const WALLET_PATTERN =
@@ -191,6 +198,13 @@ export function useWalletAuthentication() {
     setIsAuthenticating,
   ] = useState(false);
 
+  // Callbacks can outlive the render that started signing. Read the current
+  // provider before using a challenge and again when VeWorld returns.
+  const providerRef = useRef({ account, dappKitAccount, connection, requestCertificate, signMessage });
+  useLayoutEffect(() => {
+    providerRef.current = { account, dappKitAccount, connection, requestCertificate, signMessage };
+  }, [account, dappKitAccount, connection, requestCertificate, signMessage]);
+
   const ensureWalletSession =
     useCallback(
       async (
@@ -211,11 +225,30 @@ export function useWalletAuthentication() {
           );
         }
 
+        const assertWalletUnchanged = (mustBePresent = false) => {
+          const current = providerRef.current;
+          const address = current.account?.address?.trim().toLowerCase();
+          const native = current.dappKitAccount?.trim().toLowerCase();
+          // A brief provider gap on mobile resume is not a different wallet.
+          if ((mustBePresent && !address) || (address && address !== walletAddress) ||
+              (current.connection.isConnectedWithDappKit && native && native !== walletAddress)) {
+            throw new WalletAuthenticationFailure(
+              'The connected wallet changed. Select the intended account again.',
+              'AUTH_VERIFY_WALLET_CHANGED',
+            );
+          }
+        };
+
         // Wallet authentication is browser-global, not hook-instance-local.
         // WalletSessionGate and WalletControl both consume this hook, so a
         // component-local ref can otherwise leave an old signature request
         // alive while another component starts or clears a new wallet flow.
         while (true) {
+          // An old queued B must never cancel a newer C after waiting for A.
+          const selected = providerRef.current.account?.address?.trim().toLowerCase();
+          if (selected && selected !== walletAddress) {
+            throw new WalletAuthenticationFailure('Wallet verification was cancelled.', 'AUTH_WALLET_REQUEST_CANCELLED');
+          }
           const currentAuthentication =
             getActiveWalletAuthentication();
 
@@ -311,7 +344,7 @@ export function useWalletAuthentication() {
             assertStillCurrent();
 
             if (
-              session.authenticated &&
+              session.authenticated === true &&
               session.walletAddress
                 ?.toLowerCase() ===
                 walletAddress
@@ -328,8 +361,9 @@ export function useWalletAuthentication() {
               // wallet switch must go through VeInvite's explicit switch flow,
               // which clears this browser session before connecting the next
               // wallet.
-              throw new Error(
+              throw new WalletAuthenticationFailure(
                 'The connected wallet changed while a verified VeInvite session is active. Use Connect another wallet to switch wallets.',
+                'AUTH_SESSION_WALLET_MISMATCH',
               );
             }
 
@@ -386,6 +420,7 @@ export function useWalletAuthentication() {
               | undefined;
 
             failureStage = 'AUTH_WALLET_PROVIDER';
+            const connection = providerRef.current.connection;
             if (
               connection.isConnectedWithDappKit
             ) {
@@ -396,6 +431,10 @@ export function useWalletAuthentication() {
               );
               assertStillCurrent();
 
+              await wait(WALLET_SIGNATURE_SETTLE_MS);
+              assertStillCurrent();
+              assertWalletUnchanged(true);
+              const { account, dappKitAccount, requestCertificate } = providerRef.current;
               const signer =
                 account?.address
                   ?.trim()
@@ -407,6 +446,7 @@ export function useWalletAuthentication() {
                   .toLowerCase() || null;
 
               if (
+                !providerRef.current.connection.isConnectedWithDappKit ||
                 signer !== walletAddress ||
                 dappSigner !== walletAddress
               ) {
@@ -414,11 +454,6 @@ export function useWalletAuthentication() {
                   'Wallet connection is still synchronizing. Please disconnect and reconnect the wallet.',
                 );
               }
-
-              await wait(
-                WALLET_SIGNATURE_SETTLE_MS,
-              );
-              assertStillCurrent();
 
               const signCertificateProof =
                 async () => {
@@ -479,6 +514,8 @@ export function useWalletAuthentication() {
               // WalletSessionGate already shows the non-terminal "slow"
               // state after 45s, while confirmed disconnect is the escape.
               // Keep the lock until the original prompt settles.
+              assertWalletUnchanged(true);
+              const { signMessage } = providerRef.current;
               signature = await signMessage(
                 challenge.message,
               );
@@ -499,48 +536,58 @@ export function useWalletAuthentication() {
             assertStillCurrent();
 
             failureStage = 'AUTH_SERVER_VERIFICATION';
-
+            assertWalletUnchanged();
             const verifyCurrentProof =
               async () => {
-                const response =
-                  await fetch(
-                    '/api/auth/verify',
-                    {
-                      method: 'POST',
-                      credentials: 'include',
-                      headers: {
-                        'Content-Type':
-                          'application/json',
+                return submitWalletProofOnce({
+                  wallet: walletAddress,
+                  readSession: readCurrentSession,
+                  assertCurrent: () => {
+                    assertStillCurrent();
+                    assertWalletUnchanged();
+                  },
+                  send: async () => {
+                    const response = await fetch(
+                      '/api/auth/verify',
+                      {
+                        method: 'POST',
+                        credentials: 'include',
+                        headers: {
+                          'Content-Type':
+                            'application/json',
+                        },
+                        body: JSON.stringify({
+                          walletAddress,
+                          nonce:
+                            challenge.nonce,
+                          signature,
+                          proofType,
+                          certificate,
+                        }),
+                        signal:
+                          controller.signal,
                       },
-                      body: JSON.stringify({
-                        walletAddress,
-                        nonce:
-                          challenge.nonce,
-                        signature,
-                        proofType,
-                        certificate,
-                      }),
-                      signal:
-                        controller.signal,
-                    },
-                  );
-
-                const body =
-                  await readJson<VerifyResponse>(
-                    response,
-                  );
-
-                assertStillCurrent();
-
-                return {
-                  response,
-                  body,
-                };
+                      ).catch((error: unknown) => {
+                      if (controller.signal.aborted || !(error instanceof TypeError)) throw error;
+                      throw new WalletProofDeliveryInterrupted();
+                    });
+                    const body = await readJson<VerifyResponse>(response).catch(() => {
+                      if (response.ok) throw new WalletProofDeliveryInterrupted();
+                      throw new WalletAuthenticationFailure(
+                        'Invalid wallet verification response.', 'AUTH_VERIFY_RESPONSE',
+                      );
+                    });
+                    assertStillCurrent();
+                    assertWalletUnchanged();
+                    return { response, body };
+                  },
+                });
               };
 
             const verification =
               await verifyCurrentProof();
 
+            if (verification === null) return;
             // DAppKit's useSignMessage() returns another VeChain certificate
             // for VeWorld, not an EIP-191 signature. It cannot be used as an
             // alternate message proof, and labeling it that way rejects the
@@ -594,8 +641,9 @@ export function useWalletAuthentication() {
 
             assertStillCurrent();
 
+            assertWalletUnchanged();
             if (
-              !persistedSession.authenticated ||
+              persistedSession.authenticated !== true ||
               persistedSession.walletAddress
                 ?.toLowerCase() !==
                 walletAddress
@@ -642,6 +690,19 @@ export function useWalletAuthentication() {
                 : 'Wallet verification was cancelled.',
               'AUTH_WALLET_REQUEST_CANCELLED',
             );
+          }
+
+          if (error instanceof WalletProofDeliveryInterrupted) {
+            error = new WalletAuthenticationFailure(error.message, 'AUTH_VERIFY_TRANSPORT');
+          }
+          if (failureStage === 'AUTH_SERVER_VERIFICATION') {
+            const reason = walletVerificationDiagnostic(
+              error instanceof WalletAuthenticationFailure ? error.code : failureStage,
+            );
+            Sentry.captureMessage('VeInvite wallet verification did not complete', {
+              level: 'warning',
+              tags: { area: 'wallet_auth', phase: 'verification', reason },
+            });
           }
 
           // Stable, non-identifying client diagnostics distinguish a
@@ -701,13 +762,7 @@ export function useWalletAuthentication() {
           clearActiveWalletAuthentication(run);
         }
       },
-      [
-        account?.address,
-        connection.isConnectedWithDappKit,
-        dappKitAccount,
-        requestCertificate,
-        signMessage,
-      ],
+      [],
     );
 
   const clearWalletSession =

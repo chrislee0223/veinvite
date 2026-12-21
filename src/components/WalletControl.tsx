@@ -4,7 +4,7 @@ import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
@@ -85,6 +85,31 @@ export function useActiveWallet():
   return account?.address ?? null;
 }
 
+// Home is unmounted by WalletSessionGate as soon as the old cookie is
+// cleared. The SDK still has to disconnect *after* that point. Keep the
+// account observer and action lock mounted for the whole transition.
+function useWalletActionState(wallet: string | null) {
+  const walletRef = useRef(wallet);
+  const busy = useRef(false);
+  const [pending, setPending] = useState(false);
+  useLayoutEffect(() => {
+    walletRef.current = wallet;
+  }, [wallet]);
+  return { walletRef, busy, pending, setPending };
+}
+
+const WalletActionContext = createContext<ReturnType<typeof useWalletActionState> | null>(null);
+
+export function WalletActionProvider({ children }: { children: ReactNode }) {
+  const { account } = useWallet();
+  const actions = useWalletActionState(account?.address ?? null);
+  return <WalletActionContext.Provider value={actions}>{children}</WalletActionContext.Provider>;
+}
+
+export function useWalletActionPending() {
+  return useContext(WalletActionContext)?.pending ?? false;
+}
+
 export function useWalletLauncher() {
   const qaOverride = useContext(
     QaWalletLauncherOverrideContext,
@@ -93,13 +118,9 @@ export function useWalletLauncher() {
   const { disconnect } = useWallet();
   const { clearWalletSession } =
     useWalletAuthentication();
-  const [isWalletActionPending, setIsWalletActionPending] =
-    useState(false);
-  const walletRef = useRef<string | null>(wallet);
-
-  useEffect(() => {
-    walletRef.current = wallet;
-  }, [wallet]);
+  const standalone = useWalletActionState(wallet);
+  const { walletRef, busy, pending: isWalletActionPending, setPending } =
+    useContext(WalletActionContext) ?? standalone;
 
   const {
     open: openConnectModal,
@@ -116,7 +137,7 @@ export function useWalletLauncher() {
     // underlying VeWorld/WalletConnect transport has finished disconnecting.
     // Do not let any home/settings connect button start a new handshake inside
     // that short teardown window.
-    if (isWalletActionPending) {
+    if (busy.current) {
       return;
     }
 
@@ -135,7 +156,7 @@ export function useWalletLauncher() {
     markWalletConnectIntent();
     openConnectModal();
   }, [
-    isWalletActionPending,
+    busy,
     wallet,
     openAccountModal,
     openConnectModal,
@@ -192,36 +213,43 @@ export function useWalletLauncher() {
   }, [
     clearWalletSession,
     disconnect,
+    walletRef,
   ]);
 
   const disconnectWallet = useCallback(async () => {
-    if (isWalletActionPending) {
+    if (busy.current) {
       return;
     }
 
-    setIsWalletActionPending(true);
+    busy.current = true;
+    setPending(true);
 
     try {
       await performDisconnect();
     } finally {
-      setIsWalletActionPending(false);
+      busy.current = false;
+      setPending(false);
     }
   }, [
-    isWalletActionPending,
+    busy,
+    setPending,
     performDisconnect,
   ]);
 
   const connectAnotherWallet =
     useCallback(async () => {
-      if (isWalletActionPending) {
+      if (busy.current) {
         return;
       }
 
-      setIsWalletActionPending(true);
+      busy.current = true;
+      setPending(true);
 
       try {
         if (walletRef.current) {
           await performDisconnect();
+          // A provider may have already selected B during teardown.
+          if (walletRef.current) return;
         }
 
         // The old browser session is gone, the provider account has actually
@@ -234,10 +262,13 @@ export function useWalletLauncher() {
         markWalletConnectIntent();
         openConnectModal();
       } finally {
-        setIsWalletActionPending(false);
+        busy.current = false;
+        setPending(false);
       }
     }, [
-      isWalletActionPending,
+      busy,
+      setPending,
+      walletRef,
       openConnectModal,
       performDisconnect,
     ]);
