@@ -408,6 +408,16 @@ for (const suffix of ['preview_v2','fixture_test']) {
 }
 console.log('Verified pending, delayed, retry, carry, solvency and one-time pool publication');
 
+const expiryFile=suffix=>readFileSync(new URL('../docs/staged-sql/20261221_multilevel_expiry_'+suffix+'.sql',import.meta.url),'utf8');
+execFileSync('psql',localArgs,{input:expiryFile('preview_v2'),stdio:['pipe','inherit','inherit']});
+for(const driver of ['watch','tick']){
+  execFileSync('psql',[...walletArgs,'-v','emptyround='+JSON.stringify(nextEmpty)],{
+    input:walletSetup+openWallet+`SET LOCAL qa.expiry_driver='${driver}';`+expiryFile('fixture_test'),
+    stdio:['pipe','inherit','inherit'],
+  });
+}
+console.log('Verified independent expiry, pending claims and exact credit after window recovery');
+
 // Only the disposable Actions PostgreSQL service sees committed synthetic seed data.
 // Hold the first reservation open until the second session returns a different job.
 if(process.env.GITHUB_ACTIONS==='true' && process.env.PGUSER==='postgres' && process.env.PGPASSWORD==='disposable'){
@@ -437,4 +447,54 @@ if(process.env.GITHUB_ACTIONS==='true' && process.env.PGUSER==='postgres' && pro
     lines.close();
     first.stdin.end('ROLLBACK;\n');
   }
+
+  // A pre-deadline request can still own the claim row when the round closes.
+  // Force a real lock wait, then check both outcomes of the request transaction.
+  for (const [round,decision] of [[992217,'COMMIT'],[992218,'ROLLBACK']]) {
+    const scope=`network='testnet-staging' AND round_id=${round}`;
+    const request=`SELECT public.multilevel_preview_request_wallet_v2('testnet-staging',${round},'0x'||repeat('5',40));`;
+    const tick="SELECT public.multilevel_preview_tick_v2('testnet-staging')->>'returned';";
+    sql(`BEGIN;
+      INSERT INTO veinvite_multilevel_staging.wallet_rounds_v2 VALUES
+        ('testnet-staging',${round},now()-interval '1 hour',now()+interval '1 hour');
+      INSERT INTO veinvite_multilevel_staging.wallet_claims_v2(network,round_id,wallet,gross,deducted,base,held,breakdown)
+      SELECT 'testnet-staging',${round},'0x'||repeat(i::text,40),60,0,54,6,
+        '[{"category":"onboarding","baseClaimWei":"54","xShareHeldWei":"6"}]'::jsonb
+      FROM generate_series(5,6) i;
+      COMMIT;`);
+    const session=()=>{
+      const client=spawn('psql',localArgs,{stdio:['pipe','pipe','inherit'],timeout:15000});
+      const output=createInterface({input:client.stdout})[Symbol.asyncIterator]();
+      return {client,read:async()=> (await output.next()).value};
+    };
+    const claimant=session(), closer=session();
+    try {
+      claimant.client.stdin.write('BEGIN; '+request+'\n');
+      assert.equal(await claimant.read(),'RESERVED');
+      sql(`UPDATE veinvite_multilevel_staging.wallet_rounds_v2 SET closes=statement_timestamp() WHERE ${scope};`);
+      closer.client.stdin.write('SELECT pg_backend_pid(); '+tick+'\n');
+      const pid=await closer.read();
+      assert.match(pid,/^\d+$/);
+      claimant.client.stdin.write(`SET LOCAL statement_timeout='5s';
+        DO $$ BEGIN
+          WHILE NOT (pg_backend_pid()=ANY(pg_blocking_pids(${pid}))) LOOP
+            PERFORM pg_sleep(0.01);
+          END LOOP;
+        END $$;
+        ${decision}; SELECT 'released';\n`);
+      assert.equal(await claimant.read(),'released');
+      const committed=decision==='COMMIT';
+      assert.equal(await closer.read(),committed?'60':'120');
+      assert.equal(sql(tick),'0');
+      assert.equal(sql(request),committed?'ALREADY_RECORDED':'UNAVAILABLE');
+      assert.equal(sql(`SELECT count(*),coalesce(sum(amount),0) FROM veinvite_multilevel_staging.transfers_v2 WHERE ${scope};`),
+        committed?'1|54':'0|0');
+      assert.equal(sql(`SELECT count(*),sum(amount) FROM veinvite_multilevel_staging.refunds_v2 WHERE ${scope};`),
+        committed?'1|60':'2|120');
+    } finally {
+      claimant.client.stdin.end();
+      closer.client.stdin.end();
+    }
+  }
+  console.log('Verified expiry after concurrent claim commit and rollback');
 }
