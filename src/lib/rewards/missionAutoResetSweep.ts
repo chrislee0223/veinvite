@@ -19,6 +19,7 @@ import { syncInvitationEvidence, type InvitationEvidenceRow } from '@/lib/impact
 import { readMissionAttemptDisplays } from '@/lib/rewards/missionAutoResetDisplay';
 import { continueCompletedRetry } from '@/lib/rewards/missionRetryEligibility';
 import { readMissionAutoResetChainProgress, type MissionAutoResetChainProgress } from '@/lib/rewards/missionAutoResetChainReader';
+import { readFiveLevelFirstBlock, settleReturningCutover } from '@/lib/rewards/returningMissionCutover';
 import {
   readVeBetterRoundWindow,
 } from '@/lib/vebetter/entryEligibility';
@@ -212,6 +213,7 @@ async function handleOne(
   network: string,
   settings: Settings,
   phase: MissionSweepPhase,
+  fiveLevelFirstBlock: number | null,
 ): Promise<'STARTED' | 'BLOCKED'> {
   const code = candidate.invite_code;
   // Bound original N/N+1 cannot expire; avoid its lock and proof reads here.
@@ -243,6 +245,15 @@ async function handleOne(
     const resolvedOriginal = safeRound(live.reward_cohort_round_id) ?? safeRound(retry.originalRoundId);
     if (resolvedOriginal === null || (phase === 'expiry' && currentRoundId <= resolvedOriginal + 1)) return 'BLOCKED';
     const flexiblePolicy = settings.twoRoundPolicyEnabled;
+    // Decide before any progress is recorded: a late vote must not be settled as an old mission.
+    if (fiveLevelFirstBlock !== null && ['ACTIVATING','UNDER_REVIEW'].includes(live.status) &&
+        await settleReturningCutover({
+          code, network, firstBlock: fiveLevelFirstBlock, walletAddress: live.invitee_wallet!,
+          eligibilityCheckId: live.eligibility_check_id, activationBlock: safeRound(live.activation_block),
+          currentRoundId, originalRoundId: resolvedOriginal,
+          latestAttemptRoundId: retry.latestAttemptNo == null ? null : safeRound(retry.attemptRoundId),
+          firstAutomaticRoundId: settings.firstAutomaticRoundId, allowDappsThroughVoteRound: flexiblePolicy,
+        })) return 'BLOCKED';
     // A crash between older original-mission completion and its watermark
     // must not turn a fully completed user into an unselected pending row.
     // Reuse the bounded original proof path under this same lease; never
@@ -511,10 +522,11 @@ export async function runMissionAutoResetSweep(
   if (selected.length === 0) return result;
   const round = await readVeBetterRoundWindow();
   if (round.network !== config.network) throw new Error('Mission sweep current round has wrong network.');
+  const fiveLevelFirstBlock = await readFiveLevelFirstBlock(config.network);
   for (const invite of selected) {
     try {
       const status = await handleOne(
-        invite, round.currentRoundId, config.network, settings, phase,
+        invite, round.currentRoundId, config.network, settings, phase, fiveLevelFirstBlock,
       );
       if (status === 'STARTED') result.started += 1;
       else result.blocked += 1;

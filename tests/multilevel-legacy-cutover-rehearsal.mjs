@@ -36,7 +36,8 @@ CREATE TABLE public.invitations(
   vot3_conversion_tx_id text,vot3_conversion_amount_wei text,ineligible_at timestamptz,slot_released_at timestamptz,
   sybil_status text,sybil_risk_level text,sybil_risk_score integer,sybil_reason text,sybil_checked_at timestamptz,
   sybil_source text,reward_cohort_round_id bigint,operator_note text,identity_link_status text,
-  identity_link_checked_at timestamptz,identity_link_policy_version text,identity_link_evidence jsonb);
+  identity_link_checked_at timestamptz,identity_link_policy_version text,identity_link_evidence jsonb,
+  referral_link_id uuid,inviter_released_at timestamptz);
 CREATE TABLE public.reward_payouts(id bigint,invite_code text,status text,tx_id text,paid_at timestamptz,recipient_wallet text,amount_wei text);
 CREATE TABLE public.reward_receipts(payout_id bigint,invite_code text,recipient_wallet text,tx_id text,paid_at timestamptz,amount_wei text);
 CREATE TABLE public.reward_queue_entries(id bigserial,network text,invite_code text,sybil_clearance_id bigint,status text);
@@ -52,7 +53,8 @@ CREATE TABLE reward_admission_bridge.holds(network text,invite_code text,status 
 CREATE TABLE reward_admission_bridge.mission_auto_reset_settings_v1(id integer,enabled boolean,two_round_policy_enabled boolean);
 INSERT INTO reward_admission_bridge.mission_auto_reset_settings_v1 VALUES(1,true,false);
 CREATE TABLE reward_admission_bridge.mission_retry_attempts_v1(id bigint,invitation_id uuid,network text,state text,
-  dapp_round_id bigint,vote_round_id bigint,attempt_no integer);
+  dapp_round_id bigint,vote_round_id bigint,attempt_no integer,attempt_start_block bigint);
+CREATE TABLE reward_admission_bridge.mission_retry_settlement_bindings_v1(invitation_id uuid,completion_block bigint);
 CREATE TABLE reward_admission_bridge.mission_two_round_resolution_v1(invitation_id uuid,network text,dapp_round_id bigint,complete boolean,events jsonb);
 -- Answers of the neighbouring services. Identity can be switched to fail.
 CREATE TABLE public.qa_identity(ok boolean); INSERT INTO public.qa_identity VALUES(true);
@@ -68,7 +70,8 @@ CREATE FUNCTION public.reward_x_promotion_policy_for_invitation_v3(text) RETURNS
 CREATE FUNCTION reward_admission_bridge.mission_original_entry_round_v1(public.invitations) RETURNS bigint LANGUAGE sql AS 'SELECT NULL::bigint';
 `+['sync_invitation_reward_eligibility','enforce_invitation_identity_reward_gate','enforce_invitation_execution_order',
   'guard_legacy_mission_auto_reset_promotion_v1','freeze_v2_claim_ready_invitation_authority',
-  'authorize_mission_retry_eligibility_v1','reward_admission_bridge.read_live_vote_window_members_v2'].map(real).join('\n')+`
+  'prevent_consumed_invitation_cancellation','authorize_mission_retry_eligibility_v1','reward_admission_bridge.read_live_vote_window_members_v2'].map(real).join('\n')+`
+CREATE TRIGGER invitations_prevent_consumed_cancel BEFORE UPDATE OF status ON public.invitations FOR EACH ROW EXECUTE FUNCTION public.prevent_consumed_invitation_cancellation();
 CREATE TRIGGER invitations_sync_reward_eligibility BEFORE INSERT OR UPDATE ON public.invitations FOR EACH ROW EXECUTE FUNCTION public.sync_invitation_reward_eligibility();
 CREATE TRIGGER zy_invitations_identity_reward_gate BEFORE INSERT OR UPDATE ON public.invitations FOR EACH ROW EXECUTE FUNCTION public.enforce_invitation_identity_reward_gate();
 CREATE TRIGGER zz_guard_legacy_mission_auto_reset_promotion_v1 BEFORE UPDATE ON public.invitations FOR EACH ROW EXECUTE FUNCTION public.guard_legacy_mission_auto_reset_promotion_v1();
@@ -89,7 +92,7 @@ BEGIN
  VALUES(code,'0x'||repeat('9',40),w,'ACTIVATING','NOT_CHECKED',t,start_block,'mainnet',start_block,3,3,t,start_block+3,true,t,start_block+4,tx,'5',
   true,t,start_block+5,130,t,129) RETURNING id INTO k;
  INSERT INTO public.sybil_v2_referral_assessments VALUES(code,'mainnet',1,0);
- IF retry THEN INSERT INTO reward_admission_bridge.mission_retry_attempts_v1 VALUES(start_block,k,'mainnet','ACTIVE',129,130,1); END IF;
+ IF retry THEN INSERT INTO reward_admission_bridge.mission_retry_attempts_v1 VALUES(start_block,k,'mainnet','ACTIVE',129,130,1,start_block); END IF;
 END $$;
 CREATE FUNCTION public.qa_complete(code text) RETURNS text LANGUAGE sql AS $$
  UPDATE public.invitations SET status='COMPLETED',sybil_status='CLEAR',sybil_checked_at=now() WHERE invite_code=code
@@ -168,4 +171,76 @@ try{
   assert.match(message,/REWARD_X_PROMOTION_POST_ALREADY_USED/);
 }finally{lines.close();if(!other.killed) other.stdin.end();}
 console.log('Verified one X post cannot be used by both systems, also at the same moment');
+
+// Returning users (decisions 58, 69, 70), on a second network whose boundary is not recorded yet.
+run(readFileSync(new URL('docs/staged-sql/20261224_multilevel_returning_close_v1.sql',root),'utf8'));
+run(`CREATE FUNCTION public.qa_returning(code text,start_block bigint,done integer,shift bigint,retry boolean) RETURNS void LANGUAGE plpgsql AS $$
+BEGIN
+ -- done: 0 nothing finished, 1 every step finished. shift moves the vote.
+ PERFORM public.qa_mission(code,start_block,retry);
+ UPDATE public.eligibility_check_events SET network='testnet',entry_class='RETURNING' WHERE invite_code=code;
+ UPDATE public.qa_events SET network='testnet',block_number=block_number+CASE event_type WHEN 'ALLOCATION_VOTE' THEN shift ELSE 0 END WHERE invite_code=code;
+ UPDATE reward_admission_bridge.mission_retry_attempts_v1 a SET network='testnet' FROM public.invitations i WHERE i.id=a.invitation_id AND i.invite_code=code;
+ UPDATE public.invitations SET activation_network='testnet',vote_completed=true,vote_completed_at=activated_at,
+  vote_completed_block=start_block+5+shift,vote_round_id=130 WHERE invite_code=code;
+ IF done=0 THEN UPDATE public.invitations SET apps_completed=1,vot3_converted=false WHERE invite_code=code; END IF;
+END $$;
+SELECT public.qa_returning('RIDLE',5000,1,0,false),public.qa_returning('RDONE',5100,1,0,false),
+ public.qa_returning('RLATE',5200,1,5000,false),public.qa_returning('RREVIEW',5300,1,0,false),
+ public.qa_returning('ROPEN',5400,0,0,false),public.qa_returning('RRETRY',5500,0,0,true),public.qa_returning('RVOTED',5600,0,0,false),
+ public.qa_returning('RPAID',5700,0,0,false),public.qa_returning('RBOUND',5800,0,0,true);
+SELECT public.qa_returning('NOPEN',5900,0,0,false); UPDATE public.eligibility_check_events SET entry_class='NEW' WHERE invite_code='NOPEN';
+UPDATE public.invitations SET status='UNDER_REVIEW',sybil_status='REVIEW' WHERE invite_code='RREVIEW';
+INSERT INTO reward_admission_bridge.holds VALUES('testnet','RPAID','HELD');
+INSERT INTO reward_admission_bridge.mission_retry_settlement_bindings_v1 SELECT id,8999 FROM public.invitations WHERE invite_code='RBOUND';`);
+const entry=(block,kind='RETURNING')=>`INSERT INTO public.eligibility_check_events VALUES(1,'ENTRY','0x','testnet','ELIGIBLE','${kind}',${block})`;
+const proof=(start,vote,apps=3)=>JSON.stringify([{dappRoundId:129,startBlock:start,events:[
+  ...Array.from({length:apps},(_,n)=>({event_type:'DAPP_REWARD',app_id:'a'+n,block_number:start+n})),
+  {event_type:'VOT3_CONVERSION',app_id:null,block_number:start+4},
+  ...(vote?[{event_type:'ALLOCATION_VOTE',app_id:null,block_number:vote}]:[])]}]);
+const close=(code,start,windows=proof(start,null),finalized=9500)=>
+  run(`SELECT public.close_returning_mission_v1('testnet','${code}',${finalized},'${windows}');`);
+
+// Nothing changes until the boundary is recorded.
+run(entry(9000)+';');
+assert.equal(close('ROPEN',5400),'BEFORE_CUTOVER');
+assert.equal(run("SELECT public.qa_complete('RIDLE');"),PAYABLE);
+refuses("UPDATE public.invitations SET status='CANCELLED' WHERE invite_code='ROPEN'",'accepted invitation cannot be cancelled');
+run("INSERT INTO reward_admission_bridge.five_level_cutover_v1 VALUES('testnet',131,9000);");
+assert.equal(run("SELECT public.read_five_level_first_block_v1('testnet')||'|'||coalesce(public.read_five_level_first_block_v1('testnet-staging')::text,'none');"),'9000|none');
+
+// Entry: returning users up to the last old block, new users always.
+run(entry(8999)+';'+entry(9000,'NEW')+';');
+refuses(entry(9000),'FIVE_LEVEL_RETURNING_ENTRY_CLOSED');
+run("INSERT INTO public.eligibility_check_events VALUES(1,'ENTRY','0x','testnet','EXISTING_VEBETTER_USER','ACTIVE_EXISTING',9001);");
+
+// Finished before the boundary: still paid under the old rules, however late it is collected.
+assert.equal(close('RDONE',5100),'COMPLETED_BEFORE_CUTOVER');
+assert.equal(run("SELECT public.qa_complete('RDONE');"),PAYABLE);
+assert.equal(close('RDONE',5100),'NOT_OPEN');
+assert.equal(close('RREVIEW',5300),'COMPLETED_BEFORE_CUTOVER');
+assert.equal(close('RVOTED',5600,proof(5600,8999)),'COMPLETED_BEFORE_CUTOVER','a vote found only on the chain');
+assert.equal(close('RBOUND',5800),'COMPLETED_BEFORE_CUTOVER');
+// Finished after it: not paid, then ended.
+assert.equal(run("SELECT public.qa_complete('RLATE');"),'ACTIVATING|PENDING|f|f');
+assert.equal(close('RLATE',5200,proof(5200,10205)),'CLOSED');
+// Refused without enough evidence, and never for a new user or reserved money.
+assert.equal(close('ROPEN',5400,proof(5400,null),8999),'BEFORE_CUTOVER');
+assert.equal(close('ROPEN',5400,'[]'),'PROOF_REQUIRED');
+assert.equal(close('ROPEN',5401),'STALE_PROOF');
+assert.equal(close('NOPEN',5900),'NOT_RETURNING');
+assert.equal(close('RPAID',5700),'REWARD_LOCKED');
+assert.equal(run("SELECT public.qa_state('NOPEN')||' '||public.qa_state('ROPEN');"),'ACTIVATING|PENDING|f|f ACTIVATING|PENDING|f|f');
+// Unfinished missions end, with the slot returned once and no Sybil mark.
+assert.equal(close('ROPEN',5400,proof(5400,9000)),'CLOSED','a vote in the first new block is too late');
+assert.equal(close('RRETRY',5500),'CLOSED');
+const ended=()=>run("SELECT string_agg(concat_ws('|',invite_code,status,reward_status,sybil_status,slot_released_at,inviter_released_at),' ' ORDER BY invite_code) FROM public.invitations WHERE invite_code IN ('RLATE','ROPEN','RRETRY');");
+const before=ended();
+assert.equal((before.match(/CANCELLED\|FORFEITED/g)??[]).length,3);
+assert.doesNotMatch(before,/BLOCKED|REVIEW/);
+for(const [code,start] of [['RLATE',5200],['ROPEN',5400],['RRETRY',5500]]) assert.equal(close(code,start),'ALREADY_CLOSED');
+assert.equal(ended(),before,'a second run must not return the slot again');
+assert.equal(run('SELECT count(*) FROM reward_admission_bridge.returning_mission_closures_v1;'),'3');
+refuses("UPDATE public.invitations SET status='CANCELLED' WHERE invite_code='NOPEN'",'accepted invitation cannot be cancelled');
+console.log('Verified returning missions end only when unfinished at the boundary');
 run(`DROP DATABASE ${db} WITH (FORCE);`,'postgres');
