@@ -430,7 +430,8 @@ execFileSync('psql',[...walletArgs,'-v','emptyround='+JSON.stringify(nextEmpty)]
 console.log('Verified home, network, rankings and claims against one ledger through a round change');
 
 for(const name of ['20261119_multilevel_readonly_review_packets_preview_v1',
-  '20261224_multilevel_legacy_overlap_preview_v2','20261224_multilevel_legacy_overlap_fixture_test']){
+  '20261224_multilevel_legacy_overlap_preview_v2','20261224_multilevel_post_lock_preview_v2',
+  '20261224_multilevel_legacy_overlap_fixture_test']){
   const file=new URL('../docs/staged-sql/'+name+'.sql',import.meta.url);
   execFileSync('psql',localArgs,{input:readFileSync(file,'utf8'),stdio:['pipe','inherit','inherit']});
 }
