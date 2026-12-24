@@ -15,6 +15,15 @@ export async function advancePreviewRound() {
   return data;
 }
 
+// Read-only projection for the network and rankings. Never part of a money transaction.
+export async function advancePreviewFacts() {
+  const network=previewV2Network();
+  if(!network) throw new Error('DISABLED');
+  const {data,error}=await supabaseAdmin.rpc('multilevel_preview_facts_v2',{p_network:network});
+  if(error||typeof data!=='string') throw new Error('FACTS_REVIEW');
+  return data;
+}
+
 export async function advancePreviewShares() {
   const network=previewV2Network();
   if(!network || process.env.VEINVITE_PREVIEW_X_WORKER_ENABLED!=='true') return 'DISABLED';

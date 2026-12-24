@@ -39,6 +39,8 @@ export function WalletRoundCards({rows,korean,wallet,reload,busy}:{
     try {
       const response=await fetch('/api/rewards/multilevel/claims',{method:'POST',
         headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,wallet})});
+      // The round may have ended while this screen was open. Show the ledger, not a stale button.
+      if(response.status===404&&body.component==='BASE') {reload();return;}
       if(!response.ok) throw new Error('UNAVAILABLE');
       reload();
     } catch {setError(true);} finally {setLoading(false);}
@@ -60,10 +62,12 @@ export function WalletRoundCards({rows,korean,wallet,reload,busy}:{
             </div>}
         </div>;
       })}
-      {row.state==='OPEN'&&<p>{korean?
+      {row.state==='OPEN'&&!row.closing&&<p>{korean?
         '이번 라운드가 끝나기 전에 보상을 수령해 주세요. 미수령 보상은 다음 라운드 전체 참여자 보상 풀로 반환됩니다.':
         'Claim before this round ends. Unclaimed rewards return to the shared pool for the next round.'}</p>}
-      {row.state==='OPEN'?<button className="primaryAction" disabled={busy||loading}
+      {row.state==='OPEN'&&row.closing?
+        <p role="status">{korean?'라운드가 바뀌어 수령 상태를 확인하고 있어요.':'The round has changed. Checking your claim status.'}</p>:
+      row.state==='OPEN'?<button className="primaryAction" disabled={busy||loading}
         onClick={()=>void submit({component:'BASE',round:row.round})}>
         {korean?'한 번에 수령':'Claim all'}</button>:
       <p role="status">{row.state==='RESERVED'?(korean?'지급 처리 중':'Payment processing'):(korean?'지급 완료':'Payment complete')}</p>}

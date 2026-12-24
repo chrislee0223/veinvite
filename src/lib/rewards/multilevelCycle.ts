@@ -1,6 +1,7 @@
 // No transfer or signer in this orchestration. Health must still run on worker failure.
 export async function runPreviewCycle(work:{
  round:()=>Promise<{state:string}>;
+ facts:()=>Promise<string>;
  shares:()=>Promise<string>;
  health:()=>Promise<Record<string,unknown>>;
 }) {
@@ -8,6 +9,10 @@ export async function runPreviewCycle(work:{
  try {
    if((await work.round()).state!=='OPEN') alarms.add('ROUND_NOT_OPEN');
  } catch { alarms.add('ROUND_FAILED'); }
+ // A missing round window is already reported by the round step.
+ try {
+   if(!['CURRENT','REFRESHED','BUSY','WINDOW_REQUIRED'].includes(await work.facts())) alarms.add('FACTS_DELAY');
+ } catch { alarms.add('FACTS_DELAY'); }
  try {
    const state=await work.shares();
    if(!['CHECKED','IDLE','PENDING','COOLDOWN'].includes(state)){

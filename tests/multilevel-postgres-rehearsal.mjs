@@ -418,6 +418,12 @@ for(const driver of ['watch','tick']){
 }
 console.log('Verified independent expiry, pending claims and exact credit after window recovery');
 
+const viewsFile=suffix=>readFileSync(new URL('../docs/staged-sql/20261224_multilevel_round_views_'+suffix+'.sql',import.meta.url),'utf8');
+execFileSync('psql',localArgs,{input:viewsFile('preview_v2'),stdio:['pipe','inherit','inherit']});
+execFileSync('psql',[...walletArgs,'-v','emptyround='+JSON.stringify(nextEmpty)],{
+  input:walletSetup+viewsFile('fixture_test'),stdio:['pipe','inherit','inherit']});
+console.log('Verified home, network, rankings and claims against one ledger through a round change');
+
 // Only the disposable Actions PostgreSQL service sees committed synthetic seed data.
 // Hold the first reservation open until the second session returns a different job.
 if(process.env.GITHUB_ACTIONS==='true' && process.env.PGUSER==='postgres' && process.env.PGPASSWORD==='disposable'){

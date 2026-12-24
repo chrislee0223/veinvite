@@ -260,3 +260,68 @@ for(const locale of ['ko','en']){
     await expect(stats).toContainText('0.00 B3TR');
   });
 }
+
+for(const locale of ['ko','en']){
+  test('an open claim screen follows the round change without offering an expired claim / '+locale,async({page})=>{
+    const ko=locale==='ko';
+    await page.setViewportSize({width:360,height:780});
+    await page.clock.install({time:new Date('2026-12-21T00:00:00Z')});
+    const row=(round:number,closes:string,base:string)=>({round,closes,base,state:'OPEN',offers:[],
+      breakdown:[{category:'onboarding',baseClaimWei:base,xShareHeldWei:'0'}]});
+    const first=row(128,'2026-12-21T00:02:00Z','9000000000000000000');
+    let rounds=[first],offline=false,posts=0;
+    const visits:string[]=[];
+    await page.route('**/api/rewards/multilevel/claims*',async route=>{
+      if(route.request().method()==='POST'){posts++;return route.fulfill({status:404,json:{result:'UNAVAILABLE'}});}
+      if(offline) return route.fulfill({status:503,json:{result:'CLAIM_UNAVAILABLE'}});
+      visits.push(new URL(route.request().url()).searchParams.get('panel')??'visit');
+      return route.fulfill({json:{rows:[],after:null,rounds}});
+    });
+    await page.goto('/qa/render?scenario=multilevel-claims&locale='+locale);
+    const card=page.getByRole('region',{name:ko?'라운드 보상':'Round rewards'});
+    const button=card.getByRole('button',{name:ko?'한 번에 수령':'Claim all'});
+    const ended=page.getByText(ko?'128라운드 보상의 수령 기간이 끝났어요':'The claim period for round 128 has ended');
+    await expect(card).toContainText('9.00 B3TR');
+    await expect(button).toBeEnabled();
+
+    // The deadline passes while the server cannot be read. The old claim is not offered.
+    offline=true;await page.clock.fastForward(121000);
+    await expect(card).toContainText(ko?'수령 상태를 확인하고 있어요':'Checking your claim status');
+    await expect(button).toHaveCount(0);
+    // A server that still accepts the claim wins over a fast device clock.
+    offline=false;await page.clock.fastForward(61000);
+    await expect(button).toBeEnabled();
+    // Claiming just after the server closed the round reads the ledger instead of failing.
+    rounds=[];await button.click();
+    await expect(ended).toBeVisible();
+    await expect(card).toHaveCount(0);
+    expect(posts).toBe(1);
+
+    // The next round opens later, without a reload and without counting another visit.
+    const before=visits.length;
+    rounds=[row(129,'2026-12-28T00:00:00Z','18000000000000000000')];
+    await page.clock.fastForward(301000);
+    await expect(card).toContainText('18.00 B3TR');
+    await expect(button).toBeEnabled();
+    await expect(ended).toHaveCount(0);
+    expect(visits.slice(before).every(panel=>panel==='payments')).toBe(true);
+    expect(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  });
+
+  test('rankings without a current projection are not displayed as an empty round / '+locale,async({page})=>{
+    const ko=locale==='ko';
+    await page.clock.install({time:new Date('2026-12-21T00:00:00Z')});
+    let ready=false;
+    await page.route('**/api/rewards/multilevel/claims*',async route=>{
+      const panel=new URL(route.request().url()).searchParams.get('panel');
+      if(panel!=='ranks'||!ready) return route.fulfill({status:503,json:{result:'UNAVAILABLE'}});
+      return route.fulfill({json:{round:129,closes:'2026-12-28T00:00:00Z',rows:[]}});
+    });
+    await page.goto('/qa/render?scenario=reward-panels-v2&locale='+locale);
+    const empty=page.getByText(ko?'아직 실적이 없어요.':'No results yet.');
+    await expect(page.getByText(ko?'순위를 확인하고 있어요':'Checking rankings')).toBeVisible();
+    await expect(empty).toHaveCount(0);
+    ready=true;await page.clock.fastForward(61000);
+    await expect(empty).toBeVisible();
+  });
+}

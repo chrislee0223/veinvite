@@ -24,7 +24,7 @@ export function PreviewRanks({ko}:{ko:boolean}){
     <div>{[false,true].map(a=><button key={String(a)} aria-pressed={all===a}
       onClick={()=>{setAll(a);change(country?'active':'total');}}>{a?(ko?'전체 기간':'All time'):(ko?'이번 라운드':'This round')}</button>)}</div>
     {!all&&!country&&<p>{ko?'신규 초대 성공 순위는 라운드 종료 후 검증을 거쳐 확정돼요.':'Rankings are finalized after the round is verified.'}</p>}
-    {!data?<p role="status">{data===null?(ko?'순위를 확인할 수 없어요.':'Rankings unavailable.'):'…'}</p>:
+    {!data?<p role="status">{data===null?(ko?'순위를 확인하고 있어요. 잠시 후 자동으로 다시 불러올게요.':'Checking rankings. This will refresh automatically.'):'…'}</p>:
       !data.rows.length?<p>{ko?'아직 실적이 없어요.':'No results yet.'}</p>:
       <div style={{overflowX:'auto'}}><table><thead><tr>
         <th>#</th><th>{country?(ko?'국가':'Country'):(ko?'초대자':'Inviter')}</th>
