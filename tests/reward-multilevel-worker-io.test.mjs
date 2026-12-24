@@ -46,7 +46,7 @@ globalThis.fixture={operator,tx,config:{network:'testnet',nodeUrl:'https://testn
      return {data:next?{...next,lease:'ticket-'+next.key}:null};
    }
    const data={
-    multilevel_preview_due_x_v2:due,multilevel_preview_list_wallet_v2:rows,multilevel_preview_share_check_v2:'HOLDING',
+    multilevel_preview_due_x_v2:due,multilevel_preview_list_wallet_v2:rows,multilevel_preview_share_check_v2:'HOLDING',multilevel_preview_share_searched_v2:1,
     multilevel_preview_next_transfer_v1:item,multilevel_preview_journal_transfer_v1:'JOURNALED',
     multilevel_preview_payment_watch_v2:{raised:[],resolved:[]},
     multilevel_preview_commit_send_v2:globalThis.fixture.commit??'JOURNALED',
@@ -378,4 +378,25 @@ test('an unreadable matching candidate is protected before absence can be consid
  calls.length=0;await advancePreviewShares();
  const writes=calls.filter(([name])=>name==='multilevel_preview_share_check_v2');
  assert.deepEqual(writes.map(([,a])=>a.p_kind),['CANDIDATE']);
+});
+
+test('only a completed search without a possible post counts, so failures are repeated soon',async()=>{
+ const {scanShares}=await import('../src/lib/rewards/multilevelShareScan.ts');
+ const run=async(hours,timeline,verdict='HOLDING')=>{
+  const done=[],opened=new Date(Date.now()-hours*3600000).toISOString();
+  await scanShares({opened,offers:[{token:'one',post:null},{token:'two',post:null}]},'42','key',
+   async()=>({status:'READY',truncated:false,posts:[],...timeline}),async()=>verdict,undefined,
+   async tokens=>{done.push(...tokens)});
+  return done;
+ };
+ const shared=hours=>({posts:[{id:'7',author_id:'42',created_at:new Date(Date.now()-hours*3600000+60000).toISOString(),
+  entities:{urls:[{expanded_url:'https://veinvite.vercel.app/s/key?xp=one'}]}}]});
+ assert.deepEqual(await run(2,{}),['one','two']);
+ for(const status of ['BUDGET_LIMIT','COOLDOWN','UNAVAILABLE']) assert.deepEqual(await run(2,{status}),[]);
+ // A found post is never counted as missing, whether or not it could be confirmed.
+ assert.deepEqual(await run(2,shared(2)),['two']);
+ assert.deepEqual(await run(2,shared(2),'RETRY'),['two']);
+ // A busy account can hide its share behind newer posts until the window closes.
+ assert.deepEqual(await run(2,{truncated:true}),[]);
+ assert.deepEqual(await run(26,{truncated:true}),['one','two']);
 });

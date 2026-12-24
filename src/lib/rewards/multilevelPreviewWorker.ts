@@ -40,7 +40,10 @@ export async function advancePreviewShares() {
     const states=await Promise.all(due.offers.map(o=>o.post?'RETRY':absent(o.token)));
     return states.every(state=>state==='RETURNED')?'CHECKED':'PENDING';
   }
-  return scanShares(due,author,key,()=>readBoundAuthorPosts(author,due.opened,true),verify,absent);
+  // If this record fails, the next search only comes sooner.
+  const searched=async(tokens:string[])=>{await supabaseAdmin.rpc('multilevel_preview_share_searched_v2',
+    {p_network:network,p_scan:due.scan,p_tokens:tokens});};
+  return scanShares(due,author,key,()=>readBoundAuthorPosts(author,due.opened,true),verify,absent,searched);
 }
 
 export async function previewWorkerHealth() {

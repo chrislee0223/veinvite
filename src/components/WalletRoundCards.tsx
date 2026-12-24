@@ -77,8 +77,8 @@ export function WalletRoundCards({rows,korean,wallet,reload,busy}:{
       {row.state==='CONFIRMED'&&<>
         {row===connect?<p>{korean?'먼저 공개 X 계정을 연결해 주세요. 그다음 24시간 이내에 항목별로 공유하면 추가 보상을 받을 수 있어요.':
           'Connect your public X account first. Then share each reward within 24 hours to earn more.'}</p>:
-        row.offers.some(o=>o.state==='OFFERED'&&Date.parse(o.deadline)>now)&&<p>{korean?'수령 후 24시간 이내에 항목별로 X에 공유하고 24시간 공개로 유지하세요. 게시물은 자동으로 확인하므로 링크를 제출하지 않아도 돼요.':
-          'Share each reward on X within 24 hours of receipt and keep it public for 24 hours. Posts are checked automatically, so no link is needed.'}</p>}
+        row.offers.some(o=>o.state==='OFFERED'&&Date.parse(o.deadline)>now)&&<p>{korean?'수령 후 24시간 이내에 항목별로 X에 공유하고 24시간 공개로 유지하세요. 게시물은 자동으로 찾아 확인하며 반나절쯤 걸릴 수 있어요.':
+          'Share each reward on X within 24 hours of receipt and keep it public for 24 hours. Posts are found automatically, which can take about half a day.'}</p>}
         {row===connect&&<a href={row.connectUrl} className={styles.connect}>{korean?'X 계정 연결':'Connect X account'}</a>}
         {categories.map(category=>{
           const result=row.shareResults?.find(o=>o.category===category);

@@ -87,7 +87,7 @@ for(const locale of ['ko','en']) {
     // Posts are found automatically. There is nothing to submit.
     await expect(card.getByRole('link',{name:ko?'X에 공유하기':'Share on X'})).toHaveCount(3);
     await expect(card.locator('form, input')).toHaveCount(0);
-    await expect(card).toContainText(ko?'링크를 제출하지 않아도 돼요':'no link is needed');
+    await expect(card).toContainText(ko?'자동으로 찾아 확인하며':'Posts are found automatically');
     for(let i=0;i<3;i++){
       const share=card.locator('article > div').filter({has:page.locator('details')}).nth(i);
       const href=await share.getByRole('link',{name:ko?'X에 공유하기':'Share on X'}).getAttribute('href');

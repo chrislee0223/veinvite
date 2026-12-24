@@ -443,6 +443,14 @@ for(const suffix of ['preview_v2','fixture_test']){
 }
 console.log('Verified claim notice, single opening, confirmed payment history and paging');
 
+for(const suffix of ['preview_v2','fixture_test']){
+  const file=new URL('../docs/staged-sql/20261224_multilevel_share_search_'+suffix+'.sql',import.meta.url);
+  execFileSync('psql',localArgs,{input:readFileSync(file,'utf8'),stdio:['pipe','inherit','inherit']});
+}
+execFileSync('psql',localArgs,{input:readFileSync(new URL('../docs/staged-sql/20261221_multilevel_x_evidence_fixture_test.sql',
+  import.meta.url),'utf8'),stdio:['pipe','inherit','inherit']});
+console.log('Verified fewer share searches with unchanged expiry, hold and return rules');
+
 // Only the disposable Actions PostgreSQL service sees committed synthetic seed data.
 // Hold the first reservation open until the second session returns a different job.
 if(process.env.GITHUB_ACTIONS==='true' && process.env.PGUSER==='postgres' && process.env.PGPASSWORD==='disposable'){
