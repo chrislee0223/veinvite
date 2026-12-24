@@ -1,4 +1,4 @@
-import {isFiveLevelOnboarding} from './multilevelCutover.ts';
+import {onboardingTerms} from './multilevelCutover.ts';
 import 'server-only';
 import {isExactMultilevelPreviewNetwork} from '@/lib/rewards/multilevelPreviewNetworkInvariant';
 
@@ -103,8 +103,9 @@ export async function recordMultilevelPreviewOnboardingReview(input:{
   proposed:ProposedNewOnboardingReview;
 }> {
   const {legacy,invitation,originalStartMs,inviter}=await currentReferral(input.chain);
-  if (!isFiveLevelOnboarding(input.originalStartRound, input.firstFiveLevelRound,
-    input.chain.dappRoundId, originalStartMs, input.activatedAtMs) || !input.originalStartRound) {
+  const terms=onboardingTerms(input.originalStartRound, input.firstFiveLevelRound,
+    input.chain.dappRoundId, originalStartMs, input.activatedAtMs);
+  if (!terms || !input.originalStartRound) {
     throw new Error('MULTILEVEL_ORIGINAL_MISSION_OUTSIDE_CUTOVER');
   }
   // A retry has its own entry block. Only the original invitation establishes
@@ -135,6 +136,7 @@ export async function recordMultilevelPreviewOnboardingReview(input:{
     hasActiveInvalidation:legacy.hasActiveInvalidation,
     hasActiveInviteeWalletRestriction:legacy.hasActiveInviteeWalletRestriction,
     hasPriorSuccessfulOnboarding:history.hasPriorSuccess,
+    leaderOnly:terms==='LEADER_ONLY',
   };
   const proposed=reconcileMultilevelOnboardingCandidate({...input,onboarding});
   if(!proposed.structurallyEligible){

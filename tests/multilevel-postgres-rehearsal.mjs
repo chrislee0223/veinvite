@@ -97,7 +97,12 @@ import {prepareSettlementUpload} from '../src/lib/rewards/multilevelSettlementUp
 
 // Exercise actual DB limits, missing parts, corrupt uploads, and retries after a lost response.
 const localArgs=['-qAtX','-v','ON_ERROR_STOP=1'];
+execFileSync('psql',localArgs,{stdio:['pipe','inherit','inherit'],
+  input:readFileSync(new URL('../docs/staged-sql/20261224_multilevel_seal_statistics_preview_v2.sql',import.meta.url),'utf8')});
 for(const n of [1500,10000]) {
+// Autovacuum can record zero rows while the pages remain. Reproduce that just before a large round.
+execFileSync('psql',localArgs,{stdio:['pipe','inherit','inherit'],input:['verified_events','verified_round_activity',
+  'entitlements','return_ledger'].map(t=>'VACUUM (TRUNCATE false) veinvite_multilevel_staging.'+t+';').join('\n')});
 const largeSetup=emptySetup.replace('1000,600,300,100','1000000000,600000000,300000000,100000000')+activity+`
   INSERT INTO veinvite_multilevel_staging.verified_events(
     network,policy_version,round_id,event_key,event_kind,actor_wallet,first_onboarded_round_id,
@@ -124,7 +129,7 @@ const fail=(stmt,reason)=>`DO $bad$ BEGIN
   EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'${reason}' THEN RAISE; END IF; END;
 END; $bad$;`;
 const all=parts.map(upload).join('\n');
-execFileSync('psql',localArgs,{input:largeSetup+upload(parts[0])+upload(parts[0])+
+execFileSync('psql',localArgs,{timeout:90000,input:largeSetup+upload(parts[0])+upload(parts[0])+
   fail(seal,'INCOMPLETE_OR_CORRUPT_STAGE')+
   fail(upload({...parts[0],p_chunk:'YQ=='}).slice(7,-1),'CONFLICTING_STAGE_PART')+
   'SAVEPOINT corrupt;'+parts.slice(1).map(p=>upload({...p,p_chunk:'YQ=='})).join('\n')+
@@ -423,6 +428,13 @@ execFileSync('psql',localArgs,{input:viewsFile('preview_v2'),stdio:['pipe','inhe
 execFileSync('psql',[...walletArgs,'-v','emptyround='+JSON.stringify(nextEmpty)],{
   input:walletSetup+viewsFile('fixture_test'),stdio:['pipe','inherit','inherit']});
 console.log('Verified home, network, rankings and claims against one ledger through a round change');
+
+for(const name of ['20261119_multilevel_readonly_review_packets_preview_v1',
+  '20261224_multilevel_legacy_overlap_preview_v2','20261224_multilevel_legacy_overlap_fixture_test']){
+  const file=new URL('../docs/staged-sql/'+name+'.sql',import.meta.url);
+  execFileSync('psql',localArgs,{input:readFileSync(file,'utf8'),stdio:['pipe','inherit','inherit']});
+}
+console.log('Verified earlier missions and X posts cannot be rewarded twice');
 
 // Only the disposable Actions PostgreSQL service sees committed synthetic seed data.
 // Hold the first reservation open until the second session returns a different job.

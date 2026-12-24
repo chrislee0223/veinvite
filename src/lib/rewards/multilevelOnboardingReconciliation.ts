@@ -38,6 +38,8 @@ export type TrustedNewOnboarding={
   hasActiveInviteeWalletRestriction:boolean;
   /** True when ANY prior completed onboarding existed before this invite. */
   hasPriorSuccessfulOnboarding:boolean;
+  /** Started before the cutover: paid by the old policy, counted here for the leader only. */
+  leaderOnly:boolean;
 };
 export type ProposedNewOnboardingReview={
   status:'REVIEW_REQUIRED';payable:false;
@@ -45,6 +47,7 @@ export type ProposedNewOnboardingReview={
   network:string;wallet:string;roundId:number;
   /** Must match the level-1 ancestor AND the trusted original invitation. */
   directInviterWallet:string;
+  leaderOnly:boolean;
   evidenceFingerprint:string;lineage:FiveLevelSnapshot|null;
   structurallyEligible:boolean;rejectionReasons:string[];
 };
@@ -69,7 +72,7 @@ export function reconcileMultilevelOnboardingCandidate(input:{
     n.network!==c.network ||
     n.inviteeWallet?.toLowerCase()!==c.wallet.toLowerCase()||
     !WALLET.test(n.inviterWallet?.toLowerCase()??'') ||
-    !CODE.test(n.inviteCode??'')||
+    !CODE.test(n.inviteCode??'')||typeof n.leaderOnly!=='boolean'||
     !c.dappWindow||!c.voteWindow ||
     !Array.isArray(c.rewardedDapps)||!Array.isArray(c.votes)||
     !input.referralEdges||!(input.roundActiveWallets instanceof Set)) {
@@ -137,7 +140,7 @@ export function reconcileMultilevelOnboardingCandidate(input:{
   // This digest describes a candidate, NOT a financial authorization.
   // The FINAL tip itself changes; its gate outcome is stable for final rounds.
   const evidenceFingerprint=createHash('sha256').update(JSON.stringify({
-    version:'preview-onboarding-review-v1',
+    version:'preview-onboarding-review-v2',leaderOnly:n.leaderOnly,
     wallet:c.wallet,round:c.earningRoundId,network:c.network,
     mission,rewardedDapps:c.rewardedDapps,votes:c.votes,
     conversion:c.conversion,activationBlock:c.activationBlock,
@@ -154,7 +157,7 @@ export function reconcileMultilevelOnboardingCandidate(input:{
     status:'REVIEW_REQUIRED',payable:false,
     source:'READ_ONLY_ONBOARDING_CROSSCHECK_V1',
     network:c.network,wallet:c.wallet,roundId:c.earningRoundId,
-    directInviterWallet:n.inviterWallet.toLowerCase(),
+    directInviterWallet:n.inviterWallet.toLowerCase(),leaderOnly:n.leaderOnly,
     evidenceFingerprint,lineage,
     structurallyEligible:reasons.length===0,rejectionReasons:reasons,
   };

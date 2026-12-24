@@ -33,7 +33,7 @@ const onboarding={
   sybilStatus:'CLEAR',identityLinkStatus:'NO_KNOWN_LINK',
   currentAssessment:{inviteCode:'ABC2345',network:'testnet',state:'CLEAR',revision:2},
   hasActiveInvalidation:false,hasActiveInviteeWalletRestriction:false,
-  hasPriorSuccessfulOnboarding:false,
+  hasPriorSuccessfulOnboarding:false,leaderOnly:false,
 };
 const edges=[
   {edgeId:'new-1',network:'testnet',childWallet:subject,
@@ -134,4 +134,15 @@ test('a moving finalized tip does not change fixed-chain review fingerprint',()=
     chain:{...chain,finalizedThroughBlock:350,finalizedBlockId:'0x'+'e'.repeat(64)},
   }));
   assert.equal(a.evidenceFingerprint,b.evidenceFingerprint);
+});
+
+test('an earlier mission is reviewed for the leader ranking only, under a different fingerprint',()=>{
+  const full=reconcileMultilevelOnboardingCandidate(fixture());
+  const old=reconcileMultilevelOnboardingCandidate(fixture({onboarding:{...onboarding,leaderOnly:true}}));
+  assert.equal(full.leaderOnly,false);
+  assert.equal(old.leaderOnly,true);
+  assert.equal(old.structurallyEligible,true);
+  assert.notEqual(old.evidenceFingerprint,full.evidenceFingerprint);
+  assert.throws(()=>reconcileMultilevelOnboardingCandidate(
+    fixture({onboarding:{...onboarding,leaderOnly:undefined}})),/UNTRUSTED/);
 });
