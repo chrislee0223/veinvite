@@ -26,6 +26,7 @@ export const WALLET_VERIFY_FAILURE_CODES: Readonly<Record<string, string>> = {
   "The VeWorld certificate was signed for a different site.": "AUTH_CERTIFICATE_DOMAIN_MISMATCH",
   "The VeWorld certificate timestamp is outside the verification window.": "AUTH_CERTIFICATE_TIMESTAMP_INVALID",
   "Invalid VeWorld certificate signature.": "AUTH_CERTIFICATE_SIGNATURE_INVALID",
+  "Smart wallet ownership could not be checked.": "AUTH_SMART_WALLET_CHECK_UNAVAILABLE",
 };
 
 export function walletVerifyFailureCodeForMessage(message: string): string {
