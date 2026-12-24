@@ -1,6 +1,7 @@
 import {PreviewRoundPool} from '@/components/PreviewRoundPool';
 import {PreviewNetworkStats,PreviewRanks} from '@/components/PreviewRewardPanels';
 import { QaScenarioRenderer } from '@/qa/QaScenarioRenderer';
+import { QaRoundRewardHome } from '@/qa/QaRoundRewardHome';
 import { MultilevelClaims } from '@/components/MultilevelClaims';
 
 export const dynamic = 'force-dynamic';
@@ -30,6 +31,7 @@ export default async function QaRenderPage({ searchParams }: QaRenderPageProps) 
       <PreviewRanks ko={ko}/>
     </main>;
   }
+  if (process.env.VEINVITE_QA_STUDIO==='true' && params.scenario==='round-reward-home-v2') return <QaRoundRewardHome />;
   if (process.env.VEINVITE_QA_STUDIO==='true' && params.scenario==='multilevel-claims') {
     return <MultilevelClaims wallet={'0x'+'1'.repeat(40)} korean={params.locale==='ko'} />;
   }

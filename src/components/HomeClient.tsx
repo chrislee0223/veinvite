@@ -29,6 +29,7 @@ import {
 } from './TransientSnackbar';
 import { useWalletLauncher } from './WalletControl';
 import { MultilevelClaims } from './MultilevelClaims';
+import { useOpenRoundRewards } from '@/hooks/useRoundRewardNotice';
 import {
   publishHomeStartupState,
 } from '@/lib/homeStartupReadiness';
@@ -310,6 +311,7 @@ export function HomeClient({ initialRewardForecast = null, showPreviewClaims = f
     setCancelTarget(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+  useOpenRoundRewards(() => changeTab('home'));
 
   useEffect(() => {
     const openPublicNetwork = (event: Event) => {

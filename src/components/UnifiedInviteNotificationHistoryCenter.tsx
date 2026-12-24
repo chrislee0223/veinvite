@@ -6,6 +6,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ReactNode,
 } from 'react';
 
 import { useNotificationHistoryScrollAnchor } from '@/hooks/useNotificationHistoryScrollAnchor';
@@ -338,6 +339,8 @@ export function InviteNotificationHistoryCenter({
   previewRewardReceipt = null,
   onRewardShare,
   allowProgrammaticOpen = false,
+  pinned = null,
+  pinnedUnread = false,
 }: {
   locale: Locale;
   items: InviteNotificationHistoryItem[];
@@ -358,6 +361,9 @@ export function InviteNotificationHistoryCenter({
   previewRewardReceipt?: RewardReceipt | null;
   onRewardShare?: (intentUrl: string) => void;
   allowProgrammaticOpen?: boolean;
+  /** Shown above the stored history. It is not a stored notification itself. */
+  pinned?: ReactNode;
+  pinnedUnread?: boolean;
 }) {
   const supportedLocale = locale as SupportedLocale;
   const structure = NOTIFICATION_HISTORY_COPY[supportedLocale];
@@ -409,7 +415,7 @@ export function InviteNotificationHistoryCenter({
   const visibleUnreadCount = Math.max(
     0,
     unreadCount - hiddenUnreadCount,
-  );
+  ) + (pinnedUnread ? 1 : 0);
   const visibleMarkAllAvailable =
     markAllAvailable &&
     visibleItems.some(
@@ -904,6 +910,7 @@ export function InviteNotificationHistoryCenter({
               </div>
             </header>
 
+            {!receiptViewActive ? pinned : null}
             <div className="notificationHistoryBodyFrame">
             {receiptViewActive ? (
               <RewardReceiptView
@@ -933,7 +940,7 @@ export function InviteNotificationHistoryCenter({
                   {structure.retry}
                 </button>
               </div>
-            ) : sorted.length === 0 ? (
+            ) : sorted.length === 0 ? pinned ? null : (
               <div className="notificationHistoryState">
                 <span className="notificationHistoryEmptyBell" aria-hidden="true">
                   <BellIcon size={22} />

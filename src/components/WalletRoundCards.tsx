@@ -1,6 +1,7 @@
 'use client';
 
 import {useEffect,useState} from 'react';
+import {ROUND_REWARDS_CHANGED_EVENT} from '@/lib/rewards/roundRewardHistory';
 import {categories,displayB3tr,labels,shareCopy,type WalletRound} from '@/lib/rewards/multilevelSharePolicy';
 
 const shareStatus={
@@ -39,6 +40,7 @@ export function WalletRoundCards({rows,korean,wallet,reload,busy}:{
     try {
       const response=await fetch('/api/rewards/multilevel/claims',{method:'POST',
         headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,wallet})});
+      if(body.component==='BASE') window.dispatchEvent(new Event(ROUND_REWARDS_CHANGED_EVENT));
       // The round may have ended while this screen was open. Show the ledger, not a stale button.
       if(response.status===404&&body.component==='BASE') {reload();return;}
       if(!response.ok) throw new Error('UNAVAILABLE');

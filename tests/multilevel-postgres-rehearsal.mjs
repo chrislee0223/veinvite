@@ -437,6 +437,12 @@ for(const name of ['20261119_multilevel_readonly_review_packets_preview_v1',
 }
 console.log('Verified earlier missions and X posts cannot be rewarded twice');
 
+for(const suffix of ['preview_v2','fixture_test']){
+  const file=new URL('../docs/staged-sql/20261224_multilevel_reward_notice_'+suffix+'.sql',import.meta.url);
+  execFileSync('psql',localArgs,{input:readFileSync(file,'utf8'),stdio:['pipe','inherit','inherit']});
+}
+console.log('Verified claim notice, single opening, confirmed payment history and paging');
+
 // Only the disposable Actions PostgreSQL service sees committed synthetic seed data.
 // Hold the first reservation open until the second session returns a different job.
 if(process.env.GITHUB_ACTIONS==='true' && process.env.PGUSER==='postgres' && process.env.PGPASSWORD==='disposable'){
