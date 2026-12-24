@@ -7,6 +7,13 @@ export const labels = {
   leader:['Leader','리더'],
 } as const;
 
+/** Names shown in the app (decision 26). `labels` stays the wording used and verified in X posts. */
+export const rewardNames = {
+  onboarding:['New Invite Rewards','신규 초대 보상'],
+  active:['Friend Activity Rewards','친구 활동 보상'],
+  leader:['Leader Rewards','리더 보상'],
+} as const;
+
 export function displayB3tr(raw:string) {
   if (!/^(0|[1-9][0-9]{0,77})$/.test(raw)) throw new Error('INVALID_AMOUNT');
   const value=BigInt(raw);

@@ -2,8 +2,9 @@
 
 import {useEffect,useRef,useState} from 'react';
 import styles from './RoundRewards.module.css';
-import {displayB3tr,labels} from '@/lib/rewards/multilevelSharePolicy';
+import {displayB3tr,rewardNames} from '@/lib/rewards/multilevelSharePolicy';
 import type {RoundPayment,RoundPaymentPage} from '@/lib/rewards/roundRewardHistory';
+import {rewardNetwork} from '@/lib/rewards/roundRewardNetwork';
 import {getVeChainExplorerTransactionUrl} from '@/lib/vechainExplorer';
 
 const shareState={
@@ -51,7 +52,7 @@ export function RoundRewardHistory({wallet,korean,version}:{wallet:string;korean
   },[open,wallet,version,retry]);
 
   const time=(value:string)=>new Date(value).toLocaleString(korean?'ko-KR':'en-US',{dateStyle:'medium',timeStyle:'short'});
-  const link=(tx:string|null)=>tx&&<a href={getVeChainExplorerTransactionUrl(tx,'testnet')} target="_blank" rel="noopener noreferrer">
+  const link=(tx:string|null)=>tx&&<a href={getVeChainExplorerTransactionUrl(tx,rewardNetwork)} target="_blank" rel="noopener noreferrer">
     {korean?'지급 기록 보기':'View payment'}<span aria-hidden="true">↗</span></a>;
   return <details className={styles.history} onToggle={event=>setOpen(event.currentTarget.open)}>
     <summary>{korean?'보상 받은 내역':'Reward history'}</summary>
@@ -61,10 +62,10 @@ export function RoundRewardHistory({wallet,korean,version}:{wallet:string;korean
           <span className={styles.received}>{korean?'받은 금액':'Received'} {displayB3tr(row.received)} B3TR</span></div>
         <time dateTime={row.paidAt}>{time(row.paidAt)}</time>
         {row.breakdown.map(part=><div key={part.category} className={styles.line}>
-          <span>{labels[part.category][lang]}</span><span>{displayB3tr(part.baseClaimWei)} B3TR</span></div>)}
+          <span>{rewardNames[part.category][lang]}</span><span>{displayB3tr(part.baseClaimWei)} B3TR</span></div>)}
         {link(row.tx)}
         {row.shares.map(share=><div key={share.category} className={styles.shareRow}>
-          <div className={styles.line}><span>{korean?'X 공유':'X share'} · {labels[share.category][lang]}</span>
+          <div className={styles.line}><span>{korean?'X 공유':'X share'} · {rewardNames[share.category][lang]}</span>
             <span>{displayB3tr(share.amount)} B3TR</span></div>
           <small>{shareState[share.state][lang]}{share.paidAt&&' · '+time(share.paidAt)}</small>
           {link(share.tx)}

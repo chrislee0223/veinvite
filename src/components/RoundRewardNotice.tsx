@@ -1,6 +1,6 @@
 'use client';
 
-import {displayB3tr,labels} from '@/lib/rewards/multilevelSharePolicy';
+import {displayB3tr,rewardNames} from '@/lib/rewards/multilevelSharePolicy';
 import type {RoundNotice} from '@/lib/rewards/roundRewardHistory';
 
 export function RoundRewardNotice({notice,korean,onGo}:{notice:RoundNotice;korean:boolean;onGo:()=>void}) {
@@ -11,7 +11,7 @@ export function RoundRewardNotice({notice,korean,onGo}:{notice:RoundNotice;korea
     <strong style={{fontSize:'.82rem'}}>{korean?notice.round+'라운드 보상을 받을 수 있어요':'Round '+notice.round+' rewards are ready'}</strong>
     <ul style={{listStyle:'none',margin:'8px 0 0',padding:0}}>
       {notice.breakdown.map(part=><li key={part.category} style={{display:'flex',justifyContent:'space-between',gap:8}}>
-        <span>{labels[part.category][lang]}</span><span dir="ltr">{displayB3tr(part.baseClaimWei)} B3TR</span></li>)}
+        <span>{rewardNames[part.category][lang]}</span><span dir="ltr">{displayB3tr(part.baseClaimWei)} B3TR</span></li>)}
       <li style={{display:'flex',justifyContent:'space-between',gap:8,fontWeight:800,color:'#ffd04a'}}>
         <span>{korean?'지금 받을 합계':'Total to claim now'}</span><span dir="ltr">{displayB3tr(notice.base)} B3TR</span></li>
     </ul>

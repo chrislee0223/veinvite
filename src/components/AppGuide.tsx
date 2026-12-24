@@ -33,18 +33,17 @@ export function InviteGuideContent({ locale }: { locale: Locale }) {
   const eligibility = GUIDE_ELIGIBILITY_COPY[locale];
   const missionStep = GUIDE_MISSION_STEP_COPY[locale];
   const rewardStep = GUIDE_REWARD_STEP_COPY[locale];
-  if (preview) return <section style={{padding:16}}>
-    <h2>{locale==='ko'?'친구 초대 안내':'Invite a friend'}</h2>
-    <p>{locale==='ko'?'VeBetter를 처음 사용하는 친구를 초대하세요. 동시에 두 명까지 참여할 수 있어요.':'Invite friends who are new to VeBetter. Up to two can participate at once.'}</p>
-    <p>{locale==='ko'?'미션을 마치면 다음 라운드에 확정된 보상을 한 번에 수령할 수 있어요.':'After missions are completed, claim confirmed rewards together in the following round.'}</p>
-  </section>;
+  // The new rewards are claimed once per round, and only new users can start.
+  const roundReward = locale === 'ko'
+    ? { title: '다음 라운드에 한 번에 수령', description: '친구가 미션을 마친 라운드가 끝나면 보상이 확정돼요. 다음 라운드가 끝나기 전에 한 번에 수령해 주세요.' }
+    : { title: 'Claim together next round', description: 'Rewards are confirmed after the round in which your friend finishes. Claim them together before the next round ends.' };
   const steps = [
     {
       title: t.inviteStepTitle,
       description: flow.inviteDescription,
     },
     missionStep,
-    rewardStep,
+    preview ? roundReward : rewardStep,
   ];
 
   return (
@@ -72,7 +71,7 @@ export function InviteGuideContent({ locale }: { locale: Locale }) {
       <section className="guideCard eligibilityCard">
         <h2>{t.eligibilityTitle}</h2>
         <Definition title={t.newTitle} description={eligibility.newDescription} icon="N" />
-        <Definition title={t.returningTitle} description={eligibility.returningDescription} icon="R" />
+        {!preview && <Definition title={t.returningTitle} description={eligibility.returningDescription} icon="R" />}
       </section>
 
       <style jsx>{`
