@@ -1,14 +1,15 @@
 'use client';
 
 import {useEffect,useRef,useState} from 'react';
+import styles from './RoundRewards.module.css';
 import {displayB3tr,labels} from '@/lib/rewards/multilevelSharePolicy';
 import type {RoundPayment,RoundPaymentPage} from '@/lib/rewards/roundRewardHistory';
 import {getVeChainExplorerTransactionUrl} from '@/lib/vechainExplorer';
 
 const shareState={
-  PAID:['X share reward paid','X 공유 보상 지급 완료'],
-  RETURNED:['X share reward returned to the pool','X 공유 보상 반환됨'],
-  PENDING:['X share reward not paid yet','X 공유 보상 아직 지급 전'],
+  PAID:['Received','받음'],
+  RETURNED:['Returned to the pool','보상 풀로 반환'],
+  PENDING:['Not paid yet','아직 지급 전'],
 } as const;
 
 /** Confirmed payments only. `version` changes when the claim cards read a new ledger state. */
@@ -50,26 +51,22 @@ export function RoundRewardHistory({wallet,korean,version}:{wallet:string;korean
   },[open,wallet,version,retry]);
 
   const time=(value:string)=>new Date(value).toLocaleString(korean?'ko-KR':'en-US',{dateStyle:'medium',timeStyle:'short'});
-  const link=(tx:string|null)=>tx&&<a href={getVeChainExplorerTransactionUrl(tx,'testnet')} target="_blank" rel="noopener noreferrer"
-    style={{display:'inline-flex',minHeight:44,alignItems:'center',color:'inherit'}}>{korean?'지급 기록 보기':'View payment'}</a>;
-  return <details onToggle={event=>setOpen(event.currentTarget.open)} style={{marginBlock:12,overflowWrap:'anywhere'}}>
-    <summary style={{minHeight:44,display:'flex',alignItems:'center',fontWeight:700,cursor:'pointer'}}>
-      <span aria-hidden="true" style={{marginInlineEnd:8}}>{open?'▾':'▸'}</span>{korean?'보상 받은 내역':'Reward history'}</summary>
+  const link=(tx:string|null)=>tx&&<a href={getVeChainExplorerTransactionUrl(tx,'testnet')} target="_blank" rel="noopener noreferrer">
+    {korean?'지급 기록 보기':'View payment'}<span aria-hidden="true">↗</span></a>;
+  return <details className={styles.history} onToggle={event=>setOpen(event.currentTarget.open)}>
+    <summary>{korean?'보상 받은 내역':'Reward history'}</summary>
     <section aria-label={korean?'보상 받은 내역':'Reward history'} aria-busy={busy}>
-      {rows?.map(row=><article key={row.round} style={{borderTop:'1px solid #94a3b855',paddingBlock:12}}>
-        <div style={{display:'flex',justifyContent:'space-between',gap:8,flexWrap:'wrap'}}>
-          <strong>{korean?row.round+'라운드':'Round '+row.round}</strong>
-          <b>{korean?'받은 금액':'Received'} {displayB3tr(row.received)} B3TR</b>
-        </div>
-        <p style={{marginBlock:4}}>{time(row.paidAt)}</p>
-        {row.breakdown.map(part=><div key={part.category} style={{display:'flex',justifyContent:'space-between',gap:8}}>
-          <span>{labels[part.category][lang]}</span><span style={{whiteSpace:'nowrap'}}>{displayB3tr(part.baseClaimWei)} B3TR</span></div>)}
+      {rows?.map(row=><article key={row.round}>
+        <div className={styles.line}><b>{korean?row.round+'라운드':'Round '+row.round}</b>
+          <span className={styles.received}>{korean?'받은 금액':'Received'} {displayB3tr(row.received)} B3TR</span></div>
+        <time dateTime={row.paidAt}>{time(row.paidAt)}</time>
+        {row.breakdown.map(part=><div key={part.category} className={styles.line}>
+          <span>{labels[part.category][lang]}</span><span>{displayB3tr(part.baseClaimWei)} B3TR</span></div>)}
         {link(row.tx)}
-        {row.shares.map(share=><div key={share.category}>
-          <div style={{display:'flex',justifyContent:'space-between',gap:8}}>
-            <span>{labels[share.category][lang]} · {shareState[share.state][lang]}</span>
-            <span style={{whiteSpace:'nowrap'}}>{displayB3tr(share.amount)} B3TR</span></div>
-          {share.paidAt&&<p style={{marginBlock:4}}>{time(share.paidAt)}</p>}
+        {row.shares.map(share=><div key={share.category} className={styles.shareRow}>
+          <div className={styles.line}><span>{korean?'X 공유':'X share'} · {labels[share.category][lang]}</span>
+            <span>{displayB3tr(share.amount)} B3TR</span></div>
+          <small>{shareState[share.state][lang]}{share.paidAt&&' · '+time(share.paidAt)}</small>
           {link(share.tx)}
         </div>)}
       </article>)}
@@ -77,7 +74,7 @@ export function RoundRewardHistory({wallet,korean,version}:{wallet:string;korean
       {rows===null&&busy&&<p role="status">{korean?'내역을 불러오고 있어요.':'Loading your history.'}</p>}
       {failed&&<p role="alert">{korean?'내역을 불러오지 못했어요.':'Your history could not be loaded.'}{' '}
         <button type="button" onClick={()=>setRetry(n=>n+1)}>{korean?'다시 확인':'Retry'}</button></p>}
-      {next!==null&&!failed&&<button type="button" disabled={busy} style={{minHeight:44}} onClick={()=>void load(next)}>
+      {next!==null&&!failed&&<button type="button" disabled={busy} onClick={()=>void load(next)}>
         {korean?'이전 내역 더 보기':'Show older rewards'}</button>}
     </section>
   </details>;

@@ -68,6 +68,9 @@ for(const locale of ['ko','en']) for(const width of [320,390]) {
     await expect(page.getByRole('dialog')).toHaveCount(0);
     const claim=page.getByRole('button',{name:ko?'한 번에 수령':'Claim all'});
     await expect(claim).toBeInViewport();
+    // The button must look like one: styles of the home card do not reach it by themselves.
+    expect(await claim.evaluate(el=>getComputedStyle(el).backgroundImage)).toContain('gradient');
+    expect((await claim.boundingBox())!.height).toBeGreaterThanOrEqual(48);
     await claim.click();
     await expect(page.locator('#round-rewards')).toContainText(ko?'지급 처리 중':'Payment processing');
     await bell.click();
@@ -113,8 +116,8 @@ test('payment history pages, separates X shares and recovers from a failed read'
   broken=false;
   await history.getByRole('button',{name:'다시 확인'}).click();
   await expect(history).toContainText('받은 금액 39.00 B3TR');
-  await expect(history).toContainText('신규 초대 · X 공유 보상 지급 완료');
-  await expect(history).toContainText('친구 활동 · X 공유 보상 반환됨');
+  await expect(history).toContainText('X 공유 · 신규 초대');
+  await expect(history).toContainText('보상 풀로 반환');
   await expect(history.getByRole('link')).toHaveCount(2);
   await expect(history.getByRole('link').nth(1)).toHaveAttribute('href',new RegExp(xtx));
   await history.getByRole('button',{name:'이전 내역 더 보기'}).click();

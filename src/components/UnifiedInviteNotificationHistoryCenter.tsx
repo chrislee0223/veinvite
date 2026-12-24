@@ -796,6 +796,8 @@ export function InviteNotificationHistoryCenter({
   };
 
   const receiptViewActive = Boolean(receipt || receiptLoading || receiptError);
+  // A receipt, or a single pinned notice, only takes the height it needs.
+  const compactPanel = receiptViewActive || Boolean(pinned && sorted.length === 0);
   return (
     <div className="notificationHistoryRoot">
       <button
@@ -845,7 +847,7 @@ export function InviteNotificationHistoryCenter({
             id={NOTIFICATION_DIALOG_ID}
             ref={panelRef}
             className={
-              receiptViewActive
+              compactPanel
                 ? closing
                   ? 'notificationHistoryPanel hasReceipt isClosing'
                   : 'notificationHistoryPanel hasReceipt'

@@ -1,6 +1,7 @@
 'use client';
 
 import {WalletRoundCards} from './WalletRoundCards';
+import styles from './RoundRewards.module.css';
 import {RoundRewardHistory} from './RoundRewardHistory';
 import {ROUND_REWARDS_ID} from '@/lib/rewards/roundRewardHistory';
 import type {WalletRound} from '@/lib/rewards/multilevelSharePolicy';
@@ -140,7 +141,7 @@ export function MultilevelClaims({wallet,korean,onDemand}:{wallet:string;korean:
     } catch {setFailed(true); setBusy(false);}
   }
   if (failed) return <p role="status">{korean?'보상 정보를 확인할 수 없습니다.':'Reward details are unavailable.'} <button type="button" disabled={busy} onClick={()=>setReload(x=>x+1)}>{korean?'다시 확인':'Retry'}</button></p>;
-  if (rounds) return <div id={ROUND_REWARDS_ID} tabIndex={-1} style={{outline:'none'}}>
+  if (rounds) return <div id={ROUND_REWARDS_ID} tabIndex={-1} className={styles.root}>
     {ended!==null&&<p role="status">{korean?ended+'라운드 보상의 수령 기간이 끝났어요. 받지 않은 보상은 전체 참여자 보상 풀로 반환돼요.':
       'The claim period for round '+ended+' has ended. Unclaimed rewards return to the shared pool.'}</p>}
     {rounds.length>0&&<WalletRoundCards rows={rounds} korean={korean} wallet={wallet} busy={busy} reload={()=>setReload(n=>n+1)}/>}

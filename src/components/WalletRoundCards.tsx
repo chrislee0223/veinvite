@@ -1,6 +1,7 @@
 'use client';
 
 import {useEffect,useState} from 'react';
+import styles from './RoundRewards.module.css';
 import {ROUND_REWARDS_CHANGED_EVENT} from '@/lib/rewards/roundRewardHistory';
 import {categories,displayB3tr,labels,shareCopy,type WalletRound} from '@/lib/rewards/multilevelSharePolicy';
 
@@ -33,7 +34,7 @@ export function WalletRoundCards({rows,korean,wallet,reload,busy}:{
     return ()=>clearTimeout(timer);
   },[nextDeadline,now]);
   const connect=rows.find(r=>r.connectUrl&&r.offers.some(o=>o.state==='OFFERED'&&Date.parse(o.deadline)>now));
-  const action={display:'inline-flex',minHeight:44,alignItems:'center',fontWeight:700,color:'inherit'} as const;
+  const action={display:'inline-flex',minHeight:44,alignItems:'center',fontWeight:700} as const;
   async function submit(body:Record<string,unknown>) {
     if(busy||loading) return;
     setError(false);setLoading(true);
@@ -48,18 +49,18 @@ export function WalletRoundCards({rows,korean,wallet,reload,busy}:{
     } catch {setError(true);} finally {setLoading(false);}
   }
   return <section aria-label={korean?'라운드 보상':'Round rewards'} style={{overflowWrap:'anywhere'}}>
-    {rows.map(row=><article key={row.round} style={{padding:'16px',border:'1px solid #94a3b855',borderRadius:16,marginBlock:12}}>
+    {rows.map(row=><article key={row.round}>
       <strong>{korean?row.round+'라운드':'Round '+row.round} · {korean?'테스트넷':'Testnet'}</strong>
       <h3>{korean?'기본 보상 합계':'Total base rewards'} {displayB3tr(row.base)} B3TR</h3>
       {categories.map(category=>{
         const part=row.breakdown.find(p=>p.category===category);
         if(!part||part.baseClaimWei==='0') return null;
         return <div key={category} style={{marginBlock:12}}>
-          <div style={{display:'flex',justifyContent:'space-between',gap:8,flexWrap:'wrap'}}>
+          <div className={styles.line}>
             <span>{labels[category][lang]}</span><b>{displayB3tr(part.baseClaimWei)} B3TR</b>
           </div>
           {row.state!=='CONFIRMED'&&part.xShareHeldWei&&part.xShareHeldWei!=='0'&&
-            <div style={{marginTop:4,fontSize:'0.9em'}}>
+            <div className={styles.share}>
               {korean?'X 공유 조건 충족 시 별도 지급':'Separate reward for qualifying X post'} · {displayB3tr(part.xShareHeldWei)} B3TR
             </div>}
         </div>;
@@ -69,7 +70,7 @@ export function WalletRoundCards({rows,korean,wallet,reload,busy}:{
         'Claim before this round ends. Unclaimed rewards return to the shared pool for the next round.'}</p>}
       {row.state==='OPEN'&&row.closing?
         <p role="status">{korean?'라운드가 바뀌어 수령 상태를 확인하고 있어요.':'The round has changed. Checking your claim status.'}</p>:
-      row.state==='OPEN'?<button className="primaryAction" disabled={busy||loading}
+      row.state==='OPEN'?<button className={styles.primary} disabled={busy||loading}
         onClick={()=>void submit({component:'BASE',round:row.round})}>
         {korean?'한 번에 수령':'Claim all'}</button>:
       <p role="status">{row.state==='RESERVED'?(korean?'지급 처리 중':'Payment processing'):(korean?'지급 완료':'Payment complete')}</p>}
@@ -79,7 +80,7 @@ export function WalletRoundCards({rows,korean,wallet,reload,busy}:{
         {row===connect&&<a href={row.connectUrl} style={action}>{korean?'X 계정 연결':'Connect X account'}</a>}
         {categories.map(category=>{
           const result=row.shareResults?.find(o=>o.category===category);
-          if(result) return <div key={category} style={{borderTop:'1px solid #94a3b855',paddingBlock:12}}>
+          if(result) return <div key={category} style={{borderTop:'1px solid rgba(255,255,255,.1)',paddingBlock:12}}>
             <b>{labels[category][lang]} · {displayB3tr(result.amount)} B3TR</b>
             <p role="status">{shareStatus[result.state][lang]}</p>
             {result.state==='RETURNED'&&result.reason&&<p>{returnReason[result.reason]?.[lang]}</p>}
@@ -90,7 +91,7 @@ export function WalletRoundCards({rows,korean,wallet,reload,busy}:{
           const canShare=offer.state==='OFFERED'&&Date.parse(offer.deadline)>now;
           const due=offer.state==='HOLDING'&&Date.parse(offer.checkAt??'')<=now;
           const text=offer.link?shareCopy({category,round:row.round,base:part.baseClaimWei,link:offer.link}):'';
-          return <div key={offer.token} style={{borderTop:'1px solid #94a3b855',paddingBlock:12}}>
+          return <div key={offer.token} style={{borderTop:'1px solid rgba(255,255,255,.1)',paddingBlock:12}}>
             <b>{labels[category][lang]} · {displayB3tr(offer.amount)} B3TR</b>
             <p>{offer.state==='HOLDING'?(korean?'확인 예정':'Check after'):(korean?'공유 마감':'Share by')}
               {' '}{new Date(offer.checkAt??offer.deadline).toLocaleString(korean?'ko-KR':'en-US')}</p>

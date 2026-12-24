@@ -1,0 +1,29 @@
+/* Matches the home mission card. Its own styles are scoped and do not reach these components. */
+.root { position: relative; z-index: 1; padding-top: 30px; outline: none; font-size: .84rem; line-height: 1.5; overflow-wrap: anywhere; word-break: keep-all; }
+.root p { margin: 8px 0; color: #b8b0a3; font-size: .76rem; line-height: 1.6; }
+.root article { padding: 16px; margin-block: 0 12px; border: 1px solid rgba(255,205,80,.2); border-radius: 18px; background: rgba(10,10,8,.45); }
+.root article > strong { color: #d4b953; font-size: .76rem; font-weight: 850; }
+.root h3 { margin: 2px 0 12px; color: #fff; font-size: 1.12rem; font-weight: 900; }
+.root summary { cursor: pointer; }
+.root a { color: #f0cb58; }
+.root label { display: block; color: #b8b0a3; font-size: .76rem; }
+.root input { min-height: 44px; margin-block: 6px 10px; padding: 0 12px; border: 1px solid rgba(255,255,255,.14); border-radius: 12px; background: #141625; color: #fff; font: inherit; }
+.root button { min-height: 44px; padding: 0 16px; border: 1px solid rgba(255,205,80,.3); border-radius: 14px; background: rgba(244,183,40,.09); color: #f0cb58; font: inherit; font-size: .8rem; font-weight: 850; cursor: pointer; }
+.root button.primary { width: 100%; min-height: 52px; margin-top: 6px; border: 0; border-radius: 16px; background: linear-gradient(135deg,#ffd24d,#efa718); color: #17120a; font-size: .92rem; font-weight: 950; box-shadow: 0 12px 28px rgba(190,126,12,.22); }
+.root button:disabled { opacity: .45; cursor: not-allowed; }
+.root :is(button,a,summary,input):focus-visible { outline: 2px solid rgba(255,208,74,.8); outline-offset: 2px; }
+.line { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.line > :last-child { flex: 0 0 auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.root .share { color: #a8a197; font-size: .74rem; }
+.history { margin-block: 12px 4px; border: 1px solid rgba(255,255,255,.1); border-radius: 18px; background: rgba(10,10,8,.35); }
+.history summary { min-height: 48px; padding-inline: 16px; display: flex; align-items: center; justify-content: space-between; list-style: none; color: #ece6da; font-weight: 850; }
+.history summary::-webkit-details-marker { display: none; }
+.history summary::after { content: ''; width: 7px; height: 7px; margin-inline-end: 4px; border: solid #d4b953; border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); }
+.history[open] summary::after { transform: translateY(2px) rotate(225deg); }
+.history section { padding: 0 16px 8px; }
+.root .history article { margin: 0; padding: 14px 0; border: 0; border-top: 1px solid rgba(255,255,255,.08); border-radius: 0; background: none; }
+.root .history time { display: block; margin-block: 2px 10px; color: #8f887c; font-size: .72rem; }
+.history a { min-height: 44px; display: inline-flex; align-items: center; gap: 5px; font-size: .76rem; font-weight: 850; text-decoration: none; }
+.received { color: #ffd04a; font-weight: 900; }
+.shareRow { margin-top: 4px; padding-top: 10px; border-top: 1px dashed rgba(255,255,255,.09); }
+.shareRow small { display: block; color: #a8a197; font-size: .72rem; }
