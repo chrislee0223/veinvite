@@ -140,9 +140,9 @@
   font-weight: 850 !important;
   line-height: 1.45 !important;
   letter-spacing: -0.01em !important;
-  overflow-wrap: anywhere !important;
+  overflow-wrap: break-word !important;
   word-break: normal !important;
-  hyphens: auto !important;
+  hyphens: manual !important;
   text-wrap: balance !important;
   text-align: start !important;
 }
@@ -169,9 +169,9 @@
   color: #aaa49b !important;
   font-size: 0.67rem !important;
   line-height: 1.6 !important;
-  overflow-wrap: anywhere !important;
+  overflow-wrap: break-word !important;
   word-break: normal !important;
-  hyphens: auto !important;
+  hyphens: manual !important;
   text-wrap: pretty !important;
   text-align: start !important;
 }

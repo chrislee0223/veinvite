@@ -171,7 +171,7 @@ export const TE_LOCALE_PACK: LocalePack = {
     conversionMissionDescription: 'మొదటి eligible dApp reward తర్వాత కనీసం 1 B3TR ను VOT3 గా కొత్తగా convert చేయండి.',
     voteMissionDescription: 'Eligible B3TR నుంచి VOT3 conversion తర్వాత ఒకసారి Allocation Voting లో పాల్గొనండి.',
     complete: 'పూర్తి',
-    locked: 'Locked',
+    locked: 'లాక్',
     ready: 'సిద్ధం',
     demoComplete: 'Demo: మిషన్ పూర్తయినట్లు చూపించండి',
     autoProgress: 'మీ dApp rewards, VOT3 conversion, Allocation Voting participation on-chain ఆటోమేటిక్‌గా verify అవుతాయి.',

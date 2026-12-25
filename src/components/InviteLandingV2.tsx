@@ -1,7 +1,11 @@
 'use client';
 
+import { useContext } from 'react';
+
+import { PreviewV2 } from './PreviewV2';
 import { Brand } from './Brand';
 import { INVITE_LANDING_COPY } from '@/lib/i18n/inviteLandingCopy';
+import { newUsersOnlyCopy } from '@/lib/i18n/newUsersOnlyCopy';
 import {
   LANGUAGE_OPTIONS,
   type Locale,
@@ -32,6 +36,7 @@ export function InviteLandingV2({
   onDemoOutcomeChange,
 }: InviteLandingV2Props) {
   const t = INVITE_LANDING_COPY[locale];
+  const newUsersOnly = useContext(PreviewV2);
 
   return (
     <main className="screen">
@@ -79,7 +84,7 @@ export function InviteLandingV2({
           {t.existingWallet}
         </button>
       </section>
-      <p className="reassurance">{t.reassurance}</p>
+      <p className="reassurance">{newUsersOnly ? newUsersOnlyCopy(locale).reassurance : t.reassurance}</p>
 
       {demoMode ? (
         <label className="demoSelect">

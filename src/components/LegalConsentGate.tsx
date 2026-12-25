@@ -308,9 +308,9 @@ export function LegalConsentSurface({
         {state === 'required' ? (
           <div
             style={{
-              display: 'grid',
-              gridTemplateColumns:
-                'repeat(2, minmax(0, 1fr))',
+              // Two equal buttons, or one per row where a long name needs it.
+              display: 'flex',
+              flexWrap: 'wrap',
               gap: '10px',
               marginTop: '2px',
             }}
@@ -318,9 +318,14 @@ export function LegalConsentSurface({
             <a
               href="/terms"
               style={{
+                flex: '1 1 calc(50% - 5px)',
+                minWidth: 'min-content',
+                boxSizing: 'border-box',
+                paddingInline: '10px',
                 minHeight: '44px',
                 display: 'grid',
                 placeItems: 'center',
+                textAlign: 'center',
                 borderRadius: '12px',
                 border:
                   '1px solid rgba(255,255,255,0.14)',
@@ -337,9 +342,14 @@ export function LegalConsentSurface({
             <a
               href="/privacy"
               style={{
+                flex: '1 1 calc(50% - 5px)',
+                minWidth: 'min-content',
+                boxSizing: 'border-box',
+                paddingInline: '10px',
                 minHeight: '44px',
                 display: 'grid',
                 placeItems: 'center',
+                textAlign: 'center',
                 borderRadius: '12px',
                 border:
                   '1px solid rgba(255,255,255,0.14)',

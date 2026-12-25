@@ -112,15 +112,44 @@ label.language > span[aria-hidden='true'],
     align-items: flex-start !important;
   }
 
-  .appHeader > div {
+  .appHeader > div:not(.brand) {
     max-width: 58%;
     flex-direction: column-reverse !important;
     align-items: flex-end !important;
     gap: 6px !important;
   }
 
-  .appHeader .headerLanguagePickerMount,
-  .appHeader .headerLanguagePicker {
-    width: 132px !important;
+  .headerLanguagePickerMount,
+  .headerLanguagePicker {
+    width: 168px !important;
+  }
+
+  .headerLanguagePickerMount {
+    max-width: 100% !important;
+  }
+
+  label:has(> .headerLanguagePickerMount) {
+    flex: 0 1 168px !important;
+    max-width: calc(100% - 114px) !important;
+  }
+
+  /* Long names such as Bahasa Indonesia stay readable on two lines instead of ending in dots. */
+  .headerLanguageTrigger {
+    grid-template-columns: 20px minmax(0, 1fr) 10px !important;
+    gap: 7px !important;
+    padding-inline: 10px !important;
+    font-size: 0.7rem !important;
+    letter-spacing: -0.01em;
+  }
+
+  .headerLanguageTrigger .headerLanguageName {
+    word-break: keep-all !important;
+    white-space: normal !important;
+    line-height: 1.2 !important;
+  }
+
+  .headerLanguageTrigger .headerLanguageFlag {
+    width: 20px !important;
+    height: 14px !important;
   }
 }

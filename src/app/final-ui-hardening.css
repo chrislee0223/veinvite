@@ -220,7 +220,15 @@ main.screen .bottomNavigation > div {
 @media (max-width:340px) {
   .topBar .accountChip {
     max-width:96px;
-    font-size:.66rem !important;
+    gap:4px !important;
+    padding-inline:6px !important;
+    font-size:.62rem !important;
+    letter-spacing:-.02em;
+  }
+  .topBar .accountChip .accountDot {
+    flex:0 0 6px;
+    width:6px;
+    height:6px;
   }
   .topBar .brand,
   .appHeader .brand {

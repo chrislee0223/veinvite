@@ -2,12 +2,15 @@
 
 import {
   useCallback,
+  useContext,
   useEffect,
   useRef,
   useState,
   type CSSProperties,
   type ReactNode,
 } from 'react';
+import { newUsersOnlyHelp } from '@/lib/i18n/newUsersOnlyCopy';
+import { PreviewV2 } from './PreviewV2';
 import Link from 'next/link';
 import {
   useConnectModal,
@@ -183,6 +186,7 @@ export function InviteeClient({ code }: { code: string }) {
   walletRef.current = wallet;
 
   const t = INVITEE_COPY[locale];
+  const newUsersOnly = useContext(PreviewV2);
   const demoMode = process.env.NEXT_PUBLIC_DEMO_MODE === 'true';
 
   const loadInviteProgress = useCallback(async (
@@ -578,7 +582,7 @@ export function InviteeClient({ code }: { code: string }) {
           {errorCode === 'invalidLink' || errorCode === 'used'
             ? t.requestNewLink
             : errorCode === 'existing'
-              ? t.existingHelp
+              ? newUsersOnly ? newUsersOnlyHelp(locale) : t.existingHelp
               : errorCode === 'selfReferral'
                 ? t.selfReferralHelp
                 : errorCode === 'other'

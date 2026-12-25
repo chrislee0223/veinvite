@@ -2,10 +2,13 @@
 
 import {
   useCallback,
+  useContext,
   useEffect,
   useState,
   type ReactNode,
 } from 'react';
+import { newUsersOnlyHelp } from '@/lib/i18n/newUsersOnlyCopy';
+import { PreviewV2 } from './PreviewV2';
 import Link from 'next/link';
 import {
   useConnectModal,
@@ -230,6 +233,7 @@ export function PermanentReferralClient({
     previewMode,
   );
   const t = INVITEE_COPY[locale];
+  const newUsersOnly = useContext(PreviewV2);
   const referral = REFERRAL_LINK_COPY[locale];
 
   useEffect(() => {
@@ -568,7 +572,7 @@ export function PermanentReferralClient({
       : errorCode === 'invalidLink'
         ? t.requestNewLink
         : errorCode === 'existing'
-          ? t.existingHelp
+          ? newUsersOnly ? newUsersOnlyHelp(locale) : t.existingHelp
           : errorCode === 'selfReferral'
             ? t.selfReferralHelp
             : errorCode === 'other'
