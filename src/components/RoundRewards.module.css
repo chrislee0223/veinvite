@@ -10,7 +10,9 @@
 .root button.primary { width: 100%; min-height: 52px; margin-top: 6px; border: 0; border-radius: 16px; background: linear-gradient(135deg,#ffd24d,#efa718); color: #17120a; font-size: .92rem; font-weight: 950; box-shadow: 0 12px 28px rgba(190,126,12,.22); }
 .root button:disabled { opacity: .45; cursor: not-allowed; }
 .root :is(button,a,summary):focus-visible { outline: 2px solid rgba(255,208,74,.8); outline-offset: 2px; }
-.line { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.line { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 12px; }
+.line > :first-child { flex: 1 1 0; min-width: min-content; }
+.line > b:first-child { white-space: nowrap; }
 .line > :last-child { flex: 0 0 auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .part { margin-block: 12px; }
 .item { padding-block: 14px 10px; border-top: 1px solid rgba(255,255,255,.1); }
@@ -18,6 +20,9 @@
 .root a:is(.shareAction,.connect) { box-sizing: border-box; width: 100%; min-height: 46px; margin-block: 4px 8px; display: flex; align-items: center; justify-content: center; gap: 6px; border-radius: 12px; font-size: .8rem; font-weight: 900; text-decoration: none; }
 .root a.shareAction { border: 1px solid rgba(255,255,255,.16); background: #f7f7f5; color: #0b0b0a; }
 .root a.connect { border: 1px solid rgba(255,205,80,.35); background: rgba(244,183,40,.1); color: #f1cf65; }
+.when { display: inline-block; white-space: nowrap; }
+/* A post holds one long link, which the shared text rules would let run out of the card. */
+.root .item p.post { white-space: pre-wrap; overflow-wrap: anywhere !important; }
 .item summary { min-height: 40px; display: flex; align-items: center; color: #a8a197; font-size: .74rem; }
 .root .share { color: #a8a197; font-size: .74rem; }
 .history { margin-block: 12px 24px; border: 1px solid rgba(255,255,255,.1); border-radius: 18px; background: rgba(10,10,8,.35); }

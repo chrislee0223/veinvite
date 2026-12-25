@@ -85,12 +85,12 @@ for(const locale of ['ko','en']) {
     expect(poll.method()).toBe('GET');
     await expect(card).toContainText(ko?'지급 완료':'Payment complete',{timeout:12000});
     // Posts are found automatically. There is nothing to submit.
-    await expect(card.getByRole('link',{name:ko?'X에 공유하기':'Share on X'})).toHaveCount(3);
+    await expect(card.getByRole('link',{name:ko?'X에 공유':'Share on X'})).toHaveCount(3);
     await expect(card.locator('form, input')).toHaveCount(0);
     await expect(card).toContainText(ko?'자동으로 찾아 확인하며':'Posts are found automatically');
     for(let i=0;i<3;i++){
       const share=card.locator('article > div').filter({has:page.locator('details')}).nth(i);
-      const href=await share.getByRole('link',{name:ko?'X에 공유하기':'Share on X'}).getAttribute('href');
+      const href=await share.getByRole('link',{name:ko?'X에 공유':'Share on X'}).getAttribute('href');
       const intent=new URL(href!);
       expect(intent.origin+intent.pathname).toBe('https://x.com/intent/post');
       expect(intent.searchParams.get('text')).toContain(offers[i].link);
@@ -351,7 +351,7 @@ test('a failed claim can be checked again without a second request',async ({page
   await page.goto('/qa/render?scenario=multilevel-claims&locale=ko');
   const card=page.getByRole('region',{name:'라운드 보상'});
   await card.getByRole('button',{name:'한 번에 수령'}).click();
-  await card.getByRole('alert').getByRole('button',{name:'다시 확인'}).click();
+  await card.getByRole('alert').getByRole('button',{name:'다시 불러오기'}).click();
   await expect(card).toContainText('지급 완료');
   await expect(card.getByRole('alert')).toHaveCount(0);
   await expect(card.getByRole('button')).toHaveCount(0);

@@ -42,6 +42,7 @@ import { NOTIFICATION_COPY } from '@/lib/i18n/notificationCopy';
 import { rewardAdjustedCopy } from '@/lib/i18n/rewardAdjustedCopy';
 import { PROGRESS_CLAIM_COPY } from '@/lib/i18n/progressClaimCopy';
 import { REFERRAL_LINK_COPY } from '@/lib/i18n/referralLinkCopy';
+import { fill, roundRewardCopy } from '@/lib/i18n/roundRewardCopy';
 import {
   LANGUAGE_STORAGE_KEY,
   isCjkLocale,
@@ -991,7 +992,7 @@ export function HomeClient({ initialRewardForecast = null, showPreviewClaims = f
       {activeTab === 'home' ? (
         <section className="missionCard">
           <div className="cardGlow" />
-          {showPreviewClaims && wallet && <MultilevelClaims onDemand={setDemand} key={wallet} wallet={wallet} korean={locale==='ko'} />}
+          {showPreviewClaims && wallet && <MultilevelClaims onDemand={setDemand} key={wallet} wallet={wallet} locale={locale} />}
 
           <div
             className={
@@ -1003,7 +1004,7 @@ export function HomeClient({ initialRewardForecast = null, showPreviewClaims = f
             <h1>{referral.homeTitle}</h1>
           </div>
 
-          {previewV2?<PreviewRoundPool onTab={changeTab} korean={locale==='ko'}/>:<PublicRewardForecastCard locale={locale} initialForecast={initialRewardForecast} />}
+          {previewV2?<PreviewRoundPool onTab={changeTab} locale={locale}/>:<PublicRewardForecastCard locale={locale} initialForecast={initialRewardForecast} />}
 
           {!wallet ? (
             <button
@@ -1062,7 +1063,7 @@ export function HomeClient({ initialRewardForecast = null, showPreviewClaims = f
                   <div className="slotsHeading">
                     <strong>{referral.slotsLabel}</strong>
                     {previewV2 && demand && demand.wallet===wallet && demand.count>0 &&
-                      <small style={{color:'#ffcc78'}}>{locale==='ko'?'대기 '+demand.count+'명':demand.count+' waiting'}</small>}
+                      <small style={{color:'#ffcc78'}}>{fill(roundRewardCopy(locale).waiting,demand.count)}</small>}
                     <span>{displayedSlotInvites.size}/2</span>
                   </div>
                   <FriendSlot
@@ -1184,7 +1185,7 @@ export function HomeClient({ initialRewardForecast = null, showPreviewClaims = f
           <AppGuide locale={locale} />
         </div>
       ) : activeTab === 'leaderboard' ? (
-        previewV2?<PreviewRanks ko={locale==='ko'} wallet={wallet}/>:<PublicLeaderboard locale={locale} wallet={wallet} />
+        previewV2?<PreviewRanks locale={locale} wallet={wallet}/>:<PublicLeaderboard locale={locale} wallet={wallet} />
       ) : (
         <AppSettings
           locale={locale}

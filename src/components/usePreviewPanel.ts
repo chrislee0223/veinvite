@@ -1,11 +1,12 @@
 'use client';
 import {useEffect,useState} from 'react';
+import type {RoundRewardCopy} from '@/lib/i18n/roundReward/types';
 
 export type PoolState='READY'|'CHECKING'|'RETRY'|'DELAYED';
-export function poolMessage(state:PoolState|undefined,ko:boolean){
-  if(state==='DELAYED') return ko?'보상 풀 확인 지연 중':'Reward pool confirmation delayed';
-  if(state==='RETRY') return ko?'보상 풀 재확인 중':'Rechecking reward pool';
-  return ko?'보상 풀 확인 중':'Checking reward pool';
+export function poolMessage(state:PoolState|undefined,t:RoundRewardCopy){
+  if(state==='DELAYED') return t.poolDelayed;
+  if(state==='RETRY') return t.poolRetry;
+  return t.poolChecking;
 }
 
 type Panel={round:number;closes?:string;poolState?:PoolState;state?:PoolState};

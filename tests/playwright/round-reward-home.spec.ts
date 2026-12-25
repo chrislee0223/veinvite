@@ -55,7 +55,7 @@ for(const locale of ['ko','en']) for(const width of [320,390]) {
       await expect(page.locator('#round-rewards')).toHaveCount(0);
     }
     await bell.click();
-    const notice=page.getByRole('dialog').getByRole('region',{name:ko?'받을 보상':'Rewards to claim'});
+    const notice=page.getByRole('dialog').getByRole('region',{name:ko?/라운드 보상을 받을/:/rewards are ready/});
     await expect(notice).toContainText('27.00 B3TR');
     await expect(notice).toContainText('9.00 B3TR');
     await expect(notice).toContainText('36.00 B3TR');
@@ -87,7 +87,7 @@ test('the deadline removes an open notice without a new answer',async({page})=>{
   state.notice={round:128,closes:state.closes,base:b3(36),breakdown,seen:false};
   await home(page,'ko',state);
   await page.locator('.notificationHistoryBell').click();
-  const notice=page.getByRole('region',{name:'받을 보상'});
+  const notice=page.getByRole('region',{name:/라운드 보상을 받을/});
   await expect(notice).toBeVisible();
   await expect(notice).toHaveCount(0,{timeout:12000});
 });
@@ -114,7 +114,7 @@ test('payment history pages, separates X shares and recovers from a failed read'
   const history=page.getByRole('region',{name:'보상 받은 내역'});
   await expect(history).toContainText('내역을 불러오지 못했어요');
   broken=false;
-  await history.getByRole('button',{name:'다시 확인'}).click();
+  await history.getByRole('button',{name:'다시 불러오기'}).click();
   await expect(history).toContainText('받은 금액 39.00 B3TR');
   await expect(history).toContainText('X 공유 · 신규 초대');
   await expect(history).toContainText('보상 풀로 반환');

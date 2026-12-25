@@ -4,28 +4,22 @@ import {useEffect,useState} from 'react';
 import styles from './RoundRewards.module.css';
 import {ROUND_REWARDS_CHANGED_EVENT} from '@/lib/rewards/roundRewardHistory';
 import {rewardNetwork} from '@/lib/rewards/roundRewardNetwork';
-import {categories,displayB3tr,rewardNames,shareCopy,type WalletRound} from '@/lib/rewards/multilevelSharePolicy';
+import type {SupportedLocale} from '@/lib/i18n/locales';
+import {b3trText,fill,roundRewardCopy,roundRewardTime} from '@/lib/i18n/roundRewardCopy';
+import {LEADERBOARD_COPY} from '@/lib/i18n/leaderboardCopy';
+import {REWARD_X_PROMOTION_AUTO_COPY} from '@/lib/i18n/rewardXPromotionAutoCopy';
+import {rewardReceiptShareLabel} from '@/lib/rewards/rewardReceiptShare';
+import {categories,shareCopy,type WalletRound} from '@/lib/rewards/multilevelSharePolicy';
 
-const shareStatus={
-  QUEUED:['X reward pending payment','X 보상 지급 대기'],
-  PAID:['X reward paid','X 보상 지급 완료'],
-  RETURNED:['Returned to the reward pool','보상 풀로 반환 완료'],
-  REVIEW:['X reward under review','X 보상 확인 중'],
-} as const;
+const shareStatus={QUEUED:'shareQueued',PAID:'sharePaid',RETURNED:'shareReturned',REVIEW:'shareReview'} as const;
+const returnReason={UNSHARED:'unshared',PRIVATE:'madePrivate',DELETED:'deleted',EDITED:'edited'} as const;
 
-const returnReason={
-  UNSHARED:['No qualifying share during the posting window','기한 내 공유 없음'],
-  PRIVATE:['Account set to private during the 24-hour period','24시간 이내 계정 비공개 전환'],
-  DELETED:['Post deleted during the 24-hour period','24시간 이내 게시물 삭제'],
-  EDITED:['Required details removed during the 24-hour period','24시간 이내 필수 내용 변경'],
-} as const;
-
-export function WalletRoundCards({rows,korean,wallet,reload,busy}:{
-  rows:WalletRound[];korean:boolean;wallet:string;reload:()=>void;busy:boolean;
+export function WalletRoundCards({rows,locale,wallet,reload,busy}:{
+  rows:WalletRound[];locale:SupportedLocale;wallet:string;reload:()=>void;busy:boolean;
 }) {
   const [loading,setLoading]=useState(false);
   const [error,setError]=useState(false);
-  const lang=korean?1:0;
+  const t=roundRewardCopy(locale);
   const [now,setNow]=useState(()=>Date.now());
   const nextDeadline=Math.min(...rows.flatMap(r=>r.offers
     .map(o=>Date.parse(o.state==='HOLDING'?o.checkAt??'':o.deadline)).filter(t=>t>now)));
@@ -48,44 +42,40 @@ export function WalletRoundCards({rows,korean,wallet,reload,busy}:{
       reload();
     } catch {setError(true);} finally {setLoading(false);}
   }
-  return <section aria-label={korean?'라운드 보상':'Round rewards'} style={{overflowWrap:'anywhere'}}>
+  return <section aria-label={t.rewards} style={{overflowWrap:'anywhere'}}>
     {rows.map(row=><article key={row.round}>
-      <strong>{korean?row.round+'라운드':'Round '+row.round}{rewardNetwork==='testnet'&&(korean?' · 테스트넷':' · Testnet')}</strong>
-      <h3>{korean?'기본 보상 합계':'Total base rewards'} {displayB3tr(row.base)} B3TR</h3>
+      <strong>{fill(t.round,row.round)}{rewardNetwork==='testnet'&&(locale==='ko'?' · 테스트넷':' · Testnet')}</strong>
+      <h3>{t.baseTotal} {b3trText(locale,row.base)}</h3>
       {categories.map(category=>{
         const part=row.breakdown.find(p=>p.category===category);
         if(!part||part.baseClaimWei==='0') return null;
         return <div key={category} className={styles.part}>
           <div className={styles.line}>
-            <span>{rewardNames[category][lang]}</span><b>{displayB3tr(part.baseClaimWei)} B3TR</b>
+            <span>{t[category]}</span><b>{b3trText(locale,part.baseClaimWei)}</b>
           </div>
           {row.state!=='CONFIRMED'&&part.xShareHeldWei&&part.xShareHeldWei!=='0'&&
             <div className={styles.share}>
-              {korean?'X 공유 조건 충족 시 별도 지급':'Separate reward for qualifying X post'} · {displayB3tr(part.xShareHeldWei)} B3TR
+              {t.xSeparate} · {b3trText(locale,part.xShareHeldWei)}
             </div>}
         </div>;
       })}
-      {row.state==='OPEN'&&!row.closing&&<p>{korean?
-        '이번 라운드가 끝나기 전에 보상을 수령해 주세요. 미수령 보상은 다음 라운드 전체 참여자 보상 풀로 반환됩니다.':
-        'Claim before this round ends. Unclaimed rewards return to the shared pool for the next round.'}</p>}
+      {row.state==='OPEN'&&!row.closing&&<p>{t.claimBefore}</p>}
       {row.state==='OPEN'&&row.closing?
-        <p role="status">{korean?'라운드가 바뀌어 수령 상태를 확인하고 있어요.':'The round has changed. Checking your claim status.'}</p>:
+        <p role="status">{t.roundChanged}</p>:
       row.state==='OPEN'?<button className={styles.primary} disabled={busy||loading}
         onClick={()=>void submit({component:'BASE',round:row.round})}>
-        {korean?'한 번에 수령':'Claim all'}</button>:
-      <p role="status" className={row.state==='CONFIRMED'?styles.paid:undefined}>{row.state==='RESERVED'?(korean?'지급 처리 중':'Payment processing'):(korean?'지급 완료':'Payment complete')}</p>}
+        {t.claimAll}</button>:
+      <p role="status" className={row.state==='CONFIRMED'?styles.paid:undefined}>{row.state==='RESERVED'?t.processing:t.paid}</p>}
       {row.state==='CONFIRMED'&&<>
-        {row===connect?<p>{korean?'먼저 공개 X 계정을 연결해 주세요. 그다음 24시간 이내에 항목별로 공유하면 추가 보상을 받을 수 있어요.':
-          'Connect your public X account first. Then share each reward within 24 hours to earn more.'}</p>:
-        row.offers.some(o=>o.state==='OFFERED'&&Date.parse(o.deadline)>now)&&<p>{korean?'수령 후 24시간 이내에 항목별로 X에 공유하고 24시간 공개로 유지하세요. 게시물은 자동으로 찾아 확인하며 반나절쯤 걸릴 수 있어요.':
-          'Share each reward on X within 24 hours of receipt and keep it public for 24 hours. Posts are found automatically, which can take about half a day.'}</p>}
-        {row===connect&&<a href={row.connectUrl} className={styles.connect}>{korean?'X 계정 연결':'Connect X account'}</a>}
+        {row===connect?<p>{t.connectFirst}</p>:
+        row.offers.some(o=>o.state==='OFFERED'&&Date.parse(o.deadline)>now)&&<p>{t.shareHow}</p>}
+        {row===connect&&<a href={row.connectUrl} className={styles.connect}>{REWARD_X_PROMOTION_AUTO_COPY[locale].connectX}</a>}
         {categories.map(category=>{
           const result=row.shareResults?.find(o=>o.category===category);
           if(result) return <div key={category} className={styles.item}>
-            <b>{rewardNames[category][lang]} · {displayB3tr(result.amount)} B3TR</b>
-            <p role="status">{shareStatus[result.state][lang]}</p>
-            {result.state==='RETURNED'&&result.reason&&<p>{returnReason[result.reason]?.[lang]}</p>}
+            <b>{t[category]} · {b3trText(locale,result.amount)}</b>
+            <p role="status">{t[shareStatus[result.state]]}</p>
+            {result.state==='RETURNED'&&result.reason&&<p>{t[returnReason[result.reason]]}</p>}
           </div>;
           const offer=row.offers.find(o=>o.category===category);
           const part=row.breakdown.find(p=>p.category===category);
@@ -93,26 +83,23 @@ export function WalletRoundCards({rows,korean,wallet,reload,busy}:{
           const canShare=offer.state==='OFFERED'&&Date.parse(offer.deadline)>now;
           const text=offer.link?shareCopy({category,round:row.round,base:part.baseClaimWei,link:offer.link}):'';
           return <div key={offer.token} className={styles.item}>
-            <b>{rewardNames[category][lang]} · {displayB3tr(offer.amount)} B3TR</b>
-            <p>{offer.state==='HOLDING'?(korean?'공개 유지 기한':'Keep public until'):(korean?'공유 마감':'Share by')}
-              {' '}{new Date(offer.checkAt??offer.deadline).toLocaleString(korean?'ko-KR':'en-US',{dateStyle:'medium',timeStyle:'short'})}</p>
-            {offer.review&&<p role="status">{korean?'X 확인이 늦어지고 있어요. 이 항목은 지급이나 반환 없이 다시 확인합니다.':
-              'X verification is delayed. We will check again before paying or returning this reward.'}</p>}
-            {offer.state==='HOLDING'&&<p role="status">{korean?'게시물 확인 완료 · 24시간 공개를 유지하면 자동으로 지급돼요.':
-              'Post found · Keep it public for 24 hours and the reward is paid automatically.'}</p>}
-            {offer.state==='OFFERED'&&!canShare&&<p>{korean?'공유 기한이 지났습니다. 기한 안에 올린 게시물은 자동으로 확인합니다.':
-              'The sharing window has closed. Posts published on time are checked automatically.'}</p>}
+            <b>{t[category]} · {b3trText(locale,offer.amount)}</b>
+            <p>{offer.state==='HOLDING'?t.keepUntil:t.shareBy}
+              {' '}<time className={styles.when} dateTime={offer.checkAt??offer.deadline}>{roundRewardTime(locale,offer.checkAt??offer.deadline)}</time></p>
+            {offer.review&&<p role="status">{t.checkDelayed}</p>}
+            {offer.state==='HOLDING'&&<p role="status">{t.postFound}</p>}
+            {offer.state==='OFFERED'&&!canShare&&<p>{t.windowClosed}</p>}
             {offer.state==='OFFERED'&&text?canShare&&<>
               <a href={'https://x.com/intent/post?text='+encodeURIComponent(text)} target="_blank" rel="noopener noreferrer"
-                className={styles.shareAction}>{korean?'X에 공유하기':'Share on X'} <b dir="ltr">+{displayB3tr(offer.amount)} B3TR</b></a>
-              <details><summary>{korean?'X 공유 문구 미리보기':'Preview X post'}</summary>
-                <p style={{whiteSpace:'pre-wrap'}}>{text}</p></details>
-            </>:(connect||offer.state==='HOLDING')?null:<p>{korean?'연결된 X 계정과 초대 링크가 필요해요.':'A linked X account and referral link are required.'}</p>}
+                className={styles.shareAction}>{rewardReceiptShareLabel(locale)} <b>{b3trText(locale,offer.amount,'+')}</b></a>
+              <details><summary>{t.previewPost}</summary>
+                <p className={styles.post} dir="ltr">{text}</p></details>
+            </>:(connect||offer.state==='HOLDING')?null:<p>{t.needLink}</p>}
           </div>;
         })}
       </>}
     </article>)}
-    {error&&<p role="alert">{korean?'처리하지 못했어요. 다시 확인해 주세요.':'Unable to process. Please check again.'}{' '}
-      <button disabled={busy||loading} onClick={()=>{setError(false);reload();}}>{korean?'다시 확인':'Retry'}</button></p>}
+    {error&&<p role="alert">{t.failed}{' '}
+      <button disabled={busy||loading} onClick={()=>{setError(false);reload();}}>{LEADERBOARD_COPY[locale].retry}</button></p>}
   </section>;
 }

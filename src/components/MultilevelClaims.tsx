@@ -4,6 +4,9 @@ import {WalletRoundCards} from './WalletRoundCards';
 import styles from './RoundRewards.module.css';
 import {RoundRewardHistory} from './RoundRewardHistory';
 import {ROUND_REWARDS_ID} from '@/lib/rewards/roundRewardHistory';
+import type {SupportedLocale} from '@/lib/i18n/locales';
+import {fill,roundRewardCopy} from '@/lib/i18n/roundRewardCopy';
+import {LEADERBOARD_COPY} from '@/lib/i18n/leaderboardCopy';
 import type {WalletRound} from '@/lib/rewards/multilevelSharePolicy';
 import {useEffect, useRef, useState} from 'react';
 
@@ -31,7 +34,10 @@ async function readPage(wallet:string, after:string|null, signal?:AbortSignal, p
   return await response.json() as {waiting?:number|null;rounds?:WalletRound[];rows:Claim[];after:string|null};
 }
 
-export function MultilevelClaims({wallet,korean,onDemand}:{wallet:string;korean:boolean;onDemand?:(d:{wallet:string;count:number})=>void}) {
+export function MultilevelClaims({wallet,locale,onDemand}:{wallet:string;locale:SupportedLocale;onDemand?:(d:{wallet:string;count:number})=>void}) {
+  const t=roundRewardCopy(locale);
+  // The older per-reward list below exists for testing only and stays in two languages.
+  const korean=locale==='ko';
   const [rounds,setRounds]=useState<WalletRound[]|undefined>();
   const [rows,setRows]=useState<Claim[]>([]);
   const [after,setAfter]=useState<string|null>(null);
@@ -140,12 +146,11 @@ export function MultilevelClaims({wallet,korean,onDemand}:{wallet:string;korean:
       setReload(previous=>previous+1);
     } catch {setFailed(true); setBusy(false);}
   }
-  if (failed) return <p role="status">{korean?'보상 정보를 확인할 수 없습니다.':'Reward details are unavailable.'} <button type="button" disabled={busy} onClick={()=>setReload(x=>x+1)}>{korean?'다시 확인':'Retry'}</button></p>;
+  if (failed) return <p role="status">{t.unavailable} <button type="button" disabled={busy} onClick={()=>setReload(x=>x+1)}>{LEADERBOARD_COPY[locale].retry}</button></p>;
   if (rounds) return <div id={ROUND_REWARDS_ID} tabIndex={-1} className={styles.root}>
-    {ended!==null&&<p role="status">{korean?ended+'라운드 보상의 수령 기간이 끝났어요. 받지 않은 보상은 전체 참여자 보상 풀로 반환돼요.':
-      'The claim period for round '+ended+' has ended. Unclaimed rewards return to the shared pool.'}</p>}
-    {rounds.length>0&&<WalletRoundCards rows={rounds} korean={korean} wallet={wallet} busy={busy} reload={()=>setReload(n=>n+1)}/>}
-    <RoundRewardHistory wallet={wallet} korean={korean} version={JSON.stringify(rounds.map(row=>
+    {ended!==null&&<p role="status">{fill(t.ended,ended)}</p>}
+    {rounds.length>0&&<WalletRoundCards rows={rounds} locale={locale} wallet={wallet} busy={busy} reload={()=>setReload(n=>n+1)}/>}
+    <RoundRewardHistory wallet={wallet} locale={locale} version={JSON.stringify(rounds.map(row=>
       [row.round,row.state,row.shareResults?.map(share=>share.state)]))}/>
   </div>;
   if (!rows.length) return null;

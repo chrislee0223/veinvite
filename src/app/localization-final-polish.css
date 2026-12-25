@@ -365,3 +365,10 @@ html[lang='ur'] .screen .modalCard :is(h2, p, button) {
     max-height: calc(100dvh - 24px);
   }
 }
+
+/* One long word fills the invite link title in Dutch and Swedish. Keep it whole on the narrowest phones. */
+@media (max-width: 359px) {
+  html:is([lang='nl'], [lang='sv']) .missionCopy h1 {
+    font-size: 8.2vw !important;
+  }
+}

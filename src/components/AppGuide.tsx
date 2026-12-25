@@ -9,6 +9,7 @@ import { GUIDE_ELIGIBILITY_COPY } from '@/lib/i18n/guideEligibilityCopy';
 import { GUIDE_FLOW_COPY } from '@/lib/i18n/guideFlowCopy';
 import { GUIDE_MISSION_STEP_COPY } from '@/lib/i18n/guideMissionStepCopy';
 import { GUIDE_REWARD_STEP_COPY } from '@/lib/i18n/guideRewardStepCopy';
+import { roundRewardCopy } from '@/lib/i18n/roundRewardCopy';
 import '@/lib/i18n/networkNativeReview';
 import type { Locale } from '@/lib/i18n/locales';
 
@@ -34,9 +35,8 @@ export function InviteGuideContent({ locale }: { locale: Locale }) {
   const missionStep = GUIDE_MISSION_STEP_COPY[locale];
   const rewardStep = GUIDE_REWARD_STEP_COPY[locale];
   // The new rewards are claimed once per round, and only new users can start.
-  const roundReward = locale === 'ko'
-    ? { title: '다음 라운드에 한 번에 수령', description: '친구가 미션을 마친 라운드가 끝나면 보상이 확정돼요. 다음 라운드가 끝나기 전에 한 번에 수령해 주세요.' }
-    : { title: 'Claim together next round', description: 'Rewards are confirmed after the round in which your friend finishes. Claim them together before the next round ends.' };
+  const round = roundRewardCopy(locale);
+  const roundReward = { title: round.guideTitle, description: round.guideBody };
   const steps = [
     {
       title: t.inviteStepTitle,

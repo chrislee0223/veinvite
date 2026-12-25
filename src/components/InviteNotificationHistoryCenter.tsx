@@ -23,7 +23,7 @@ function WithRoundReward(props: Props) {
       pinned={notice ? (
         <RoundRewardNotice
           notice={notice}
-          korean={props.locale === 'ko'}
+          locale={props.locale}
           onGo={() => {
             props.onClose();
             openRoundRewards();

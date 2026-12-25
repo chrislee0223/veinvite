@@ -12,6 +12,7 @@
 .board .period button[aria-pressed=true] { background: #f4b728; color: #17130a; }
 .frame { position: relative; }
 .frame::after { content: '›'; position: absolute; inset-block: 0; inset-inline-end: 0; z-index: 2; width: 50px; box-sizing: border-box; padding: 9px 12px 0 0; background: linear-gradient(90deg,transparent,var(--card) 40%); color: #ffd45f; font-size: 1rem; font-weight: 900; line-height: 1.2; text-align: right; opacity: 0; pointer-events: none; transition: opacity .15s; }
+:global([dir=rtl]) .frame::after { padding: 9px 0 0 12px; background: linear-gradient(270deg,transparent,var(--card) 40%); text-align: left; }
 .frame[data-more]::after { opacity: 1; }
 .scroll { overflow-x: auto; overscroll-behavior-x: contain; }
 .board table { width: 100%; border-collapse: separate; border-spacing: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -30,6 +31,7 @@
 .board :is(th,td):nth-child(2) { position: sticky; inset-inline-start: 46px; z-index: 1; text-align: start; }
 .board tr[data-me] td { background: #241d0d; }
 .board tr[data-me] td:first-child { box-shadow: inset 3px 0 0 #f4b728; }
+:global([dir=rtl]) .board tr[data-me] td:first-child { box-shadow: inset -3px 0 0 #f4b728; }
 .who { position: relative; display: flex; align-items: center; gap: 8px; color: #f1eee6; font-weight: 800; text-decoration: none; }
 .who :global(.identity) { min-width: 0; display: flex; align-items: center; gap: 8px; }
 .who :global(.avatarSlot) { flex-shrink: 0; overflow: hidden; border-radius: 50%; }
@@ -45,4 +47,7 @@
 @media (max-width: 370px) {
  .board .period button { padding: 0 9px; }
  .who :global(.identityLabel) { max-width: 5.6rem; }
+ .who { gap: 6px; }
+ .board :is(th,td) { padding-inline: 5px; }
+ .frame::after { width: 30px; padding-inline-end: 8px; }
 }
