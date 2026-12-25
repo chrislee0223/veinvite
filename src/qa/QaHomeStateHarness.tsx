@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -10,6 +11,7 @@ import {
 
 import { Brand } from '@/components/Brand';
 import { HomeClient } from '@/components/HomeClient';
+import { PreviewV2 } from '@/components/PreviewV2';
 import {
   QaWalletLauncherOverrideProvider,
 } from '@/components/WalletControl';
@@ -336,6 +338,16 @@ function createQaFetch(
       });
     }
 
+    if (url.pathname === '/api/rewards/multilevel/claims') {
+      return jsonResponse({
+        round: 129,
+        state: 'READY',
+        pool: '1500000000000000000000',
+        successes: 12,
+        closes: new Date(Date.now() + 4 * 24 * 60 * 60 * 1000).toISOString(),
+      });
+    }
+
     if (url.pathname === '/api/rewards/claims') {
       if (fixture.rewardClaimMode === 'pending') {
         return pendingResponse();
@@ -371,6 +383,7 @@ export function QaHomeStateHarness({
   stateId: QaHomeStateId;
   locale: SupportedLocale;
 }) {
+  const previewV2 = useContext(PreviewV2);
   const fixture = useMemo(
     () => fixtureForState(stateId),
     [stateId],
@@ -515,7 +528,7 @@ export function QaHomeStateHarness({
           isWalletActionPending: false,
         }}
       >
-        <HomeClient />
+        <HomeClient previewV2={previewV2} />
       </QaWalletLauncherOverrideProvider>
     </div>
   );
