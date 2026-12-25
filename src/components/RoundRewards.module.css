@@ -1,5 +1,6 @@
 /* Matches the home mission card. Its own styles are scoped and do not reach these components. */
-.root { position: relative; z-index: 1; padding-top: 30px; outline: none; font-size: .84rem; line-height: 1.5; overflow-wrap: anywhere; word-break: keep-all; }
+.root { position: relative; z-index: 1; padding-bottom: 8px; outline: none; font-size: .84rem; line-height: 1.5; overflow-wrap: anywhere; word-break: keep-all; }
+.root > :first-child { margin-top: 0; }
 .root p { margin: 8px 0; color: #b8b0a3; font-size: .76rem; line-height: 1.6; }
 .root article { padding: 16px; margin-block: 0 12px; border: 1px solid rgba(255,205,80,.2); border-radius: 18px; background: rgba(10,10,8,.45); }
 .root article > strong { color: #d4b953; font-size: .76rem; font-weight: 850; }

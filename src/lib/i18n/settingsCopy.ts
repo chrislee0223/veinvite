@@ -92,7 +92,7 @@ export const SETTINGS_COPY: Record<Locale, SettingsCopy> = {
       '선택한 언어는 저장되어 다시 접속해도 유지돼요.',
     close: '닫기',
     legalTitle: '약관 및 정책',
-    privacy: '개인정보처리방침',
+    privacy: '개인정보 처리방침',
     terms: '이용약관',
   },
   zh: {

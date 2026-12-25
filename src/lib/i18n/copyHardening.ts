@@ -37,11 +37,11 @@ const INVITEE_ELIGIBILITY_COPY: Record<
   },
   ko: {
     eligibilityDescription:
-      'VeBetterDAO가 처음이거나, 최근 완료된 12개 라운드 중 가장 오래된 라운드의 시작 시점부터 지금까지 VeBetterDAO 보상이나 Allocation Voting 활동이 없었던 복귀 사용자라면 참여할 수 있어요.',
+      'VeBetterDAO가 처음이거나, 최근 완료된 12개 라운드 중 가장 오래된 라운드의 시작 시점부터 지금까지 VeBetterDAO 보상이나 보상 배분 투표 활동이 없었던 복귀 사용자라면 참여할 수 있어요.',
     newSuccessDescription:
-      '이 지갑에서는 이전 VeBetterDAO 보상이나 Allocation Voting 참여 이력이 확인되지 않았어요. VeInvite 미션을 진행할 수 있어요.',
+      '이 지갑에서는 이전 VeBetterDAO 보상이나 보상 배분 투표 참여 이력이 확인되지 않았어요. VeInvite 미션을 진행할 수 있어요.',
     returningSuccessDescription:
-      '과거 VeBetterDAO 활동은 있지만 최근 완료된 12개 라운드 중 가장 오래된 라운드의 시작 시점부터 지금까지 VeBetterDAO 보상이나 Allocation Voting 활동이 없었어요. VeInvite 미션을 진행할 수 있어요.',
+      '과거 VeBetterDAO 활동은 있지만 최근 완료된 12개 라운드 중 가장 오래된 라운드의 시작 시점부터 지금까지 VeBetterDAO 보상이나 보상 배분 투표 활동이 없었어요. VeInvite 미션을 진행할 수 있어요.',
     autoProgress:
       'dApp 보상, VOT3 전환, Allocation Voting 참여 기록을 온체인에서 자동으로 확인해요.',
   },

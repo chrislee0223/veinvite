@@ -34,7 +34,7 @@ const privacy: Record<Locale, LegalDocumentCopy> = {
   },
   ko: {
     eyebrow: '법률 문서',
-    title: 'VeInvite 개인정보처리방침',
+    title: 'VeInvite 개인정보 처리방침',
     updated: '최종 업데이트: 2026년 8월 31일',
     intro: 'VeInvite는 추천 기반 온보딩 서비스를 운영하고 보호하며 검증·감사하는 데 합리적으로 필요한 정보만 처리합니다.',
     sections: [

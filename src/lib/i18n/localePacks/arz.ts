@@ -152,7 +152,6 @@ export const ARZ_LOCALE_PACK: LocalePack = {
     connectWallet: 'وصّل المحفظة',
     walletConnected: 'المحفظة متوصلة',
     checkEligibility: 'راجع الأهلية',
-    connectThenContinue: 'وصّل المحفظة الأول',
     checkingTitle: 'بنراجع أهليتك',
     checkingDescription: 'بنراجع بأمان لينك الدعوة والمحفظة وسجل نشاط VeBetterDAO.',
     checkingLink: 'بنراجع لينك الدعوة',

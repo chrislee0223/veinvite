@@ -34,7 +34,7 @@ import {
   type ProductAnalyticsFailureCode,
 } from '@/lib/productAnalytics';
 import type { InviteRecord } from '@/lib/types';
-import { requestInviteWalletSessionRecovery, shortInviteWalletAddress } from '@/lib/inviteClientRecovery';
+import { requestInviteWalletSessionRecovery, shortInviteWalletAddress, withoutFinalStop } from '@/lib/inviteClientRecovery';
 
 type Step =
   | 'loading'
@@ -553,7 +553,7 @@ export function PermanentReferralClient({
 
   if (step === 'error') {
     const title = errorCode === 'linkCheck'
-      ? referral.retry
+      ? t.tryAgain
       : errorCode === 'full'
         ? referral.slotsFullTitle
       : t.errors[errorCode === 'invalidLink'
@@ -566,7 +566,7 @@ export function PermanentReferralClient({
               ? 'other'
               : 'eligibility'];
     const description = errorCode === 'linkCheck'
-      ? t.tryAgain
+      ? null
       : errorCode === 'full'
         ? referral.slotsFullHelp
       : errorCode === 'invalidLink'
@@ -582,8 +582,8 @@ export function PermanentReferralClient({
     return (
       <Centered key={step} locale={locale} onLocaleChange={saveLocale}>
         <div className="errorIcon">×</div>
-        <h1>{title}</h1>
-        <p className="muted">{description}</p>
+        <h1>{withoutFinalStop(title)}</h1>
+        {description ? <p className="muted">{description}</p> : null}
         {errorCode === 'full' || errorCode === 'eligibility' || errorCode === 'invalidLink' || errorCode === 'linkCheck' ? (
           <button
             type="button"
@@ -619,26 +619,20 @@ export function PermanentReferralClient({
         <div className="walletVisual" />
         <h1>{t.connectWalletTitle}</h1>
         <p className="muted">{t.connectWalletDescription}</p>
-        {!wallet ? (
-          <button
-            type="button"
-            className="secondaryButton"
-            onClick={openWallet}
-          >
-            {t.connectWallet}
-          </button>
-        ) : (
+        {wallet ? (
           <div className="notice successNotice">
             {t.walletConnected}: {shortInviteWalletAddress(wallet)}
           </div>
-        )}
+        ) : null}
         <button
           type="button"
           className="primaryButton"
-          disabled={!wallet}
-          onClick={() => void claim()}
+          onClick={() => {
+            if (wallet) void claim();
+            else openWallet();
+          }}
         >
-          {wallet ? t.checkEligibility : t.connectThenContinue}
+          {wallet ? t.checkEligibility : t.connectWallet}
         </button>
       </Centered>
     );
@@ -663,7 +657,7 @@ export function PermanentReferralClient({
         </div>
         <button
           type="button"
-          className="primaryButton greenButton"
+          className="primaryButton"
           onClick={continueToMissions}
         >
           {t.viewMissions}

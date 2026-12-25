@@ -280,7 +280,7 @@ function WalletSessionSurface({
             '1px solid rgba(255,205,80,0.22)',
           borderRadius: '24px',
           background:
-            'rgba(18,20,33,0.92)',
+            '#11120f',
           boxShadow:
             '0 24px 70px rgba(0,0,0,0.34)',
         }}
@@ -504,7 +504,7 @@ function WalletRestrictionSurface({
           padding: '26px 22px',
           border: '1px solid rgba(255,113,134,0.24)',
           borderRadius: '24px',
-          background: 'rgba(18,20,33,0.94)',
+          background: '#11120f',
           boxShadow: '0 24px 70px rgba(0,0,0,0.34)',
         }}
       >

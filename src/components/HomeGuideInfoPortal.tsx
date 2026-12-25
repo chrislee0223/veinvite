@@ -24,7 +24,7 @@ export function HomeGuideInfoPortal({ locale }: { locale: Locale }) {
   const guide = GUIDE_COPY[locale];
 
   useEffect(() => {
-    const target = document.querySelector<HTMLElement>('.missionCard');
+    const target = document.querySelector<HTMLElement>('.missionCard > .missionCopy');
     setHost(target);
     return () => setHost(null);
   }, []);
@@ -134,10 +134,11 @@ export function HomeGuideInfoPortal({ locale }: { locale: Locale }) {
             .veinviteGuideInfoButton {
               position: absolute;
               z-index: 4;
-              top: 32px;
-              right: 24px;
+              top: 6px;
+              right: 0;
               width: 32px;
               height: 32px;
+              min-height: 32px;
               display: grid;
               place-items: center;
               padding: 0;
@@ -160,10 +161,10 @@ export function HomeGuideInfoPortal({ locale }: { locale: Locale }) {
             @media (max-width: 560px) {
               .missionCard > .missionCopy { padding-right: 40px; }
               .veinviteGuideInfoButton {
-                top: 26px;
-                right: 18px;
+                top: 4px;
                 width: 30px;
                 height: 30px;
+                min-height: 30px;
                 border-radius: 10px;
               }
             }

@@ -156,7 +156,6 @@ export const PCM_LOCALE_PACK: LocalePack = {
     connectWallet: 'Connect wallet',
     walletConnected: 'Wallet don connect',
     checkEligibility: 'Check if you qualify',
-    connectThenContinue: 'Connect wallet first',
     checkingTitle: 'We dey check if you qualify',
     checkingDescription: 'We dey safely check the invite link, your wallet and your VeBetterDAO activity history.',
     checkingLink: 'Dey check invite link',

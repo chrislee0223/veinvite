@@ -14,9 +14,9 @@ export const GUIDE_ELIGIBILITY_COPY: Record<Locale, GuideEligibilityCopy> = {
   },
   ko: {
     newDescription:
-      '이전에 VeBetterDAO에서 보상을 받거나 Allocation Voting에 참여한 이력이 없는 지갑이에요.',
+      '이전에 VeBetterDAO에서 보상을 받거나 보상 배분 투표에 참여한 이력이 없는 지갑이에요.',
     returningDescription:
-      '최근 완료된 12개 라운드 중 가장 오래된 라운드의 시작 시점부터 지금까지 VeBetterDAO 보상이나 Allocation Voting 활동이 없었던 사용자예요.',
+      '최근 완료된 12개 라운드 중 가장 오래된 라운드의 시작 시점부터 지금까지 VeBetterDAO 보상이나 보상 배분 투표 활동이 없었던 사용자예요.',
   },
   zh: {
     newDescription:

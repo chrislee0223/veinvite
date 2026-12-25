@@ -1311,7 +1311,7 @@ export function HomeClient({ initialRewardForecast = null, showPreviewClaims = f
         .claimButton:disabled { opacity:.55; cursor:not-allowed; }
         .processingBadge { max-width:130px; padding:6px 8px; border:1px solid rgba(255,255,255,.08); border-radius:10px; background:rgba(255,255,255,.035); color:#9b979f; font-size:.58rem; font-weight:850; text-align:center; overflow-wrap:anywhere; }
         .modalBackdrop { position:fixed; z-index:100; inset:0; display:grid; place-items:center; padding:20px; background:rgba(2,3,10,.78); backdrop-filter:blur(10px); }
-        .modalCard { width:min(100%,410px); max-height:calc(100dvh - 40px); overflow-y:auto; box-sizing:border-box; padding:25px; border:1px solid rgba(255,255,255,.1); border-radius:25px; background:#121421; text-align:center; box-shadow:0 30px 90px rgba(0,0,0,.5); }
+        .modalCard { width:min(100%,410px); max-height:calc(100dvh - 40px); overflow-y:auto; box-sizing:border-box; padding:25px; border:1px solid rgba(255,205,80,.2); border-radius:25px; background:#11120f; text-align:center; box-shadow:0 30px 90px rgba(0,0,0,.5); }
         .warningIcon { width:50px; height:50px; margin:0 auto 15px; border-radius:17px; display:grid; place-items:center; background:rgba(255,91,111,.1); color:#ff7186; font-size:1.2rem; font-weight:950; }
         .modalCard h2 { margin:0; font-size:1.4rem; letter-spacing:-.03em; overflow-wrap:anywhere; }
         .modalCard p { margin:11px 0 0; color:#a39eaf; font-size:.88rem; line-height:1.55; overflow-wrap:anywhere; }
@@ -1474,13 +1474,9 @@ function FriendSlot({
           ) : null}
         </div>
         <MissionDots invite={invite} />
-        <span className="stageText">
-          {finalChecking
-            ? progressCopy.finalCheck
-            : nextLabel
-              ? `${progressCopy.currentStep} · ${nextLabel}`
-              : progressCopy.finalCheck}
-        </span>
+        {nextLabel && !finalChecking ? (
+          <span className="stageText">{`${progressCopy.currentStep} · ${nextLabel}`}</span>
+        ) : null}
       </div>
       {showRelease ? (
         <button
@@ -1507,6 +1503,7 @@ const slotStyles = `
   .friendSlot.review { border-color:rgba(255,205,80,.2); background:rgba(244,183,40,.055); }
   .friendSlot.progress { border-color:rgba(91,212,162,.16); background:rgba(42,164,116,.05); }
   .friendSlot.detailed { position:relative; align-items:start; min-height:94px; grid-template-columns:auto minmax(0,1fr); }
+  .friendSlot.detailed.review { min-height:68px; }
   .friendSlot.detailed.releasable { padding-right:50px; }
   .slotReleaseButton { position:absolute; top:7px; right:7px; width:38px; height:38px; display:grid; place-items:center; padding:0; border:1px solid rgba(255,255,255,.1); border-radius:12px; background:rgba(255,255,255,.045); color:#e4b6bc; font:inherit; font-size:1.25rem; line-height:1; cursor:pointer; }
   .slotReleaseButton:hover:not(:disabled),.slotReleaseButton:focus-visible { border-color:rgba(255,123,139,.5); background:rgba(255,91,111,.1); }

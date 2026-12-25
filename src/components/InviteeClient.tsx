@@ -36,7 +36,7 @@ import {
   type ProductAnalyticsMissionKey,
 } from '@/lib/productAnalytics';
 import type { InviteRecord } from '@/lib/types';
-import { requestInviteWalletSessionRecovery, shortInviteWalletAddress } from '@/lib/inviteClientRecovery';
+import { requestInviteWalletSessionRecovery, shortInviteWalletAddress, withoutFinalStop } from '@/lib/inviteClientRecovery';
 
 type Step = 'landing' | 'wallet' | 'checking' | 'success' | 'missions' | 'error' | 'review';
 type EntryClass = 'new_user' | 'returning_user';
@@ -92,6 +92,7 @@ const DEFAULT_PROGRESS: InviteProgress = {
 };
 
 const VEBETTER_APPS_URL = 'https://governance.vebetterdao.org/apps';
+const VEBETTER_CONVERSION_URL = 'https://governance.vebetterdao.org/';
 const VEBETTER_ALLOCATION_VOTING_URL =
   'https://governance.vebetterdao.org/allocations';
 const RESUME_SYNC_COOLDOWN_MS = 5_000;
@@ -577,7 +578,7 @@ export function InviteeClient({ code }: { code: string }) {
     return (
       <Centered key={step} locale={locale} onLocaleChange={saveLocale}>
         <div className="errorIcon">×</div>
-        <h1>{t.errors[errorCode]}</h1>
+        <h1>{withoutFinalStop(t.errors[errorCode])}</h1>
         <p className="muted">
           {errorCode === 'invalidLink' || errorCode === 'used'
             ? t.requestNewLink
@@ -634,13 +635,11 @@ export function InviteeClient({ code }: { code: string }) {
         <div className="walletVisual" />
         <h1>{t.connectWalletTitle}</h1>
         <p className="muted">{t.connectWalletDescription}</p>
-        {!wallet ? (
-          <button type="button" className="secondaryButton" onClick={openWallet}>{t.connectWallet}</button>
-        ) : (
+        {wallet ? (
           <div className="notice successNotice">{t.walletConnected}: {shortInviteWalletAddress(wallet)}</div>
-        )}
-        <button type="button" className="primaryButton" disabled={!wallet} onClick={() => void claim()}>
-          {wallet ? t.checkEligibility : t.connectThenContinue}
+        ) : null}
+        <button type="button" className="primaryButton" onClick={() => { if (wallet) void claim(); else openWallet(); }}>
+          {wallet ? t.checkEligibility : t.connectWallet}
         </button>
       </Centered>
     );
@@ -659,7 +658,7 @@ export function InviteeClient({ code }: { code: string }) {
           <span>3. {t.conversionMission}</span>
           <span>4. {t.voteMission}</span>
         </div>
-        <button type="button" className="primaryButton greenButton" onClick={() => setStep('missions')}>{t.viewMissions}</button>
+        <button type="button" className="primaryButton" onClick={() => setStep('missions')}>{t.viewMissions}</button>
       </Centered>
     );
   }
@@ -701,7 +700,7 @@ export function InviteeClient({ code }: { code: string }) {
             actionHref={appsDone ? undefined : VEBETTER_APPS_URL}
             analyticsMissionKey="vebetter_apps"
           />
-          <MissionCard state={conversionDone ? 'done' : conversionUnlocked ? 'current' : 'locked'} title={t.conversionMission} description={t.conversionMissionDescription} status={conversionDone ? t.complete : conversionUnlocked ? t.ready : t.locked} />
+          <MissionCard state={conversionDone ? 'done' : conversionUnlocked ? 'current' : 'locked'} title={t.conversionMission} description={t.conversionMissionDescription} status={conversionDone ? t.complete : conversionUnlocked ? t.ready : t.locked} actionHref={!conversionDone && conversionUnlocked ? VEBETTER_CONVERSION_URL : undefined} />
           <MissionCard
             state={voteDone ? 'done' : voteUnlocked ? 'current' : 'locked'}
             title={t.voteMission}

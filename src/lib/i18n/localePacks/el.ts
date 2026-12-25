@@ -120,7 +120,6 @@ export const EL_LOCALE_PACK: LocalePack = {
     connectWallet: 'Σύνδεση πορτοφολιού',
     walletConnected: 'Το πορτοφόλι συνδέθηκε',
     checkEligibility: 'Έλεγχος επιλεξιμότητας',
-    connectThenContinue: 'Σύνδεσε πρώτα το πορτοφόλι',
     checkingTitle: 'Ελέγχουμε την επιλεξιμότητά σου',
     checkingDescription: 'Ελέγχουμε με ασφάλεια τον σύνδεσμο πρόσκλησης, το πορτοφόλι και το ιστορικό δραστηριότητας VeBetterDAO.',
     newSuccessTitle: 'Η επιλεξιμότητα επιβεβαιώθηκε',

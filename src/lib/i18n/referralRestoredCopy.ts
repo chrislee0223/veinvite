@@ -10,7 +10,7 @@ export const REFERRAL_RESTORED_COPY: Record<
   ReferralRestoredCopy
 > = {
   en: { title: 'Referral restored', body: 'The previous invalidation was reversed after review. This referral is included again in your recognized referral count, leaderboard reward total, and Network. B3TR already paid on-chain is unchanged.' },
-  ko: { title: '초대 기록이 복구됐어요', body: '검토 결과 이전 무효 처리가 해제되어 해당 초대가 인정 초대 수, 리더보드 보상 실적, Network에 다시 반영됐어요. 이미 온체인으로 지급된 B3TR은 변경되지 않아요.' },
+  ko: { title: '초대 기록이 복구됐어요', body: '검토 결과 이전 무효 처리가 해제되어 해당 초대가 인정 초대 수, 리더보드 보상 실적, 네트워크에 다시 반영됐어요. 이미 온체인으로 지급된 B3TR은 변경되지 않아요.' },
   zh: { title: '邀请记录已恢复', body: '经复核，之前的无效处理已撤销。此邀请重新计入有效邀请数、排行榜奖励统计和 Network。链上已发放的 B3TR 不会改变。' },
   hi: { title: 'रेफ़रल फिर से बहाल हुआ', body: 'समीक्षा के बाद पिछला अमान्यकरण वापस ले लिया गया है। यह रेफ़रल फिर से मान्य रेफ़रल संख्या, लीडरबोर्ड रिवॉर्ड और Network में शामिल है। पहले से ऑन-चेन दिए गए B3TR में बदलाव नहीं होगा।' },
   es: { title: 'Referencia restaurada', body: 'Tras la revisión se revirtió la invalidación anterior. Esta referencia vuelve a contar en tus referencias reconocidas, las recompensas del ranking y Network. El B3TR ya pagado en cadena no cambia.' },

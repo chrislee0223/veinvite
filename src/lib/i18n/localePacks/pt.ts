@@ -145,7 +145,6 @@ export const PT_LOCALE_PACK: LocalePack = {
     connectWallet: 'Conectar carteira',
     walletConnected: 'Carteira conectada',
     checkEligibility: 'Verificar elegibilidade',
-    connectThenContinue: 'Conecte sua carteira primeiro',
     checkingTitle: 'Verificando sua elegibilidade',
     checkingDescription: 'Estamos verificando com segurança o link do convite, a carteira e o histórico de atividades no VeBetterDAO.',
     checkingLink: 'Verificando link do convite',

@@ -17,7 +17,7 @@ export function RoundRewardNotice({notice,locale,onGo}:{notice:RoundNotice;local
         <span>{t.totalNow}</span><span style={{whiteSpace:'nowrap'}}>{b3trText(locale,notice.base)}</span></li>
     </ul>
     <p style={{margin:'8px 0 10px',color:'#aaa39a'}}>{t.claimBefore}</p>
-    <button type="button" onClick={onGo} style={{width:'100%',minHeight:44,border:0,borderRadius:12,background:'#f4b728',
+    <button type="button" onClick={onGo} style={{width:'100%',minHeight:44,border:0,borderRadius:12,background:'linear-gradient(135deg,#ffd24d,#efa718)',
       color:'#17120a',font:'inherit',fontWeight:900,cursor:'pointer'}}>{t.goClaim}</button>
   </section>;
 }

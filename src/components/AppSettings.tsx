@@ -27,6 +27,7 @@ import {
 } from '@/lib/i18n/languageSearch';
 import { SETTINGS_COPY } from '@/lib/i18n/settingsCopy';
 import { NOTIFICATION_COPY } from '@/lib/i18n/notificationCopy';
+import { nodeWallet } from '@/lib/networkAppViewHelpers';
 import {
   LANGUAGE_OPTIONS,
   getLanguageOption,
@@ -36,10 +37,6 @@ import {
 } from '@/lib/i18n/locales';
 
 const LANGUAGE_MODAL_CLOSE_FALLBACK_MS = 280;
-
-function maskWallet(address: string): string {
-  return `${address.slice(0, 8)}···${address.slice(-6)}`;
-}
 
 function compareLanguageOptions(
   left: LanguageOption,
@@ -443,7 +440,7 @@ export function AppSettings({
 
         {wallet ? (
           <>
-            <code>{maskWallet(wallet)}</code>
+            <code>{nodeWallet(wallet)}</code>
             <p>{t.walletNote}</p>
             <p>{t.switchNote}</p>
             <div className="walletActions">

@@ -145,7 +145,6 @@ export const HA_LOCALE_PACK: LocalePack = {
     connectWallet: 'Haɗa walat',
     walletConnected: 'Walat ya haɗu',
     checkEligibility: 'Duba cancanta',
-    connectThenContinue: 'Da farko haɗa walat',
     checkingTitle: 'Muna duba cancantarka',
     checkingDescription: 'Muna duba hanyar gayyata, walat da tarihin ayyukan VeBetterDAO cikin aminci.',
     checkingLink: 'Ana duba hanyar gayyata',

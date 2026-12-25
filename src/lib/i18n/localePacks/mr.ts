@@ -145,7 +145,6 @@ export const MR_LOCALE_PACK: LocalePack = {
     connectWallet: 'वॉलेट कनेक्ट करा',
     walletConnected: 'वॉलेट कनेक्ट झाले',
     checkEligibility: 'पात्रता तपासा',
-    connectThenContinue: 'आधी वॉलेट कनेक्ट करा',
     checkingTitle: 'तुमची पात्रता तपासत आहोत',
     checkingDescription: 'आम्ही आमंत्रण लिंक, वॉलेट आणि VeBetterDAO अ‍ॅक्टिव्हिटीचा इतिहास सुरक्षितपणे तपासत आहोत.',
     checkingLink: 'आमंत्रण लिंक तपासत आहे',

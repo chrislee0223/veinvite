@@ -145,7 +145,6 @@ export const TE_LOCALE_PACK: LocalePack = {
     connectWallet: 'వాలెట్ కనెక్ట్ చేయండి',
     walletConnected: 'వాలెట్ కనెక్ట్ అయింది',
     checkEligibility: 'అర్హత చెక్ చేయండి',
-    connectThenContinue: 'ముందుగా వాలెట్ కనెక్ట్ చేయండి',
     checkingTitle: 'మీ అర్హత చెక్ చేస్తున్నాం',
     checkingDescription: 'ఆహ్వాన లింక్, వాలెట్, VeBetterDAO యాక్టివిటీ చరిత్రను సురక్షితంగా చెక్ చేస్తున్నాం.',
     checkingLink: 'ఆహ్వాన లింక్ చెక్ చేస్తోంది',

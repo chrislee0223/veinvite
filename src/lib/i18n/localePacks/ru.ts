@@ -145,7 +145,6 @@ export const RU_LOCALE_PACK: LocalePack = {
     connectWallet: 'Подключить кошелёк',
     walletConnected: 'Подключённый кошелёк',
     checkEligibility: 'Проверить условия',
-    connectThenContinue: 'Сначала подключите кошелёк',
     checkingTitle: 'Проверяем соответствие условиям',
     checkingDescription: 'Мы безопасно проверяем ссылку приглашения, кошелёк и историю активности VeBetterDAO.',
     checkingLink: 'Проверяем ссылку приглашения',
