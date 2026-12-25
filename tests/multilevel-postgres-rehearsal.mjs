@@ -516,7 +516,7 @@ if(process.env.GITHUB_ACTIONS==='true' && process.env.PGUSER==='postgres' && pro
      WHERE network='testnet' AND round_id=992216;
     COMMIT;`);
   const take="SELECT public.multilevel_preview_take_transfer_v2('testnet','SEND')->>'key';";
-  const first=spawn('psql',localArgs,{stdio:['pipe','pipe','inherit'],timeout:15000});
+  const first=spawn('psql',localArgs,{env:{...process.env,PSQL_STREAM:'1'},stdio:['pipe','pipe','inherit'],timeout:15000});
   const lines=createInterface({input:first.stdout});
   try {
     first.stdin.write('BEGIN; '+take+'\n');
@@ -546,7 +546,7 @@ if(process.env.GITHUB_ACTIONS==='true' && process.env.PGUSER==='postgres' && pro
       FROM generate_series(5,6) i;
       COMMIT;`);
     const session=()=>{
-      const client=spawn('psql',localArgs,{stdio:['pipe','pipe','inherit'],timeout:15000});
+      const client=spawn('psql',localArgs,{env:{...process.env,PSQL_STREAM:'1'},stdio:['pipe','pipe','inherit'],timeout:15000});
       const output=createInterface({input:client.stdout})[Symbol.asyncIterator]();
       return {client,read:async()=> (await output.next()).value};
     };

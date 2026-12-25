@@ -3,6 +3,11 @@ on:
   pull_request:
     paths:
       - 'docs/staged-sql/*multilevel*.sql'
+      - 'docs/staged-sql/*five_level*.sql'
+      - 'scripts/build-five-level-live-sql.mjs'
+      - 'tests/live-ledger-bin/**'
+      - 'tests/support/legacy-mission-shell.mjs'
+      - 'tests/*rehearsal.mjs'
       - '.github/workflows/multilevel-claim-rehearsal.yml'
 permissions:
   contents: read
@@ -45,3 +50,25 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f 20261212_multilevel_history_fixture_test.sql
       - run: node tests/multilevel-postgres-rehearsal.mjs
       - run: node tests/multilevel-legacy-cutover-rehearsal.mjs
+      - run: node tests/five-level-live-rehearsal.mjs
+      # The same rehearsal once more, in a second database, with the wording of the live ledger.
+      - run: |
+          psql -X -v ON_ERROR_STOP=1 -c 'CREATE DATABASE live_wording;'
+          echo "PGDATABASE=live_wording" >> "$GITHUB_ENV"
+          echo "$PWD/tests/live-ledger-bin" >> "$GITHUB_PATH"
+      - working-directory: docs/staged-sql
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -f 20261119_multilevel_private_ledger_preview_v1.sql
+          psql -X -v ON_ERROR_STOP=1 -f 20261119_multilevel_claim_integrity_preview_v1.sql
+          psql -X -v ON_ERROR_STOP=1 -f 20261119_multilevel_carry_audit_preview_v1.sql
+          psql -X -v ON_ERROR_STOP=1 -f 20261119_multilevel_round_sealing_preview_v1.sql
+          psql -X -v ON_ERROR_STOP=1 -f 20261119_multilevel_chain_observation_bridge_preview_v1.sql
+          psql -X -v ON_ERROR_STOP=1 -f 20261119_multilevel_atomic_settlement_rehearsal_preview_v1.sql
+          psql -X -v ON_ERROR_STOP=1 -f 20261119_multilevel_exact_distribution_guard_preview_v1.sql
+          psql -X -v ON_ERROR_STOP=1 -f 20261119_multilevel_stage_index_hardening_preview_v1.sql
+          psql -X -v ON_ERROR_STOP=1 -f 20261119_multilevel_active_upline_proof_preview_v1.sql
+          psql -X -v ON_ERROR_STOP=1 -f 20261211_multilevel_transfer_preview_v1.sql
+          psql -X -v ON_ERROR_STOP=1 -f 20261212_multilevel_x_preview_v1.sql
+          psql -X -v ON_ERROR_STOP=1 -f 20261119_multilevel_atomic_rehearsal_fixture_test.sql
+          psql -X -v ON_ERROR_STOP=1 -f 20261212_multilevel_history_fixture_test.sql
+      - run: node tests/multilevel-postgres-rehearsal.mjs

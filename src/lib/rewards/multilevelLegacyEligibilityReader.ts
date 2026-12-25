@@ -21,7 +21,7 @@ import {
 const WALLET=/^0x[0-9a-f]{40}$/;
 type MembershipQuery={
   wallet:string;
-  network:'testnet'|'testnet-staging';
+  network:'mainnet'|'testnet'|'testnet-staging';
   earningRoundId:number;
 };
 

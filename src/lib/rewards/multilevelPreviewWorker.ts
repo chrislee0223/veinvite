@@ -1,6 +1,7 @@
 import 'server-only';
 import {scanShares} from './multilevelShareScan';
 import {supabaseAdmin} from '@/lib/supabaseServer';
+import {ledgerWorkerEnabled} from './multilevelPreviewConfig';
 import {previewV2Network} from './multilevelPreviewDemand';
 import {prepareWalletPostChecks} from './multilevelWalletApi';
 import {readBoundAuthorPosts} from './rewardXPromotionAuthorTimeline';
@@ -26,7 +27,7 @@ export async function advancePreviewFacts() {
 
 export async function advancePreviewShares() {
   const network=previewV2Network();
-  if(!network || process.env.VEINVITE_PREVIEW_X_WORKER_ENABLED!=='true') return 'DISABLED';
+  if(!network || !ledgerWorkerEnabled('X')) return 'DISABLED';
   const {data,error}=await supabaseAdmin.rpc('multilevel_preview_due_x_v2',{p_network:network});
   if(error) throw new Error('SHARE_QUEUE_REVIEW');
   if(!data) return 'IDLE';

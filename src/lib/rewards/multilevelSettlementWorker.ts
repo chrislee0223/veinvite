@@ -3,6 +3,7 @@ import {supabaseAdmin} from '@/lib/supabaseServer';
 import {readVeBetterRoundWindow} from '@/lib/vebetter/entryEligibility';
 import {readMultilevelChainEvidence} from './multilevelChainEvidenceReader';
 import {checkMissionEvidence} from './multilevelEvidenceWindow';
+import {ledgerWorkerEnabled} from './multilevelPreviewConfig';
 import {previewV2Network} from './multilevelPreviewDemand';
 import {fingerprintMultilevelChainObservation, stableMultilevelChainObservation} from './multilevelPreviewEvidenceSnapshot';
 import {reviewActiveMember, reviewNewOnboarding, type SettlementGraph, type SettlementLaunch}
@@ -77,7 +78,7 @@ async function checkActivity(wallet: string, round: number, launch: SettlementLa
 
 export async function advanceSettlement() {
   const network = previewV2Network();
-  if (!network || process.env.VEINVITE_PREVIEW_SETTLEMENT_WORKER_ENABLED !== 'true') return {phase: 'DISABLED'};
+  if (!network || !ledgerWorkerEnabled('SETTLEMENT')) return {phase: 'DISABLED'};
   const windowOf = windowReader();
   const scope = (ticket: SettleTicket) => ({p_network: network, p_round: ticket.round, p_lease: ticket.lease});
 

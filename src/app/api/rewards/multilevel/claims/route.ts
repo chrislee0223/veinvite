@@ -4,7 +4,7 @@ import {historyCursor} from '@/lib/rewards/roundRewardHistory';
 import { NextRequest, NextResponse } from 'next/server';
 import { enforceRateLimits } from '@/lib/rateLimitServer';
 import { supabaseAdmin } from '@/lib/supabaseServer';
-import { previewClaimNetwork } from '@/lib/rewards/multilevelPreviewConfig';
+import { groupedClaims, previewClaimNetwork } from '@/lib/rewards/multilevelPreviewConfig';
 import { checkPreviewXPost, linkedReferralKey } from '@/lib/rewards/multilevelPreviewX';
 import { xOAuthConfig } from '@/lib/rewards/rewardXPromotionOAuth';
 import { requireWalletSession, WalletAuthenticationError } from '@/lib/walletAuthServer';
@@ -59,7 +59,7 @@ export async function GET(request:NextRequest) {
       if(error||!Array.isArray(data?.rows)) return reply(503,'UNAVAILABLE');
       return NextResponse.json(data,{headers:{'Cache-Control':'private, no-store'}});
     }
-    if(process.env.VEINVITE_PREVIEW_WALLET_ROUNDS_V2==='true') {
+    if(groupedClaims()) {
       const address=session.walletAddress.toLowerCase();
       const [rounds,waiting]=await Promise.all([
         walletRounds(network,address,Boolean(xOAuthConfig(request.nextUrl.origin))),
@@ -119,7 +119,7 @@ export async function POST(request:NextRequest) {
       {scope:'multilevel_preview_base_claim',subject:wallet,limit:10,windowSeconds:60},
     ]);
     if (limited) return limited;
-    if(process.env.VEINVITE_PREVIEW_WALLET_ROUNDS_V2==='true') {
+    if(groupedClaims()) {
       if(body.component==='X') {
         const result=await observeWalletPost(network,wallet,body.token,body.postUrl);
         return reply(['VERIFIED','HOLDING','RETURNED'].includes(result)?200:result==='RETRY'?503:422,result);

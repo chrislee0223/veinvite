@@ -1,5 +1,6 @@
 import {timingSafeEqual} from 'node:crypto';
 import {NextRequest,NextResponse} from 'next/server';
+import {rehearsalNetwork} from '@/lib/rewards/multilevelPreviewConfig';
 import {previewV2Network} from '@/lib/rewards/multilevelPreviewDemand';
 import {advanceLiveActivity} from '@/lib/rewards/multilevelLiveActivity';
 import {runPreviewCycle} from '@/lib/rewards/multilevelCycle';
@@ -7,7 +8,7 @@ import {advancePreviewFacts,advancePreviewRound,advancePreviewShares,previewWork
 
 export async function POST(request:NextRequest) {
   const reply=(status:number,result:unknown)=>NextResponse.json({result},{status,headers:{'Cache-Control':'no-store'}});
-  if (!previewV2Network()) {
+  if (!rehearsalNetwork() || !previewV2Network()) {
     return reply(404,'UNAVAILABLE');
   }
   const secret=process.env.CRON_SECRET;
