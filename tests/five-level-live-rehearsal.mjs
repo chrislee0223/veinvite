@@ -17,6 +17,9 @@ CREATE TABLE public.sybil_v2_referral_invalidations(network text,invitation_id u
 ALTER TABLE public.sybil_v2_referral_assessments ADD COLUMN state text;
 CREATE TABLE public.referral_activation_country_facts(source_invitation_id uuid,country_code text,country_source text);
 CREATE TABLE public.referral_activation_language_facts(source_invitation_id uuid,language_code text);
+CREATE TABLE IF NOT EXISTS public.referral_acquisition_country_facts(source_invitation_id uuid,country_code text,country_source text);
+CREATE TABLE IF NOT EXISTS public.referral_country_recovery_facts(source_invitation_id uuid,country_code text,country_source text);
+CREATE TABLE IF NOT EXISTS public.wallet_preferences(wallet_address text,language text);
 CREATE TABLE public.reward_x_promotion_post_verifications(x_post_id text,verification_state text);
 CREATE TABLE public.reward_x_promotion_receipts(x_post_id text);
 CREATE TABLE public.reward_x_promotion_oauth_proofs(network text,recipient_wallet text,x_author_id text,verified_at timestamptz,proof_method text);

@@ -460,6 +460,9 @@ CREATE TABLE IF NOT EXISTS public.sybil_v2_referral_invalidations(network text,i
 CREATE TABLE IF NOT EXISTS public.sybil_v2_referral_assessments(network text,invite_code text,state text,revision bigint);
 CREATE TABLE IF NOT EXISTS public.referral_activation_country_facts(source_invitation_id bigint,country_code text,country_source text);
 CREATE TABLE IF NOT EXISTS public.referral_activation_language_facts(source_invitation_id bigint,language_code text);
+CREATE TABLE IF NOT EXISTS public.referral_acquisition_country_facts(source_invitation_id bigint,country_code text,country_source text);
+CREATE TABLE IF NOT EXISTS public.referral_country_recovery_facts(source_invitation_id bigint,country_code text,country_source text);
+CREATE TABLE IF NOT EXISTS public.wallet_preferences(wallet_address text,language text);
 ALTER TABLE public.invitations ADD COLUMN IF NOT EXISTS inviter_wallet text,ADD COLUMN IF NOT EXISTS sybil_status text,
  ADD COLUMN IF NOT EXISTS ineligible_at timestamptz;`});
 for(const name of ['20261119_multilevel_review_accept_new_onboarding_preview_v1','20261225_multilevel_settlement_preview_v2'])
@@ -496,6 +499,10 @@ execFileSync('psql',localArgs,{input:settleFixture,stdio:['pipe','inherit','inhe
 console.log('Verified automatic settlement from round windows to sealed claims');
 
 execFileSync('psql',localArgs,{input:staged('20261225_multilevel_live_results_preview_v2'),stdio:['pipe','inherit','inherit']});
+execFileSync('psql',localArgs,{input:staged('20261225_multilevel_live_results_fixture_test'),stdio:['pipe','inherit','inherit']});
+for(const suffix of ['preview_v2','fixture_test'])
+  execFileSync('psql',localArgs,{input:staged('20261225_multilevel_place_fill_'+suffix),stdio:['pipe','inherit','inherit']});
+// Everything the running round showed before still holds.
 execFileSync('psql',localArgs,{input:staged('20261225_multilevel_live_results_fixture_test'),stdio:['pipe','inherit','inherit']});
 // The settled projection is unchanged where no five-level round has started.
 execFileSync('psql',walletArgs,{input:projectionTest,stdio:['pipe','inherit','inherit']});

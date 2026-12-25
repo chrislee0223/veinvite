@@ -38,6 +38,7 @@ export const LEDGER_FILES = [
   '20261119_multilevel_review_accept_new_onboarding_preview_v1',
   '20261225_multilevel_settlement_preview_v2',
   '20261225_multilevel_live_results_preview_v2',
+  '20261225_multilevel_place_fill_preview_v2',
 ];
 export const CUTOVER_FILES = [
   '20261224_multilevel_legacy_reward_cutover_v1',
