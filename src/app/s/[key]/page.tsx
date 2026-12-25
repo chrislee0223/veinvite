@@ -5,6 +5,7 @@ import { WalletSessionGate } from '@/components/WalletSessionGate';
 import {
   buildProductionSharePageUrl,
   REWARD_OG_IMAGE_URL,
+  rewardTypeCard,
 } from '@/lib/socialShareCard';
 
 const TITLE = 'Earn B3TR with VeInvite';
@@ -15,19 +16,25 @@ const CARD_ALT =
 
 export async function generateMetadata({
   params,
+  searchParams,
 }: {
   params: Promise<{ key: string }>;
+  searchParams: Promise<{ card?: string | string[] }>;
 }): Promise<Metadata> {
-  const { key } = await params;
-  const pageUrl = buildProductionSharePageUrl('s', key);
-  const imageUrl = REWARD_OG_IMAGE_URL;
+  const [{ key }, { card: requested }] = await Promise.all([params, searchParams]);
+  const card = rewardTypeCard(requested);
+  const title = card?.title ?? TITLE;
+  const description = card?.description ?? DESCRIPTION;
+  const pageUrl = buildProductionSharePageUrl('s', key) +
+    (card ? `&card=${requested}` : '');
+  const imageUrl = card?.image ?? REWARD_OG_IMAGE_URL;
 
   return {
-    title: TITLE,
-    description: DESCRIPTION,
+    title,
+    description,
     openGraph: {
-      title: TITLE,
-      description: DESCRIPTION,
+      title,
+      description,
       url: pageUrl,
       siteName: 'VeInvite',
       type: 'website',
@@ -36,15 +43,15 @@ export async function generateMetadata({
           url: imageUrl,
           width: 1200,
           height: 600,
-          alt: CARD_ALT,
+          alt: card ? `${title} — ${description}` : CARD_ALT,
           type: 'image/png',
         },
       ],
     },
     twitter: {
       card: 'summary_large_image',
-      title: TITLE,
-      description: DESCRIPTION,
+      title,
+      description,
       images: [imageUrl],
     },
     robots: {

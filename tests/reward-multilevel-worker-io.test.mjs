@@ -236,7 +236,7 @@ test('three independent shares, one identity and wallet read, one timeline and t
  due={wallet,opened,offers,scan:'sweep'};
  rows=[{round:130,offers,breakdown:categories.map(category=>({category,baseClaimWei:'9000000000000000000'}))}];
  const posts=offers.map(({category,token},i)=>{
-  const link='https://veinvite.vercel.app/s/abcdefghijklmnop?xp='+token;
+  const link='https://veinvite.vercel.app/s/abcdefghijklmnop?xp='+token+'&card='+category;
   return {id:String(i+1),edit_history_tweet_ids:[String(i+1)],author_id:'42',created_at:opened,entities:{urls:[{expanded_url:link}]},
    text:shareCopy({category,round:130,base:'9000000000000000000',link})};
  });
@@ -359,7 +359,7 @@ test('revisions are checked against the first publication even if the latest pos
    state:'HOLDING',checkAt:new Date(Date.now()+11*3600000).toISOString()}];
  due={wallet,opened:posted,scan:'during',offers};
  rows=[{round:130,offers,breakdown:[{category:'leader',baseClaimWei:'100'}]}];
- const link='https://veinvite.vercel.app/s/abcdefghijklmnop?xp=edit';
+ const link='https://veinvite.vercel.app/s/abcdefghijklmnop?xp=edit&card=leader';
  const text=shareCopy({category:'leader',base:'100',round:130,link});
  const editions=['501','502','503'];
  let change;

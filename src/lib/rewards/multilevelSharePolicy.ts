@@ -22,6 +22,11 @@ export function displayB3tr(raw:string) {
   return (cents/100n).toString()+'.'+(cents%100n).toString().padStart(2,'0');
 }
 
+/** The `card` part only selects the preview image on X. The token alone identifies the reward. */
+export function shareLink(key:string,token:string,category?:MultilevelCategory) {
+  return 'https://veinvite.vercel.app/s/'+encodeURIComponent(key)+'?xp='+token+(category?'&card='+category:'');
+}
+
 export type ShareFacts = {category:MultilevelCategory;round:number;base:string;link:string};
 const messages = {
   onboarding:'I invited a friend to VeBetterDAO through VeInvite!',
