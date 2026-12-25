@@ -166,7 +166,7 @@ export const STARTUP_COPY: Record<SupportedLocale, StartupCopy> = {
   ha: {
     errorTitle: 'VeInvite bai kammala lodin ba',
     errorDescription:
-      'Wallet ɗinka ko bayanan shafin farko suna ɗaukar lokaci fiye da yadda aka zata. Sake gwadawa.',
+      'Walat ɗinka ko bayanan shafin farko suna ɗaukar lokaci fiye da yadda aka zata. Sake gwadawa.',
     retry: 'Sake gwadawa',
   },
   el: {

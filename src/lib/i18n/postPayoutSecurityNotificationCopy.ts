@@ -169,7 +169,7 @@ export const POST_PAYOUT_SECURITY_NOTIFICATION_COPY: Record<
   },
   ha: {
     reviewTitle: 'Ƙarin dubawa bayan lada',
-    reviewBody: 'An riga an biya ladan wannan referral, amma ayyukan da suka biyo baya suna buƙatar ƙarin binciken tsaro. B3TR da aka riga aka biya ba zai canza yayin dubawa ba.',
+    reviewBody: 'An riga an biya ladan wannan gayyatar, amma ayyukan da suka biyo baya suna buƙatar ƙarin binciken tsaro. B3TR da aka riga aka biya ba zai canza yayin dubawa ba.',
     clearedTitle: 'An kammala ƙarin dubawa',
     clearedBody: 'An kammala dubawar bayan lada ba tare da ƙarin takurawa ba. B3TR da aka riga aka biya da damar VeInvite ɗinka ba su canza ba.',
   },

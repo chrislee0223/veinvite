@@ -115,7 +115,7 @@ export const REFERRAL_INVALIDATED_COPY: Record<
   },
   ha: {
     title: 'An cire referral',
-    body: 'An tabbatar da cewa wani wallet da ka gayyata Sybil ne. An cire referral ɗin daga ƙididdigar referral da ake amincewa da ita, ladan leaderboard da Network. B3TR da aka riga aka biya on-chain ba zai canza ba.',
+    body: 'An tabbatar da cewa wani walat da ka gayyata Sybil ne. An cire gayyatar daga ƙididdigar gayyatar da ake amincewa da ita, ladan jadawali da Network. B3TR da aka riga aka biya on-chain ba zai canza ba.',
   },
   el: {
     title: 'Η παραπομπή αφαιρέθηκε',

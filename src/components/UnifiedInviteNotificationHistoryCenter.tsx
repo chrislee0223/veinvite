@@ -116,6 +116,14 @@ function relativeTime(
   const day = 24 * hour;
   const normalizedLocale = intlLocale(locale);
 
+  // Browsers often ship no Hausa time words and would fall back to another language.
+  if (locale === 'ha' && abs < 7 * day && !Intl.RelativeTimeFormat.supportedLocalesOf('ha').length) {
+    if (abs < minute) return 'Yanzu';
+    if (abs < hour) return `Minti ${Math.round(abs / minute)} da suka wuce`;
+    if (abs < day) return `Awa ${Math.round(abs / hour)} da suka wuce`;
+    return `Kwana ${Math.round(abs / day)} da suka wuce`;
+  }
+
   try {
     const rtf = new Intl.RelativeTimeFormat(normalizedLocale, {
       numeric: 'auto',

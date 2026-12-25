@@ -114,7 +114,7 @@ export const REWARD_X_PROMOTION_OAUTH_FEEDBACK_COPY: Record<
     failed: "Imeshindikana kuunganisha akaunti ya X. Jaribu tena.",
   },
   ha: {
-    conflict: "An haɗa wannan asusun X da wani wallet. Ka haɗa wani asusun X na jama'a.",
+    conflict: "An haɗa wannan asusun X da wani walat. Ka haɗa wani asusun X na jama'a.",
     failed: "Haɗa asusun X bai yi nasara ba. Ka sake gwadawa.",
   },
   el: {

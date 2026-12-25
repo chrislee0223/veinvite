@@ -196,9 +196,9 @@ export const WALLET_SWITCH_COPY: Record<
   ha: {
     title: 'An canza wallet a VeWorld',
     description:
-      'VeWorld yanzu yana haɗe da wani wallet daban. Ci gaba da wallet na yanzu ko zaɓi wani.',
+      'VeWorld yanzu yana haɗe da wani walat daban. Ci gaba da walat na yanzu ko zaɓi wani.',
     continueCurrent: 'Ci gaba da wallet na yanzu',
-    chooseAnother: 'Zaɓi wani wallet',
+    chooseAnother: 'Zaɓi wani walat',
   },
   el: {
     title: 'Το πορτοφόλι σου στο VeWorld άλλαξε',
