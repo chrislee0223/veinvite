@@ -62,3 +62,27 @@ test('server and gate both require the current privacy version', () => {
     /legacyAgreementMatches\([\s\S]*'\/privacy',[\s\S]*CURRENT_PRIVACY_VERSION/,
   );
 });
+
+test('the changed Terms ask every wallet once more, and only when the five-level rewards are on', async () => {
+  const { termsVersion } = await import('../src/lib/legalConsent.ts');
+  assert.equal(termsVersion(false), 1);
+  assert.equal(termsVersion(true), 2);
+  const bootstrap = await read('src/lib/walletSessionBootstrapServer.ts');
+  for (const server of [consentRoute, bootstrap]) {
+    assert.match(server, /termsVersion\(previewV2Network\(\) !== null\)/);
+  }
+  assert.match(consentGate, /termsVersion\(useContext\(PreviewV2\)\)/);
+  // An old page or an old stored consent cannot stand in for the new Terms.
+  assert.match(consentRoute, /source !== 'ui' \|\|[\s\S]*body\.termsVersion !== currentTermsVersion\(\)[\s\S]*409/);
+  assert.match(consentGate, /termsVersion: currentTerms,/);
+});
+
+test('the policy popup beside the consent button shows the same sections as the full page', async () => {
+  const [page, sheet] = await Promise.all([
+    read('src/components/LocalizedLegalPage.tsx'),
+    read('src/components/LegalDocumentSheet.tsx'),
+  ]);
+  const sections = (source) => [...new Set(source.match(/key="[a-z-]+-privacy"/g))].sort();
+  assert.equal(sections(page).length, 6);
+  assert.deepEqual(sections(sheet), sections(page));
+});

@@ -1,15 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 
 import { LEGAL_RETURN_STORAGE_KEY } from './LegalNavigationMemory';
+import { PreviewV2 } from './PreviewV2';
 import '@/lib/i18n/localePacks/registerExpandedLocales';
 import { LEGAL_BACK_LABEL } from '@/lib/i18n/legalNavigationCopy';
-import {
-  LEGAL_COPY,
-  type LegalDocumentKind,
-} from '@/lib/i18n/legalCopy';
+import { legalDocumentCopy } from '@/lib/i18n/fiveLevelTerms';
+import type { LegalDocumentKind } from '@/lib/i18n/legalCopy';
 import { PRIVACY_COUNTRY_OBSERVATION_COPY } from '@/lib/i18n/privacyCountryObservationCopy';
 import { PRIVACY_PRODUCT_ANALYTICS_COPY } from '@/lib/i18n/privacyProductAnalyticsCopy';
 import { PRIVACY_NETWORK_ENGAGEMENT_COPY } from '@/lib/i18n/privacyNetworkEngagementCopy';
@@ -90,7 +89,7 @@ export function LocalizedLegalPage({
     window.location.assign('/');
   };
 
-  const copy = LEGAL_COPY[kind][locale] ?? LEGAL_COPY[kind].en;
+  const copy = legalDocumentCopy(kind, locale, useContext(PreviewV2));
   const usageAnalyticsCopy =
     kind === 'privacy' ? PRIVACY_USAGE_ANALYTICS_COPY[locale] : null;
   const productAnalyticsCopy =
@@ -229,7 +228,8 @@ export function LocalizedLegalPage({
         }
         .legalHeader h1 {
           margin:9px 0 0;
-          font-size:clamp(2rem,7vw,3rem);
+          font-size:clamp(1.7rem,8.6vw,3rem);
+          overflow-wrap:anywhere;
           line-height:1.08;
           letter-spacing:-.045em;
           text-wrap:balance;

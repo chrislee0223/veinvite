@@ -5,6 +5,7 @@ import type {Locale} from '@/lib/i18n/locales';
 import {b3trText,fill,roundRewardCopy} from '@/lib/i18n/roundRewardCopy';
 
 import {usePreviewPanel,poolMessage,type PoolState} from './usePreviewPanel';
+import {basePart} from '@/lib/rewards/multilevelSharePolicy';
 
 type Level={depth:number;total:number;active:number;blocked:number;eligible:number;estimate:string|null};
 export function PreviewNetworkStats({wallet,root,locale}:{wallet:string;root:string;locale:Locale}){
@@ -18,7 +19,7 @@ export function PreviewNetworkStats({wallet,root,locale}:{wallet:string;root:str
   const self=wallet.toLowerCase()===root.toLowerCase()&&data.qualified!==null;
   const known=data.poolState==='READY'&&data.levels.length>0&&data.levels.every(l=>
     typeof l.estimate==='string'&&/^(0|[1-9]\d{0,77})$/.test(l.estimate));
-  const estimate=known?data.levels.reduce((a,l)=>a+BigInt(l.estimate!),0n):null;
+  const estimate=known?data.levels.reduce((a,l)=>a+BigInt(basePart(l.estimate!)),0n):null;
   const counts=[[t.total,total],[t.eligible,total-blocked],[t.activeUsers,active],
     [t.rate,percentage],[t.blocked,blocked]];
   return <details className={styles.stats}>
@@ -30,7 +31,7 @@ export function PreviewNetworkStats({wallet,root,locale}:{wallet:string;root:str
     </summary>
     {data.levels.map(l=><div key={l.depth} className={styles.level}><b>{fill(t.level,l.depth)}</b>
       <span>{t.activeUsers} {l.active}/{l.total}</span>
-      <span>{self&&known&&l.estimate!==null?b3trText(locale,l.estimate):''}</span></div>)}
+      <span>{self&&known&&l.estimate!==null?b3trText(locale,basePart(l.estimate)):''}</span></div>)}
     {self&&!data.qualified&&<p>{t.unlockHint}</p>}
     {total-blocked>eligible&&<p>{t.rateHint}</p>}
     {self&&<small>{t.estimateHint}</small>}

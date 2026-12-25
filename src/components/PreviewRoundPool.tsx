@@ -1,7 +1,7 @@
 'use client';
 import {usePreviewPanel,poolMessage,type PoolState} from './usePreviewPanel';
 import styles from './RoundPanels.module.css';
-import {categories} from '@/lib/rewards/multilevelSharePolicy';
+import {basePart,categories} from '@/lib/rewards/multilevelSharePolicy';
 import type {SupportedLocale} from '@/lib/i18n/locales';
 import {firstRoundCopy} from '@/lib/i18n/firstRoundCopy';
 import {b3trText,fill,roundRewardCopy} from '@/lib/i18n/roundRewardCopy';
@@ -34,7 +34,7 @@ export function PreviewRoundPool({locale,fixture,onTab}:{locale:SupportedLocale;
         </summary>
         <p>{why[key]}</p>
         {pool&&i===0&&pool.successes>0&&<div className={styles.estimate}><span>{t.perInvite}</span>
-          <b>{b3trText(locale,String(BigInt(pool.pool)*60n/100n/BigInt(pool.successes)*70n/100n))}</b></div>}
+          <b>{b3trText(locale,basePart(BigInt(pool.pool)*60n/100n/BigInt(pool.successes)*70n/100n))}</b></div>}
         {i>0&&onTab&&<button type="button" onClick={()=>onTab(i===1?'guide':'leaderboard')}>{i===1?t.myNetwork:t.roundRanks}</button>}
       </details>;
     })}

@@ -20,7 +20,7 @@ export type RoundRewardCopy = {
   unknown: string; ranksWait: string; noResults: string; provisional: string; provisionalNote: string;
   paidNote: string; roundNote: string; trophyNote: string; trophy: string; previous: string; next: string;
   // Claim cards
-  rewards: string; baseTotal: string; xSeparate: string; claimBefore: string; roundChanged: string;
+  rewards: string; baseTotal: string; xExtra: string; claimBefore: string; roundChanged: string;
   claimAll: string; processing: string; paid: string; connectFirst: string; shareHow: string;
   keepUntil: string; shareBy: string; checkDelayed: string; postFound: string; windowClosed: string;
   previewPost: string; needLink: string; failed: string;

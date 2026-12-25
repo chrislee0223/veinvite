@@ -55,7 +55,7 @@ export function WalletRoundCards({rows,locale,wallet,reload,busy}:{
           </div>
           {row.state!=='CONFIRMED'&&part.xShareHeldWei&&part.xShareHeldWei!=='0'&&
             <div className={styles.share}>
-              {t.xSeparate} · {b3trText(locale,part.xShareHeldWei)}
+              {t.xExtra} · {b3trText(locale,part.xShareHeldWei,'+')}
             </div>}
         </div>;
       })}

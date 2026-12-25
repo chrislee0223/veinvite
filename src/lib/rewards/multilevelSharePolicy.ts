@@ -16,6 +16,9 @@ export function displayB3tr(raw:string) {
   return (cents/100n).toString()+'.'+(cents%100n).toString().padStart(2,'0');
 }
 
+/** Estimates show the base reward only: the rest is the extra for sharing on X. */
+export const basePart=(total:string|bigint) => String(BigInt(total)-BigInt(total)/10n);
+
 /** The `card` part only selects the preview image on X. The token alone identifies the reward. */
 export function shareLink(key:string,token:string,category?:MultilevelCategory) {
   return 'https://veinvite.vercel.app/s/'+encodeURIComponent(key)+'?xp='+token+(category?'&card='+category:'');

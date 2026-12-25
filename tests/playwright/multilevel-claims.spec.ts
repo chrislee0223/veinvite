@@ -74,7 +74,7 @@ for(const locale of ['ko','en']) {
     await expect(card).toContainText('54.00 B3TR');
     await expect(card.getByRole('button')).toHaveCount(1);
     await expect(card).toContainText(ko?'이번 라운드가 끝나기 전에':'Claim before this round ends');
-    await expect(card).toContainText(ko?'X 공유 조건 충족 시 별도 지급 · 1.00 B3TR':'Separate reward for qualifying X post · 1.00 B3TR');
+    await expect(card).toContainText(ko?'X에 공유하면 추가 보상 · +1.00 B3TR':'Extra reward for sharing on X · +1.00 B3TR');
     await expect(card.getByRole('link')).toHaveCount(0);
     await card.getByRole('button',{name:ko?'한 번에 수령':'Claim all'}).click();
     await expect(card).toContainText(ko?'지급 처리 중':'Payment processing');
@@ -125,7 +125,7 @@ for (const locale of ['ko','en']) {
     const pool=page.getByRole('region',{name:ko?'이번 라운드 보상 풀':'Round reward pool'});
     await expect(pool).toContainText('1000.00 B3TR');
     await pool.locator('summary').first().click();
-    await expect(pool).toContainText('210.00 B3TR');
+    await expect(pool).toContainText('189.00 B3TR');
     await pool.locator('summary').nth(1).click();
     await expect(pool.locator('details[open]')).toHaveCount(1);
     const counts=page.locator('dl');
@@ -259,7 +259,7 @@ for(const locale of ['ko','en']){
     for(const panel of [pool,stats]) await expect(panel).toContainText(delayed);
     phase='READY';await page.clock.fastForward(16000);
     for(const amount of [11000,6600,3300,1100]) await expect(pool).toContainText(amount+'.00 B3TR');
-    await expect(stats).toContainText('2310.00 B3TR');
+    await expect(stats).toContainText('2079.00 B3TR');
     round=130;phase='CHECKING';await page.clock.fastForward(121000);
     await expect(pool).toContainText('130');
     for(const panel of [pool,stats]){

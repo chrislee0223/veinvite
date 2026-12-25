@@ -2,12 +2,14 @@
 
 import {
   useCallback,
+  useContext,
   useEffect,
   useState,
   type ReactNode,
 } from 'react';
 
 import { Brand } from './Brand';
+import { PreviewV2 } from './PreviewV2';
 import {
   LEGAL_CONSENT_COPY,
 } from '@/lib/i18n/legalConsentCopy';
@@ -15,9 +17,9 @@ import type { Locale } from '@/lib/i18n/locales';
 import type { InitialLegalConsentStatus } from '@/lib/legalConsent';
 import {
   CURRENT_PRIVACY_VERSION,
-  CURRENT_TERMS_VERSION,
   LEGACY_LEGAL_STORAGE_KEY,
   LEGAL_CONSENT_INTENT,
+  termsVersion,
   type LegalConsentSource,
 } from '@/lib/legalConsent';
 
@@ -120,6 +122,7 @@ function legacyAgreementMatches(
 
 function hasLegacyCurrentConsent(
   walletAddress: string,
+  currentTerms: number,
 ): boolean {
   try {
     const raw = window.localStorage.getItem(
@@ -148,7 +151,7 @@ function hasLegacyCurrentConsent(
           agreement,
           walletAddress,
           '/terms',
-          CURRENT_TERMS_VERSION,
+          currentTerms,
         ),
     );
     const privacyAccepted = agreements.some(
@@ -520,6 +523,7 @@ export function LegalConsentGate({
   qaPreview = null,
 }: Props) {
   const previewMode = qaPreview !== null;
+  const currentTerms = termsVersion(useContext(PreviewV2));
   const [state, setState] =
     useState<GateState>('checking');
   const [isAccepting, setIsAccepting] =
@@ -546,6 +550,7 @@ export function LegalConsentGate({
           body: JSON.stringify({
             intent: LEGAL_CONSENT_INTENT,
             source,
+            termsVersion: currentTerms,
           }),
         },
       );
@@ -565,7 +570,7 @@ export function LegalConsentGate({
         );
       }
     },
-    [previewMode, walletAddress],
+    [currentTerms, previewMode, walletAddress],
   );
 
   useEffect(() => {
@@ -579,6 +584,7 @@ export function LegalConsentGate({
       if (
         hasLegacyCurrentConsent(
           walletAddress,
+          currentTerms,
         )
       ) {
         await recordConsent(
@@ -672,6 +678,7 @@ export function LegalConsentGate({
       controller.abort();
     };
   }, [
+    currentTerms,
     initialConsentStatus,
     previewMode,
     recordConsent,

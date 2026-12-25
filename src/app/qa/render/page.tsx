@@ -1,3 +1,5 @@
+import { LocalizedLegalPage } from '@/components/LocalizedLegalPage';
+import { PreviewV2Provider } from '@/components/PreviewV2';
 import { isLocale } from '@/lib/i18n/locales';
 import {PreviewRoundPool} from '@/components/PreviewRoundPool';
 import {PreviewNetworkStats} from '@/components/PreviewRewardPanels';
@@ -37,6 +39,9 @@ export default async function QaRenderPage({ searchParams }: QaRenderPageProps) 
     return <main style={{width:'100%',maxWidth:480,padding:12,boxSizing:'border-box',background:'#081521',color:'white'}}>
       <PreviewRoundPool locale={locale} fixture={{round:131,state:'READY',sharedBefore:true,pool:'0',successes:0,closes:'2030-01-01'}}/>
     </main>;
+  }
+  if (process.env.VEINVITE_QA_STUDIO==='true' && params.scenario==='terms-v2') {
+    return <PreviewV2Provider enabled><LocalizedLegalPage kind="terms" /></PreviewV2Provider>;
   }
   if (process.env.VEINVITE_QA_STUDIO==='true' && params.scenario==='round-reward-home-v2') return <QaRoundRewardHome />;
   if (process.env.VEINVITE_QA_STUDIO==='true' && params.scenario==='multilevel-claims') {

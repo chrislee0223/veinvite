@@ -175,7 +175,7 @@ test('lazy-loaded legal sheet always gets a visible enter animation', () => {
 });
 
 test('sheet reuses the authoritative legal copy and does not record consent', () => {
-  assert.match(sheet, /LEGAL_COPY\[kind\]\[locale\]/);
+  assert.match(sheet, /legalDocumentCopy\(kind, locale,/);
   assert.match(sheet, /PRIVACY_USAGE_ANALYTICS_COPY/);
   assert.match(sheet, /PRIVACY_PRODUCT_ANALYTICS_COPY/);
   assert.match(sheet, /PRIVACY_WALLET_LANGUAGE_COPY/);
