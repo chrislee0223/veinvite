@@ -1,12 +1,10 @@
-export function shortWallet(wallet: string): string {
-  if (wallet.length < 12) return wallet;
-  return `${wallet.slice(0, 6)}…${wallet.slice(-4).toUpperCase()}`;
-}
-
+/** The one short form of a wallet in member screens: 0x, three characters, three characters. */
 export function nodeWallet(wallet: string): string {
   if (wallet.length < 10) return wallet;
   return `0x${wallet.slice(2, 5).toUpperCase()}…${wallet.slice(-3).toUpperCase()}`;
 }
+
+export const shortWallet = nodeWallet;
 
 export function triggerHoldHaptic() {
   if (

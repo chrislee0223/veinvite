@@ -1145,7 +1145,7 @@ export function HomeClient({ initialRewardForecast = null, showPreviewClaims = f
                       <div className="rewardMeta">
                         <small>
                           {invite.inviteeAddress
-                            ? `${invite.inviteeAddress.slice(0, 7)}…${invite.inviteeAddress.slice(-5)}`
+                            ? nodeWallet(invite.inviteeAddress)
                             : invite.code}
                         </small>
                         <strong>{progressCopy.fixedReward} · {claimAmount} B3TR</strong>

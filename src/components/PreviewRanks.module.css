@@ -16,11 +16,12 @@
 .frame[data-more]::after { opacity: 1; }
 .scroll { overflow-x: auto; overscroll-behavior-x: contain; }
 .board table { width: 100%; border-collapse: separate; border-spacing: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.board :is(th,td) { padding: 0 8px; background: var(--card); text-align: end; }
-.board :is(th,td):last-child { padding-inline-end: 18px; }
+.board :is(th,td) { padding: 0 8px; background: var(--card); text-align: center; }
+.board :is(th,td):last-child { padding-inline-end: 14px; }
 .board th { height: 38px; color: #8a847a; font-size: .64rem; font-weight: 850; }
-.board th button { min-height: 38px; padding: 0; }
-.board th button::after { content: '↓'; margin-inline-start: 3px; opacity: .3; }
+/* The arrow takes no width, so the title stays centred over its numbers. */
+.board th button { position: relative; min-height: 38px; padding: 0; }
+.board th button::after { content: '↓'; position: absolute; inset-inline-start: calc(100% + 2px); opacity: .3; }
 .board th[data-ranked] { color: #ffd45f; }
 .board th[data-ranked] button::after { opacity: 1; }
 .board td { height: 52px; border-top: 1px solid rgba(255,255,255,.05); color: #a29c92; font-size: .76rem; font-weight: 700; }

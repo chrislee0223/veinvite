@@ -25,11 +25,6 @@ import {
   rememberProfileAvatar,
 } from '@/lib/profileAvatarCache';
 
-function shortWallet(wallet: string): string {
-  if (wallet.length < 12) return wallet;
-  return `${wallet.slice(0, 6)}…${wallet.slice(-4).toUpperCase()}`;
-}
-
 function nodeWallet(wallet: string): string {
   if (wallet.length < 10) return wallet;
   return `0x${wallet.slice(2, 5).toUpperCase()}…${wallet.slice(-3).toUpperCase()}`;
@@ -266,7 +261,7 @@ export const NetworkWalletIdentity = memo(function NetworkWalletIdentity({
           dir={domain ? 'auto' : 'ltr'}
           title={domain || address}
         >
-          {domain || shortWallet(address)}
+          {domain || nodeWallet(address)}
         </span>
       ) : null}
     </span>

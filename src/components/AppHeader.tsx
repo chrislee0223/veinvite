@@ -1,5 +1,6 @@
 'use client';
 
+import { nodeWallet } from '@/lib/networkAppViewHelpers';
 import { Brand } from './Brand';
 import { InAppInviteNotifications } from './InAppInviteNotifications';
 import {
@@ -150,7 +151,7 @@ export function AppHeader({
             aria-label={walletAria}
           >
             <span className="accountDot" />
-            {wallet.slice(0, 6)}···{wallet.slice(-4)}
+            {nodeWallet(wallet)}
           </button>
         ) : null}
       </div>
