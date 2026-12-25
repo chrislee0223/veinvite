@@ -4,6 +4,7 @@ export async function runPreviewCycle(work:{
  facts:()=>Promise<string>;
  shares:()=>Promise<string>;
  health:()=>Promise<Record<string,unknown>>;
+ settlement?:()=>Promise<Record<string,unknown>>;
 }) {
  const alarms=new Set<string>();
  try {
@@ -27,6 +28,16 @@ export async function runPreviewCycle(work:{
      const n=health[key];
      if(typeof n!=='number'||!Number.isSafeInteger(n)||n<0) alarms.add('HEALTH_UNAVAILABLE');
      else if(n>0) alarms.add(code);
+   }
+ } catch { alarms.add('HEALTH_UNAVAILABLE'); }
+ try {
+   const state=await work.settlement?.();
+   if(state?.phase==='OPEN'){
+     // A person has to decide a security review. Everything else recovers by itself unless it is late.
+     if(typeof state.review!=='number') alarms.add('HEALTH_UNAVAILABLE');
+     else if(state.review>0) alarms.add('SETTLEMENT_REVIEW');
+     if(state.funded!==true) alarms.add('SETTLEMENT_UNFUNDED');
+     else if(state.late===true) alarms.add('SETTLEMENT_DELAY');
    }
  } catch { alarms.add('HEALTH_UNAVAILABLE'); }
  return {ok:alarms.size===0,alarms:[...alarms]};

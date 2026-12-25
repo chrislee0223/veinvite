@@ -451,6 +451,49 @@ execFileSync('psql',localArgs,{input:readFileSync(new URL('../docs/staged-sql/20
   import.meta.url),'utf8'),stdio:['pipe','inherit','inherit']});
 console.log('Verified fewer share searches with unchanged expiry, hold and return rules');
 
+// Collect, re-check, promote and seal one round, then open its claims and fund the next pool.
+const staged=name=>readFileSync(new URL('../docs/staged-sql/'+name+'.sql',import.meta.url),'utf8');
+execFileSync('psql',localArgs,{stdio:['pipe','inherit','inherit'],input:`-- Only the columns the settlement reads. Skipped where the real tables already exist.
+CREATE TABLE IF NOT EXISTS public.sybil_v2_wallet_restrictions(network text,wallet_address text,status text);
+CREATE TABLE IF NOT EXISTS public.sybil_v2_referral_invalidations(network text,invitee_wallet text,status text);
+CREATE TABLE IF NOT EXISTS public.sybil_v2_referral_assessments(network text,invite_code text,state text,revision bigint);
+CREATE TABLE IF NOT EXISTS public.referral_activation_country_facts(source_invitation_id bigint,country_code text,country_source text);
+CREATE TABLE IF NOT EXISTS public.referral_activation_language_facts(source_invitation_id bigint,language_code text);
+ALTER TABLE public.invitations ADD COLUMN IF NOT EXISTS inviter_wallet text,ADD COLUMN IF NOT EXISTS sybil_status text,
+ ADD COLUMN IF NOT EXISTS ineligible_at timestamptz;`});
+for(const name of ['20261119_multilevel_review_accept_new_onboarding_preview_v1','20261225_multilevel_settlement_preview_v2'])
+  execFileSync('psql',localArgs,{input:staged(name),stdio:['pipe','inherit','inherit']});
+const settleFixture=staged('20261225_multilevel_settlement_fixture_test');
+const settleNext=settleFixture.lastIndexOf('-- NEXT');
+assert.ok(settleNext>0);
+const settled=execFileSync('psql',localArgs,{encoding:'utf8',
+  input:settleFixture.slice(0,settleNext)+"SELECT 'INPUT'||public.multilevel_preview_round_input_v1('testnet-staging',100)::text; ROLLBACK;"});
+const settledRound=JSON.parse(settled.split('\n').find(line=>line.startsWith('INPUT')).slice(5));
+const settledManifest=buildMultilevelSettlementManifest(settledRound);
+// b earns the whole first level of c, a is no longer active, and a's share of b is returned.
+assert.deepEqual(settledManifest.entitlements.map(e=>[e.category,e.level,e.grossWei]),
+  [['onboarding',1,'420000'],['leader',0,'100000']]);
+execFileSync('psql',[...localArgs,'-v','manifest='+JSON.stringify(settledManifest)],{stdio:['pipe','inherit','inherit'],
+  input:settleFixture.slice(0,settleNext)+String.raw`
+  SELECT set_config('qa.settled',:'manifest',true) IS NOT NULL;
+  DO $seal$ DECLARE t jsonb; BEGIN
+   IF public.multilevel_preview_rehearse_settlement_v1('testnet-staging',100,current_setting('qa.settled')::jsonb)
+     <>'REHEARSAL_SEALED_NO_PAYOUT' THEN RAISE EXCEPTION 'NOT_SEALED'; END IF;
+   IF public.multilevel_preview_settle_status_v2('testnet-staging')->>'phase'<>'IDLE' THEN RAISE EXCEPTION 'STILL_OPEN'; END IF;
+  END $seal$;
+  INSERT INTO veinvite_multilevel_staging.fresh_v2(network,round_id,amount,reference) VALUES('testnet-staging',101,500,'fixture-next');
+  DO $open$ DECLARE t jsonb:=public.multilevel_preview_tick_v2('testnet-staging'); BEGIN
+   IF t->>'state'<>'OPEN' OR (t->>'round')::int<>100 OR t->>'funding'<>'FUNDED' THEN RAISE EXCEPTION 'NOT_OPENED %',t; END IF;
+   IF (SELECT concat_ws('|',wallet,gross) FROM veinvite_multilevel_staging.wallet_claims_v2 WHERE network='testnet-staging' AND round_id=100)
+     <>pg_temp.w('b')||'|520000' THEN RAISE EXCEPTION 'WRONG_CLAIM'; END IF;
+   -- 1,000,000 less 520,000 returns to the next pool with the new 500.
+   IF (SELECT participant_pool_wei FROM veinvite_multilevel_staging.round_books WHERE network='testnet-staging' AND round_id=101)
+     <>480500 THEN RAISE EXCEPTION 'NEXT_POOL'; END IF;
+  END $open$;
+  ROLLBACK;`});
+execFileSync('psql',localArgs,{input:settleFixture,stdio:['pipe','inherit','inherit']});
+console.log('Verified automatic settlement from round windows to sealed claims');
+
 // Only the disposable Actions PostgreSQL service sees committed synthetic seed data.
 // Hold the first reservation open until the second session returns a different job.
 if(process.env.GITHUB_ACTIONS==='true' && process.env.PGUSER==='postgres' && process.env.PGPASSWORD==='disposable'){

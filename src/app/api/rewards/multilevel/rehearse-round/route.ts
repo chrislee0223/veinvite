@@ -24,6 +24,10 @@ export async function POST(request:NextRequest) {
         watching?advancePreviewFacts().catch(()=>console.error('VeInvite preview facts refresh failed')):null]);
       return reply(['DISABLED','WINDOW_REQUIRED','READ_FAILED','REVIEW'].includes(state.phase)?503:200,state);
     }
+    if(task==='windows'||task==='settlement'){
+      const {advanceRoundWindows,advanceSettlement}=await import('@/lib/rewards/multilevelSettlementWorker');
+      return reply(200,task==='windows'?await advanceRoundWindows():await advanceSettlement());
+    }
     if(task==='cycle'){
       const result=await runPreviewCycle({round:advancePreviewRound,facts:advancePreviewFacts,shares:advancePreviewShares,health:previewWorkerHealth});
       try { await recordPreviewAlarms(result.alarms); }
