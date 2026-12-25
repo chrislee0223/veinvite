@@ -3,8 +3,8 @@
 -- the two legacy cutover files, in one transaction.
 -- The app has one on-chain balance. Until now the existing reward system could treat all of it as its
 -- own: its quote is (balance - known obligations) / members. This file makes the money of the
--- five-level ledger a known obligation, and gives the missions that started under the old policy
--- their own part of the first pool. Has no effect until switch_on_v1 is called.
+-- five-level ledger a known obligation, and leaves the whole first allocation to the missions that
+-- started under the old policy. Has no effect until switch_on_v1 is called.
 
 DO $preflight$
 BEGIN
@@ -16,49 +16,14 @@ BEGIN
 END;
 $preflight$;
 
--- No mission can start and finish under the new policy within the first round, so the 60% for new
--- referrals has no recipient in it. That part pays the missions that started before the cutover.
-CREATE TABLE veinvite_five_level.old_missions_share_v1(
- network text PRIMARY KEY CHECK(network='mainnet'),
- round_id bigint NOT NULL,
- amount numeric(78,0) NOT NULL CHECK(amount>=0),
- created timestamptz NOT NULL DEFAULT clock_timestamp(),
- FOREIGN KEY(network,round_id) REFERENCES veinvite_five_level.funded_v2
-);
-ALTER TABLE veinvite_five_level.old_missions_share_v1 ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON veinvite_five_level.old_missions_share_v1 FROM PUBLIC,anon,authenticated,service_role;
-CREATE TRIGGER immutable BEFORE UPDATE OR DELETE ON veinvite_five_level.old_missions_share_v1
- FOR EACH ROW EXECUTE FUNCTION veinvite_five_level.forbid_money_history_mutation_v1();
-
-CREATE FUNCTION veinvite_five_level.set_aside_old_missions_v1()
-RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog AS $$
-BEGIN
- INSERT INTO veinvite_five_level.old_missions_share_v1(network,round_id,amount)
- SELECT b.network,b.round_id,b.budget_onboarding_wei FROM veinvite_five_level.round_books b
- JOIN veinvite_five_level.launch_v2 l ON l.network=b.network AND l.first_round=b.round_id
- WHERE b.network=NEW.network AND b.round_id=NEW.round_id AND b.policy_version='multilevel-v1';
- RETURN NULL;
-END;
-$$;
-CREATE TRIGGER set_aside_old_missions AFTER INSERT ON veinvite_five_level.funded_v2
- FOR EACH ROW EXECUTE FUNCTION veinvite_five_level.set_aside_old_missions_v1();
-
--- The unused 60% returns to the second pool. What was set aside is taken out of that return once.
-CREATE FUNCTION veinvite_five_level.set_aside_due_v1(net text,r bigint)
-RETURNS numeric LANGUAGE sql STABLE SET search_path=pg_catalog AS $$
- SELECT coalesce((SELECT amount FROM veinvite_five_level.old_missions_share_v1
-  WHERE network=net AND round_id=r-1),0);
-$$;
-
--- Everything the five-level ledger received, less what it paid and what it set aside. A payment is
--- subtracted only after finality, so this can be too high for a few minutes but never too low.
+-- Everything the five-level ledger received, less what it paid. A payment is subtracted
+-- only after finality, so this can be too high for a few minutes but never too low.
 -- Does not look at the switch: a paused ledger still owns its money.
 CREATE FUNCTION veinvite_five_level.own_money_v1(net text)
 RETURNS numeric LANGUAGE sql STABLE SET search_path=pg_catalog AS $$
  SELECT (SELECT coalesce(sum(fresh),0) FROM veinvite_five_level.funded_v2 WHERE network=net)
   -(SELECT coalesce(sum(t.amount),0) FROM veinvite_five_level.transfers_v2 t
-    JOIN veinvite_five_level.receipts_v2 USING(id) WHERE t.network=net)
-  -(SELECT coalesce(sum(amount),0) FROM veinvite_five_level.old_missions_share_v1 WHERE network=net);
+    JOIN veinvite_five_level.receipts_v2 USING(id) WHERE t.network=net);
 $$;
 
 -- A new allocation is in the balance some minutes before the ledger has recorded it. Until then the
@@ -70,8 +35,7 @@ RETURNS boolean LANGUAGE sql VOLATILE SET search_path=pg_catalog AS $$
    AND w.opens<=clock_timestamp() AND w.closes>clock_timestamp()
    AND veinvite_five_level.pool_status_v2(net,w.round_id)='READY');
 $$;
-REVOKE ALL ON FUNCTION veinvite_five_level.set_aside_old_missions_v1(),veinvite_five_level.set_aside_due_v1(text,bigint),
- veinvite_five_level.own_money_v1(text),veinvite_five_level.old_quotes_wait_v1(text)
+REVOKE ALL ON FUNCTION veinvite_five_level.own_money_v1(text),veinvite_five_level.old_quotes_wait_v1(text)
  FROM PUBLIC,anon,authenticated,service_role;
 
 -- Exact one-place edits of functions whose source was checked above or created in this transaction.
@@ -100,10 +64,15 @@ SELECT pg_temp.edit('public.commit_reward_vote_window_rolling_v2(text,text,numer
 
  SELECT * INTO q FROM reward_admission_bridge.vote_window_rolling_quotes_v2 w');
 
+-- The first allocation is recorded as evidence in fresh_v2, but none of it enters the new ledger: it
+-- pays the missions that started before the cutover, at the price the existing system sets. The first
+-- round still counts activity and rankings, and pays nothing. Money from an earlier round cannot exist.
 SELECT pg_temp.edit('veinvite_five_level.fund_v2(text,bigint)',
  ' total:=deposit+expired+prior;',
- ' prior:=prior-veinvite_five_level.set_aside_due_v1(net,r);
- IF prior<0 THEN RAISE EXCEPTION ''OLD_MISSIONS_SHARE_NOT_RETURNED''; END IF;
+ ' IF EXISTS(SELECT FROM veinvite_five_level.launch_v2 WHERE network=net AND first_round=r) THEN
+  IF expired+prior<>0 THEN RAISE EXCEPTION ''FIRST_ROUND_NOT_EMPTY''; END IF;
+  deposit:=0;
+ END IF;
  total:=deposit+expired+prior;');
 
 -- A pool is published only if the balance also covers everything the existing system still owes.

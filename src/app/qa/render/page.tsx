@@ -33,6 +33,11 @@ export default async function QaRenderPage({ searchParams }: QaRenderPageProps) 
       <PreviewRanks locale={locale}/>
     </main>;
   }
+  if(process.env.VEINVITE_QA_STUDIO==='true' && params.scenario==='first-round-pool-v2') {
+    return <main style={{width:'100%',maxWidth:480,padding:12,boxSizing:'border-box',background:'#081521',color:'white'}}>
+      <PreviewRoundPool locale={locale} fixture={{round:131,state:'READY',pool:'0',successes:0,closes:'2030-01-01'}}/>
+    </main>;
+  }
   if (process.env.VEINVITE_QA_STUDIO==='true' && params.scenario==='round-reward-home-v2') return <QaRoundRewardHome />;
   if (process.env.VEINVITE_QA_STUDIO==='true' && params.scenario==='multilevel-claims') {
     return <MultilevelClaims wallet={'0x'+'1'.repeat(40)} locale={locale} />;

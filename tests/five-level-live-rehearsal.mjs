@@ -127,16 +127,19 @@ const fund = (round, amount, balance, tx) => {
   return JSON.parse(run(`SELECT public.multilevel_preview_finish_pool_v2('mainnet',${round},'${job.lease}','VERIFIED',clock_timestamp()-interval '1 second','0x${tx.repeat(64)}:0','${amount}','${balance}');`)).phase;
 };
 assert.equal(fund(130, 5000, 6000, 'a'), 'READY');
-assert.equal(run("SELECT amount FROM veinvite_five_level.old_missions_share_v1;"), '3000');
-assert.equal(liability(), '2000', 'activity and leader money is protected');
-// (1000 + 3000) / 3 members. The balance is then fully spoken for, and never more than it holds.
-assert.equal(oldQuote('ABCDEF2', 6000), '1333');
-assert.equal(liability(), '5999');
-assert.equal(oldQuote('ABCDEF3', 6000), '1333');
+assert.equal(run("SELECT concat_ws('|',a.amount,f.fresh,w.pool) FROM veinvite_five_level.fresh_v2 a JOIN veinvite_five_level.funded_v2 f USING(network,round_id) JOIN veinvite_five_level.pool_windows_v2 w USING(network,round_id);"),
+  '5000|0|0', 'the arrival is recorded, and none of it enters the new ledger');
+assert.equal(liability(), '0');
+// (1000 + 5000) / 3 members: the whole first pool, at the price of the existing system.
+assert.equal(oldQuote('ABCDEF2', 6000), '2000');
+assert.equal(liability(), '6000');
+assert.equal(oldQuote('ABCDEF3', 6000), '2000');
 assert.equal(oldQuote('ABCDEF2', 6000), 'ALREADY_RESERVED');
-assert.equal(liability(), '5999');
-refuses('UPDATE veinvite_five_level.old_missions_share_v1 SET amount=1', 'MULTILEVEL_IMMUTABLE_FINANCIAL_HISTORY');
-console.log('Verified the old missions are paid from their own part and cannot take the new pool');
+assert.equal(liability(), '6000');
+// A share of a mission that ends without success is free again for a later retry of another old mission.
+assert.equal(run(`BEGIN; UPDATE public.invitations SET ineligible_at=now(),sybil_status='BLOCKED' WHERE invite_code='ABCDEF4';
+ SELECT public.read_outstanding_reward_liability('mainnet','${APP}'); ROLLBACK;`), '4000');
+console.log('Verified the missions from before the change share the whole first pool');
 
 // Round 131 begins with 2000 more. Round 130 is not settled yet, so nothing may be priced or published.
 // The first round is long over by the clock of the test: move its window instead of waiting.
@@ -144,23 +147,26 @@ const next = run("SELECT clock_timestamp()-interval '1 minute';");
 run(`SELECT public.multilevel_preview_window_v2('mainnet',131,'${next}',now()+interval '1 day');`);
 assert.equal(oldQuote('ABCDEF4', 8000), 'AWAIT_CANONICAL_FINAL_EVIDENCE');
 run("SELECT public.qa_complete('ABCDEF4');");
-assert.equal(oldQuote('ABCDEF4', 8000), '1333', 'a share that is already protected is not delayed');
+assert.equal(oldQuote('ABCDEF4', 8000), '2000', 'a share that is already protected is not delayed');
 assert.equal(fund(131, 2000, 8000, 'b'), 'SETTLING');
 const round = JSON.parse(run("SELECT public.multilevel_preview_round_input_v1('mainnet',130);"));
-assert.equal(round.participantPoolWei, '5000');
+assert.equal(round.participantPoolWei, '0');
+// Activity in the first round counts for the rankings but creates no reward, not even an empty one.
+const wallet = c => '0x' + c.repeat(40);
+const active = {eventId: 'a1', actorWallet: wallet('a'), proofId: 'p1', uplines: [{wallet: wallet('b'), active: true}]};
+const counted = buildMultilevelSettlementManifest({...round, activeEvents: [active], onboardingEvents: [{...active, eventId: 'o1', proofId: 'p2', actorWallet: wallet('c'), leaderOnly: true}]});
+assert.deepEqual([counted.entitlements.length, counted.generalReturnNextWei, counted.qualifiedEvents.length], [0, '0', 2]);
 const manifest = buildMultilevelSettlementManifest(round);
-assert.equal(manifest.generalReturnNextWei, '5000');
+assert.equal(manifest.generalReturnNextWei, '0');
 run(`SELECT public.multilevel_preview_rehearse_settlement_v1('mainnet',130,'${JSON.stringify(manifest)}'::jsonb);`);
-// One unit short of what both systems owe: 5999 and the 2000 that arrived.
-assert.equal(fund(131, 2000, 7998, 'b'), 'REVIEW');
+// One unit short of what both systems owe: 6000 and the 2000 that arrived.
+assert.equal(fund(131, 2000, 7999, 'b'), 'REVIEW');
 assert.equal(run('SELECT count(*) FROM veinvite_five_level.funded_v2;'), '1', 'a refused pool leaves nothing behind');
 assert.equal(fund(131, 2000, 8000, 'b'), 'READY');
-// 2000 new + 5000 returned - 3000 already given to the old missions.
-assert.equal(run("SELECT pool FROM veinvite_five_level.pool_windows_v2 WHERE round_id=131;"), '4000');
-assert.equal(run("SELECT veinvite_five_level.own_money_v1('mainnet');"), '4000');
-assert.equal(liability(), '7999');
-assert.equal(run("SELECT count(*) FROM veinvite_five_level.old_missions_share_v1;"), '1', 'only the first round has an old part');
-console.log('Verified the part given to old missions is taken out of the next pool exactly once');
+assert.equal(run("SELECT concat_ws('|',w.pool,b.budget_onboarding_wei,b.budget_active_wei,b.budget_leader_wei) FROM veinvite_five_level.pool_windows_v2 w JOIN veinvite_five_level.round_books b USING(network,round_id) WHERE round_id=131;"), '2000|1200|600|200');
+assert.equal(run("SELECT veinvite_five_level.own_money_v1('mainnet');"), '2000');
+assert.equal(liability(), '8000');
+console.log('Verified the second pool belongs to the new ledger alone, and nothing is counted twice');
 
 // The emergency stop of the live app reaches the new ledger before anything is signed into it.
 run('UPDATE public.reward_runtime_config SET emergency_rewards_paused=true;');
@@ -172,7 +178,7 @@ assert.equal(run(`SELECT public.multilevel_preview_commit_send_v2('mainnet','${'
 // An emergency stop closes the new ledger without releasing its money to the existing system.
 assert.equal(run('SELECT veinvite_five_level.pause_v1(true);'), 'OFF');
 refuses("PERFORM public.multilevel_preview_tick_v2('mainnet')", 'DISABLED');
-assert.equal(liability(), '7999');
+assert.equal(liability(), '8000');
 assert.equal(run("SELECT veinvite_five_level.old_quotes_wait_v1('mainnet');"), 't');
 assert.equal(run('SELECT veinvite_five_level.pause_v1(false);'), 'LIVE');
 assert.equal(run("SELECT veinvite_five_level.old_quotes_wait_v1('mainnet');"), 'f');

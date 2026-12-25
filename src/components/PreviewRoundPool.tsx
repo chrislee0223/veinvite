@@ -3,6 +3,7 @@ import {usePreviewPanel,poolMessage,type PoolState} from './usePreviewPanel';
 import styles from './RoundPanels.module.css';
 import {categories} from '@/lib/rewards/multilevelSharePolicy';
 import type {SupportedLocale} from '@/lib/i18n/locales';
+import {firstRoundCopy} from '@/lib/i18n/firstRoundCopy';
 import {b3trText,fill,roundRewardCopy} from '@/lib/i18n/roundRewardCopy';
 
 type Pool={round:number;state:PoolState;pool:string|null;successes:number;closes:string};
@@ -13,8 +14,13 @@ export function PreviewRoundPool({locale,fixture,onTab}:{locale:SupportedLocale;
   const pool=current?.state==='READY'&&current.pool!==null?{...current,pool:current.pool}:null;
   const state=response?.retry&&current?.state!=='DELAYED'?'RETRY':current?.state;
   const why={onboarding:t.whyOnboarding,active:t.whyActive,leader:t.whyLeader};
+  const title=<span className={styles.eyebrow}>{t.pool}{current?' · '+fill(t.round,current.round):''}</span>;
+  // Only the first five-level round has a confirmed pool of zero: its allocation pays earlier missions.
+  if(pool?.pool==='0') return <section aria-label={t.pool} className={styles.pool}>
+    {title}<p role="status" aria-live="polite">{firstRoundCopy(locale)}</p>
+  </section>;
   return <section aria-label={t.pool} className={styles.pool}>
-    <span className={styles.eyebrow}>{t.pool}{current?' · '+fill(t.round,current.round):''}</span>
+    {title}
     <div role="status" aria-live="polite" className={styles.amount}>
       {pool?b3trText(locale,pool.pool):poolMessage(state,t)}</div>
     {pool&&response?.retry&&<p>{poolMessage('RETRY',t)}</p>}
