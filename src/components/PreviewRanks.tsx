@@ -1,22 +1,24 @@
 'use client';
 
-import {useState} from 'react';
+import {useCallback,useEffect,useRef,useState} from 'react';
 import {getVeChainExplorerAddressUrl} from '@/lib/vechainExplorer';
 import {displayB3tr} from '@/lib/rewards/multilevelSharePolicy';
 import {rewardNetwork} from '@/lib/rewards/roundRewardNetwork';
 import {CountryFlag} from './CountryFlag';
 import {NetworkWalletIdentity} from './NetworkWalletIdentity';
 import {usePreviewPanel} from './usePreviewPanel';
+import podium from './PodiumRank.module.css';
 import styles from './PreviewRanks.module.css';
 
 type Row={rank:number;id:string;active:number;invited:number;trophy:boolean;
   total:string;onboarding:string;activity:string;leader:string};
-const rewards={total:['Total rewards','총보상'],onboarding:['New Invite Rewards','신규 초대 보상'],
-  activity:['Friend Activity Rewards','친구 활동 보상'],leader:['Leader Rewards','리더 보상']};
+// Short names keep the first two amounts whole on a phone.
+const rewards={total:['Total','총보상'],onboarding:['New invites','신규 초대'],
+  activity:['Activity','친구 활동'],leader:['Leader','리더']};
 const amounts=['total','onboarding','activity','leader'] as const;
 
 function countryName(code:string,ko:boolean){
-  if(!/^[A-Z]{2}$/.test(code)) return code;
+  if(!/^[A-Z]{2}$/.test(code)||code==='ZZ') return ko?'알 수 없음':'Unknown';
   try{return new Intl.DisplayNames([ko?'ko':'en'],{type:'region'}).of(code)??code;}catch{return code;}
 }
 
@@ -30,6 +32,12 @@ export function PreviewRanks({ko,wallet}:{ko:boolean;wallet?:string|null}){
   const paid=all&&!country;
   const rows=data?.rows.slice(0,25)??[];
   const more=(data?.rows.length??0)>25;
+  // Fade the edge only while more columns are waiting there.
+  const table=useRef<HTMLDivElement>(null);
+  const [hidden,setHidden]=useState(false);
+  const measure=useCallback(()=>{const el=table.current;
+    setHidden(!!el&&el.scrollWidth-el.clientWidth-Math.abs(el.scrollLeft)>4);},[]);
+  useEffect(()=>{measure();addEventListener('resize',measure);return ()=>removeEventListener('resize',measure);},[measure,data,paid]);
   // This round's inviters are always ranked by successful invites. Every other view follows the chosen column.
   const ranked=(metric:string)=>all||country?sort===metric:metric==='invited';
   // No medal colour without a result, such as a first place shared by zero invites.
@@ -46,20 +54,20 @@ export function PreviewRanks({ko,wallet}:{ko:boolean;wallet?:string|null}){
     </div>
     {!data?<p className={styles.state} role="status">{data===null?(ko?'순위를 확인하고 있어요. 잠시 후 자동으로 다시 불러올게요.':'Checking rankings. This will refresh automatically.'):'…'}</p>:
       !rows.length?<p className={styles.state}>{ko?'아직 실적이 없어요.':'No results yet.'}</p>:
-      <div className={styles.scroll}><table><thead><tr>
+      <div className={styles.frame} data-more={hidden||undefined}><div className={styles.scroll} ref={table} onScroll={measure}><table><thead><tr>
         <th>{ko?'순위':'Rank'}</th><th>{country?(ko?'국가':'Country'):(ko?'초대자':'Inviter')}</th>
         {paid&&amounts.map(k=>head(k,rewards[k][ko?1:0]))}
         {head('invited',country?(ko?'신규 유저':'New users'):(ko?'초대 성공':'Invites'))}
         {head('active',ko?'활동 유저':'Active')}
-      </tr></thead><tbody>{rows.map(r=><tr key={r.id} data-rank={r.rank<=3&&result(r)?r.rank:undefined}
+      </tr></thead><tbody>{rows.map(r=><tr key={r.id}
         data-me={!country&&r.id.toLowerCase()===wallet?.toLowerCase()||undefined}>
-        <td><b>{r.rank}</b></td>
+        <td><b className={podium.rank+(country?'':' '+podium.laurel)} data-rank={r.rank<=3&&result(r)?r.rank:undefined}>{r.rank}</b></td>
         <td>{country?<span className={styles.who}><CountryFlag countryCode={r.id}/>{countryName(r.id,ko)}</span>:
           <a className={styles.who} href={getVeChainExplorerAddressUrl(r.id,rewardNetwork)} target="_blank" rel="noreferrer" title={r.id}>
-            <NetworkWalletIdentity address={r.id} size={26}/>{r.trophy&&<span role="img" aria-label={ko?'지난 라운드 리더 보상':'Last round’s leader'}>🏆</span>}</a>}</td>
+            <NetworkWalletIdentity address={r.id} size={24}/>{r.trophy&&<span role="img" aria-label={ko?'지난 라운드 리더 보상':'Last round’s leader'}>🏆</span>}</a>}</td>
         {paid&&amounts.map(k=><td key={k} data-ranked={ranked(k)||undefined}>{r[k]==='0'?'–':displayB3tr(r[k])}</td>)}
         <td data-ranked={ranked('invited')||undefined}>{r.invited}</td><td data-ranked={ranked('active')||undefined}>{r.active}</td>
-      </tr>)}</tbody></table></div>}
+      </tr>)}</tbody></table></div></div>}
     {(page>0||more)&&<div className={styles.pager}>
       <button type="button" disabled={!page} onClick={()=>setPage(page-1)}>{ko?'이전':'Previous'}</button>
       <button type="button" disabled={!more} onClick={()=>setPage(page+1)}>{ko?'다음':'Next'}</button></div>}

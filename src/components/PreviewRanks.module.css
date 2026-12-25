@@ -10,9 +10,12 @@
 .period { display: flex; flex-shrink: 0; padding: 3px; border-radius: 999px; background: rgba(255,255,255,.055); }
 .board .period button { min-height: 32px; padding: 0 12px; border-radius: 999px; color: #a29c92; font-size: .68rem; font-weight: 850; }
 .board .period button[aria-pressed=true] { background: #f4b728; color: #17130a; }
+.frame { position: relative; }
+.frame::after { content: '›'; position: absolute; inset-block: 0; inset-inline-end: 0; z-index: 2; width: 50px; box-sizing: border-box; padding: 9px 12px 0 0; background: linear-gradient(90deg,transparent,var(--card) 40%); color: #ffd45f; font-size: 1rem; font-weight: 900; line-height: 1.2; text-align: right; opacity: 0; pointer-events: none; transition: opacity .15s; }
+.frame[data-more]::after { opacity: 1; }
 .scroll { overflow-x: auto; overscroll-behavior-x: contain; }
 .board table { width: 100%; border-collapse: separate; border-spacing: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.board :is(th,td) { padding: 0 9px; background: var(--card); text-align: end; }
+.board :is(th,td) { padding: 0 8px; background: var(--card); text-align: end; }
 .board :is(th,td):last-child { padding-inline-end: 18px; }
 .board th { height: 38px; color: #8a847a; font-size: .64rem; font-weight: 850; }
 .board th button { min-height: 38px; padding: 0; }
@@ -22,18 +25,15 @@
 .board td { height: 52px; border-top: 1px solid rgba(255,255,255,.05); color: #a29c92; font-size: .76rem; font-weight: 700; }
 .board td[data-ranked] { color: #fff; font-size: .84rem; font-weight: 900; }
 /* Rank and name stay in place while the amounts scroll. */
-.board :is(th,td):first-child { position: sticky; inset-inline-start: 0; z-index: 1; box-sizing: border-box; width: 52px; min-width: 52px; padding-inline: 14px 0; text-align: center; }
-.board :is(th,td):nth-child(2) { position: sticky; inset-inline-start: 52px; z-index: 1; text-align: start; }
-.board td b { width: 26px; height: 26px; display: inline-grid; place-items: center; border-radius: 50%; color: #a29c92; font-size: .74rem; }
-.board tr[data-rank="1"] b { background: linear-gradient(145deg,#ffe08a,#e6a51d); color: #221804; }
-.board tr[data-rank="2"] b { background: linear-gradient(145deg,#eceef1,#a5a9b0); color: #1b1c1e; }
-.board tr[data-rank="3"] b { background: linear-gradient(145deg,#e5ab80,#a9663a); color: #211006; }
+.board :is(th,td):first-child { position: sticky; inset-inline-start: 0; z-index: 1; box-sizing: border-box; width: 46px; min-width: 46px; padding-inline: 12px 0; text-align: center; }
+.board :is(th,td):nth-child(2) { position: sticky; inset-inline-start: 46px; z-index: 1; text-align: start; }
 .board tr[data-me] td { background: #241d0d; }
 .board tr[data-me] td:first-child { box-shadow: inset 3px 0 0 #f4b728; }
-.who { display: flex; align-items: center; gap: 8px; color: #f1eee6; font-weight: 800; text-decoration: none; }
+.who { position: relative; display: flex; align-items: center; gap: 8px; color: #f1eee6; font-weight: 800; text-decoration: none; }
 .who :global(.identity) { min-width: 0; display: flex; align-items: center; gap: 8px; }
 .who :global(.avatarSlot) { flex-shrink: 0; overflow: hidden; border-radius: 50%; }
-.who :global(.identityLabel) { max-width: 7.6rem; overflow: hidden; text-overflow: ellipsis; color: #f1eee6; font-size: .74rem; font-weight: 800; }
+.who :global(.identityLabel) { max-width: 6.6rem; overflow: hidden; text-overflow: ellipsis; color: #f1eee6; font-size: .74rem; font-weight: 800; }
+.who > [role=img] { position: absolute; inset-inline-start: 13px; bottom: -4px; font-size: .72rem; line-height: 1; }
 .pager { display: flex; justify-content: space-between; padding: 10px 18px 0; }
 .board .pager button { min-height: 44px; padding: 0 16px; border-radius: 12px; background: rgba(244,183,40,.1); color: #f0cb58; font-size: .74rem; font-weight: 850; }
 .board .pager button:disabled { opacity: .4; }
@@ -43,5 +43,5 @@
 .board :is(button,a):focus-visible { outline: 2px solid rgba(255,208,74,.8); outline-offset: -2px; }
 @media (max-width: 370px) {
  .board .period button { padding: 0 9px; }
- .who :global(.identityLabel) { max-width: 6.4rem; }
+ .who :global(.identityLabel) { max-width: 5.6rem; }
 }

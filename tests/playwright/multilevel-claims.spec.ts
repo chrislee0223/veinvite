@@ -137,8 +137,13 @@ for (const locale of ['ko','en']) {
     await page.getByRole('button',{name:ko?'전체 기간':'All time'}).click();
     await expect(page.locator('tbody')).toContainText('9.00');
     // Total first, one unit note, and nothing earned shown as a dash.
-    await expect(page.locator('th').nth(2)).toHaveText(ko?'총보상':'Total rewards');
+    await expect(page.locator('th').nth(2)).toHaveText(ko?'총보상':'Total');
     await expect(page.locator('tbody td').nth(4)).toHaveText('–');
+    // The edge hint shows only while more amounts are hidden to the side.
+    const frame=page.locator('div:has(> div > table)');
+    await expect(frame).toHaveAttribute('data-more','true');
+    await page.locator('div:has(> table)').evaluate(el=>{el.scrollLeft=el.scrollWidth;});
+    await expect(frame).not.toHaveAttribute('data-more','true');
     await page.getByRole('button',{name:ko?'국가별':'Countries'}).click();
     await expect(page.locator('tbody')).toContainText(ko?'대한민국':'South Korea');
     await expect(page.locator('table')).not.toContainText('B3TR');
