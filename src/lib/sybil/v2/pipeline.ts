@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { checkFinalizedFunding, type FundingCheck } from '@/lib/sybil/v2/fundingGate';
 import { ThorClient } from '@vechain/sdk-network';
 
 import {
@@ -3275,7 +3276,8 @@ async function recordAssessment({
       p_policy_version: SYBIL_V2_POLICY_VERSION,
       p_analyzer_version: SYBIL_V2_ANALYZER_VERSION,
       p_evidence_cutoff_block: evidenceCutoffBlock,
-      p_required_checks: [...REQUIRED_CHECKS],
+      p_required_checks: evidenceSummary.finalizedFunding !== undefined
+        ? [...REQUIRED_CHECKS, 'FINALIZED_FUNDING'] : [...REQUIRED_CHECKS],
       p_completed_checks: completedChecks,
       p_reason_codes: reasonCodes,
       p_evidence_summary: evidenceSummary,
@@ -3554,8 +3556,32 @@ export async function assessSybilV2Referral(
     finalizedBlock = null;
   }
 
+  const fundingRequired = invitation.activation_network === 'mainnet' &&
+    invitation.vote_completed && invitation.reward_status !== 'PAID' &&
+    invitation.reward_status !== 'FORFEITED';
+  let funding: FundingCheck | null = null;
+  if (fundingRequired && completedChecks.includes('CHAIN_FINALITY')) {
+    try {
+      const vote = Number(invitation.vote_completed_block);
+      funding = await checkFinalizedFunding(
+        normalizedCode, normalizeWallet(invitation.invitee_wallet),
+        Number(invitation.activation_block), vote,
+        mission.retry?.attemptNo != null ? Number(mission.retry.completionBlock) : vote,
+        protocolDestinations,
+      );
+      completedChecks.push('FINALIZED_FUNDING');
+      if (funding.hold) {
+        signals.push({ family: 'FUNDING', code: 'COORDINATED_MISSION_FUNDING',
+          strength: 'HIGH', score: 60 });
+      }
+    } catch (error) {
+      // Missing data is retryable. Neither issue a clearance nor infer abuse.
+      console.error('Sybil v2.18 funding check pending', normalizedCode,
+        error instanceof Error ? error.message : 'source read failed');
+    }
+  }
   const activeRestriction = await hasActiveRestriction(invitation);
-  const decisionChecksComplete = DECISION_CHECKS.every((check) =>
+  const decisionChecksComplete = (!fundingRequired || funding !== null) && DECISION_CHECKS.every((check) =>
     completedChecks.includes(check),
   );
 
@@ -3635,6 +3661,7 @@ export async function assessSybilV2Referral(
     } : {}),
     behaviorPatternEnforcementVersion:
       SYBIL_V2_BEHAVIOR_ENFORCEMENT_VERSION,
+    ...(fundingRequired ? { finalizedFunding: funding } : {}),
     signalCount: signals.length,
     signalCodes: unique(signals.map((signal) => signal.code)),
     evidenceFamilies: policy.evidenceFamilies,
@@ -3656,7 +3683,7 @@ export async function assessSybilV2Referral(
         }
       : null,
     completedChecks,
-    requiredChecks: [...REQUIRED_CHECKS],
+    requiredChecks: fundingRequired ? [...REQUIRED_CHECKS, 'FINALIZED_FUNDING'] : [...REQUIRED_CHECKS],
     finalizedBlock,
     confirmedClusterHub:
       confirmedClusterHub?.wallet_address ?? null,
