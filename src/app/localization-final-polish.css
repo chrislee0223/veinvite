@@ -366,12 +366,14 @@ html[lang='ur'] .screen .modalCard :is(h2, p, button) {
   }
 }
 
-/* One long word fills the invite link title in Dutch and Swedish. Keep it whole on the narrowest phones. */
-@media (max-width: 359px) {
-  html:is([lang='nl'], [lang='sv']) .missionCopy h1 {
+/* One long word fills the invite link title in German, Dutch and Swedish. Keep it whole on phones. */
+@media (max-width: 440px) {
+  html:is([lang='de'], [lang='nl'], [lang='sv']) .missionCopy h1 {
     font-size: 8.2vw !important;
   }
+}
 
+@media (max-width: 359px) {
   html[lang='de'] .centeredFlow h1 {
     font-size: 7.6vw !important;
   }
@@ -423,6 +425,21 @@ html[lang='ko'] .notice {
   }
 
   .mission > :is(a, em) {
+    grid-column: 2 / -1;
+    grid-row: 3;
+    justify-self: start;
+    margin-top: 6px;
+  }
+}
+
+/* German and Swedish name the voting mission with one long word that reaches the status on
+ * slightly wider phones too. */
+@media (min-width: 380px) and (max-width: 429px) {
+  html:is([lang='de'], [lang='sv']) .mission > div > b {
+    grid-column: 2 / -1;
+  }
+
+  html:is([lang='de'], [lang='sv']) .mission > :is(a, em) {
     grid-column: 2 / -1;
     grid-row: 3;
     justify-self: start;

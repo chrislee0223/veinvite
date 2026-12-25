@@ -153,3 +153,10 @@ label.language > span[aria-hidden='true'],
     height: 14px !important;
   }
 }
+
+/* The chosen language is always shown in full, on two lines when its name is long. */
+.headerLanguageTrigger .headerLanguageName {
+  word-break: keep-all !important;
+  white-space: normal !important;
+  line-height: 1.2 !important;
+}

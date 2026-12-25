@@ -287,6 +287,7 @@ export function LegalConsentSurface({
 
         <strong
           style={{
+            fontWeight: 800,
             fontSize: '1.22rem',
             letterSpacing: '-0.02em',
           }}

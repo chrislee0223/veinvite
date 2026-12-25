@@ -319,6 +319,7 @@ function WalletSessionSurface({
 
         <strong
           style={{
+            fontWeight: 800,
             fontSize: '1.25rem',
             letterSpacing: '-0.02em',
           }}
@@ -527,6 +528,7 @@ function WalletRestrictionSurface({
         </div>
         <strong
           style={{
+            fontWeight: 800,
             fontSize: '1.2rem',
             letterSpacing: '-0.02em',
           }}
