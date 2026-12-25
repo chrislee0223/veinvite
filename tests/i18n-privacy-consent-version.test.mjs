@@ -62,3 +62,13 @@ test('server and gate both require the current privacy version', () => {
     /legacyAgreementMatches\([\s\S]*'\/privacy',[\s\S]*CURRENT_PRIVACY_VERSION/,
   );
 });
+
+test('the policy popup beside the consent button shows the same sections as the full page', async () => {
+  const [page, sheet] = await Promise.all([
+    read('src/components/LocalizedLegalPage.tsx'),
+    read('src/components/LegalDocumentSheet.tsx'),
+  ]);
+  const sections = (source) => [...new Set(source.match(/key="[a-z-]+-privacy"/g))].sort();
+  assert.equal(sections(page).length, 6);
+  assert.deepEqual(sections(sheet), sections(page));
+});
