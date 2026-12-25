@@ -2,6 +2,10 @@
 
 기준일: 2026-09-07
 
+> **2026-12-25 갱신 — 지금 쓰는 백업:** Production DB는 비공개 저장소 `veinvite-backups`에서 매일 03:23(KST)에 암호화 백업된다. 매번 임시 DB에 복원해 행·구조·권한을 원본과 비교하고, 일치할 때만 저장한다. 복원은 그 저장소의 README와 `scripts/restore.sh`를 따른다.
+>
+> 아래의 `backup-production-db.sh` / `restore-db-drill.sh`는 비상용 참고로만 남긴다. 이 스크립트의 dump에는 테이블·함수 권한이 빠져 있고, 현재 Production 데이터에는 나중에 강화된 규칙(`invitations_reward_identity_gate_v2`)을 만족하지 않는 과거 지급 행이 있어 일반 `pg_restore`는 실패한다.
+
 ## 목적
 
 VeInvite는 초대 관계, 미션 온체인 증거, 보상 상태, Sybil 판정/관찰 자료, 운영 감사 기록을 Production PostgreSQL에 보존한다. 이 문서는 DB 손상, 잘못된 migration, 운영 실수, 프로젝트 장애가 발생했을 때 데이터 손실을 최소화하고 안전하게 복구하기 위한 최소 절차다.
