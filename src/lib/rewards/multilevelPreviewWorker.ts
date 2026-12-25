@@ -59,7 +59,11 @@ export async function recordPreviewAlarms(codes:string[]) {
   if(!network) throw new Error('DISABLED');
   const {data,error}=await supabaseAdmin.rpc('multilevel_preview_alarm_v2',{p_network:network,p_codes:codes});
   if(error||!Array.isArray(data?.raised)||!Array.isArray(data?.resolved)) throw new Error('ALARM_LEDGER_FAILED');
-  // The existing server error integration receives only allow-listed codes.
-  if(data.raised.length) console.error('VeInvite preview worker alerts',data.raised);
+  if(data.raised.length) {
+    console.warn('VeInvite preview worker alerts',data.raised);
+    // Only newly raised, allow-listed codes. Loaded on demand; most runs have none.
+    const {notifyOperator}=await import('@/lib/monitoring/operatorAlert');
+    await notifyOperator(data.raised);
+  }
   if(data.resolved.length) console.info('VeInvite preview worker recovered',data.resolved);
 }

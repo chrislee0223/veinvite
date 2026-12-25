@@ -22,6 +22,25 @@ export const RELIABILITY_JOBS = [
   { name: 'x-promotion-payout', maxAgeMinutes: 45 },
 ] as const;
 
+/** Watched only while the five-level ledger is switched on. Several missed runs, not one slow run. */
+export const REWARD_SCHEDULE_JOBS = [
+  { name: 'multilevel:transfers', maxAgeMinutes: 15 },
+  { name: 'multilevel:windows', maxAgeMinutes: 15 },
+  { name: 'multilevel:funding', maxAgeMinutes: 15 },
+  { name: 'multilevel:settlement', maxAgeMinutes: 30 },
+  { name: 'multilevel:cycle', maxAgeMinutes: 30 },
+] as const;
+
+export function staleRewardScheduleCodes(rows: readonly JobHeartbeat[], now: number, enabled: boolean): string[] {
+  if (!enabled) return [];
+  return REWARD_SCHEDULE_JOBS.filter(({ name, maxAgeMinutes }) => {
+    const row = rows.find((r) => r.job_name === name);
+    // A job that has just started for the first time is measured from its creation.
+    const at = Date.parse(row?.last_succeeded_at ?? row?.created_at ?? '');
+    return !Number.isFinite(at) || at > now + 60_000 || now - at >= maxAgeMinutes * 60_000;
+  }).map(({ name }) => `CRON_STALE:${name}`);
+}
+
 const FINGERPRINT_PREFIX = 'WATCH_V1:';
 
 export function staleCronCodes(

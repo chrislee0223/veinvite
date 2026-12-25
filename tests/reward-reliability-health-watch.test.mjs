@@ -168,6 +168,9 @@ function harness() {
       status: opts.status ?? 200, body,
     }) } },
     '@/lib/monitoring/reliabilityWatchPolicy': policy,
+    // The five-level ledger is off in the live app, so its schedule is never reported here.
+    '@/lib/monitoring/operatorAlert': { notifyOperator: async () => { throw new Error('Unexpected operator alert'); } },
+    '@/lib/rewards/multilevelPreviewDemand': { previewV2Network: () => null },
     '@/lib/rewards/onchainPool': {
       VEINVITE_APP_ID: '0x29acc8863cf2ab7a82d16c62d61ca84b6650cede4c4fd69073148c875349021e',
     },

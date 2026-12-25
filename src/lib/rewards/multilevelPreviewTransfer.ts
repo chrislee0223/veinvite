@@ -66,7 +66,11 @@ type Lane='SEND'|'CHECK';
 async function checkDelay(network:string) {
   const result=await rpc('multilevel_preview_payment_watch_v2',{p_network:network});
   if(!Array.isArray(result?.raised)||!Array.isArray(result?.resolved)) throw new Error('ALARM_LEDGER_FAILED');
-  if(result.raised.includes('PAYMENT_DELAY')) console.error('VeInvite preview worker alerts',['PAYMENT_DELAY']);
+  if(result.raised.includes('PAYMENT_DELAY')) {
+    console.warn('VeInvite preview worker alerts',['PAYMENT_DELAY']);
+    const {notifyOperator}=await import('@/lib/monitoring/operatorAlert');
+    await notifyOperator(['PAYMENT_DELAY']);
+  }
   if(result.resolved.includes('PAYMENT_DELAY')) console.info('VeInvite preview worker recovered',['PAYMENT_DELAY']);
   return 'IDLE';
 }

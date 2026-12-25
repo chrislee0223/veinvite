@@ -95,8 +95,12 @@ export async function advancePreviewFunding(){
   if(finishError||!state?.phase) throw Error('POOL_CHECK_FAILED');
   const code=state.notice as keyof typeof messages;
   if(code&&Object.hasOwn(messages,code)){
-    const log=['POOL_READY','POOL_PROCESSING','POOL_ALLOCATION_PENDING'].includes(code)?console.info:console.error;
+    const log=['POOL_READY','POOL_PROCESSING','POOL_ALLOCATION_PENDING'].includes(code)?console.info:console.warn;
     log('VeInvite preview funding',job.round,code,messages[code]);
+    if(['POOL_TRANSFER_REQUIRED','POOL_REVIEW','POOL_DELAY_5M','POOL_URGENT_10M'].includes(code)) {
+      const {notifyOperator}=await import('@/lib/monitoring/operatorAlert');
+      await notifyOperator([code]);
+    }
   }
   return {phase:String(state.phase),round:job.round,closes:state.closes,level:state.level??0,notice:code??null};
 }
