@@ -24,6 +24,7 @@
 .board th[data-ranked] button::after { opacity: 1; }
 .board td { height: 52px; border-top: 1px solid rgba(255,255,255,.05); color: #a29c92; font-size: .76rem; font-weight: 700; }
 .board td[data-ranked] { color: #fff; font-size: .84rem; font-weight: 900; }
+.board td small { display: block; margin-top: 1px; color: #d4b953; font-size: .58rem; font-weight: 800; line-height: 1.2; }
 /* Rank and name stay in place while the amounts scroll. */
 .board :is(th,td):first-child { position: sticky; inset-inline-start: 0; z-index: 1; box-sizing: border-box; width: 46px; min-width: 46px; padding-inline: 12px 0; text-align: center; }
 .board :is(th,td):nth-child(2) { position: sticky; inset-inline-start: 46px; z-index: 1; text-align: start; }

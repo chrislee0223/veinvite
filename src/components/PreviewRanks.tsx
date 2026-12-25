@@ -10,7 +10,7 @@ import {usePreviewPanel} from './usePreviewPanel';
 import podium from './PodiumRank.module.css';
 import styles from './PreviewRanks.module.css';
 
-type Row={rank:number;id:string;active:number;invited:number;trophy:boolean;
+type Row={rank:number;id:string;active:number;invited:number;trophy:boolean;pending?:boolean;
   total:string;onboarding:string;activity:string;leader:string};
 // Short names keep the first two amounts whole on a phone.
 const rewards={total:['Total','총보상'],onboarding:['New invites','신규 초대'],
@@ -65,7 +65,8 @@ export function PreviewRanks({ko,wallet}:{ko:boolean;wallet?:string|null}){
         <td>{country?<span className={styles.who}><CountryFlag countryCode={r.id}/>{countryName(r.id,ko)}</span>:
           <a className={styles.who} href={getVeChainExplorerAddressUrl(r.id,rewardNetwork)} target="_blank" rel="noreferrer" title={r.id}>
             <NetworkWalletIdentity address={r.id} size={24}/>{r.trophy&&<span role="img" aria-label={ko?'지난 라운드 리더 보상':'Last round’s leader'}>🏆</span>}</a>}</td>
-        {paid&&amounts.map(k=><td key={k} data-ranked={ranked(k)||undefined}>{r[k]==='0'?'–':displayB3tr(r[k])}</td>)}
+        {paid&&amounts.map(k=><td key={k} data-ranked={ranked(k)||undefined}>{r[k]==='0'?'–':displayB3tr(r[k])}
+          {k==='total'&&r.pending&&<small>{ko?'잠정':'Provisional'}</small>}</td>)}
         <td data-ranked={ranked('invited')||undefined}>{r.invited}</td><td data-ranked={ranked('active')||undefined}>{r.active}</td>
       </tr>)}</tbody></table></div></div>}
     {(page>0||more)&&<div className={styles.pager}>
@@ -74,6 +75,7 @@ export function PreviewRanks({ko,wallet}:{ko:boolean;wallet?:string|null}){
     {rows.length>0&&!country&&<div className={styles.notes}>
       <p>{paid?(ko?'단위 B3TR · 실제로 지급된 기본 보상만 더해요. X 공유 보상은 포함하지 않아요.':'In B3TR · Base rewards actually paid. X share rewards are not included.'):
         (ko?'신규 초대 성공이 많은 순서예요. 라운드가 끝나고 검증을 거쳐 확정돼요.':'Ordered by successful new invites. Final after the round is verified.')}</p>
+      {paid&&rows.some(r=>r.pending)&&<p>{ko?'잠정: 지급은 확인됐고 최종 확정을 기다리는 금액이 들어 있어요.':'Provisional: includes a paid reward that is waiting for final confirmation.'}</p>}
       {rows.some(r=>r.trophy)&&<p>{ko?'🏆 지난 라운드 리더 보상을 받은 초대자예요.':'🏆 Earned the leader reward last round.'}</p>}
     </div>}
   </section>;

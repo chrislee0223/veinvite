@@ -1,6 +1,7 @@
 import {timingSafeEqual} from 'node:crypto';
 import {NextRequest,NextResponse} from 'next/server';
 import {previewV2Network} from '@/lib/rewards/multilevelPreviewDemand';
+import {advanceLiveActivity} from '@/lib/rewards/multilevelLiveActivity';
 import {runPreviewCycle} from '@/lib/rewards/multilevelCycle';
 import {advancePreviewFacts,advancePreviewRound,advancePreviewShares,previewWorkerHealth,recordPreviewAlarms} from '@/lib/rewards/multilevelPreviewWorker';
 
@@ -29,7 +30,7 @@ export async function POST(request:NextRequest) {
       return reply(200,task==='windows'?await advanceRoundWindows():await advanceSettlement());
     }
     if(task==='cycle'){
-      const result=await runPreviewCycle({round:advancePreviewRound,facts:advancePreviewFacts,shares:advancePreviewShares,health:previewWorkerHealth});
+      const result=await runPreviewCycle({round:advancePreviewRound,live:advanceLiveActivity,facts:advancePreviewFacts,shares:advancePreviewShares,health:previewWorkerHealth});
       try { await recordPreviewAlarms(result.alarms); }
       catch {
         console.error('VeInvite preview alarm ledger unavailable');

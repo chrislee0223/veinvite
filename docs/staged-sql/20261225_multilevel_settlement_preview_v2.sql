@@ -355,7 +355,10 @@ BEGIN
  LEFT JOIN public.referral_activation_country_facts f ON f.source_invitation_id=v.id
  LEFT JOIN public.referral_activation_language_facts g ON g.source_invitation_id=v.id
  WHERE q.network=p_network AND q.round_id=p_round AND q.kind='ONBOARDING' AND q.state='DONE'
- ON CONFLICT DO NOTHING;
+ -- Someone who invited others before joining gets their own inviter now. A known inviter never changes.
+ ON CONFLICT(network,wallet) DO UPDATE SET inviter=EXCLUDED.inviter,first_round=EXCLUDED.first_round,
+  country=EXCLUDED.country,chosen_language=EXCLUDED.chosen_language
+  WHERE veinvite_multilevel_staging.members_v2.inviter IS NULL;
  UPDATE veinvite_multilevel_staging.settle_rounds_v2 SET promoted=clock_timestamp() WHERE network=p_network AND round_id=p_round;
  RETURN jsonb_build_object('phase','SEAL','events',n);
 END;
@@ -372,6 +375,11 @@ BEGIN
     'FACTS_DELAY','SETTLEMENT_REVIEW','SETTLEMENT_DELAY','SETTLEMENT_UNFUNDED'))
  THEN RAISE EXCEPTION 'INVALID_ALARM'; END IF;
  PERFORM pg_advisory_xact_lock(hashtextextended('alarms-v2:'||p_network,0));
+ p_codes:=array_remove(p_codes,'PAYMENT_DELAY');
+ IF EXISTS(SELECT FROM veinvite_multilevel_staging.transfer_work_v2 w
+    JOIN veinvite_multilevel_staging.transfers_v2 t USING(id)
+    WHERE w.network=p_network AND t.created<=statement_timestamp()-interval '15 minutes')
+ THEN p_codes:=array_append(p_codes,'PAYMENT_DELAY'); END IF;
  current_codes:=ARRAY(SELECT DISTINCT unnest(p_codes) ORDER BY 1);
  SELECT codes INTO previous FROM veinvite_multilevel_staging.worker_alarm_v2 WHERE network=p_network;
  INSERT INTO veinvite_multilevel_staging.worker_alarm_v2 VALUES(p_network,current_codes,clock_timestamp())

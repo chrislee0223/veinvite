@@ -16,6 +16,10 @@ const services={
    if(globalThis.fixture.wait) await globalThis.fixture.wait;
    if(globalThis.fixture.receipt) return globalThis.fixture.receipt;
    throw Object.assign(new RewardTransactionVerificationError(),{code:globalThis.fixture.failure});
+ }
+ export async function verifyCanonicalRewardTransactionOnChain(){
+   if(!globalThis.fixture.seenBlock) throw Error('No canonical evidence');
+   return {blockNumber:globalThis.fixture.seenBlock};
  }`,
  '@vechain/sdk-core':`export const Address={ofPrivateKey:()=>globalThis.fixture.operator};
  export const Hex={of:v=>({bytes:new Uint8Array(1),toString:()=>'0xab'})};
@@ -50,7 +54,7 @@ globalThis.fixture={operator,tx,config:{network:'testnet',nodeUrl:'https://testn
     multilevel_preview_next_transfer_v1:item,multilevel_preview_journal_transfer_v1:'JOURNALED',
     multilevel_preview_payment_watch_v2:{raised:[],resolved:[]},
     multilevel_preview_commit_send_v2:globalThis.fixture.commit??'JOURNALED',
-    multilevel_preview_release_transfer_v2:true,
+    multilevel_preview_release_transfer_v2:true,multilevel_preview_payment_seen_v2:true,
     multilevel_preview_confirm_transfer_v2:'CONFIRMED'
    };
    if(!Object.hasOwn(data,name)) throw Error('Unexpected RPC');
@@ -144,6 +148,15 @@ test('reserve before sending, recover the same mock transfer, check rotation and
  globalThis.fixture.failure='TX_NOT_FINALIZED';
  assert.equal(await advanceTestnetClaim('CHECK'),'WAITING_FINALITY');
  assert.equal(sent.length,2);
+ // Unreadable evidence shows nothing. A matching block is shown as provisional and is not a receipt.
+ const seen=()=>calls.filter(([name])=>name==='multilevel_preview_payment_seen_v2');
+ const before=seen().length;
+ assert.equal(seen().at(-1)[1].p_block,null);
+ globalThis.fixture.seenBlock=11;
+ assert.equal(await advanceTestnetClaim('CHECK'),'WAITING_FINALITY');
+ assert.equal(seen().length,before+1);
+ assert.deepEqual(seen().at(-1)[1],{p_network:'testnet',p_key:'example',p_lease:'ticket-example',p_tx:tx.id,p_wallet:wallet,p_amount:'100',p_block:11});
+ assert.equal(calls.some(([name])=>name==='multilevel_preview_confirm_transfer_v2'),false);
  globalThis.fixture.receipt={txId:tx.id,txOrigin:operator,totalAmountWei:'100',blockNumber:11,finalizedHeadNumber:12,blockTimestamp:1800000000};
  assert.equal(await advanceTestnetClaim('CHECK'),'CONFIRMED');
  assert.equal(calls.findLast(([name])=>name==='multilevel_preview_confirm_transfer_v2')[1].p_wallet,wallet);

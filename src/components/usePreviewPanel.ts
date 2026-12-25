@@ -55,7 +55,8 @@ export function usePreviewPanel<T extends Panel>(query:string,fixture?:T){
           throw Error('INVALID_PANEL');
         latest=data;
         setResult({query,data,retry:false});
-        delay=(isPool||stats)&&state!=='READY'?15000:1800000;
+        // Paid rewards reach the all-time ranking at once. Everything else is refreshed about every 30 minutes.
+        delay=(isPool||stats)&&state!=='READY'?15000:query.includes('all=1')?60000:1800000;
         clearTimeout(boundary);
         if(data.closes) boundary=setTimeout(expire,Math.min(2147483647,left));
       } catch {

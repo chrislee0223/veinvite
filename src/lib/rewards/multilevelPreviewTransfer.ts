@@ -8,7 +8,7 @@ import {getVeBetterNetworkConfig} from '@/lib/vebetter/network';
 import {VEINVITE_APP_ID, readVeInviteRewardPoolStatus} from './onchainPool';
 import {PAYOUT_MANIFEST_VERSION_V3, type PayoutManifest} from './payoutManifest';
 import {previewClaimNetwork} from './multilevelPreviewConfig';
-import {RewardTransactionVerificationError, verifyFinalizedRewardTransactionOnChain} from './transactionVerification';
+import {RewardTransactionVerificationError, verifyCanonicalRewardTransactionOnChain, verifyFinalizedRewardTransactionOnChain} from './transactionVerification';
 
 type Transfer = {
   lease?:string;
@@ -110,6 +110,19 @@ export async function advanceTestnetClaim(lane:Lane='SEND') {
   }
 }
 
+/** Lets the leaderboard show a paid reward before finality. Never settles, and never stops the payment check. */
+async function recordSeenPayment(item:Transfer,network:string,manifest:PayoutManifest,onChain:boolean) {
+  try {
+    const seen=onChain?await verifyCanonicalRewardTransactionOnChain({
+      txId:item.tx!,operatorWallet:item.operator!,manifest,manifestCreatedAt:item.created,
+    }):null;
+    await rpc('multilevel_preview_payment_seen_v2',{p_network:network,p_key:item.key,p_lease:item.lease,
+      p_tx:item.tx,p_wallet:item.wallet,p_amount:item.amount,p_block:seen?.blockNumber??null});
+  } catch {
+    console.warn('VeInvite provisional payment not recorded');
+  }
+}
+
 async function processTransfer(item:Transfer,{network,config,grouped}:Context) {
   if (!Number.isSafeInteger(item.round)||item.round<1||!item.key||
       !/^0x[0-9a-f]{40}$/.test(item.wallet)||/^0x0{40}$/.test(item.wallet)||
@@ -174,6 +187,7 @@ async function processTransfer(item:Transfer,{network,config,grouped}:Context) {
     return result;
   } catch (error) {
     if (!(error instanceof RewardTransactionVerificationError)) throw error;
+    if (grouped && item.component==='BASE') await recordSeenPayment(item,network,manifest,error.code==='TX_NOT_FINALIZED');
     if (error.code==='TX_RECEIPT_NOT_FOUND' || error.code==='TX_NOT_FINALIZED') return 'WAITING_FINALITY';
     if (error.code!=='TX_NOT_FOUND') throw error;
     // Reconcile already-finalized receipts even after rotation, but never broadcast

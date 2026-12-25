@@ -226,7 +226,7 @@ execFileSync('psql',localArgs,{input:`BEGIN;
     THEN RAISE EXCEPTION 'Expired demand revived'; END IF;
  END; $d$; ROLLBACK;`,stdio:['pipe','inherit','inherit']});
 
-execFileSync('psql',walletArgs,{input:walletSetup+openWallet+`
+const projectionTest=walletSetup+openWallet+`
  INSERT INTO veinvite_multilevel_staging.pool_windows_v2 VALUES('testnet',992131,now()-interval '1 hour',now()+interval '1 hour',1000);
  INSERT INTO veinvite_multilevel_staging.members_v2(network,wallet,inviter,first_round,blocked,country,chosen_language) VALUES
  ('testnet','${who(1)}',null,992120,false,'KR',null),
@@ -253,7 +253,8 @@ execFileSync('psql',walletArgs,{input:walletSetup+openWallet+`
   IF ranks#>>'{rows,0,id}' IS DISTINCT FROM '${who(5)}' OR ranks#>>'{rows,0,invited}' IS DISTINCT FROM '1'
    THEN RAISE EXCEPTION 'Activity changed the leader: %',ranks; END IF;
  END; $projection$;
- ROLLBACK;`,stdio:['pipe','inherit','inherit']});
+ ROLLBACK;`;
+execFileSync('psql',walletArgs,{input:projectionTest,stdio:['pipe','inherit','inherit']});
 
 const legacySetup=setup.replace('{"uplines"', '{"leaderOnly":true,"uplines"')+activity;
 const legacyInput=JSON.parse(execFileSync('psql',localArgs,{encoding:'utf8',
@@ -493,6 +494,12 @@ execFileSync('psql',[...localArgs,'-v','manifest='+JSON.stringify(settledManifes
   ROLLBACK;`});
 execFileSync('psql',localArgs,{input:settleFixture,stdio:['pipe','inherit','inherit']});
 console.log('Verified automatic settlement from round windows to sealed claims');
+
+execFileSync('psql',localArgs,{input:staged('20261225_multilevel_live_results_preview_v2'),stdio:['pipe','inherit','inherit']});
+execFileSync('psql',localArgs,{input:staged('20261225_multilevel_live_results_fixture_test'),stdio:['pipe','inherit','inherit']});
+// The settled projection is unchanged where no five-level round has started.
+execFileSync('psql',walletArgs,{input:projectionTest,stdio:['pipe','inherit','inherit']});
+console.log('Verified provisional results of a running round and payments awaiting finality');
 
 // Only the disposable Actions PostgreSQL service sees committed synthetic seed data.
 // Hold the first reservation open until the second session returns a different job.
