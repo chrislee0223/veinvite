@@ -129,6 +129,8 @@ const fund = (round, amount, balance, tx) => {
 assert.equal(fund(130, 5000, 6000, 'a'), 'READY');
 assert.equal(run("SELECT concat_ws('|',a.amount,f.fresh,w.pool) FROM veinvite_five_level.fresh_v2 a JOIN veinvite_five_level.funded_v2 f USING(network,round_id) JOIN veinvite_five_level.pool_windows_v2 w USING(network,round_id);"),
   '5000|0|0', 'the arrival is recorded, and none of it enters the new ledger');
+const shown = () => run("SELECT concat_ws('|',v->>'round',v->>'pool',v->>'sharedBefore') FROM public.multilevel_preview_pool_v2('mainnet') v;");
+assert.equal(shown(), '130|0|true');
 assert.equal(liability(), '0');
 // (1000 + 5000) / 3 members: the whole first pool, at the price of the existing system.
 assert.equal(oldQuote('ABCDEF2', 6000), '2000');
@@ -164,6 +166,7 @@ assert.equal(fund(131, 2000, 7999, 'b'), 'REVIEW');
 assert.equal(run('SELECT count(*) FROM veinvite_five_level.funded_v2;'), '1', 'a refused pool leaves nothing behind');
 assert.equal(fund(131, 2000, 8000, 'b'), 'READY');
 assert.equal(run("SELECT concat_ws('|',w.pool,b.budget_onboarding_wei,b.budget_active_wei,b.budget_leader_wei) FROM veinvite_five_level.pool_windows_v2 w JOIN veinvite_five_level.round_books b USING(network,round_id) WHERE round_id=131;"), '2000|1200|600|200');
+assert.equal(shown(), '131|2000|false');
 assert.equal(run("SELECT veinvite_five_level.own_money_v1('mainnet');"), '2000');
 assert.equal(liability(), '8000');
 console.log('Verified the second pool belongs to the new ledger alone, and nothing is counted twice');

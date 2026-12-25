@@ -6,7 +6,9 @@ import type {SupportedLocale} from '@/lib/i18n/locales';
 import {firstRoundCopy} from '@/lib/i18n/firstRoundCopy';
 import {b3trText,fill,roundRewardCopy} from '@/lib/i18n/roundRewardCopy';
 
-type Pool={round:number;state:PoolState;pool:string|null;successes:number;closes:string};
+type Pool={round:number;state:PoolState;pool:string|null;successes:number;closes:string;
+  /** The first five-level round: its allocation pays the missions from before the change. */
+  sharedBefore?:boolean};
 export function PreviewRoundPool({locale,fixture,onTab}:{locale:SupportedLocale;fixture?:Pool;onTab?:(tab:"guide"|"leaderboard")=>void}) {
   const t=roundRewardCopy(locale);
   const response=usePreviewPanel<Pool>('panel=pool',fixture);
@@ -15,8 +17,7 @@ export function PreviewRoundPool({locale,fixture,onTab}:{locale:SupportedLocale;
   const state=response?.retry&&current?.state!=='DELAYED'?'RETRY':current?.state;
   const why={onboarding:t.whyOnboarding,active:t.whyActive,leader:t.whyLeader};
   const title=<span className={styles.eyebrow}>{t.pool}{current?' · '+fill(t.round,current.round):''}</span>;
-  // Only the first five-level round has a confirmed pool of zero: its allocation pays earlier missions.
-  if(pool?.pool==='0') return <section aria-label={t.pool} className={styles.pool}>
+  if(pool?.sharedBefore) return <section aria-label={t.pool} className={styles.pool}>
     {title}<p role="status" aria-live="polite">{firstRoundCopy(locale)}</p>
   </section>;
   return <section aria-label={t.pool} className={styles.pool}>

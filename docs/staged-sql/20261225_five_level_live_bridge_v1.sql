@@ -75,6 +75,12 @@ SELECT pg_temp.edit('veinvite_five_level.fund_v2(text,bigint)',
  END IF;
  total:=deposit+expired+prior;');
 
+-- The home screen explains the first round instead of showing an amount.
+SELECT pg_temp.edit('public.multilevel_preview_pool_v2(text)',
+ 'jsonb_build_object(''round'',round_id,',
+ 'jsonb_build_object(''sharedBefore'',EXISTS(SELECT FROM veinvite_five_level.launch_v2 l
+   WHERE l.network=p.network AND l.first_round=p.round_id),''round'',round_id,');
+
 -- A pool is published only if the balance also covers everything the existing system still owes.
 SELECT pg_temp.edit('public.multilevel_preview_finish_pool_v2(text,bigint,uuid,text,timestamptz,text,text,text)',
  'IF remaining<0 OR p_balance::numeric<committed+remaining OR',
