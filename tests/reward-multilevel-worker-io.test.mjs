@@ -415,6 +415,31 @@ test('revisions are checked against the first publication even if the latest pos
  }
 });
 
+test('an X API that knows only post names still confirms a share and proves an empty window',async()=>{
+ const listed=new Set(['created_at','entities']);
+ const opened=new Date(Date.now()-30*3600000).toISOString();
+ const offers=[{category:'active',token:'named',post:null,state:'OFFERED'}];
+ due={wallet,opened,scan:'names',offers};
+ rows=[{round:130,offers,breakdown:[{category:'active',baseClaimWei:'100'}]}];
+ const link='https://veinvite.vercel.app/s/abcdefghijklmnop?xp=named&card=active';
+ const post={id:'901',edit_history_post_ids:['901'],author_id:'42',created_at:opened,
+   text:shareCopy({category:'active',base:'100',round:130,link}),entities:{urls:[{expanded_url:link}]}};
+ const other={...post,id:'902',edit_history_post_ids:['902'],text:'Hello',entities:{}};
+ let timeline;
+ globalThis.fetch=async raw=>{
+   const url=new URL(raw),fields=url.searchParams.get('post.fields');
+   if(url.searchParams.has('tweet.fields')||fields?.split(',').some(name=>!listed.has(name)))
+     return Response.json({errors:[{}]},{status:400});
+   const users=[{id:'42',protected:false}];
+   if(/^\/2\/users\/\d+$/.test(url.pathname)) return Response.json({data:users[0]});
+   return Response.json(url.pathname.endsWith('/tweets')?{data:[timeline],meta:{result_count:1}}:{data:post,includes:{users}});
+ };
+ for(const [found,expected] of [[post,'PUBLIC'],[other,'ABSENT']]){
+   timeline=found;calls.length=0;await advancePreviewShares();
+   assert.deepEqual(calls.filter(([name])=>name==='multilevel_preview_share_check_v2').map(([,args])=>args.p_kind),[expected]);
+ }
+});
+
 test('an unreadable matching candidate is protected before absence can be considered',async()=>{
  const opened='2026-12-01T00:00:00Z';
  const offers=[{category:'active',token:'kept',post:null,state:'OFFERED'}];

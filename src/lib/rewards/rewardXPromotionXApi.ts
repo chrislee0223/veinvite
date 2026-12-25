@@ -20,6 +20,7 @@ type XUrlEntity = {
 
 type XPostData = {
   edit_history_tweet_ids?: string[];
+  edit_history_post_ids?: string[];
   text?: string;
   id?: string;
   author_id?: string;
@@ -238,7 +239,8 @@ export async function lookupXPromotionPost(
       }
       const currentEndpoint = new URL(endpoint);
       currentEndpoint.searchParams.delete('tweet.fields');
-      currentEndpoint.searchParams.set('post.fields', 'created_at,entities'+(grouped?',edit_history_tweet_ids':''));
+      // The edit history comes by default and is not a listed post.fields value.
+      currentEndpoint.searchParams.set('post.fields', 'created_at,entities');
       currentEndpoint.searchParams.set('expansions', 'author_id,referenced_posts');
       response = await fetch(currentEndpoint, init);
     }
@@ -327,7 +329,8 @@ export async function lookupXPromotionPost(
   const details=payload as {errors?:unknown;includes?:{users?:{id?:string;protected?:boolean}[]}};
   const users=details.includes?.users;
   const profile=Array.isArray(users)?users.find(user=>user?.id===data.author_id):undefined;
-  const editions=data.edit_history_tweet_ids;
+  // X answers with post names when asked with post.fields.
+  const editions=data.edit_history_tweet_ids??data.edit_history_post_ids;
   if(grouped && (details.errors!==undefined||!Array.isArray(editions)||!editions.includes(data.id)||
       !editions.length||editions.length>6||new Set(editions).size!==editions.length||
       !editions.every(id=>typeof id==='string'&&X_POST_ID_PATTERN.test(id))||

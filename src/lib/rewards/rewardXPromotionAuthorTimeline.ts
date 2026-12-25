@@ -78,7 +78,8 @@ export async function readBoundAuthorPosts(
   const closed = grouped && Date.now() > end + 60_000;
   if (closed) endpoint.searchParams.set('end_time',new Date(end).toISOString());
   endpoint.searchParams.set('exclude', 'replies,retweets');
-  endpoint.searchParams.set('post.fields', grouped ? 'created_at,entities,edit_history_tweet_ids' : 'created_at,entities');
+  // The edit history comes by default and is not a listed post.fields value.
+  endpoint.searchParams.set('post.fields', 'created_at,entities');
   endpoint.searchParams.set('expansions', 'author_id,referenced_posts');
 
   const abort = new AbortController();
@@ -131,10 +132,11 @@ export async function readBoundAuthorPosts(
 }
 
 // Only evidence for the grouped worker. A partial page can discover a post but cannot prove absence.
-function completePost(post:AuthorTimelinePost & {text?:string;edit_history_tweet_ids?:string[]}) {
+function completePost(post:AuthorTimelinePost & {text?:string;edit_history_tweet_ids?:string[];edit_history_post_ids?:string[]}) {
+  const editions=post.edit_history_tweet_ids??post.edit_history_post_ids;
   if(!post.id||!/^\d{1,32}$/.test(post.id)||!Number.isFinite(Date.parse(post.created_at??''))||
-    typeof post.text!=='string'||!post.text.trim()||post.edit_history_tweet_ids?.length!==1||
-    post.edit_history_tweet_ids[0]!==post.id) return false;
+    typeof post.text!=='string'||!post.text.trim()||editions?.length!==1||
+    editions[0]!==post.id) return false;
   const urls=post.entities?.urls??[];
   return Array.isArray(urls)&&urls.length===(post.text.match(/https?:\/\/\S+/gi)??[]).length &&
     urls.every(url=>typeof url?.expanded_url==='string'&&/^https?:\/\//i.test(url.expanded_url));
