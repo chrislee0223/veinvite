@@ -1,5 +1,6 @@
 import {PreviewRoundPool} from '@/components/PreviewRoundPool';
-import {PreviewNetworkStats,PreviewRanks} from '@/components/PreviewRewardPanels';
+import {PreviewNetworkStats} from '@/components/PreviewRewardPanels';
+import {PreviewRanks} from '@/components/PreviewRanks';
 import { QaScenarioRenderer } from '@/qa/QaScenarioRenderer';
 import { QaRoundRewardHome } from '@/qa/QaRoundRewardHome';
 import { MultilevelClaims } from '@/components/MultilevelClaims';

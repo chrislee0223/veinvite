@@ -140,7 +140,7 @@ for (const locale of ['ko','en']) {
     await expect(page.locator('th').nth(2)).toHaveText(ko?'총보상':'Total rewards');
     await expect(page.locator('tbody td').nth(4)).toHaveText('–');
     await page.getByRole('button',{name:ko?'국가별':'Countries'}).click();
-    await expect(page.locator('tbody')).toContainText('KR');
+    await expect(page.locator('tbody')).toContainText(ko?'대한민국':'South Korea');
     await expect(page.locator('table')).not.toContainText('B3TR');
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
   });

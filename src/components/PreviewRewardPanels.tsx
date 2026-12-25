@@ -1,54 +1,9 @@
 'use client';
 
-import {getVeChainExplorerAddressUrl} from '@/lib/vechainExplorer';
-import {useState} from 'react';
 import styles from './RoundPanels.module.css';
-import {rewardNetwork} from '@/lib/rewards/roundRewardNetwork';
 import {displayB3tr} from '@/lib/rewards/multilevelSharePolicy';
 
 import {usePreviewPanel,poolMessage,type PoolState} from './usePreviewPanel';
-
-type RankRow={rank:number;id:string;active:number;invited:number;trophy:boolean;
-  total:string;onboarding:string;activity:string;leader:string};
-const names={total:['Total rewards','총보상'],onboarding:['New Invite Rewards','신규 초대 보상'],
-  activity:['Friend Activity Rewards','친구 활동 보상'],leader:['Leader Rewards','리더 보상']};
-const amounts=['total','onboarding','activity','leader'] as const;
-export function PreviewRanks({ko}:{ko:boolean}){
-  const [country,setCountry]=useState(false);
-  const [all,setAll]=useState(false);
-  const [sort,setSort]=useState('total');
-  const [page,setPage]=useState(0);
-  const data=usePreviewPanel<{rows:RankRow[];round:number}>('panel=ranks&country='+Number(country)+'&all='+Number(all)+'&sort='+sort+'&page='+page)?.data;
-  const change=(metric:string)=>{setSort(metric);setPage(0);};
-  const paid=all&&!country;
-  const head=(metric:'invited'|'active',text:string)=>country?
-    <button type="button" aria-pressed={sort===metric} onClick={()=>change(metric)}>{text}</button>:text;
-  return <section className={styles.board}>
-    <h2>{ko?'리더보드':'Leaderboard'}{data&&!all&&<small>{ko?data.round+'라운드 진행 중':'Round '+data.round+' in progress'}</small>}</h2>
-    <div className={styles.tabs}>{[false,true].map(c=><button type="button" key={String(c)} aria-pressed={country===c}
-      onClick={()=>{setCountry(c);change(c?'active':'total');}}>{c?(ko?'국가별':'Countries'):(ko?'초대자':'Inviters')}</button>)}</div>
-    <div className={styles.tabs}>{[false,true].map(a=><button type="button" key={String(a)} aria-pressed={all===a}
-      onClick={()=>{setAll(a);change(country?'active':'total');}}>{a?(ko?'전체 기간':'All time'):(ko?'이번 라운드':'This round')}</button>)}</div>
-    {!all&&!country&&<p className={styles.note}>{ko?'신규 초대 성공이 많은 순서예요. 라운드가 끝나고 검증을 거쳐 확정돼요.':'Ordered by successful new invites. Final after the round is verified.'}</p>}
-    {paid&&<p className={styles.note}>{ko?'단위 B3TR · 실제로 지급된 기본 보상만 더해요. X 공유 보상은 포함하지 않아요.':'In B3TR · Base rewards actually paid. X share rewards are not included.'}</p>}
-    {!data?<p role="status">{data===null?(ko?'순위를 확인하고 있어요. 잠시 후 자동으로 다시 불러올게요.':'Checking rankings. This will refresh automatically.'):'…'}</p>:
-      !data.rows.length?<p>{ko?'아직 실적이 없어요.':'No results yet.'}</p>:
-      <div className={styles.scroll}><table><thead><tr>
-        <th>#</th><th>{country?(ko?'국가':'Country'):(ko?'초대자':'Inviter')}</th>
-        {paid&&amounts.map(k=><th key={k}><button type="button" aria-pressed={sort===k} onClick={()=>change(k)}>{names[k][ko?1:0]}</button></th>)}
-        <th>{head('invited',country?(ko?'신규 유저':'New users'):(ko?'초대 성공':'Invites'))}</th>
-        <th>{head('active',ko?'활동 유저':'Active')}</th>
-      </tr></thead><tbody>{data.rows.slice(0,25).map(r=><tr key={r.id}>
-        <td>{r.rank}</td><td>{country?r.id:<a href={getVeChainExplorerAddressUrl(r.id,rewardNetwork)} target="_blank" rel="noreferrer" title={r.id}>
-          {r.trophy?'🏆 ':''}{r.id.slice(0,6)}…{r.id.slice(-4)}</a>}</td>
-        {paid&&amounts.map(k=><td key={k}>{r[k]==='0'?'–':displayB3tr(r[k])}</td>)}
-        <td>{r.invited}</td><td>{r.active}</td>
-      </tr>)}</tbody></table></div>}
-    {(page>0||(data?.rows.length??0)>25)&&<div className={styles.pager}>
-      <button type="button" disabled={!page} onClick={()=>setPage(page-1)}>{ko?'이전':'Previous'}</button>
-      <button type="button" disabled={(data?.rows.length??0)<=25} onClick={()=>setPage(page+1)}>{ko?'다음':'Next'}</button></div>}
-  </section>;
-}
 
 type Level={depth:number;total:number;active:number;blocked:number;eligible:number;estimate:string|null};
 export function PreviewNetworkStats({wallet,root,ko}:{wallet:string;root:string;ko:boolean}){

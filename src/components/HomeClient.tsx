@@ -14,7 +14,7 @@ import {
   type AppTab,
 } from './AppBottomNavigation';
 import { AppHeader } from './AppHeader';
-import { PreviewRanks } from './PreviewRewardPanels';
+import { PreviewRanks } from './PreviewRanks';
 import { PreviewRoundPool } from './PreviewRoundPool';
 import { PublicRewardForecastCard } from './PublicRewardForecastCard';
 import type { FirstPaintPublicRewardForecast } from '@/lib/rewards/publicRewardForecastFirstPaint';
@@ -1184,7 +1184,7 @@ export function HomeClient({ initialRewardForecast = null, showPreviewClaims = f
           <AppGuide locale={locale} />
         </div>
       ) : activeTab === 'leaderboard' ? (
-        previewV2?<PreviewRanks ko={locale==='ko'}/>:<PublicLeaderboard locale={locale} wallet={wallet} />
+        previewV2?<PreviewRanks ko={locale==='ko'} wallet={wallet}/>:<PublicLeaderboard locale={locale} wallet={wallet} />
       ) : (
         <AppSettings
           locale={locale}
