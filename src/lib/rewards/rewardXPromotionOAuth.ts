@@ -29,8 +29,12 @@ export type XConnectState = {
 };
 
 export function xOAuthConfig(expectedOrigin: string) {
-  const clientId = process.env.X_OAUTH_CLIENT_ID?.trim() ?? '';
-  const stateSecret = process.env.X_OAUTH_STATE_SECRET?.trim() ?? '';
+  // Test app branch only: the value stays a placeholder until the test X app exists, and the cookie
+  // secret is derived on the server so nobody has to create or paste one.
+  const configuredId = process.env.X_OAUTH_CLIENT_ID?.trim() ?? '';
+  const clientId = configuredId === 'not-set-yet' ? '' : configuredId;
+  const seed = process.env.SUPABASE_SECRET_KEY?.trim() ?? '';
+  const stateSecret = seed ? createHmac('sha256', seed).update('veinvite-test-app-x-state-v1').digest('hex') : '';
   const callbackUri = process.env.X_OAUTH_REDIRECT_URI?.trim() ?? '';
   if (!clientId || stateSecret.length < 32 || !callbackUri) return null;
 
