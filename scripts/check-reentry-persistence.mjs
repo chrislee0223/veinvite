@@ -35,7 +35,7 @@ if (!/wallet_legal_consents/.test(legalMigration) || !/enable row level security
 if (!/requireWalletSession/.test(legalRoute) || !/requestHasSameOrigin/.test(legalRoute)) {
   failures.push('Legal consent reads/writes must remain bound to the verified wallet and same-origin mutations.');
 }
-if (!/fetch\(\s*['"]\/api\/legal\/consent['"]/.test(legalGate) || !/result\.accepted/.test(legalGate)) {
+if (!/fetch(?:Within)?\((?:\s*\d+,)?\s*['"]\/api\/legal\/consent['"]/.test(legalGate) || !/result\.accepted/.test(legalGate)) {
   failures.push('The legal-consent gate must resolve current acceptance from the server before prompting again.');
 }
 if (!/state\s*===\s*['"]checking['"]/.test(legalGate) || /t\.checkingTitle|t\.checkingDescription/.test(legalGate)) {
