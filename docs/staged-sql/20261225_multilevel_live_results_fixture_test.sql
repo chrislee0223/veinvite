@@ -60,6 +60,11 @@ DO $$ DECLARE due jsonb; s jsonb; BEGIN
  PERFORM pg_temp.expect('SETTLED_ACTIVITY',public.multilevel_preview_stats_v2('testnet-staging',pg_temp.w('a'),false)#>>'{levels,0,active}','0');
 END $$;
 
+CREATE FUNCTION pg_temp.arrived() RETURNS text LANGUAGE sql AS $$
+ -- 'null' until the later file adds the field.
+ SELECT coalesce(public.multilevel_preview_list_wallet_v2('testnet-staging',pg_temp.w('b'))->0->>'arrived','null'); $$;
+CREATE FUNCTION pg_temp.arrives() RETURNS boolean LANGUAGE sql AS $$
+ SELECT pg_get_functiondef('public.multilevel_preview_list_wallet_v2(text,text)'::regprocedure) LIKE '%''arrived''%'; $$;
 -- A paid claim shows at once, disappears if the chain drops it, and is not added twice when final.
 INSERT INTO wallet_rounds_v2(network,round_id,opens,closes) VALUES('testnet-staging',99,now()-interval '1 day',now()+interval '6 days');
 INSERT INTO wallet_claims_v2(network,round_id,wallet,gross,deducted,base,held,breakdown,requested) VALUES('testnet-staging',99,pg_temp.w('b'),
@@ -70,15 +75,19 @@ INSERT INTO journal_v2 VALUES('00000000-0000-4000-8000-000000000001','0x'||repea
 UPDATE transfer_work_v2 SET lease='00000000-0000-4000-8000-00000000000a' WHERE id='00000000-0000-4000-8000-000000000001';
 DO $$ DECLARE k text:='00000000-0000-4000-8000-000000000001'; l uuid:='00000000-0000-4000-8000-00000000000a'; tx text:='0x'||repeat('1',64); BEGIN
  PERFORM pg_temp.expect('UNPAID',pg_temp.board(true),'b:1:0:0:false');
+ IF pg_temp.arrives() THEN PERFORM pg_temp.expect('NOT_ARRIVED',pg_temp.arrived(),'false'); END IF;
  PERFORM pg_temp.expect('WRONG_LEASE',public.multilevel_preview_payment_seen_v2('testnet-staging',k,gen_random_uuid(),tx,pg_temp.w('b'),900,50)::text,'false');
  PERFORM pg_temp.expect('WRONG_AMOUNT',public.multilevel_preview_payment_seen_v2('testnet-staging',k,l,tx,pg_temp.w('b'),901,50)::text,'false');
  PERFORM public.multilevel_preview_payment_seen_v2('testnet-staging',k,l,tx,pg_temp.w('b'),900,50);
  PERFORM pg_temp.expect('PROVISIONAL',pg_temp.board(true),'b:1:0:900:true');
+ IF pg_temp.arrives() THEN PERFORM pg_temp.expect('ARRIVED',pg_temp.arrived(),'true'); END IF;
  PERFORM public.multilevel_preview_payment_seen_v2('testnet-staging',k,l,tx,pg_temp.w('b'),900,NULL);
  PERFORM pg_temp.expect('DROPPED',pg_temp.board(true),'b:1:0:0:false');
+ IF pg_temp.arrives() THEN PERFORM pg_temp.expect('GONE',pg_temp.arrived(),'false'); END IF;
  PERFORM public.multilevel_preview_payment_seen_v2('testnet-staging',k,l,tx,pg_temp.w('b'),900,51);
  UPDATE wallet_claims_v2 SET confirmed=now(),receipt=tx WHERE network='testnet-staging' AND round_id=99;
  PERFORM pg_temp.expect('FINAL',pg_temp.board(true),'b:1:0:900:false');
+ IF pg_temp.arrives() THEN PERFORM pg_temp.expect('FINAL_CARD',pg_temp.arrived(),'false'); END IF;
  IF has_function_privilege('authenticated','public.multilevel_preview_live_result_v2(text,bigint,text[],text[])','EXECUTE')
   OR has_table_privilege('service_role','veinvite_multilevel_staging.member_source_v2','SELECT')
   OR NOT has_function_privilege('service_role','public.multilevel_preview_live_due_v2(text)','EXECUTE') THEN RAISE EXCEPTION 'LIVE_ACCESS'; END IF;

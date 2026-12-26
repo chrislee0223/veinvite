@@ -51,6 +51,7 @@ export function MultilevelClaims({wallet,locale,onDemand}:{wallet:string;locale:
     const controller=new AbortController();
     let timer:ReturnType<typeof setTimeout>|undefined;
     let pending=false,reading=false,signedOut=false,delay=3000;
+    const started=Date.now();
     const stopped=()=>controller.signal.aborted;
     const closed=(row:WalletRound)=>row.state==='OPEN'&&!!row.closes&&Date.parse(row.closes)<=Date.now();
     // The server decides whether a claim is open. The device clock only decides when to ask again.
@@ -60,7 +61,9 @@ export function MultilevelClaims({wallet,locale,onDemand}:{wallet:string;locale:
       let wait=300000;
       if(pending||shown.current?.some(closed)) {
         wait=delay;
-        delay=Math.min(60000,delay*2);
+        // Someone who just claimed is watching the screen. The payment itself takes about a minute.
+        const watching=shown.current?.some(row=>row.state==='RESERVED'&&!row.arrived);
+        delay=Math.min(watching&&Date.now()-started<300000?10000:60000,delay*2);
       }
       for(const row of shown.current??[]) {
         const left=row.state==='OPEN'&&row.closes?Date.parse(row.closes)-Date.now():0;

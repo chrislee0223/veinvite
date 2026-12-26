@@ -65,7 +65,9 @@ export function WalletRoundCards({rows,locale,wallet,reload,busy}:{
       row.state==='OPEN'?<button className={styles.primary} disabled={busy||loading}
         onClick={()=>void submit({component:'BASE',round:row.round})}>
         {t.claimAll}</button>:
-      <p role="status" className={row.state==='CONFIRMED'?styles.paid:undefined}>{row.state==='RESERVED'?t.processing:t.paid}</p>}
+      <p role="status" className={row.state==='CONFIRMED'||row.arrived?styles.paid:undefined}>
+        {row.state==='CONFIRMED'?t.paid:row.arrived?t.arrived:t.processing}</p>}
+      {row.state==='RESERVED'&&row.arrived&&<p>{t.arrivedNote}</p>}
       {row.state==='CONFIRMED'&&<>
         {row===connect?<p>{t.connectFirst}</p>:
         row.offers.some(o=>o.state==='OFFERED'&&Date.parse(o.deadline)>now)&&<p>{t.shareHow}</p>}

@@ -59,6 +59,7 @@ for(const locale of ['ko','en']) {
       link:'https://veinvite.vercel.app/s/abcdefghijklmnop?xp=token'+i,
       amount:String(BigInt(i+1)*10n**18n),deadline:'2030-01-01T00:00:00Z',state:'OFFERED'}));
     let state='OPEN';
+    let arrived=false;
     let requests=0;
     await page.route('**/api/rewards/multilevel/claims*',async route=>{
       if(route.request().method()==='POST'){
@@ -67,7 +68,7 @@ for(const locale of ['ko','en']) {
         await route.fulfill({json:{result:'RESERVED'}});return;
       }
       await route.fulfill({json:{after:null,rows:[],rounds:[{round:128,base:'54000000000000000000',
-        state,breakdown,offers:state==='CONFIRMED'?offers:[]}]}});
+        state,arrived,breakdown,offers:state==='CONFIRMED'?offers:[]}]}});
     });
     await page.goto('/qa/render?scenario=multilevel-claims&locale='+locale);
     const card=page.getByRole('region',{name:ko?'라운드 보상':'Round rewards'});
@@ -80,7 +81,12 @@ for(const locale of ['ko','en']) {
     await expect(card).toContainText(ko?'지급 처리 중':'Payment processing');
     await expect(card.getByRole('button',{name:ko?'한 번에 수령':'Claim all'})).toHaveCount(0);
     await expect(card.locator('form')).toHaveCount(0);
-    state='CONFIRMED';
+    // The coins reach the wallet long before the final confirmation.
+    arrived=true;
+    await expect(card).toContainText(ko?'지갑에 도착했어요':'Arrived in your wallet',{timeout:12000});
+    await expect(card).not.toContainText(ko?'지급 처리 중':'Payment processing');
+    await expect(card.getByRole('link')).toHaveCount(0);
+    arrived=false; state='CONFIRMED';
     const poll=await page.waitForRequest(r=>new URL(r.url()).searchParams.get('panel')==='payments',{timeout:12000});
     expect(poll.method()).toBe('GET');
     await expect(card).toContainText(ko?'지급 완료':'Payment complete',{timeout:12000});

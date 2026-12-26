@@ -502,7 +502,8 @@ execFileSync('psql',localArgs,{input:staged('20261225_multilevel_live_results_pr
 execFileSync('psql',localArgs,{input:staged('20261225_multilevel_live_results_fixture_test'),stdio:['pipe','inherit','inherit']});
 for(const suffix of ['preview_v2','fixture_test'])
   execFileSync('psql',localArgs,{input:staged('20261225_multilevel_place_fill_'+suffix),stdio:['pipe','inherit','inherit']});
-// Everything the running round showed before still holds.
+execFileSync('psql',localArgs,{input:staged('20261226_multilevel_arrived_preview_v2'),stdio:['pipe','inherit','inherit']});
+// Everything the running round showed before still holds, and an arrived payment shows on the claim card.
 execFileSync('psql',localArgs,{input:staged('20261225_multilevel_live_results_fixture_test'),stdio:['pipe','inherit','inherit']});
 // The settled projection is unchanged where no five-level round has started.
 execFileSync('psql',walletArgs,{input:projectionTest,stdio:['pipe','inherit','inherit']});

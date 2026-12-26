@@ -18,6 +18,7 @@ async function answer(page:Page) {
     const offer={token:'t',amount:amount(1300),deadline:closes,checkAt:closes,link:'https://veinvite.vercel.app/s/abcdefghijklmnop?xp=t'};
     return route.fulfill({json:{rows:[],after:null,waiting:0,rounds:[
       {round:128,closes,base:amount(36000),state:'OPEN',breakdown,offers:[]},
+      {round:126,closes,base:amount(36000),state:'RESERVED',arrived:true,breakdown,offers:[]},
       {round:127,closes,base:amount(36000),state:'CONFIRMED',breakdown,shareResults:[{category:'leader',amount:amount(1300),state:'RETURNED',reason:'EDITED'}],
         offers:[{...offer,category:'onboarding',state:'OFFERED'},{...offer,category:'active',state:'HOLDING',review:true}]}]}});
   });
@@ -63,7 +64,7 @@ for(const scenario of ['reward-panels-v2','multilevel-claims']) {
         await expect(page.locator('table')).toBeVisible();
         await expect(page.locator('dl')).toBeVisible();
         await page.locator('button[aria-pressed]').nth(3).click();
-      } else await expect(page.locator('#round-rewards article')).toHaveCount(2);
+      } else await expect(page.locator('#round-rewards article')).toHaveCount(3);
       await page.locator('details').evaluateAll(all=>all.forEach(item=>{item.removeAttribute('name');(item as HTMLDetailsElement).open=true;}));
       // This bare page sets neither the language nor the wrapper that the shared text rules look for.
       await page.evaluate(value=>{document.body.classList.add('appShell');document.documentElement.lang=value;document.documentElement.dir=/^(ar|arz|ur)$/.test(value)?'rtl':'ltr';},locale);
