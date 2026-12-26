@@ -238,7 +238,7 @@ test('legal-consent QA preview fails closed before consent GET/POST mutation', a
   assert.match(source, /const previewMode = qaPreview !== null/);
   assert.match(
     source,
-    /const recordConsent = useCallback\([\s\S]*if \(previewMode\) return;[\s\S]*fetch\([\s\S]*'\/api\/legal\/consent'/s,
+    /const recordConsent = useCallback\([\s\S]*if \(previewMode\) return;[\s\S]*fetch(?:Within)?\([\s\S]*'\/api\/legal\/consent'/s,
   );
   assert.match(
     source,
