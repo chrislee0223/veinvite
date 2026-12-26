@@ -115,6 +115,7 @@ export function createPracticeServer(situation: PracticeSituation, locale: strin
     if (panel === 'history') return json({rows: situation === 'none' ? [] : history, next: null});
     if (panel === 'stats') {
       return json({round: ROUND + 1, closes: later(4 * 24 * HOUR), poolState: 'READY', qualified: true,
+        ...(situation === 'pool-first' ? {sharedBefore: true} : {}),
         levels: [1, 2, 3, 4, 5].map(depth => ({depth, total: 16 - 3 * depth, active: 12 - 2 * depth, blocked: 0,
           eligible: 12 - 2 * depth, estimate: wei(1_500 - 200 * depth)}))});
     }
