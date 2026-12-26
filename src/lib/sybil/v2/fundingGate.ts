@@ -27,7 +27,7 @@ export async function checkFinalizedFunding(
   if (!existing) {
     const snapshot = await readPostVoteFundingObservation({
       walletAddress: wallet, network: 'mainnet', activationBlock: activation,
-      voteBlock: completion, protocolSources: excluded,
+      voteBlock: completion, protocolSources: excluded, fullHistory: true,
     });
     if (snapshot.sourcesTruncated || snapshot.sources.length !== snapshot.sourceCount) {
       throw new Error('Incomplete funding source list');
@@ -51,19 +51,17 @@ export async function checkFinalizedFunding(
   return { ready: true, hold: check.hold, matches: check.matches };
 }
 
-export async function newFundingForOperatorClear(code: string, current: { completed_checks: string[] | null; updated_at: string }) {
+export async function newFundingForOperatorClear(code: string, current: { completed_checks: string[] | null }) {
   // A pre-vote operator decision cannot approve a later funding window.
   if (!current.completed_checks?.includes('FINALIZED_FUNDING')) return true;
   const result = await supabaseAdmin.rpc('sybil_v218_funding_check', { p_code: code });
-  if (result.error || result.data?.ready !== true || !Array.isArray(result.data.matches)) {
+  const check = result.data;
+  if (result.error || check?.ready !== true || !Array.isArray(check.matches) ||
+      check.hold !== (check.matches.length > 0) || typeof check.reviewed !== 'boolean') {
     throw new Error('Funding clearance refresh unavailable');
   }
-  if (!result.data.hold) return false;
-  const funders = (result.data.matches as { funder: string }[]).map(row => row.funder);
-  const newer = await supabaseAdmin.from('sybil_v218_funding_sources')
-    .select('invite_code').in('funder', funders).gt('created_at', current.updated_at).limit(1);
-  if (newer.error) throw newer.error;
-  return !!newer.data?.length;
+  // The queue and assessment use the same DB comparison of the reviewed facts.
+  return check.hold && !check.reviewed;
 }
 
 export async function assessMissionFunding(

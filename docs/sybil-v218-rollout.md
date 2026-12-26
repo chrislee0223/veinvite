@@ -17,3 +17,13 @@ Check operator_sybil_v218_review using the service role. Resolve a genuine viola
 Run node --experimental-strip-types --test tests/reward-sybil-v218-gate.test.mjs. In a disposable QA database, replace the marked line in tests/sql/sybil-v218-qa.sql.in with the two migrations in version order, replacing public. with check218. in those migrations only. The fixture uses empty copies of tables and rolls back. It tests deadline, actor, scope, duplicate execution and appeal handling. A separate QA rehearsal used the recovery procedures and synthetic receipt amounts to check exact accounting and reversal.
 
 The retrospective funding replay had complete data for 75 of 170 accepted referrals. It flagged 26 of 41 invalidated paid cases and none of eight still recognized. This uses full peer history, not just the evidence visible when each payment was made. It cannot measure the accuracy of future decisions.
+
+## Renewal and decision scope
+
+The funding reader covers the entire inclusive range from original activation through the last required finalized event in consecutive segments of at most 777600 blocks of span. It merges amounts in Wei and completes both assets before writing a single checkpoint. The reward gate reads all pages and sources, while the observational report retains its display limit. A missing segment or repeated page cannot issue a clearance.
+
+The queue and the reviewer compare the actual funding matches, including the contributing peer wallets, conversion and vote blocks, and source transfers. Reordered source lists and later copies of the same observation do not reopen an approval. The network timestamp still schedules system scans. A manual approval requires related evidence to reopen. Missing clearance prompts reissuance and an early vote uses the later of vote and app completion for retry freshness.
+
+A dismissal covers its subject and transaction. Both invitee return labels for the same transfer remain excluded. A prior prepayment operator clearance can only be followed by an automatic decision for a separately proven transfer after that approval. Post-payment overrides, appeals, reinstatements, restrictions, previous invalidations and unproven groups retain their protections. No backfill, new payout, additional job or inviter sanction is part of this change.
+
+Run tests/reward-sybil-v218-renewal.test.mjs together with the v2.18 gate suite. The rollback fixture now takes the original funding and return migration, its scan cutover and the review scope migration, in order. Only run the fixture in an isolated development database.

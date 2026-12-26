@@ -3413,7 +3413,7 @@ export async function assessSybilV2Referral(
     const hasNewEvidence =
       await hasNewEvidenceForCurrentAssessment(normalizedCode) ||
       (invitation.activation_network === 'mainnet' && invitation.vote_completed &&
-        invitation.reward_status === 'ELIGIBLE' &&
+        !['PAID', 'FORFEITED'].includes(invitation.reward_status) &&
         await newFundingForOperatorClear(normalizedCode, currentAssessment));
 
     // The operator cleared the exact evidence set represented by this revision.

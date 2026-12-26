@@ -14,7 +14,7 @@ export async function hasNewEvidenceForCurrentAssessment(
   ] = await Promise.all([
     supabaseAdmin
       .from('operator_sybil_v2_assessment_candidates')
-      .select('invite_code')
+      .select('invite_code,assessment_source,current_clearance_id')
       .eq('invite_code', inviteCode)
       .maybeSingle(),
     supabaseAdmin
@@ -69,13 +69,23 @@ export async function hasNewEvidenceForCurrentAssessment(
     const summary = assessmentResult.data?.evidence_summary;
     if (active && active.voteCompleted &&
       (summary?.missionRetryAttemptNo !== active.attemptNo ||
-       summary?.missionRetryCompletionBlock !== active.voteBlock)) {
+       active.voteBlock === null || active.appsCompletedBlock === null ||
+       summary?.missionRetryCompletionBlock !== Math.max(active.voteBlock, active.appsCompletedBlock))) {
       return true;
     }
   }
 
   if (candidateResult.data) {
-    return true;
+    const candidate = candidateResult.data;
+    if (candidate.assessment_source !== 'OPERATOR' ||
+        invitationResult.data?.activation_network !== 'mainnet' ||
+        candidate.current_clearance_id != null) return true;
+    // Missing clearance alone schedules reissuance, not another review.
+    const refresh = await supabaseAdmin.rpc('sybil_v218_operator_changes', { p_code: inviteCode });
+    if (refresh.error || typeof refresh.data !== 'boolean') {
+      throw new Error('Operator evidence comparison unavailable');
+    }
+    if (refresh.data) return true;
   }
 
   const assessedAt =
