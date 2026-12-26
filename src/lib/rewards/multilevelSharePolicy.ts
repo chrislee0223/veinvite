@@ -37,14 +37,15 @@ export function isShareLink(candidate:string|undefined,link:string) {
 
 export type ShareFacts = {category:MultilevelCategory;round:number;base:string;link:string};
 const messages = {
-  onboarding:'I invited a friend to VeBetterDAO through VeInvite!',
-  active:'My friends kept using VeBetterDAO after joining through VeInvite!',
-  leader:'I invited the most friends to VeBetterDAO through VeInvite this round!',
+  onboarding:'I invited a friend to VeBetterDAO through @Veinvite!',
+  active:'My friends kept using VeBetterDAO after joining through @Veinvite!',
+  leader:'I invited the most friends to VeBetterDAO through @Veinvite this round!',
 };
+/** The mention and the last line match the live app's posts. Only #B3TR and #VeBetterDAO are checked. */
 export function shareCopy(f:ShareFacts) {
   const reward=labels[f.category][0]+' reward';
   return [messages[f.category],reward+' · '+displayB3tr(f.base)+' #B3TR',
-    'VeBetter Round '+f.round+' #VeBetterDAO',f.link].join('\n');
+    'VeBetter Round '+f.round+' #VeBetterDAO',f.link,'','#VeChain #Web3 #Crypto'].join('\n');
 }
 
 // Verify only positive evidence. Unreadable or incomplete observations remain pending.

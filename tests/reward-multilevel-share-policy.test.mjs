@@ -7,9 +7,10 @@ for(const category of categories) test('independent '+category+' share requires 
   const copy=shareCopy(f);
   assert.ok(copy.replace(f.link,'x'.repeat(23)).length<=280);
   assert.equal(verifyShareContent(f,copy+' Thanks!',[f.link]),'VALID');
+  assert.equal(verifyShareContent(f,copy.replace('#VeChain #Web3 #Crypto',''),[f.link]),'VALID');
   assert.equal(verifyShareContent(f,undefined,[f.link]),'RETRY');
   assert.equal(verifyShareContent(f,copy,[]),'RETRY');
-  for(const bad of ['Round 128','150.12','VeInvite','#B3TR','#VeBetterDAO','reward']){
+  for(const bad of ['Round 128','150.12','@Veinvite','#B3TR','#VeBetterDAO','reward']){
     assert.equal(verifyShareContent(f,copy.replace(bad,''),[f.link]),'MISMATCH');
   }
   assert.equal(verifyShareContent(f,copy.replace('Round 128','Round 1280'),[f.link]),'MISMATCH');
