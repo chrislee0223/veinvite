@@ -37,11 +37,14 @@ export async function GET(request:NextRequest) {
     if(previewV2Network() && query.get('panel')==='stats') {
       const root=query.get('root')?.toLowerCase();
       if(!root||!/^0x[0-9a-f]{40}$/.test(root)) return reply(400,'INVALID_ROOT');
-      const {data,error}=await supabaseAdmin.rpc('multilevel_preview_stats_v2',{
-        p_network:network,p_root:root,p_self:root===session.walletAddress.toLowerCase(),
-      });
+      const self=root===session.walletAddress.toLowerCase();
+      const [{data,error},pool]=await Promise.all([
+        supabaseAdmin.rpc('multilevel_preview_stats_v2',{p_network:network,p_root:root,p_self:self}),
+        self?supabaseAdmin.rpc('multilevel_preview_pool_v2',{p_network:network}):null,
+      ]);
       if(error||!data) return reply(503,'UNAVAILABLE');
-      return NextResponse.json(data,{headers:{'Cache-Control':'private, no-store'}});
+      const sharedBefore=pool?.data?.sharedBefore===true&&pool.data.round===data.round;
+      return NextResponse.json({...data,sharedBefore},{headers:{'Cache-Control':'private, no-store'}});
     }
     if(previewV2Network() && query.get('panel')==='notice') {
       const {data,error}=await supabaseAdmin.rpc('multilevel_preview_notice_v2',{
