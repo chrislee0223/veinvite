@@ -39,6 +39,10 @@ Current QA Preview safeguards include:
 
 The exact-host guard remains in code as a fail-closed safeguard for any future fixed QA Production-host model, but the current operator path is the protected Preview alias.
 
+## Situation picker
+
+`/qa/view` lists situations in plain Korean. The first group runs the real home screen against answers played inside the page (`src/qa/practice`), so a claim moves from open to processing to paid when pressed. The other groups show fixed screens from the state registry. No application request leaves the page, and outside sites such as X are not opened.
+
 ## Default operator experience: guided review
 
 `/qa` now defaults to a simple guided review instead of exposing every QA control at once.

@@ -225,7 +225,7 @@ export function AppNetworkHub({ locale }: { locale: Locale }) {
 
   return (
     <section className="networkHubShell" style={preview?{flexDirection:'column'}:undefined}>
-      {preview&&<PreviewNetworkStats key={wallet+(publicRootWallet??'')} wallet={wallet} root={publicRootWallet??wallet} ko={locale==='ko'}/>}
+      {preview&&<PreviewNetworkStats key={wallet+(publicRootWallet??'')} wallet={wallet} root={publicRootWallet??wallet} locale={locale}/>}
       {publicRootWallet ? (
         <PublicNetworkExplorer
           locale={locale}

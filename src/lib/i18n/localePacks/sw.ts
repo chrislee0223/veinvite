@@ -145,7 +145,6 @@ export const SW_LOCALE_PACK: LocalePack = {
     connectWallet: 'Unganisha wallet',
     walletConnected: 'Wallet imeunganishwa',
     checkEligibility: 'Kagua ustahiki',
-    connectThenContinue: 'Unganisha wallet kwanza',
     checkingTitle: 'Tunakagua ustahiki wako',
     checkingDescription: 'Tunakagua kwa usalama link ya mwaliko, wallet na historia yako ya shughuli za VeBetterDAO.',
     checkingLink: 'Inakagua link ya mwaliko',

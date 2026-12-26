@@ -40,6 +40,8 @@ export type LegacyMembershipInput = {
   currentAssessment: LegacySybilAssessment | null;
   hasActiveInvalidation: boolean;
   hasActiveInviteeWalletRestriction: boolean;
+  /** The five-level ledger settled this onboarding, so the earlier policy never marked it eligible or paid. */
+  settledHere?: boolean;
 };
 
 export type LegacyMembershipDecision =
@@ -69,7 +71,8 @@ export function qualifyLegacyActiveMembership(
   if(!i || !CODE.test(i.inviteCode) ||
     i.inviteeWallet?.toLowerCase()!==input.wallet.toLowerCase() ||
     i.network!==input.network ||
-    i.status!=='COMPLETED' || !['PAID','ELIGIBLE'].includes(i.rewardStatus??'')) {
+    i.status!=='COMPLETED' ||
+    (input.settledHere!==true && !['PAID','ELIGIBLE'].includes(i.rewardStatus??''))) {
     return {eligible:false,reason:'NO_COMPLETED_ONBOARDING'};
   }
   if(input.hasActiveInvalidation) {

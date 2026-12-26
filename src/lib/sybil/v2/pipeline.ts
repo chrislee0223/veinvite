@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { assessMissionFunding, newFundingForOperatorClear } from '@/lib/sybil/v2/fundingGate';
 import { ThorClient } from '@vechain/sdk-network';
 
 import {
@@ -3275,7 +3276,8 @@ async function recordAssessment({
       p_policy_version: SYBIL_V2_POLICY_VERSION,
       p_analyzer_version: SYBIL_V2_ANALYZER_VERSION,
       p_evidence_cutoff_block: evidenceCutoffBlock,
-      p_required_checks: [...REQUIRED_CHECKS],
+      p_required_checks: evidenceSummary.finalizedFunding !== undefined
+        ? [...REQUIRED_CHECKS, 'FINALIZED_FUNDING'] : [...REQUIRED_CHECKS],
       p_completed_checks: completedChecks,
       p_reason_codes: reasonCodes,
       p_evidence_summary: evidenceSummary,
@@ -3409,7 +3411,10 @@ export async function assessSybilV2Referral(
     }
 
     const hasNewEvidence =
-      await hasNewEvidenceForCurrentAssessment(normalizedCode);
+      await hasNewEvidenceForCurrentAssessment(normalizedCode) ||
+      (invitation.activation_network === 'mainnet' && invitation.vote_completed &&
+        !['PAID', 'FORFEITED'].includes(invitation.reward_status) &&
+        await newFundingForOperatorClear(normalizedCode, currentAssessment));
 
     // The operator cleared the exact evidence set represented by this revision.
     // Keep that decision stable until genuinely newer evidence arrives.
@@ -3522,10 +3527,7 @@ export async function assessSybilV2Referral(
     completedChecks.push('VEPASSPORT');
   }
 
-  // WATCH follow-up evidence is reintroduced into the normal policy.
-  // Direct post-payout links use the POST_PAYOUT domain, while a concentration
-  // hub link is deliberately collapsed back into HISTORICAL_ACTIVITY so the
-  // same consolidation relationship cannot be counted twice.
+  // Legacy WATCH links remain part of the ordinary assessment.
   signals.push(
     ...await loadWatchFollowupSignals(
       invitation,
@@ -3554,15 +3556,15 @@ export async function assessSybilV2Referral(
     finalizedBlock = null;
   }
 
+  const { funding, fundingRequired } = await assessMissionFunding(
+    invitation, mission.retry?.completionBlock ?? null, protocolDestinations, completedChecks, signals,
+  );
   const activeRestriction = await hasActiveRestriction(invitation);
   const decisionChecksComplete = DECISION_CHECKS.every((check) =>
     completedChecks.includes(check),
-  );
+  ) && (!fundingRequired || funding !== null || !completedChecks.includes('CHAIN_FINALITY'));
 
-  // Finality protects reward clearance/reservation, not the abuse verdict itself.
-  // This lets CLEAR/HOLD be decided on the next assessment pass while the
-  // existing DB clearance gate still requires CHAIN_FINALITY before any reward
-  // can be reserved or claimed. WATCH is legacy-only as of Sybil v2.10.
+  // A verdict can precede finality. A clearance cannot.
   const policy = evaluateSybilV2Policy({
     signals,
     requiredChecksComplete: decisionChecksComplete,
@@ -3635,6 +3637,7 @@ export async function assessSybilV2Referral(
     } : {}),
     behaviorPatternEnforcementVersion:
       SYBIL_V2_BEHAVIOR_ENFORCEMENT_VERSION,
+    ...(fundingRequired ? { finalizedFunding: funding } : {}),
     signalCount: signals.length,
     signalCodes: unique(signals.map((signal) => signal.code)),
     evidenceFamilies: policy.evidenceFamilies,
@@ -3656,7 +3659,7 @@ export async function assessSybilV2Referral(
         }
       : null,
     completedChecks,
-    requiredChecks: [...REQUIRED_CHECKS],
+    requiredChecks: fundingRequired ? [...REQUIRED_CHECKS, 'FINALIZED_FUNDING'] : [...REQUIRED_CHECKS],
     finalizedBlock,
     confirmedClusterHub:
       confirmedClusterHub?.wallet_address ?? null,
@@ -4091,6 +4094,7 @@ export async function assessSybilV2Referral(
   if (
     revision !== null &&
     invitation.reward_status !== 'PAID' &&
+    (!fundingRequired || funding !== null) &&
     policy.state === 'CLEAR'
   ) {
     const clearance = await issueClearance(normalizedCode, revision);

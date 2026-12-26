@@ -1,9 +1,9 @@
 import 'server-only';
 import {supabaseAdmin} from '@/lib/supabaseServer';
-import {previewClaimNetwork} from './multilevelPreviewConfig';
+import {groupedClaims,previewClaimNetwork} from './multilevelPreviewConfig';
 
 export function previewV2Network() {
-  return process.env.VEINVITE_PREVIEW_WALLET_ROUNDS_V2==='true'?previewClaimNetwork():null;
+  return groupedClaims()?previewClaimNetwork():null;
 }
 
 export async function trackPreviewVisit(wallet:string,action:'VISIT'|'JOINED'|'FULL',inviter?:string,round?:number) {

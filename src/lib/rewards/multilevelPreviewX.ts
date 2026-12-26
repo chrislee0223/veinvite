@@ -2,13 +2,13 @@ import 'server-only';
 import type {WalletRound} from './multilevelSharePolicy';
 import {supabaseAdmin} from '@/lib/supabaseServer';
 import {findVeInvitePromotionUrl, lookupXPromotionPost, parseXPostUrl} from './rewardXPromotionXApi';
-import {previewClaimNetwork} from './multilevelPreviewConfig';
+import {groupedClaims,previewClaimNetwork} from './multilevelPreviewConfig';
 import {getVeBetterNetworkConfig} from '@/lib/vebetter/network';
 
 export async function previewConnectOffer(wallet:string,reference:string) {
   const network=previewClaimNetwork();
   if (!network || network!==getVeBetterNetworkConfig().network) return {data:null,error:null};
-  if(process.env.VEINVITE_PREVIEW_WALLET_ROUNDS_V2==='true'){
+  if(groupedClaims()){
     const {data,error}=await supabaseAdmin.rpc('multilevel_preview_list_wallet_v2',{p_network:network,p_wallet:wallet});
     if(error||!Array.isArray(data)||!reference.startsWith('ml:')) return {data:null,error};
     const token=reference.slice(3);

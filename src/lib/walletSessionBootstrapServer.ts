@@ -2,9 +2,10 @@ import { cookies } from 'next/headers';
 
 import {
   CURRENT_PRIVACY_VERSION,
-  CURRENT_TERMS_VERSION,
+  termsVersion,
   type InitialLegalConsentStatus,
 } from '@/lib/legalConsent';
+import { previewV2Network } from '@/lib/rewards/multilevelPreviewDemand';
 import { supabaseAdmin } from '@/lib/supabaseServer';
 import {
   loadActiveSybilV2Restriction,
@@ -33,7 +34,7 @@ async function readInitialLegalConsentStatus(
     .from('wallet_legal_consents')
     .select('accepted_at')
     .eq('wallet_address', walletAddress.toLowerCase())
-    .eq('terms_version', CURRENT_TERMS_VERSION)
+    .eq('terms_version', termsVersion(previewV2Network() !== null))
     .eq('privacy_version', CURRENT_PRIVACY_VERSION);
   const { data, error } = await (
     signal ? query.abortSignal(signal) : query

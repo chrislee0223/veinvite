@@ -1,6 +1,7 @@
 import 'server-only';
 
 import {supabaseAdmin} from '@/lib/supabaseServer';
+import {previewV2Network} from './multilevelPreviewDemand';
 import {
   qualifyLegacyActiveMembership,
   type LegacyReferralEvidence,
@@ -17,11 +18,10 @@ import {
  * The preview DB may not contain the production historical snapshots; in
  * that case fail closed instead of filling in missing facts from guesses.
  */
-const PREVIEW='https://bpppslplhmppxzvdkwxs.supabase.co';
 const WALLET=/^0x[0-9a-f]{40}$/;
 type MembershipQuery={
   wallet:string;
-  network:'testnet'|'testnet-staging';
+  network:'mainnet'|'testnet'|'testnet-staging';
   earningRoundId:number;
 };
 
@@ -32,10 +32,7 @@ export async function readPreviewLegacyMembership(input:MembershipQuery):Promise
 }
 
 export async function readPreviewReferralEvidence(input:MembershipQuery) {
-  if(process.env.VERCEL_ENV!=='preview' ||
-    process.env.NEXT_PUBLIC_SUPABASE_URL!==PREVIEW ||
-    process.env.VEINVITE_MULTILEVEL_PREVIEW_OBSERVATION_ENABLED!=='true' ||
-    !['testnet','testnet-staging'].includes(input.network) || input.network!==process.env.VECHAIN_NETWORK ||
+  if(previewV2Network()!==input.network ||
     typeof input.wallet!=='string' || !WALLET.test(input.wallet.toLowerCase()) ||
     !Number.isSafeInteger(input.earningRoundId) || input.earningRoundId<2) {
     throw new Error('MULTILEVEL_LEGACY_READER_PREVIEW_ONLY');

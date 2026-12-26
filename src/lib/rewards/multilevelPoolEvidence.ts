@@ -1,11 +1,23 @@
 import type {FinalizedRewardTransactionEvidence as Receipt, NormalizedRewardTxEvent as Event} from './transactionVerificationLegacy';
 
 // Pin the same deployments as the voting and rewards contracts in lib/vebetter/network.
-// Source: vechain/vebetterdao packages/config/{testnet,testnet-staging}.ts
+// Source: vechain/vebetterdao packages/config/{mainnet,testnet,testnet-staging}.ts
 export const allocationPools={
+  mainnet:'0x4191776f05f4be4848d3f4d587345078b439c7d3',
   testnet:'0x31884c7c73fa100d4b4d561d10e0fd0079850298',
   'testnet-staging':'0x6f7b4bc19b4dc99005b473b9c45ce2815bbe7533',
 } as const;
+
+/** The only node each ledger may be read from or paid through. */
+export const LEDGER_NODES={
+  mainnet:'https://mainnet.vechain.org',
+  testnet:'https://testnet.vechain.org',
+  'testnet-staging':'https://testnet.vechain.org',
+} as const;
+
+// The operator types the amount with two decimals, so it differs from the allocation by a fraction.
+// Seen in the live app: 638.24 moved for an allocation of 638.239...
+const ROUNDING=10n**16n;
 
 export type FundingSignal={
   phase:'ALLOCATION_PENDING'|'TRANSFER_REQUIRED'|'CONFIRMING'|'VERIFIED'|'REVIEW'|'READ_FAILED';
@@ -67,13 +79,13 @@ export function classifyPool(s:Scope,claims:Evidence[],moves:Evidence[]):Funding
   if(matched.length!==1||claims.length!==1||moves.length>1) return review;
   const {item:allocation,net}=matched[0];
   const final=(x:Evidence)=>x.receipt.blockNumber<=x.receipt.finalizedHeadNumber;
-  const verified=(x:Evidence):FundingSignal=>{
+  const verified=(x:Evidence,amount:bigint):FundingSignal=>{
     const at=new Date(x.receipt.blockTimestamp*1000).toISOString();
     if(!final(x)||!final(allocation)) return {phase:'CONFIRMING',at};
-    if(BigInt(s.balance)<net) return {phase:'REVIEW',at};
-    return {phase:'VERIFIED',at,reference:x.receipt.txId+':'+x.index,amount:String(net),balance:s.balance};
+    if(BigInt(s.balance)<amount) return {phase:'REVIEW',at};
+    return {phase:'VERIFIED',at,reference:x.receipt.txId+':'+x.index,amount:String(amount),balance:s.balance};
   };
-  if(net===0n) return moves.length?review:verified(allocation);
+  if(net===0n) return moves.length?review:verified(allocation,net);
   if(!moves.length){
     if(!final(allocation)) return {phase:'CONFIRMING'};
     return BigInt(s.available)>=net?{phase:'TRANSFER_REQUIRED'}:review;
@@ -86,7 +98,8 @@ export function classifyPool(s:Scope,claims:Evidence[],moves:Evidence[]):Funding
     !clause.data.startsWith(sig.increase+s.app.slice(2))) return review;
   const [added,,poolAfter]=words(events[0],3);
   const at=new Date(move.receipt.blockTimestamp*1000).toISOString();
-  if(added!==net||poolAfter<added||
-    clause.data!==sig.increase+s.app.slice(2)+net.toString(16).padStart(64,'0')) return {phase:'REVIEW',at};
-  return verified(move);
+  if(added+ROUNDING<=net||added<=0n||poolAfter<added||
+    clause.data!==sig.increase+s.app.slice(2)+added.toString(16).padStart(64,'0')) return {phase:'REVIEW',at};
+  // Never more than this round's allocation. Money left from earlier rounds is not fresh.
+  return verified(move,added<net?added:net);
 }

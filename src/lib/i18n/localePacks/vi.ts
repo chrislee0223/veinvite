@@ -145,7 +145,6 @@ export const VI_LOCALE_PACK: LocalePack = {
     connectWallet: 'Kết nối ví',
     walletConnected: 'Ví đã kết nối',
     checkEligibility: 'Kiểm tra điều kiện',
-    connectThenContinue: 'Hãy kết nối ví trước',
     checkingTitle: 'Đang kiểm tra điều kiện tham gia',
     checkingDescription: 'Chúng tôi đang kiểm tra an toàn liên kết mời, ví và lịch sử hoạt động VeBetterDAO.',
     checkingLink: 'Đang kiểm tra liên kết mời',

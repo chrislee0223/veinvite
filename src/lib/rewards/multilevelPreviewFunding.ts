@@ -7,8 +7,9 @@ import {readVeBetterRoundWindow} from '@/lib/vebetter/entryEligibility';
 import {createTransactionIndexResolver} from '@/lib/vebetter/eventOrder';
 import {loadCanonicalRewardTransactionEvidence} from './transactionVerificationLegacy';
 import {readVeInviteRewardPoolStatus,VEINVITE_APP_ID} from './onchainPool';
+import {ledgerWorkerEnabled} from './multilevelPreviewConfig';
 import {previewV2Network} from './multilevelPreviewDemand';
-import {allocationPools,classifyPool,type FundingSignal} from './multilevelPoolEvidence';
+import {LEDGER_NODES,allocationPools,classifyPool,type FundingSignal} from './multilevelPoolEvidence';
 
 const signatures={
   claim:id('AllocationRewardsClaimed(bytes32,uint256,uint256,address,address,uint256,uint256,uint256)'),
@@ -31,7 +32,7 @@ const messages={
 
 async function readFunding(job:Job,network:keyof typeof allocationPools):Promise<FundingSignal>{
   const config=getVeBetterNetworkConfig();
-  if(config.network!==network||config.nodeUrl!=='https://testnet.vechain.org'||
+  if(config.network!==network||config.nodeUrl!==LEDGER_NODES[network]||
      process.env.VEBETTER_ALLOW_NODE_OVERRIDE==='true'||process.env.VEBETTER_ALLOW_CONTRACT_OVERRIDE==='true')
     return {phase:'REVIEW'};
   const allocation=allocationPools[network],pool=config.x2EarnRewardsPoolAddress.toLowerCase();
@@ -82,7 +83,7 @@ async function timedRead(job:Job,network:keyof typeof allocationPools):Promise<F
 
 export async function advancePreviewFunding(){
   const network=previewV2Network();
-  if(!network||process.env.VEINVITE_PREVIEW_POOL_WATCH_ENABLED!=='true') return {phase:'DISABLED'};
+  if(!network||!ledgerWorkerEnabled('POOL')) return {phase:'DISABLED'};
   const {data:job,error}=await supabaseAdmin.rpc('multilevel_preview_take_pool_v2',{p_network:network});
   if(error||!job) throw Error('POOL_CHECK_UNAVAILABLE');
   if(['READY','BUSY','WINDOW_REQUIRED'].includes(job.phase)) return {phase:String(job.phase),closes:job.closes};
@@ -95,8 +96,12 @@ export async function advancePreviewFunding(){
   if(finishError||!state?.phase) throw Error('POOL_CHECK_FAILED');
   const code=state.notice as keyof typeof messages;
   if(code&&Object.hasOwn(messages,code)){
-    const log=['POOL_READY','POOL_PROCESSING','POOL_ALLOCATION_PENDING'].includes(code)?console.info:console.error;
+    const log=['POOL_READY','POOL_PROCESSING','POOL_ALLOCATION_PENDING'].includes(code)?console.info:console.warn;
     log('VeInvite preview funding',job.round,code,messages[code]);
+    if(['POOL_TRANSFER_REQUIRED','POOL_REVIEW','POOL_DELAY_5M','POOL_URGENT_10M'].includes(code)) {
+      const {notifyOperator}=await import('@/lib/monitoring/operatorAlert');
+      await notifyOperator([code]);
+    }
   }
   return {phase:String(state.phase),round:job.round,closes:state.closes,level:state.level??0,notice:code??null};
 }

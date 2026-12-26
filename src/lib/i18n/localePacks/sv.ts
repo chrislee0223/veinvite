@@ -145,7 +145,6 @@ export const SV_LOCALE_PACK: LocalePack = {
     connectWallet: 'Anslut plånbok',
     walletConnected: 'Plånbok ansluten',
     checkEligibility: 'Kontrollera behörighet',
-    connectThenContinue: 'Anslut plånboken först',
     checkingTitle: 'Kontrollerar din behörighet',
     checkingDescription: 'Vi kontrollerar inbjudningslänken, plånboken och din VeBetterDAO-historik på ett säkert sätt.',
     checkingLink: 'Kontrollerar inbjudningslänken',

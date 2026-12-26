@@ -71,12 +71,11 @@ test('the legacy Guide tab renders one focused hardened Network runtime while re
 });
 
 test('Home exposes the invitation guide contextually without modifying the new progress and reward-claim Home implementation', () => {
-  assert.match(guidePortal, /querySelector<HTMLElement>\('\.missionCard'\)/i);
+  assert.match(guidePortal, /querySelector<HTMLElement>\('\.missionCard > \.missionCopy'\)/i);
   assert.match(guidePortal, /createPortal/i);
   assert.match(guidePortal, /<InfoCircleIcon size=\{18\} \/>/i);
   assert.doesNotMatch(guidePortal, /ⓘ/i);
-  assert.match(guidePortal, /top:\s*32px/i);
-  assert.match(guidePortal, /right:\s*24px/i);
+  assert.match(guidePortal, /\.veinviteGuideInfoButton \{\s*position: absolute;/i);
   assert.match(guidePortal, /<InviteGuideContent locale=\{locale\} \/>/i);
   assert.match(guidePortal, /aria-modal="true"/i);
 

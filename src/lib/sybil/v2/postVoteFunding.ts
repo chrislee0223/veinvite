@@ -93,17 +93,28 @@ function parseTransfer(
   };
 }
 
+// Each read is bounded, even when a renewed mission spans multiple seasons.
+// A full page is never evidence that the range is complete.
 async function pageLogs(
   load: (offset: number, limit: number) => Promise<unknown[]>,
-): Promise<EventLog[]> {
-  const rows: EventLog[] = [];
-  for (let offset = 0; offset < MAX_LOGS_PER_ASSET; offset += PAGE_SIZE) {
+  append: (rows: EventLog[]) => void,
+  fullHistory: boolean,
+) {
+  let previousPage: string | undefined;
+  for (let offset = 0; ; offset += PAGE_SIZE) {
     const page = await load(offset, PAGE_SIZE);
-    rows.push(...page as EventLog[]);
-    if (page.length < PAGE_SIZE) return rows;
+    if (!Array.isArray(page) || page.length > PAGE_SIZE) throw new Error('Invalid funding page.');
+    if (page.length === PAGE_SIZE) {
+      const signature = JSON.stringify(page);
+      if (previousPage === signature) throw new Error('Funding page did not advance.');
+      previousPage = signature;
+    }
+    append(page as EventLog[]);
+    if (page.length < PAGE_SIZE) return;
+    if (!fullHistory && offset + PAGE_SIZE >= MAX_LOGS_PER_ASSET) {
+      throw new Error('Post-vote funding scan reached its per-asset event limit.');
+    }
   }
-  // Never silently treat a capped result as a complete chain scan.
-  throw new Error('Post-vote funding scan reached its per-asset event limit.');
 }
 
 /**
@@ -116,12 +127,14 @@ export async function readPostVoteFundingObservation({
   activationBlock,
   voteBlock,
   protocolSources,
+  fullHistory = false,
 }: {
   walletAddress: string;
   network: VeBetterNetwork;
   activationBlock: number;
   voteBlock: number;
   protocolSources: Set<string>;
+  fullHistory?: boolean;
 }): Promise<PostVoteFundingObservation> {
   const wallet = walletAddress.trim().toLowerCase();
   if (
@@ -129,8 +142,7 @@ export async function readPostVoteFundingObservation({
     !Number.isSafeInteger(activationBlock) ||
     !Number.isSafeInteger(voteBlock) ||
     activationBlock <= 0 ||
-    voteBlock < activationBlock ||
-    voteBlock - activationBlock > MAX_BLOCK_SPAN
+    voteBlock < activationBlock
   ) {
     throw new Error('Post-vote funding observation received invalid scan boundaries.');
   }
@@ -141,46 +153,13 @@ export async function readPostVoteFundingObservation({
   }
 
   const thor = ThorClient.at(config.nodeUrl);
-  const range = {
-    unit: 'block' as const,
-    from: activationBlock,
-    to: voteBlock,
-  };
-
-  const [b3trLogs, vthoLogs] = await Promise.all([
-    pageLogs((offset, limit) =>
-      thor.logs.filterRawEventLogs({
-        criteriaSet: [{
-          address: config.b3trAddress,
-          topic0: TRANSFER_TOPIC,
-          topic2: addressTopic(wallet),
-        }],
-        range,
-        options: { offset, limit },
-        order: 'asc',
-      }),
-    ),
-    pageLogs((offset, limit) =>
-      thor.logs.filterRawEventLogs({
-        criteriaSet: [{
-          address: VTHO_ADDRESS,
-          topic0: TRANSFER_TOPIC,
-          topic2: addressTopic(wallet),
-        }],
-        range,
-        options: { offset, limit },
-        order: 'asc',
-      }),
-    ),
-  ]);
-
   const sources = new Map<string, PostVoteFundingSource>();
   let excludedProtocolTransfers = 0;
   const acceptedCounts = { B3TR: 0, VTHO: 0 };
 
-  const append = (asset: 'B3TR' | 'VTHO', logs: EventLog[]) => {
+  const append = (asset: 'B3TR' | 'VTHO', logs: EventLog[], from: number, to: number) => {
     for (const event of logs) {
-      const transfer = parseTransfer(event, asset, activationBlock, voteBlock);
+      const transfer = parseTransfer(event, asset, from, to);
       if (!transfer) continue;
       if (
         transfer.sender === wallet ||
@@ -219,8 +198,19 @@ export async function readPostVoteFundingObservation({
       }
     }
   };
-  append('B3TR', b3trLogs);
-  append('VTHO', vthoLogs);
+  // Cover the full original funding history. Endpoints are inclusive.
+  // Only the caller persists the aggregate, after both assets have finished.
+  for (let from = activationBlock; from <= voteBlock;) {
+    const to = Math.min(from + MAX_BLOCK_SPAN, voteBlock);
+    const range = { unit: 'block' as const, from, to };
+    const read = (asset: 'B3TR' | 'VTHO', address: string) =>
+      pageLogs((offset, limit) => thor.logs.filterRawEventLogs({
+        criteriaSet: [{ address, topic0: TRANSFER_TOPIC, topic2: addressTopic(wallet) }],
+        range, options: { offset, limit }, order: 'asc',
+      }), rows => append(asset, rows, range.from, range.to), fullHistory);
+    await Promise.all([read('B3TR', config.b3trAddress), read('VTHO', VTHO_ADDRESS)]);
+    from = to + 1;
+  }
 
   const ordered = [...sources.values()].sort((left, right) => {
     const amounts = BigInt(right.totalAmountWei) - BigInt(left.totalAmountWei);
@@ -230,7 +220,7 @@ export async function readPostVoteFundingObservation({
       left.sender.localeCompare(right.sender);
   });
   // Cap independently so large B3TR histories cannot hide VTHO funders.
-  const selected = [
+  const selected = fullHistory ? ordered : [
     ...ordered.filter((row) => row.asset === 'B3TR').slice(0, MAX_SOURCES_PER_ASSET),
     ...ordered.filter((row) => row.asset === 'VTHO').slice(0, MAX_SOURCES_PER_ASSET),
   ];

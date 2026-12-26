@@ -1,11 +1,11 @@
 import {timingSafeEqual} from 'node:crypto';
 import {NextRequest,NextResponse} from 'next/server';
-import {previewClaimNetwork} from '@/lib/rewards/multilevelPreviewConfig';
+import {rehearsalNetwork} from '@/lib/rewards/multilevelPreviewConfig';
 import {advanceTestnetTransfers} from '@/lib/rewards/multilevelPreviewTransfer';
 
 export async function POST(request:NextRequest) {
   const reply=(status:number,result:string)=>NextResponse.json({result},{status,headers:{'Cache-Control':'no-store'}});
-  if (!previewClaimNetwork() || process.env.VEINVITE_MULTILEVEL_TESTNET_TRANSFERS_ENABLED!=='true') {
+  if (!rehearsalNetwork() || process.env.VEINVITE_MULTILEVEL_TESTNET_TRANSFERS_ENABLED!=='true') {
     return reply(404,'UNAVAILABLE');
   }
   const secret=process.env.CRON_SECRET;

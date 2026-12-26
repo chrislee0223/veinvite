@@ -35,6 +35,8 @@ import {
 import { walletVerifyFailureCodeForMessage } from '@/lib/walletAuthFailureCodes';
 import { walletChallengeTraceId } from '@/lib/walletChallengeTrace';
 import { diagnoseVeWorldCertificateSignature, verifyVeWorldCertificate, type WalletCertificate } from '@/lib/walletCertificateVerification';
+import { verifySmartAccountCertificate } from '@/lib/walletSmartAccountVerification';
+import { createSmartAccountOwnershipReader } from '@/lib/walletSmartAccountReader';
 import {
   LEGACY_WALLET_SESSION_COOKIE_NAME,
   WALLET_SESSION_COOKIE_NAME,
@@ -446,7 +448,7 @@ export async function POST(
       );
     }
 
-    const certificateError =
+    let certificateError =
       verifyVeWorldCertificate({
         certificate:
           body.certificate,
@@ -454,6 +456,40 @@ export async function POST(
         walletAddress,
         now,
       });
+
+    // Every other certificate check has already passed at this point. A
+    // VeWorld social-login wallet is a contract, so its owner's signature is
+    // confirmed on chain instead of against the claimed address.
+    if (
+      certificateError ===
+      'Invalid VeWorld certificate signature.'
+    ) {
+      try {
+        if (
+          await verifySmartAccountCertificate({
+            certificate:
+              body.certificate,
+            walletAddress,
+            reader:
+              createSmartAccountOwnershipReader(),
+          })
+        ) {
+          certificateError = null;
+        }
+      } catch (error) {
+        console.error(
+          'Failed to read smart wallet ownership:',
+          error,
+        );
+
+        return jsonError(
+          'Smart wallet ownership could not be checked.',
+          503,
+          undefined,
+          challengeTraceId,
+        );
+      }
+    }
 
     if (certificateError) {
       return jsonError(

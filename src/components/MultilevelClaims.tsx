@@ -1,8 +1,14 @@
 'use client';
 
 import {WalletRoundCards} from './WalletRoundCards';
+import styles from './RoundRewards.module.css';
+import {RoundRewardHistory} from './RoundRewardHistory';
+import {ROUND_REWARDS_ID} from '@/lib/rewards/roundRewardHistory';
+import type {SupportedLocale} from '@/lib/i18n/locales';
+import {fill,roundRewardCopy} from '@/lib/i18n/roundRewardCopy';
+import {LEADERBOARD_COPY} from '@/lib/i18n/leaderboardCopy';
 import type {WalletRound} from '@/lib/rewards/multilevelSharePolicy';
-import {useEffect, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 
 type Claim = {
   key:string; round:number; category:'onboarding'|'active'|'leader'; level:number;
@@ -28,26 +34,61 @@ async function readPage(wallet:string, after:string|null, signal?:AbortSignal, p
   return await response.json() as {waiting?:number|null;rounds?:WalletRound[];rows:Claim[];after:string|null};
 }
 
-export function MultilevelClaims({wallet,korean,onDemand}:{wallet:string;korean:boolean;onDemand?:(d:{wallet:string;count:number})=>void}) {
+export function MultilevelClaims({wallet,locale,onDemand}:{wallet:string;locale:SupportedLocale;onDemand?:(d:{wallet:string;count:number})=>void}) {
+  const t=roundRewardCopy(locale);
+  // The older per-reward list below exists for testing only and stays in two languages.
+  const korean=locale==='ko';
   const [rounds,setRounds]=useState<WalletRound[]|undefined>();
   const [rows,setRows]=useState<Claim[]>([]);
   const [after,setAfter]=useState<string|null>(null);
   const [busy,setBusy]=useState(true);
   const [failed,setFailed]=useState(false);
   const [reload,setReload]=useState(0);
+  const [ended,setEnded]=useState<number|null>(null);
+  const shown=useRef<WalletRound[]|undefined>(undefined);
   const [feedback,setFeedback]=useState<{key:string;message:string}|null>(null);
   useEffect(()=>{
     const controller=new AbortController();
     let timer:ReturnType<typeof setTimeout>|undefined;
-    let pending=false,reading=false,delay=3000;
+    let pending=false,reading=false,signedOut=false,delay=3000;
+    const started=Date.now();
     const stopped=()=>controller.signal.aborted;
+    const closed=(row:WalletRound)=>row.state==='OPEN'&&!!row.closes&&Date.parse(row.closes)<=Date.now();
+    // The server decides whether a claim is open. The device clock only decides when to ask again.
+    function schedule() {
+      clearTimeout(timer);
+      if(stopped()||document.hidden||signedOut||!(pending||shown.current)) return;
+      let wait=300000;
+      if(pending||shown.current?.some(closed)) {
+        wait=delay;
+        // Someone who just claimed is watching the screen. The payment itself takes about a minute.
+        const watching=shown.current?.some(row=>row.state==='RESERVED'&&!row.arrived);
+        delay=Math.min(watching&&Date.now()-started<300000?10000:60000,delay*2);
+      }
+      for(const row of shown.current??[]) {
+        const left=row.state==='OPEN'&&row.closes?Date.parse(row.closes)-Date.now():0;
+        if(left>0) wait=Math.min(wait,left+500);
+      }
+      timer=setTimeout(()=>void refresh(true),wait);
+    }
     async function refresh(background:boolean) {
       if(reading||stopped()) return;
       reading=true;
+      // Only a fresh answer may offer this claim again.
+      if(shown.current?.some(row=>closed(row)&&!row.closing)) {
+        shown.current=shown.current.map(row=>closed(row)?{...row,closing:true}:row);
+        setRounds(shown.current);
+      }
       try {
         const page=await readPage(wallet,null,controller.signal,background);
         if(stopped()) return;
         if(page.waiting!=null) onDemand?.({wallet,count:page.waiting});
+        if(page.rounds) {
+          const gone=shown.current?.find(row=>row.state==='OPEN'&&!page.rounds!.some(next=>next.round===row.round));
+          if(gone) setEnded(gone.round);
+          else if(page.rounds.some(row=>row.state==='OPEN')) setEnded(null);
+        }
+        shown.current=page.rounds;
         setRounds(page.rounds); setRows(page.rows); setAfter(page.after); setFailed(false);
         pending=!!page.rounds?.some(row=>row.state==='RESERVED'||
           row.shareResults?.some(share=>share.state==='QUEUED'));
@@ -55,22 +96,20 @@ export function MultilevelClaims({wallet,korean,onDemand}:{wallet:string;korean:
         // Preserve the last known status on a transient failure. Never resubmit a claim.
         if(!stopped() && (!background||error instanceof Error&&error.message==='SESSION_REQUIRED')) {
           pending=false;
+          signedOut=error instanceof Error&&error.message==='SESSION_REQUIRED';
           setFailed(true);
         }
       } finally {
         reading=false;
         if(!stopped()) {
           if(!background) setBusy(false);
-          if(pending&&!document.hidden) {
-            timer=setTimeout(()=>void refresh(true),delay);
-            delay=Math.min(60000,delay*2);
-          }
+          schedule();
         }
       }
     }
     function visibilityChanged() {
       clearTimeout(timer);
-      if(pending&&!document.hidden) void refresh(true);
+      if(!signedOut&&(pending||shown.current)&&!document.hidden) void refresh(true);
     }
     setBusy(true);
     void refresh(false);
@@ -110,8 +149,16 @@ export function MultilevelClaims({wallet,korean,onDemand}:{wallet:string;korean:
       setReload(previous=>previous+1);
     } catch {setFailed(true); setBusy(false);}
   }
-  if (failed) return <p role="status">{korean?'보상 정보를 확인할 수 없습니다.':'Reward details are unavailable.'} <button type="button" disabled={busy} onClick={()=>setReload(x=>x+1)}>{korean?'다시 확인':'Retry'}</button></p>;
-  if (rounds) return rounds.length?<WalletRoundCards rows={rounds} korean={korean} wallet={wallet} busy={busy} reload={()=>setReload(n=>n+1)}/>:null;
+  if (failed) return <div className={styles.root}><article>
+    <p role="status">{t.unavailable}</p>
+    <button type="button" disabled={busy} onClick={()=>setReload(x=>x+1)}>{LEADERBOARD_COPY[locale].retry}</button>
+  </article></div>;
+  if (rounds) return <div id={ROUND_REWARDS_ID} tabIndex={-1} className={styles.root}>
+    {ended!==null&&<p role="status">{fill(t.ended,ended)}</p>}
+    {rounds.length>0&&<WalletRoundCards rows={rounds} locale={locale} wallet={wallet} busy={busy} reload={()=>setReload(n=>n+1)}/>}
+    <RoundRewardHistory wallet={wallet} locale={locale} version={JSON.stringify(rounds.map(row=>
+      [row.round,row.state,row.shareResults?.map(share=>share.state)]))}/>
+  </div>;
   if (!rows.length) return null;
   const labels=korean ? {onboarding:'신규 초대',active:'활동',leader:'리더'} :
     {onboarding:'Onboarding',active:'Activity',leader:'Leader'};

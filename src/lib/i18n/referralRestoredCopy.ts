@@ -10,7 +10,7 @@ export const REFERRAL_RESTORED_COPY: Record<
   ReferralRestoredCopy
 > = {
   en: { title: 'Referral restored', body: 'The previous invalidation was reversed after review. This referral is included again in your recognized referral count, leaderboard reward total, and Network. B3TR already paid on-chain is unchanged.' },
-  ko: { title: '초대 기록이 복구됐어요', body: '검토 결과 이전 무효 처리가 해제되어 해당 초대가 인정 초대 수, 리더보드 보상 실적, Network에 다시 반영됐어요. 이미 온체인으로 지급된 B3TR은 변경되지 않아요.' },
+  ko: { title: '초대 기록이 복구됐어요', body: '검토 결과 이전 무효 처리가 해제되어 해당 초대가 인정 초대 수, 리더보드 보상 실적, 네트워크에 다시 반영됐어요. 이미 온체인으로 지급된 B3TR은 변경되지 않아요.' },
   zh: { title: '邀请记录已恢复', body: '经复核，之前的无效处理已撤销。此邀请重新计入有效邀请数、排行榜奖励统计和 Network。链上已发放的 B3TR 不会改变。' },
   hi: { title: 'रेफ़रल फिर से बहाल हुआ', body: 'समीक्षा के बाद पिछला अमान्यकरण वापस ले लिया गया है। यह रेफ़रल फिर से मान्य रेफ़रल संख्या, लीडरबोर्ड रिवॉर्ड और Network में शामिल है। पहले से ऑन-चेन दिए गए B3TR में बदलाव नहीं होगा।' },
   es: { title: 'Referencia restaurada', body: 'Tras la revisión se revirtió la invalidación anterior. Esta referencia vuelve a contar en tus referencias reconocidas, las recompensas del ranking y Network. El B3TR ya pagado en cadena no cambia.' },
@@ -35,7 +35,7 @@ export const REFERRAL_RESTORED_COPY: Record<
   mr: { title: 'रेफरल पुन्हा बहाल झाला', body: 'तपासणीनंतर आधीची अमान्य कारवाई मागे घेण्यात आली. हा रेफरल पुन्हा मान्य रेफरल संख्या, लीडरबोर्ड रिवॉर्ड आणि Network मध्ये समाविष्ट झाला आहे. आधीच ऑन-चेन दिलेला B3TR बदलणार नाही.' },
   te: { title: 'రిఫరల్ పునరుద్ధరించబడింది', body: 'సమీక్ష తర్వాత గతంలో చేసిన చెల్లనిదిగా గుర్తింపును వెనక్కి తీసుకున్నారు. ఈ రిఫరల్ మళ్లీ గుర్తింపు పొందిన రిఫరల్ సంఖ్య, లీడర్‌బోర్డ్ రివార్డ్ మొత్తం మరియు Network‌లో చేర్చబడింది. ఇప్పటికే on-chain చెల్లించిన B3TR మారదు.' },
   sw: { title: 'Rufaa imerejeshwa', body: 'Baada ya ukaguzi, uondoaji wa awali umebatilishwa. Rufaa hii imejumuishwa tena kwenye idadi ya rufaa zinazotambuliwa, zawadi za leaderboard na Network. B3TR iliyolipwa tayari on-chain haitabadilika.' },
-  ha: { title: 'An dawo da referral', body: 'Bayan dubawa, an soke matakin cire referral na baya. Referral ɗin ya koma cikin ƙididdigar referral da ake amincewa da ita, ladan leaderboard da Network. B3TR da aka riga aka biya on-chain ba zai canza ba.' },
+  ha: { title: 'An dawo da gayyata', body: 'Bayan dubawa, an soke matakin cire gayyatar na baya. Gayyatar ta koma cikin ƙididdigar gayyatar da ake amincewa da ita, ladan jadawali da Network. B3TR da aka riga aka biya on-chain ba zai canza ba.' },
   el: { title: 'Η παραπομπή αποκαταστάθηκε', body: 'Μετά τον έλεγχο, η προηγούμενη ακύρωση αναστράφηκε. Η παραπομπή υπολογίζεται ξανά στις αναγνωρισμένες προσκλήσεις, τις ανταμοιβές του leaderboard και το Network. Τα B3TR που έχουν ήδη πληρωθεί on-chain δεν αλλάζουν.' },
   cs: { title: 'Doporučení bylo obnoveno', body: 'Po kontrole bylo předchozí zneplatnění zrušeno. Toto doporučení se znovu započítává do uznaných doporučení, odměn v žebříčku a Network. B3TR již vyplacené on-chain zůstává beze změny.' },
 };

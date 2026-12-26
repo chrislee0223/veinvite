@@ -41,7 +41,7 @@ test('timing begins at inclusion but no balance is released until finality',()=>
 test('reject decreases, partial or repeated transfers, bad callers, old rounds, missing funds and wrong event order',()=>{
   const wrong=move();wrong.receipt.txOrigin=pool;
   const early=move();early.receipt.blockNumber=100;
-  for(const moves of [[move(10000,'0x88888888')],[move(9999)],[move(),move()],[wrong],[early]])
+  for(const moves of [[move(10000,'0x88888888')],[move(0)],[move(),move()],[wrong],[early]])
     assert.equal(classifyPool(scope,[claim()],moves).phase,'REVIEW');
   for(const claims of [[],[claim(127)],[claim(),claim()]])
     assert.equal(classifyPool(scope,claims,[move()]).phase,'REVIEW');
@@ -52,6 +52,23 @@ test('reject decreases, partial or repeated transfers, bad callers, old rounds, 
   assert.equal(classifyPool(scope,[c],[m]).phase,'REVIEW');
   m.order=1;
   assert.equal(classifyPool(scope,[c],[m]).phase,'VERIFIED');
+});
+test('a transfer typed with two decimals counts, a missing part does not, and older money is never fresh',()=>{
+  const net=531866123456789012345n,gross=net*5n/4n,rich={...scope,balance:String(net*9n),available:String(net*9n)};
+  const team=gross*20n/100n,exact=gross-team;
+  const c=proof(101,allocation,'0x',[{address:pool,topics:['deposit',app,data(allocation)],data:data(exact)},
+    {address:allocation,topics:['claim',app,data(admin)],data:data(128,gross,1,2,team,exact)}]);
+  const paid=amount=>{
+    const m=proof(103,pool,signatures.increase+app.slice(2)+word(amount),
+      [{address:pool,topics:['move',app],data:data(amount,0,net*9n)}]);
+    return classifyPool(rich,[c],[m]);
+  };
+  assert.equal(paid(exact).amount,String(exact));
+  assert.equal(paid(531860000000000000000n).amount,'531860000000000000000','rounded down: only what was moved');
+  assert.equal(paid(531870000000000000000n).amount,String(exact),'rounded up: only the allocation');
+  assert.equal(paid(net*4n).amount,String(exact),'with older money: only the allocation');
+  assert.equal(paid(exact-10n**16n).phase,'REVIEW');
+  assert.equal(paid(exact/2n).phase,'REVIEW');
 });
 test('invalid, reverted and out-of-range receipts fail closed',()=>{
   for(const change of [{reverted:true},{blockTimestamp:200},{blockNumber:120},{blockId:'fake'}]){

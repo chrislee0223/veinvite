@@ -132,7 +132,7 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
     claimReward: '보상 수령 요청', claimingReward: '요청하는 중…', rewardClaimed: '보상 대기열 자동 등록', rewardClaimedDescription: '최종 검증을 통과해 다음 보상 라운드 지급 대기열에 자동으로 등록됐어요. 따로 신청할 필요가 없습니다.',
     rewardAssigned: '보상 지급 준비 중', rewardAssignedDescription: '받을 금액이 지급 라운드에 배정됐으며 최종 전송을 준비하고 있어요.', rewardPaid: '보상 지급 완료', rewardPaidDescription: 'B3TR 지급이 온체인에서 확인되고 보상 내역에 기록됐어요.',
     rewardForfeited: '보상 지급 대상이 아니에요', rewardForfeitedDescription: '이번 초대는 최종 보상 검토를 통과하지 못했어요. 다른 친구를 새로 초대할 수 있어요.', claimSuccess: '보상 수령을 요청했어요. 다음 보상 라운드에 자동 반영됩니다.', claimError: '보상 수령을 요청하지 못했습니다.',
-    privacy: '개인정보처리방침', terms: '이용약관', genericError: '오류가 발생했습니다.', loadError: '초대 정보를 불러오지 못했습니다.', createError: '초대 링크를 만들지 못했습니다.', cancelError: '초대를 취소하지 못했습니다.',
+    privacy: '개인정보 처리방침', terms: '이용약관', genericError: '오류가 발생했습니다.', loadError: '초대 정보를 불러오지 못했습니다.', createError: '초대 링크를 만들지 못했습니다.', cancelError: '초대를 취소하지 못했습니다.',
     dappTitle: 'VeBetterDAO 생태계를 위한 VeInvite', dappDescription: 'VeInvite는 신규 사용자가 생태계를 처음 경험하고, 쉬었던 사용자가 다시 돌아오도록 돕는 초대 앱이에요. dApp별 추천 캠페인 기능도 차차 지원할 예정이에요.',
   },
   zh: {

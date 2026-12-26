@@ -9,6 +9,7 @@ import { GUIDE_ELIGIBILITY_COPY } from '@/lib/i18n/guideEligibilityCopy';
 import { GUIDE_FLOW_COPY } from '@/lib/i18n/guideFlowCopy';
 import { GUIDE_MISSION_STEP_COPY } from '@/lib/i18n/guideMissionStepCopy';
 import { GUIDE_REWARD_STEP_COPY } from '@/lib/i18n/guideRewardStepCopy';
+import { roundRewardCopy } from '@/lib/i18n/roundRewardCopy';
 import '@/lib/i18n/networkNativeReview';
 import type { Locale } from '@/lib/i18n/locales';
 
@@ -33,18 +34,16 @@ export function InviteGuideContent({ locale }: { locale: Locale }) {
   const eligibility = GUIDE_ELIGIBILITY_COPY[locale];
   const missionStep = GUIDE_MISSION_STEP_COPY[locale];
   const rewardStep = GUIDE_REWARD_STEP_COPY[locale];
-  if (preview) return <section style={{padding:16}}>
-    <h2>{locale==='ko'?'친구 초대 안내':'Invite a friend'}</h2>
-    <p>{locale==='ko'?'VeBetter를 처음 사용하는 친구를 초대하세요. 동시에 두 명까지 참여할 수 있어요.':'Invite friends who are new to VeBetter. Up to two can participate at once.'}</p>
-    <p>{locale==='ko'?'미션을 마치면 다음 라운드에 확정된 보상을 한 번에 수령할 수 있어요.':'After missions are completed, claim confirmed rewards together in the following round.'}</p>
-  </section>;
+  // The new rewards are claimed once per round, and only new users can start.
+  const round = roundRewardCopy(locale);
+  const roundReward = { title: round.guideTitle, description: round.guideBody };
   const steps = [
     {
       title: t.inviteStepTitle,
       description: flow.inviteDescription,
     },
     missionStep,
-    rewardStep,
+    preview ? roundReward : rewardStep,
   ];
 
   return (
@@ -72,7 +71,7 @@ export function InviteGuideContent({ locale }: { locale: Locale }) {
       <section className="guideCard eligibilityCard">
         <h2>{t.eligibilityTitle}</h2>
         <Definition title={t.newTitle} description={eligibility.newDescription} icon="N" />
-        <Definition title={t.returningTitle} description={eligibility.returningDescription} icon="R" />
+        {!preview && <Definition title={t.returningTitle} description={eligibility.returningDescription} icon="R" />}
       </section>
 
       <style jsx>{`

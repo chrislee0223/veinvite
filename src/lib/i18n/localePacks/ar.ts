@@ -145,7 +145,6 @@ export const AR_LOCALE_PACK: LocalePack = {
     connectWallet: 'ربط المحفظة',
     walletConnected: 'المحفظة المرتبطة',
     checkEligibility: 'التحقق من الأهلية',
-    connectThenContinue: 'اربط محفظتك أولًا',
     checkingTitle: 'جارٍ التحقق من أهليتك',
     checkingDescription: 'نتحقق بأمان من رابط الدعوة والمحفظة وسجل نشاط VeBetterDAO.',
     checkingLink: 'جارٍ التحقق من رابط الدعوة',

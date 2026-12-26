@@ -145,7 +145,6 @@ export const ZH_TW_LOCALE_PACK: LocalePack = {
     connectWallet: '連接錢包',
     walletConnected: '錢包已連接',
     checkEligibility: '檢查資格',
-    connectThenContinue: '請先連接錢包',
     checkingTitle: '正在檢查參加資格',
     checkingDescription: '我們正在安全地檢查邀請連結、錢包及 VeBetterDAO 活動紀錄。',
     checkingLink: '正在檢查邀請連結',

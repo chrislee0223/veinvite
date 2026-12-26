@@ -1,15 +1,16 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useContext, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 
+import { PreviewV2 } from './PreviewV2';
 import {
   SOFT_FOCUS_MOTION_CSS,
 } from './SoftFocusMotion';
-import {
-  LEGAL_COPY,
-  type LegalDocumentKind,
-} from '@/lib/i18n/legalCopy';
+import { legalDocumentCopy } from '@/lib/i18n/fiveLevelTerms';
+import type { LegalDocumentKind } from '@/lib/i18n/legalCopy';
+import { PRIVACY_COUNTRY_OBSERVATION_COPY } from '@/lib/i18n/privacyCountryObservationCopy';
+import { PRIVACY_NETWORK_ENGAGEMENT_COPY } from '@/lib/i18n/privacyNetworkEngagementCopy';
 import { PRIVACY_PRODUCT_ANALYTICS_COPY } from '@/lib/i18n/privacyProductAnalyticsCopy';
 import { PRIVACY_SECURITY_CLIENT_COPY } from '@/lib/i18n/privacySecurityClientCopy';
 import { PRIVACY_USAGE_ANALYTICS_COPY } from '@/lib/i18n/privacyUsageAnalyticsCopy';
@@ -35,7 +36,7 @@ export function LegalDocumentSheet({
   const closeRef = useRef<HTMLButtonElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const direction = getLocaleDirection(locale);
-  const copy = LEGAL_COPY[kind][locale] ?? LEGAL_COPY[kind].en;
+  const copy = legalDocumentCopy(kind, locale, useContext(PreviewV2));
   const usageAnalyticsCopy =
     kind === 'privacy' ? PRIVACY_USAGE_ANALYTICS_COPY[locale] : null;
   const productAnalyticsCopy =
@@ -44,7 +45,12 @@ export function LegalDocumentSheet({
     kind === 'privacy' ? PRIVACY_WALLET_LANGUAGE_COPY[locale] : null;
   const securityClientCopy =
     kind === 'privacy' ? PRIVACY_SECURITY_CLIENT_COPY[locale] : null;
-  const updated =
+  const networkEngagementCopy =
+    kind === 'privacy' ? PRIVACY_NETWORK_ENGAGEMENT_COPY[locale] : null;
+  const countryObservationCopy =
+    kind === 'privacy' ? PRIVACY_COUNTRY_OBSERVATION_COPY[locale] : null;
+  const updated = networkEngagementCopy ? '2026-11-18' :
+    countryObservationCopy?.updated ??
     securityClientCopy?.updated ??
     productAnalyticsCopy?.updated ??
     walletLanguageCopy?.updated ??
@@ -190,10 +196,22 @@ export function LegalDocumentSheet({
                   <p>{productAnalyticsCopy.body}</p>
                 </section>
               ) : null}
+              {networkEngagementCopy ? (
+                <section key="network-engagement-privacy">
+                  <h2>{networkEngagementCopy.heading}</h2>
+                  <p>{networkEngagementCopy.body}</p>
+                </section>
+              ) : null}
               {walletLanguageCopy ? (
                 <section key="wallet-language-privacy">
                   <h2>{walletLanguageCopy.heading}</h2>
                   <p>{walletLanguageCopy.body}</p>
+                </section>
+              ) : null}
+              {countryObservationCopy ? (
+                <section key="country-observation-privacy">
+                  <h2>{countryObservationCopy.heading}</h2>
+                  <p>{countryObservationCopy.body}</p>
                 </section>
               ) : null}
             </div>

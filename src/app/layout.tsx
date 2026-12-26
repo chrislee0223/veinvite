@@ -4,7 +4,9 @@ import type { ReactNode } from 'react';
 import { AppProviders } from '@/components/AppProviders';
 import { LocaleDocumentSync } from '@/components/LocaleDocumentSync';
 import { LocaleHydrationShield } from '@/components/LocaleHydrationShield';
+import { PreviewV2Provider } from '@/components/PreviewV2';
 import { UsageAnalyticsTracker } from '@/components/UsageAnalyticsTracker';
+import { previewV2Network } from '@/lib/rewards/multilevelPreviewDemand';
 import { INVITE_OG_IMAGE_URL } from '@/lib/socialShareCard';
 import './globals.css';
 import './header-language-flags.css';
@@ -95,11 +97,13 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning>
       <body>
         <LocaleHydrationShield />
+        <PreviewV2Provider enabled={Boolean(previewV2Network())}>
         <AppProviders>
           <LocaleDocumentSync />
           {usageAnalyticsEnabled ? <UsageAnalyticsTracker /> : null}
           {children}
         </AppProviders>
+        </PreviewV2Provider>
       </body>
     </html>
   );

@@ -1,4 +1,5 @@
 import {previewV2Network,trackPreviewVisit} from '@/lib/rewards/multilevelPreviewDemand';
+import {isReturningEntryClosed} from '@/lib/rewards/returningMissionCutover';
 import { NextRequest, NextResponse } from 'next/server';
 
 import {
@@ -481,6 +482,9 @@ export async function POST(
     );
 
     if (error?.code === '23505') continue;
+    if (isReturningEntryClosed(error)) {
+      return NextResponse.json({outcome:'active_existing_user',entryClass:'active_existing_user'}, {status:422});
+    }
     if (error) {
       console.error('Failed to atomically claim permanent referral:', error);
       return NextResponse.json(

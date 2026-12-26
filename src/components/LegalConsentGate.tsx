@@ -2,12 +2,14 @@
 
 import {
   useCallback,
+  useContext,
   useEffect,
   useState,
   type ReactNode,
 } from 'react';
 
 import { Brand } from './Brand';
+import { PreviewV2 } from './PreviewV2';
 import {
   LEGAL_CONSENT_COPY,
 } from '@/lib/i18n/legalConsentCopy';
@@ -15,9 +17,9 @@ import type { Locale } from '@/lib/i18n/locales';
 import type { InitialLegalConsentStatus } from '@/lib/legalConsent';
 import {
   CURRENT_PRIVACY_VERSION,
-  CURRENT_TERMS_VERSION,
   LEGACY_LEGAL_STORAGE_KEY,
   LEGAL_CONSENT_INTENT,
+  termsVersion,
   type LegalConsentSource,
 } from '@/lib/legalConsent';
 
@@ -120,6 +122,7 @@ function legacyAgreementMatches(
 
 function hasLegacyCurrentConsent(
   walletAddress: string,
+  currentTerms: number,
 ): boolean {
   try {
     const raw = window.localStorage.getItem(
@@ -148,7 +151,7 @@ function hasLegacyCurrentConsent(
           agreement,
           walletAddress,
           '/terms',
-          CURRENT_TERMS_VERSION,
+          currentTerms,
         ),
     );
     const privacyAccepted = agreements.some(
@@ -255,7 +258,7 @@ export function LegalConsentSurface({
             '1px solid rgba(255,205,80,0.22)',
           borderRadius: '24px',
           background:
-            'rgba(18,20,33,0.94)',
+            '#11120f',
           boxShadow:
             '0 24px 70px rgba(0,0,0,0.34)',
         }}
@@ -284,6 +287,7 @@ export function LegalConsentSurface({
 
         <strong
           style={{
+            fontWeight: 800,
             fontSize: '1.22rem',
             letterSpacing: '-0.02em',
           }}
@@ -308,9 +312,9 @@ export function LegalConsentSurface({
         {state === 'required' ? (
           <div
             style={{
-              display: 'grid',
-              gridTemplateColumns:
-                'repeat(2, minmax(0, 1fr))',
+              // Two equal buttons, or one per row where a long name needs it.
+              display: 'flex',
+              flexWrap: 'wrap',
               gap: '10px',
               marginTop: '2px',
             }}
@@ -318,9 +322,14 @@ export function LegalConsentSurface({
             <a
               href="/terms"
               style={{
+                flex: '1 1 calc(50% - 5px)',
+                minWidth: 'min-content',
+                boxSizing: 'border-box',
+                paddingInline: '10px',
                 minHeight: '44px',
                 display: 'grid',
                 placeItems: 'center',
+                textAlign: 'center',
                 borderRadius: '12px',
                 border:
                   '1px solid rgba(255,255,255,0.14)',
@@ -337,9 +346,14 @@ export function LegalConsentSurface({
             <a
               href="/privacy"
               style={{
+                flex: '1 1 calc(50% - 5px)',
+                minWidth: 'min-content',
+                boxSizing: 'border-box',
+                paddingInline: '10px',
                 minHeight: '44px',
                 display: 'grid',
                 placeItems: 'center',
+                textAlign: 'center',
                 borderRadius: '12px',
                 border:
                   '1px solid rgba(255,255,255,0.14)',
@@ -510,6 +524,7 @@ export function LegalConsentGate({
   qaPreview = null,
 }: Props) {
   const previewMode = qaPreview !== null;
+  const currentTerms = termsVersion(useContext(PreviewV2));
   const [state, setState] =
     useState<GateState>('checking');
   const [isAccepting, setIsAccepting] =
@@ -536,6 +551,7 @@ export function LegalConsentGate({
           body: JSON.stringify({
             intent: LEGAL_CONSENT_INTENT,
             source,
+            termsVersion: currentTerms,
           }),
         },
       );
@@ -555,7 +571,7 @@ export function LegalConsentGate({
         );
       }
     },
-    [previewMode, walletAddress],
+    [currentTerms, previewMode, walletAddress],
   );
 
   useEffect(() => {
@@ -569,6 +585,7 @@ export function LegalConsentGate({
       if (
         hasLegacyCurrentConsent(
           walletAddress,
+          currentTerms,
         )
       ) {
         await recordConsent(
@@ -662,6 +679,7 @@ export function LegalConsentGate({
       controller.abort();
     };
   }, [
+    currentTerms,
     initialConsentStatus,
     previewMode,
     recordConsent,

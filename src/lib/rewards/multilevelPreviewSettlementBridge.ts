@@ -1,6 +1,6 @@
 import 'server-only';
 import {prepareSettlementUpload} from './multilevelSettlementUpload';
-import {isExactMultilevelPreviewNetwork} from '@/lib/rewards/multilevelPreviewNetworkInvariant';
+import {previewClaimNetwork,type LedgerNetwork} from './multilevelPreviewConfig';
 
 import {supabaseAdmin} from '@/lib/supabaseServer';
 import {
@@ -8,23 +8,13 @@ import {
 } from '@/lib/rewards/multilevelSettlementManifest';
 import type { MultilevelRoundInput } from '@/lib/rewards/multilevelRewardPolicy';
 
-const PREVIEW='https://bpppslplhmppxzvdkwxs.supabase.co';
-
-/**
- * Never referenced by any active production page, cron, claim, reward or API.
- * It only calls the STAGING-ONLY SQL rehearsal that has NO B3TR payout signer.
- */
-function assertPrivatePreviewMode(network:string):void {
-  if(process.env.VERCEL_ENV!=='preview' ||
-    process.env.NEXT_PUBLIC_SUPABASE_URL!==PREVIEW ||
-    process.env.VEINVITE_MULTILEVEL_PREVIEW_SETTLEMENT_REHEARSAL_ENABLED!=='true' ||
-    !isExactMultilevelPreviewNetwork(network,process.env.VECHAIN_NETWORK)) {
-    throw new Error('MULTILEVEL_ATOMIC_SETTLEMENT_PREVIEW_ONLY');
-  }
+// Seals reviewed results in the ledger of this deployment. Has no signer and moves no token.
+function assertLedgerNetwork(network:string):void {
+  if(!network || previewClaimNetwork()!==network) throw new Error('MULTILEVEL_SETTLEMENT_WRONG_LEDGER');
 }
 
 export async function rehearseMultilevelSettlement(input:{
-  network:'testnet'|'testnet-staging';
+  network:LedgerNetwork;
   roundId:number;
   reviewedEventCount:number;
 }):Promise<{
@@ -33,7 +23,7 @@ export async function rehearseMultilevelSettlement(input:{
   grossEntitlementsWei:string;
   generalReturnNextWei:string;
 }> {
-  assertPrivatePreviewMode(input.network);
+  assertLedgerNetwork(input.network);
   if (!Number.isSafeInteger(input.roundId) || input.roundId<2 ||
       !Number.isSafeInteger(input.reviewedEventCount) || input.reviewedEventCount<0) {
     throw new Error('MULTILEVEL_INVALID_REVIEW_SCOPE');

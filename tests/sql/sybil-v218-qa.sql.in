@@ -1,0 +1,161 @@
+begin;
+set local statement_timeout='8s';
+set local jit=off;
+-- Run in the QA project in a transaction with the migration qualified to check218.
+create schema check218;
+create table check218.invitations (like public.invitations including defaults including identity );
+create table check218.sybil_v2_evidence_records (like public.sybil_v2_evidence_records including defaults including identity including constraints);
+create table check218.sybil_v2_wallet_restrictions (like public.sybil_v2_wallet_restrictions including defaults including identity including constraints);
+create table check218.sybil_v2_referral_invalidations (like public.sybil_v2_referral_invalidations including defaults including identity including constraints);
+create table check218.sybil_v2_referral_invalidation_events (like public.sybil_v2_referral_invalidation_events including defaults including identity including constraints);
+create table check218.invite_notification_history (like public.invite_notification_history including defaults including identity including constraints);
+alter table check218.invitations add unique(invite_code);
+alter table check218.invite_notification_history add unique(dedupe_key);
+create table check218.wallet_auth_sessions as select * from public.wallet_auth_sessions with no data;
+create table check218.sybil_v2_appeal_requests as select * from public.sybil_v2_appeal_requests with no data;
+create table check218.operator_monitor_snapshots as select * from public.operator_monitor_snapshots with no data;
+create table check218.sybil_v2_referral_assessments as select * from public.sybil_v2_referral_assessments with no data;
+create table check218.reward_queue_entries as select * from public.reward_queue_entries with no data;
+create table check218.operator_reward_recipient_b3tr_evidence as select * from public.operator_reward_recipient_b3tr_evidence with no data;
+create table check218.operator_reward_recipient_b3tr_forensics as select * from public.operator_reward_recipient_b3tr_forensics with no data;
+create table check218.sybil_v2_invitee_reinstatement_events(invite_code text, network text);
+create table check218.sybil_v2_cluster_hub_allowlist(network text,wallet_address text);
+create function check218.sybil_v2_enforcement_enabled() returns boolean language sql as 'select true';
+create function check218.is_sybil_v2_referral_invalidated(text,text) returns boolean language sql as 'select false';
+create table check218.sybil_v2_reward_clearances as select * from public.sybil_v2_reward_clearances with no data;
+create table check218.invite_impact_events as select * from public.invite_impact_events with no data;
+create table check218.sybil_v2_historical_reward_events as select * from public.sybil_v2_historical_reward_events with no data;
+create table check218.sybil_v2_preactivation_b3tr_outflows as select * from public.sybil_v2_preactivation_b3tr_outflows with no data;
+-- INSERT QUALIFIED MIGRATION HERE
+update check218.sybil_v218_rollout set automatic_returns=true,started_at=now()-interval '1 day';
+insert into check218.invitations (invite_code,inviter_wallet,invitee_wallet,activation_network,
+    activation_block,activated_at,status,reward_status,reward_paid_at,vote_completed,vote_completed_block,vot3_converted_block)
+select 'TESTRZ'||x,'0x'||repeat('9',40),'0x'||repeat(x::text,40),'mainnet',
+    20,now()-interval '1 day','COMPLETED','PAID',now(),true,100,90 from generate_series(2,5) x;
+update check218.invitations set slot_released_at=now(), vote_completed_at=now()-interval '1 hour';
+insert into check218.sybil_v2_referral_assessments(invite_code,network,state,source,policy_version,updated_at)
+select invite_code,'mainnet','CLEAR','SYSTEM','sybil-v2.18',now() from check218.invitations;
+insert into check218.operator_reward_recipient_b3tr_evidence(invite_code,recipient_wallet,network,payout_block_number,chain_evidence_matches)
+select invite_code,inviter_wallet,'mainnet',110,true from check218.invitations;
+insert into check218.sybil_v2_evidence_records (invite_code,network,subject_wallet,signal_code,evidence_family,
+ strength,analyzer_version,evidence,dedupe_key)
+select invite_code,'mainnet',invitee_wallet,'V218_FUNDING_COMPLETE','FUNDING','INFO','test',
+ jsonb_build_object('sourcesTruncated',false,'sourceCount',2,'fromBlock',20,'throughBlock',100,
+   'sources',jsonb_build_array(
+     jsonb_build_object('asset','B3TR','sender','0x'||repeat('8',40),'totalAmountWei','1'),
+     jsonb_build_object('asset','VTHO','sender','0x'||repeat('8',40),'totalAmountWei','5'))),invite_code
+ from check218.invitations;
+insert into check218.sybil_v2_evidence_records (invite_code,network,subject_wallet,signal_code,evidence_family,
+ strength,analyzer_version,evidence,observed_block,observed_at,related_wallet,dedupe_key)
+select invite_code,'mainnet',invitee_wallet,'V218_B3TR_RETURN','POST_PAYOUT','INFO','test',
+ jsonb_build_object('amountWei','1000000000000000000','gasWei','1000000000000000000','direct',true,'plainAccount',true,'tx','0x'||repeat(right(invite_code,1),64),
+   'gasTx','0x'||repeat('a',63)||right(invite_code,1),'gasDelay',case when invite_code='TESTRZ5' then 301 else 60 end),
+   200,now()+interval '1 minute'*right(invite_code,1)::integer,inviter_wallet,'ret'||invite_code
+ from check218.invitations;
+-- Simulate operator decisions on synthetic evidence only, without modifying the
+-- existing idempotency / appeal fixture. Roll back each alternative separately.
+savepoint approval;
+update check218.invitations set reward_status='ELIGIBLE',reward_eligible_at=now(),reward_paid_at=null
+ where invite_code='TESTRZ2';
+update check218.sybil_v2_referral_assessments set source='OPERATOR', revision=1,
+ completed_checks='["FINALIZED_FUNDING"]',
+ evidence_summary=jsonb_build_object('finalizedFunding',check218.sybil_v218_funding_check(invite_code))
+ where invite_code='TESTRZ2';
+insert into check218.sybil_v2_reward_clearances(id,invite_code,assessment_revision,verdict)
+ values ('12345678-1111-1111-1111-111111111111','TESTRZ2',1,'CLEAR');
+-- Later identical snapshot from the legacy observer, even in a different order.
+insert into check218.sybil_v2_evidence_records(invite_code,network,subject_wallet,signal_code,
+ evidence_family,strength,analyzer_version,evidence,dedupe_key,created_at)
+select invite_code,network,subject_wallet,'POST_VOTE_FUNDING_OBSERVATION_COMPLETE',
+ 'FUNDING','INFO','legacy',jsonb_set(evidence,'{sources}',jsonb_build_array(
+   evidence#>'{sources,1}',evidence#>'{sources,0}')),'repeat-'||invite_code,now()+interval '1 hour'
+from check218.sybil_v2_evidence_records where signal_code='V218_FUNDING_COMPLETE';
+do $test$
+begin
+ if check218.sybil_v218_operator_changes('TESTRZ2') or
+   exists(select from check218.operator_sybil_v2_assessment_candidates where invite_code='TESTRZ2') or
+   not (check218.sybil_v218_funding_check('TESTRZ2')->>'reviewed')::boolean
+   then raise exception 'reopened unchanged manual decision'; end if;
+ insert into check218.reward_queue_entries(invite_code,network,status,sybil_clearance_id)
+   values ('TESTRZ2','mainnet','AWAITING_CLAIM','12345678-1111-1111-1111-111111111111');
+ -- Change only a peer transaction. Counts and addresses stay the same.
+ insert into check218.sybil_v2_evidence_records(invite_code,network,subject_wallet,signal_code,
+  evidence_family,strength,analyzer_version,evidence,dedupe_key,created_at)
+ select invite_code,network,subject_wallet,signal_code,'FUNDING','INFO','new',
+   jsonb_set(evidence,'{sources,0,lastTxId}',to_jsonb('0x'||repeat('b',64))),
+   'new-peer-proof',now()+interval '2 hours'
+ from check218.sybil_v2_evidence_records where dedupe_key='TESTRZ3';
+ if not check218.sybil_v218_operator_changes('TESTRZ2') or
+    not exists(select from check218.operator_sybil_v2_assessment_candidates where invite_code='TESTRZ2')
+    then raise exception 'missed new peer evidence'; end if;
+ begin
+   update check218.reward_queue_entries set status='QUEUED' where invite_code='TESTRZ2';
+   raise exception 'new transaction reused old clearance';
+ exception when raise_exception then
+   if SQLERRM<>'SYBIL_V218_REASSESSMENT_REQUIRED' then raise; end if;
+ end;
+end $test$;
+rollback to approval;
+
+savepoint scope;
+insert into check218.sybil_v218_review_decisions(invite_code,evidence_key,operator_wallet,reason)
+values ('TESTRZ2','INVITER_CONVERGENCE:0x'||repeat('2',64),'0x'||repeat('a',40),'Synthetic inviter clearance'),
+       ('TESTRZ2','PAIRED_RETURN:0x'||repeat('1',64),'0x'||repeat('a',40),'Different transaction cleared');
+update check218.sybil_v2_referral_assessments set source='OPERATOR',updated_at=now()-interval '1 hour'
+ where invite_code='TESTRZ2';
+do $test$
+begin
+ if check218.apply_sybil_v218_return('TESTRZ2')<>'INVALIDATED'
+    then raise exception 'different subject or older decision vetoed new transaction'; end if;
+ if check218.apply_sybil_v218_return('TESTRZ2')<>'SKIP' then raise exception 'duplicate action'; end if;
+end $test$;
+rollback to scope;
+
+savepoint dismissed;
+insert into check218.sybil_v218_review_decisions(invite_code,evidence_key,operator_wallet,reason)
+values ('TESTRZ2','COMMON_DESTINATION:0x'||repeat('2',64),'0x'||repeat('a',40),'Previously verified transaction');
+do $test$
+begin
+ if check218.apply_sybil_v218_return('TESTRZ2')<>'NOT_PROVEN'
+    or exists(select from check218.sybil_v218_return_findings where strong)
+    then raise exception 'dismissed transfer reused'; end if;
+end $test$;
+rollback to dismissed;
+
+savepoint appeal;
+insert into check218.sybil_v2_appeal_requests(invite_code,network) values('TESTRZ2','mainnet');
+do $test$
+begin
+ if check218.apply_sybil_v218_return('TESTRZ2')<>'REVIEW'
+   then raise exception 'appeal bypassed'; end if;
+end $test$;
+rollback to appeal;
+do $test$
+begin
+  if not (check218.sybil_v218_funding_check('TESTRZ2')->>'hold')::boolean then raise exception 'dual funding missed'; end if;
+  begin
+    insert into check218.reward_queue_entries(invite_code,network,status,sybil_clearance_id)
+      values ('TESTRZ2','mainnet','QUEUED','12345678-1111-1111-1111-111111111111');
+    raise exception 'stale queue clearance accepted';
+  exception when raise_exception then
+    if SQLERRM<>'SYBIL_V218_REASSESSMENT_REQUIRED' then raise; end if;
+  end;
+  if (select count(*) from check218.sybil_v218_return_findings where strong)<>3 then raise exception 'wrong members'; end if;
+  insert into check218.sybil_v2_cluster_hub_allowlist values('mainnet','0x'||repeat('9',40));
+  if exists(select from check218.sybil_v218_return_findings) then raise exception 'service destination accepted'; end if;
+  delete from check218.sybil_v2_cluster_hub_allowlist;
+  if check218.apply_sybil_v218_return('TESTRZ5')<>'NOT_PROVEN' then raise exception 'unpaired sender sanctioned'; end if;
+  if check218.apply_sybil_v218_return('TESTRZ2')<>'INVALIDATED' then raise exception 'missing action'; end if;
+  if check218.apply_sybil_v218_return('TESTRZ2')<>'SKIP' then raise exception 'non-idempotent decision'; end if;
+  if (select count(*) from check218.sybil_v2_referral_invalidations)<>1 or
+      (select count(*) from check218.sybil_v2_referral_invalidation_events)<>1 or
+      (select count(*) from check218.invite_notification_history)<>1 or
+      (select count(*) from check218.sybil_v2_wallet_restrictions where source='SYSTEM' and wallet_address='0x'||repeat('2',40))<>1 or
+      (select count(*) from check218.invitations where reward_status='PAID')<>4 then raise exception 'bad scope'; end if;
+  update check218.sybil_v2_referral_invalidations set status='REINSTATED',reinstated_at=now(),
+    reinstated_by='0x'||repeat('a',40),reinstatement_reason='Manual appeal check';
+  if exists(select from check218.sybil_v2_wallet_restrictions where status='ACTIVE')
+    or check218.apply_sybil_v218_return('TESTRZ2')<>'SKIP' then raise exception 'appeal lost'; end if;
+end $test$;
+select 'passed' as result;
+rollback;

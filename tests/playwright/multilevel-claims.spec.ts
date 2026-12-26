@@ -59,6 +59,7 @@ for(const locale of ['ko','en']) {
       link:'https://veinvite.vercel.app/s/abcdefghijklmnop?xp=token'+i,
       amount:String(BigInt(i+1)*10n**18n),deadline:'2030-01-01T00:00:00Z',state:'OFFERED'}));
     let state='OPEN';
+    let arrived=false;
     let requests=0;
     await page.route('**/api/rewards/multilevel/claims*',async route=>{
       if(route.request().method()==='POST'){
@@ -67,33 +68,42 @@ for(const locale of ['ko','en']) {
         await route.fulfill({json:{result:'RESERVED'}});return;
       }
       await route.fulfill({json:{after:null,rows:[],rounds:[{round:128,base:'54000000000000000000',
-        state,breakdown,offers:state==='CONFIRMED'?offers:[]}]}});
+        state,arrived,breakdown,offers:state==='CONFIRMED'?offers:[]}]}});
     });
     await page.goto('/qa/render?scenario=multilevel-claims&locale='+locale);
     const card=page.getByRole('region',{name:ko?'라운드 보상':'Round rewards'});
     await expect(card).toContainText('54.00 B3TR');
+    await expect(card.getByRole('button')).toHaveCount(1);
     await expect(card).toContainText(ko?'이번 라운드가 끝나기 전에':'Claim before this round ends');
-    await expect(card).toContainText(ko?'X 공유 조건 충족 시 별도 지급 · 1.00 B3TR':'Separate reward for qualifying X post · 1.00 B3TR');
+    await expect(card).toContainText(ko?'X에 공유하면 추가 보상 · +1.00 B3TR':'Extra reward for sharing on X · +1.00 B3TR');
     await expect(card.getByRole('link')).toHaveCount(0);
     await card.getByRole('button',{name:ko?'한 번에 수령':'Claim all'}).click();
     await expect(card).toContainText(ko?'지급 처리 중':'Payment processing');
     await expect(card.getByRole('button',{name:ko?'한 번에 수령':'Claim all'})).toHaveCount(0);
     await expect(card.locator('form')).toHaveCount(0);
-    state='CONFIRMED';
+    // The coins reach the wallet long before the final confirmation.
+    arrived=true;
+    await expect(card).toContainText(ko?'지갑에 도착했어요':'Arrived in your wallet',{timeout:12000});
+    await expect(card).not.toContainText(ko?'지급 처리 중':'Payment processing');
+    await expect(card.getByRole('link')).toHaveCount(0);
+    arrived=false; state='CONFIRMED';
     const poll=await page.waitForRequest(r=>new URL(r.url()).searchParams.get('panel')==='payments',{timeout:12000});
     expect(poll.method()).toBe('GET');
     await expect(card).toContainText(ko?'지급 완료':'Payment complete',{timeout:12000});
-    await expect(card.locator('form')).toHaveCount(3);
+    // Posts are found automatically. There is nothing to submit.
+    await expect(card.getByRole('link',{name:ko?'X에 공유':'Share on X'})).toHaveCount(3);
+    await expect(card.locator('form, input')).toHaveCount(0);
+    await expect(card).toContainText(ko?'자동으로 찾아 확인하며':'Posts are found automatically');
     for(let i=0;i<3;i++){
-      const form=card.locator('form').nth(i);
-      const href=await form.getByRole('link',{name:ko?'X에 공유하기':'Share on X'}).getAttribute('href');
+      const share=card.locator('article > div').filter({has:page.locator('details')}).nth(i);
+      const href=await share.getByRole('link',{name:ko?'X에 공유':'Share on X'}).getAttribute('href');
       const intent=new URL(href!);
       expect(intent.origin+intent.pathname).toBe('https://x.com/intent/post');
       expect(intent.searchParams.get('text')).toContain(offers[i].link);
-      await form.locator('summary').click();
-      await expect(form).toContainText('Round 128');
-      await expect(form).toContainText(offers[i].link);
-      await expect(form).toContainText(String(9*(i+1))+'.00 #B3TR');
+      await share.locator('summary').click();
+      await expect(share).toContainText('Round 128');
+      await expect(share).toContainText(offers[i].link);
+      await expect(share).toContainText(String(9*(i+1))+'.00 #B3TR');
     }
     expect(requests).toBe(1);
     expect(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
@@ -121,14 +131,27 @@ for (const locale of ['ko','en']) {
     const pool=page.getByRole('region',{name:ko?'이번 라운드 보상 풀':'Round reward pool'});
     await expect(pool).toContainText('1000.00 B3TR');
     await pool.locator('summary').first().click();
-    await expect(pool).toContainText('210.00 B3TR');
+    await expect(pool).toContainText('189.00 B3TR');
     await pool.locator('summary').nth(1).click();
     await expect(pool.locator('details[open]')).toHaveCount(1);
-    await expect(page.getByText(/40 \(40%\)/)).toBeVisible();
+    const counts=page.locator('dl');
+    await expect(counts).toContainText('120');
+    // 40 of the 100 users who were already here; the 20 new ones are explained, not counted.
+    await expect(counts).toContainText('40%');
+    await page.locator('details',{has:counts}).locator('summary').click();
+    await expect(page.getByText(ko?'새로 들어온 유저를 빼고':'leaves out users who joined')).toBeVisible();
     await page.getByRole('button',{name:ko?'전체 기간':'All time'}).click();
     await expect(page.locator('tbody')).toContainText('9.00');
+    // Total first, one unit note, and nothing earned shown as a dash.
+    await expect(page.locator('th').nth(2)).toHaveText(ko?'총보상':'Total');
+    await expect(page.locator('tbody td').nth(4)).toHaveText('–');
+    // The edge hint shows only while more amounts are hidden to the side.
+    const frame=page.locator('div:has(> div > table)');
+    await expect(frame).toHaveAttribute('data-more','true');
+    await page.locator('div:has(> table)').evaluate(el=>{el.scrollLeft=el.scrollWidth;});
+    await expect(frame).not.toHaveAttribute('data-more','true');
     await page.getByRole('button',{name:ko?'국가별':'Countries'}).click();
-    await expect(page.locator('tbody')).toContainText('KR');
+    await expect(page.locator('tbody')).toContainText(ko?'대한민국':'South Korea');
     await expect(page.locator('table')).not.toContainText('B3TR');
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
   });
@@ -149,42 +172,36 @@ test('one X connection for all three rewards',async ({page})=>{
 });
 
 for(const locale of ['ko','en']){
-  test('registered X post can be rechecked without exposing another claim action / '+locale,async({page})=>{
+  test('a found X post is paid without any action from the user / '+locale,async({page})=>{
     const ko=locale==='ko';
     await page.setViewportSize({width:360,height:780});
     const breakdown=['onboarding','active','leader'].map(category=>({category,baseClaimWei:'9000000000000000000'}));
     const amount='1000000000000000000';
     const results=[{category:'active',state:'QUEUED',amount},{category:'leader',state:'RETURNED',amount}];
-    let submissions=0;
+    let checked=false;
     await page.route('**/api/rewards/multilevel/claims*',async route=>{
-      if(route.request().method()==='POST'){
-        expect(route.request().postDataJSON()).toEqual({wallet:'0x'+'1'.repeat(40),component:'X',token:'same-post'});
-        submissions++;
-        results[0].state='PAID';
-        results.push({category:'onboarding',state:'QUEUED',amount});
-        return route.fulfill({json:{result:'VERIFIED'}});
-      }
-      const offers=submissions?[]:[{category:'onboarding',state:'HOLDING',token:'same-post',amount,
+      expect(route.request().method()).toBe('GET');
+      const offers=checked?[]:[{category:'onboarding',state:'HOLDING',token:'same-post',amount,
         deadline:'2020-01-01T00:00:00Z',checkAt:'2020-01-02T00:00:00Z'}];
       return route.fulfill({json:{rows:[],after:null,rounds:[{round:128,state:'CONFIRMED',
         base:'27000000000000000000',breakdown,offers,shareResults:results}]}});
     });
     await page.goto('/qa/render?scenario=multilevel-claims&locale='+locale);
     const card=page.getByRole('region',{name:ko?'라운드 보상':'Round rewards'});
-    await expect(card).toContainText(ko?'게시물 등록 완료':'Post registered');
+    await expect(card).toContainText(ko?'게시물 확인 완료':'Post found');
     await expect(card).toContainText(ko?'X 보상 지급 대기':'X reward pending payment');
     await expect(card).not.toContainText(ko?'X 보상 지급 완료':'X reward paid');
-    await expect(card.locator('form, a, input')).toHaveCount(0);
-    await card.getByRole('button',{name:ko?'X 보상 확인':'Check X reward'}).click();
-    await expect(card).toContainText(ko?'X 보상 지급 완료':'X reward paid');
+    await expect(card.locator('form, a, input, button')).toHaveCount(0);
+    checked=true;
+    results[0].state='PAID';
+    results.push({category:'onboarding',state:'QUEUED',amount});
+    await expect(card).toContainText(ko?'X 보상 지급 완료':'X reward paid',{timeout:12000});
     await expect(card).toContainText(ko?'보상 풀로 반환 완료':'Returned to the reward pool');
     await expect(card).toContainText(ko?'X 보상 지급 대기':'X reward pending payment');
     await expect(card).toContainText('27.00 B3TR');
-    await expect(card.getByRole('button')).toHaveCount(1);
     results.at(-1)!.state='PAID';
     await expect(card).not.toContainText(ko?'X 보상 지급 대기':'X reward pending payment',{timeout:12000});
     await expect(card.getByText(ko?'X 보상 지급 완료':'X reward paid',{exact:false})).toHaveCount(2);
-    expect(submissions).toBe(1);
     expect(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
   });
 }
@@ -248,7 +265,7 @@ for(const locale of ['ko','en']){
     for(const panel of [pool,stats]) await expect(panel).toContainText(delayed);
     phase='READY';await page.clock.fastForward(16000);
     for(const amount of [11000,6600,3300,1100]) await expect(pool).toContainText(amount+'.00 B3TR');
-    await expect(stats).toContainText('2310.00 B3TR');
+    await expect(stats).toContainText('2079.00 B3TR');
     round=130;phase='CHECKING';await page.clock.fastForward(121000);
     await expect(pool).toContainText('130');
     for(const panel of [pool,stats]){
@@ -260,3 +277,89 @@ for(const locale of ['ko','en']){
     await expect(stats).toContainText('0.00 B3TR');
   });
 }
+
+for(const locale of ['ko','en']){
+  test('an open claim screen follows the round change without offering an expired claim / '+locale,async({page})=>{
+    const ko=locale==='ko';
+    await page.setViewportSize({width:360,height:780});
+    await page.clock.install({time:new Date('2026-12-21T00:00:00Z')});
+    const row=(round:number,closes:string,base:string)=>({round,closes,base,state:'OPEN',offers:[],
+      breakdown:[{category:'onboarding',baseClaimWei:base,xShareHeldWei:'0'}]});
+    const first=row(128,'2026-12-21T00:02:00Z','9000000000000000000');
+    let rounds=[first],offline=false,posts=0;
+    const visits:string[]=[];
+    await page.route('**/api/rewards/multilevel/claims*',async route=>{
+      if(route.request().method()==='POST'){posts++;return route.fulfill({status:404,json:{result:'UNAVAILABLE'}});}
+      if(offline) return route.fulfill({status:503,json:{result:'CLAIM_UNAVAILABLE'}});
+      visits.push(new URL(route.request().url()).searchParams.get('panel')??'visit');
+      return route.fulfill({json:{rows:[],after:null,rounds}});
+    });
+    await page.goto('/qa/render?scenario=multilevel-claims&locale='+locale);
+    const card=page.getByRole('region',{name:ko?'라운드 보상':'Round rewards'});
+    const button=card.getByRole('button',{name:ko?'한 번에 수령':'Claim all'});
+    const ended=page.getByText(ko?'128라운드 보상의 수령 기간이 끝났어요':'The claim period for round 128 has ended');
+    await expect(card).toContainText('9.00 B3TR');
+    await expect(button).toBeEnabled();
+
+    // The deadline passes while the server cannot be read. The old claim is not offered.
+    offline=true;await page.clock.fastForward(121000);
+    await expect(card).toContainText(ko?'수령 상태를 확인하고 있어요':'Checking your claim status');
+    await expect(button).toHaveCount(0);
+    // A server that still accepts the claim wins over a fast device clock.
+    offline=false;await page.clock.fastForward(61000);
+    await expect(button).toBeEnabled();
+    // Claiming just after the server closed the round reads the ledger instead of failing.
+    rounds=[];await button.click();
+    await expect(ended).toBeVisible();
+    await expect(card).toHaveCount(0);
+    expect(posts).toBe(1);
+
+    // The next round opens later, without a reload and without counting another visit.
+    const before=visits.length;
+    rounds=[row(129,'2026-12-28T00:00:00Z','18000000000000000000')];
+    await page.clock.fastForward(301000);
+    await expect(card).toContainText('18.00 B3TR');
+    await expect(button).toBeEnabled();
+    await expect(ended).toHaveCount(0);
+    expect(visits.slice(before).every(panel=>panel==='payments')).toBe(true);
+    expect(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  });
+
+  test('rankings without a current projection are not displayed as an empty round / '+locale,async({page})=>{
+    const ko=locale==='ko';
+    await page.clock.install({time:new Date('2026-12-21T00:00:00Z')});
+    let ready=false;
+    await page.route('**/api/rewards/multilevel/claims*',async route=>{
+      const panel=new URL(route.request().url()).searchParams.get('panel');
+      if(panel!=='ranks'||!ready) return route.fulfill({status:503,json:{result:'UNAVAILABLE'}});
+      return route.fulfill({json:{round:129,closes:'2026-12-28T00:00:00Z',rows:[]}});
+    });
+    await page.goto('/qa/render?scenario=reward-panels-v2&locale='+locale);
+    const empty=page.getByText(ko?'아직 실적이 없어요.':'No results yet.');
+    await expect(page.getByText(ko?'순위를 확인하고 있어요':'Checking rankings')).toBeVisible();
+    await expect(empty).toHaveCount(0);
+    ready=true;await page.clock.fastForward(61000);
+    await expect(empty).toBeVisible();
+  });
+}
+
+test('a failed claim can be checked again without a second request',async ({page})=>{
+  let state='OPEN',requests=0;
+  await page.route('**/api/rewards/multilevel/claims*',async route=>{
+    if(route.request().method()==='POST'){
+      // The claim is stored but its answer is lost.
+      state='CONFIRMED';requests++;
+      await route.fulfill({status:503,json:{}});return;
+    }
+    await route.fulfill({json:{after:null,rows:[],rounds:[{round:128,base:'9000000000000000000',state,offers:[],
+      breakdown:[{category:'active',baseClaimWei:'9000000000000000000',xShareHeldWei:'0'}]}]}});
+  });
+  await page.goto('/qa/render?scenario=multilevel-claims&locale=ko');
+  const card=page.getByRole('region',{name:'라운드 보상'});
+  await card.getByRole('button',{name:'한 번에 수령'}).click();
+  await card.getByRole('alert').getByRole('button',{name:'다시 불러오기'}).click();
+  await expect(card).toContainText('지급 완료');
+  await expect(card.getByRole('alert')).toHaveCount(0);
+  await expect(card.getByRole('button')).toHaveCount(0);
+  expect(requests).toBe(1);
+});

@@ -1,10 +1,11 @@
+import {isShareLink,shareLink} from './multilevelSharePolicy.ts';
 type Due = {opened:string;offers:{token:string;post:string|null}[]};
 type Timeline = {status:string;completeWindow?:boolean;truncated?:boolean;posts:{id?:string;author_id?:string;created_at?:string;
   entities?:{urls?:{expanded_url?:string}[]}}[]};
 
 export async function scanShares(due:Due,author:string,key:string,
   read:()=>Promise<Timeline>,verify:(token:string,id:string)=>Promise<string>,
-  absent?:(token:string)=>Promise<string>) {
+  absent?:(token:string)=>Promise<string>,searched?:(tokens:string[])=>Promise<unknown>) {
   const opened=Date.parse(due.opened);
   if(!Number.isFinite(opened)||!author||!key||due.offers.length>3) throw Error('INVALID_SHARE_BATCH');
   let pending=false;
@@ -15,13 +16,14 @@ export async function scanShares(due:Due,author:string,key:string,
   if(missing.length) {
     const timeline=await read();
     if(timeline.status!=='READY') return timeline.status;
+    const empty:string[]=[];
     for(const offer of missing) {
-      const link='https://veinvite.vercel.app/s/'+encodeURIComponent(key)+'?xp='+offer.token;
+      const link=shareLink(key,offer.token);
       const matches=timeline.posts.filter(p=>{
         const time=Date.parse(p.created_at??'');
         return p.author_id===author && p.id && /^\d{1,32}$/.test(p.id)
           && time>=opened && time<=opened+86400000
-          && p.entities?.urls?.some(u=>u.expanded_url===link);
+          && p.entities?.urls?.some(u=>isShareLink(u.expanded_url,link));
       });
       let accepted=false;
       for(const match of matches){
@@ -34,12 +36,15 @@ export async function scanShares(due:Due,author:string,key:string,
       // An alternate URL representation carrying the token is not proof of absence.
       const possible=timeline.posts.some(post=>post.entities?.urls?.some(url=>
         url.expanded_url?.toLowerCase().includes(offer.token.toLowerCase())));
+      if(!matches.length&&!possible) empty.push(offer.token);
       if(!matches.length&&!possible&&timeline.completeWindow===true&&timeline.truncated===false&&absent&&
         Date.now()>=opened+25*3600000) {
         accepted=await absent(offer.token)==='RETURNED';
       }
       if(!accepted) pending=true;
     }
+    // While posting is open, an incomplete page may hide the share, so that search does not count.
+    if(empty.length&&searched&&(timeline.truncated===false||Date.now()>=opened+86400000)) await searched(empty);
   }
   return pending?'PENDING':'CHECKED';
 }

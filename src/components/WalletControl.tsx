@@ -17,6 +17,7 @@ import {
   useWallet,
 } from '@vechain/vechain-kit';
 
+import { nodeWallet } from '@/lib/networkAppViewHelpers';
 import {
   useWalletAuthentication,
 } from '@/hooks/useWalletAuthentication';
@@ -322,9 +323,7 @@ export function WalletControl() {
       {wallet ? (
         <>
           <span className="walletAddress">
-            {wallet.slice(0, 6)}
-            ···
-            {wallet.slice(-4)}
+            {nodeWallet(wallet)}
           </span>
 
           <button

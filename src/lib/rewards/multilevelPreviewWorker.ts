@@ -1,6 +1,7 @@
 import 'server-only';
 import {scanShares} from './multilevelShareScan';
 import {supabaseAdmin} from '@/lib/supabaseServer';
+import {ledgerWorkerEnabled} from './multilevelPreviewConfig';
 import {previewV2Network} from './multilevelPreviewDemand';
 import {prepareWalletPostChecks} from './multilevelWalletApi';
 import {readBoundAuthorPosts} from './rewardXPromotionAuthorTimeline';
@@ -15,9 +16,18 @@ export async function advancePreviewRound() {
   return data;
 }
 
+// Read-only projection for the network and rankings. Never part of a money transaction.
+export async function advancePreviewFacts() {
+  const network=previewV2Network();
+  if(!network) throw new Error('DISABLED');
+  const {data,error}=await supabaseAdmin.rpc('multilevel_preview_facts_v2',{p_network:network});
+  if(error||typeof data!=='string') throw new Error('FACTS_REVIEW');
+  return data;
+}
+
 export async function advancePreviewShares() {
   const network=previewV2Network();
-  if(!network || process.env.VEINVITE_PREVIEW_X_WORKER_ENABLED!=='true') return 'DISABLED';
+  if(!network || !ledgerWorkerEnabled('X')) return 'DISABLED';
   const {data,error}=await supabaseAdmin.rpc('multilevel_preview_due_x_v2',{p_network:network});
   if(error) throw new Error('SHARE_QUEUE_REVIEW');
   if(!data) return 'IDLE';
@@ -31,7 +41,10 @@ export async function advancePreviewShares() {
     const states=await Promise.all(due.offers.map(o=>o.post?'RETRY':absent(o.token)));
     return states.every(state=>state==='RETURNED')?'CHECKED':'PENDING';
   }
-  return scanShares(due,author,key,()=>readBoundAuthorPosts(author,due.opened,true),verify,absent);
+  // If this record fails, the next search only comes sooner.
+  const searched=async(tokens:string[])=>{await supabaseAdmin.rpc('multilevel_preview_share_searched_v2',
+    {p_network:network,p_scan:due.scan,p_tokens:tokens});};
+  return scanShares(due,author,key,()=>readBoundAuthorPosts(author,due.opened,true),verify,absent,searched);
 }
 
 export async function previewWorkerHealth() {
@@ -47,7 +60,11 @@ export async function recordPreviewAlarms(codes:string[]) {
   if(!network) throw new Error('DISABLED');
   const {data,error}=await supabaseAdmin.rpc('multilevel_preview_alarm_v2',{p_network:network,p_codes:codes});
   if(error||!Array.isArray(data?.raised)||!Array.isArray(data?.resolved)) throw new Error('ALARM_LEDGER_FAILED');
-  // The existing server error integration receives only allow-listed codes.
-  if(data.raised.length) console.error('VeInvite preview worker alerts',data.raised);
+  if(data.raised.length) {
+    console.warn('VeInvite preview worker alerts',data.raised);
+    // Only newly raised, allow-listed codes. Loaded on demand; most runs have none.
+    const {notifyOperator}=await import('@/lib/monitoring/operatorAlert');
+    await notifyOperator(data.raised);
+  }
   if(data.resolved.length) console.info('VeInvite preview worker recovered',data.resolved);
 }

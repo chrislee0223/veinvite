@@ -7,8 +7,10 @@ import {supabaseAdmin} from '@/lib/supabaseServer';
 import {getVeBetterNetworkConfig} from '@/lib/vebetter/network';
 import {VEINVITE_APP_ID, readVeInviteRewardPoolStatus} from './onchainPool';
 import {PAYOUT_MANIFEST_VERSION_V3, type PayoutManifest} from './payoutManifest';
-import {previewClaimNetwork} from './multilevelPreviewConfig';
-import {RewardTransactionVerificationError, verifyFinalizedRewardTransactionOnChain} from './transactionVerification';
+import {groupedClaims, previewClaimNetwork, type LedgerNetwork} from './multilevelPreviewConfig';
+import {LEDGER_NODES} from './multilevelPoolEvidence';
+import {prepareRewardDistributorSecret} from './rewardDistributorSecret';
+import {RewardTransactionVerificationError, verifyCanonicalRewardTransactionOnChain, verifyFinalizedRewardTransactionOnChain} from './transactionVerification';
 
 type Transfer = {
   lease?:string;
@@ -49,9 +51,12 @@ function transferContext() {
   if(!network || process.env.VEBETTER_ALLOW_NODE_OVERRIDE==='true' ||
       process.env.VEBETTER_ALLOW_CONTRACT_OVERRIDE==='true') return null;
   const config=getVeBetterNetworkConfig();
-  if (config.network!==network || config.nodeUrl!=='https://testnet.vechain.org' ||
-      process.env.VEINVITE_MULTILEVEL_TESTNET_TRANSFERS_ENABLED!=='true') return null;
-  const grouped=process.env.VEINVITE_PREVIEW_WALLET_ROUNDS_V2==='true';
+  if (config.network!==network || config.nodeUrl!==LEDGER_NODES[network]) return null;
+  // Live payments also stop with the switch that stops every other automatic reward.
+  if (network==='mainnet') return process.env.VEINVITE_FIVE_LEVEL_TRANSFERS_ENABLED==='true' &&
+    process.env.VEINVITE_AUTOMATIC_REWARDS_ENABLED?.trim().toLowerCase()==='true'?{network,config,grouped:true}:null;
+  if (process.env.VEINVITE_MULTILEVEL_TESTNET_TRANSFERS_ENABLED!=='true') return null;
+  const grouped=groupedClaims();
   if(grouped){
     // Same chain, different contracts and ledgers. Never infer approval from the node URL.
     const target=process.env.VEINVITE_GROUPED_TRANSFER_TARGET??'testnet';
@@ -60,13 +65,30 @@ function transferContext() {
   return {network,config,grouped};
 }
 
+/** The live ledger pays from the distributor the live app already uses. Test keys are never read there. */
+function signerAddress(network:LedgerNetwork) {
+  return (network==='mainnet'?process.env.VEINVITE_REWARD_DISTRIBUTOR_ADDRESS
+    :process.env.VEINVITE_MULTILEVEL_TESTNET_SIGNER_ADDRESS)?.trim().toLowerCase();
+}
+
+function signerSecret(network:LedgerNetwork) {
+  if(network!=='mainnet') return process.env.VEINVITE_MULTILEVEL_TESTNET_SIGNER_KEY;
+  prepareRewardDistributorSecret();
+  const secret=process.env.VEINVITE_REWARD_DISTRIBUTOR_PRIVATE_KEY?.trim();
+  return secret && !secret.startsWith('0x')?'0x'+secret:secret;
+}
+
 type Context=NonNullable<ReturnType<typeof transferContext>>;
 type Lane='SEND'|'CHECK';
 
 async function checkDelay(network:string) {
   const result=await rpc('multilevel_preview_payment_watch_v2',{p_network:network});
   if(!Array.isArray(result?.raised)||!Array.isArray(result?.resolved)) throw new Error('ALARM_LEDGER_FAILED');
-  if(result.raised.includes('PAYMENT_DELAY')) console.error('VeInvite preview worker alerts',['PAYMENT_DELAY']);
+  if(result.raised.includes('PAYMENT_DELAY')) {
+    console.warn('VeInvite preview worker alerts',['PAYMENT_DELAY']);
+    const {notifyOperator}=await import('@/lib/monitoring/operatorAlert');
+    await notifyOperator(['PAYMENT_DELAY']);
+  }
   if(result.resolved.includes('PAYMENT_DELAY')) console.info('VeInvite preview worker recovered',['PAYMENT_DELAY']);
   return 'IDLE';
 }
@@ -106,6 +128,19 @@ export async function advanceTestnetClaim(lane:Lane='SEND') {
   }
 }
 
+/** Lets the leaderboard show a paid reward before finality. Never settles, and never stops the payment check. */
+async function recordSeenPayment(item:Transfer,network:string,manifest:PayoutManifest,onChain:boolean) {
+  try {
+    const seen=onChain?await verifyCanonicalRewardTransactionOnChain({
+      txId:item.tx!,operatorWallet:item.operator!,manifest,manifestCreatedAt:item.created,
+    }):null;
+    await rpc('multilevel_preview_payment_seen_v2',{p_network:network,p_key:item.key,p_lease:item.lease,
+      p_tx:item.tx,p_wallet:item.wallet,p_amount:item.amount,p_block:seen?.blockNumber??null});
+  } catch {
+    console.warn('VeInvite provisional payment not recorded');
+  }
+}
+
 async function processTransfer(item:Transfer,{network,config,grouped}:Context) {
   if (!Number.isSafeInteger(item.round)||item.round<1||!item.key||
       !/^0x[0-9a-f]{40}$/.test(item.wallet)||/^0x0{40}$/.test(item.wallet)||
@@ -117,8 +152,8 @@ async function processTransfer(item:Transfer,{network,config,grouped}:Context) {
   const manifest=manifestFor(item,network,pool);
   const thor=ThorClient.at(config.nodeUrl);
   if (item.state==='READY') {
-    const configured=process.env.VEINVITE_MULTILEVEL_TESTNET_SIGNER_ADDRESS?.toLowerCase();
-    const secret=process.env.VEINVITE_MULTILEVEL_TESTNET_SIGNER_KEY;
+    const configured=signerAddress(network);
+    const secret=signerSecret(network);
     if (!configured || !secret) return 'SIGNER_UNAVAILABLE';
     const status=await readVeInviteRewardPoolStatus();
     if (status.network!==network || status.appId.toLowerCase()!==VEINVITE_APP_ID ||
@@ -170,11 +205,12 @@ async function processTransfer(item:Transfer,{network,config,grouped}:Context) {
     return result;
   } catch (error) {
     if (!(error instanceof RewardTransactionVerificationError)) throw error;
+    if (grouped && item.component==='BASE') await recordSeenPayment(item,network,manifest,error.code==='TX_NOT_FINALIZED');
     if (error.code==='TX_RECEIPT_NOT_FOUND' || error.code==='TX_NOT_FINALIZED') return 'WAITING_FINALITY';
     if (error.code!=='TX_NOT_FOUND') throw error;
     // Reconcile already-finalized receipts even after rotation, but never broadcast
     // an unsigned-off old journal entry under a different configured operator.
-    if (process.env.VEINVITE_MULTILEVEL_TESTNET_SIGNER_ADDRESS?.toLowerCase()!==item.operator)
+    if (signerAddress(network)!==item.operator)
       return 'SIGNER_MISMATCH';
     const status=await readVeInviteRewardPoolStatus();
     if (status.network!==network || status.appId.toLowerCase()!==VEINVITE_APP_ID ||

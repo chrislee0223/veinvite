@@ -97,7 +97,12 @@ import {prepareSettlementUpload} from '../src/lib/rewards/multilevelSettlementUp
 
 // Exercise actual DB limits, missing parts, corrupt uploads, and retries after a lost response.
 const localArgs=['-qAtX','-v','ON_ERROR_STOP=1'];
+execFileSync('psql',localArgs,{stdio:['pipe','inherit','inherit'],
+  input:readFileSync(new URL('../docs/staged-sql/20261224_multilevel_seal_statistics_preview_v2.sql',import.meta.url),'utf8')});
 for(const n of [1500,10000]) {
+// Autovacuum can record zero rows while the pages remain. Reproduce that just before a large round.
+execFileSync('psql',localArgs,{stdio:['pipe','inherit','inherit'],input:['verified_events','verified_round_activity',
+  'entitlements','return_ledger'].map(t=>'VACUUM (TRUNCATE false) veinvite_multilevel_staging.'+t+';').join('\n')});
 const largeSetup=emptySetup.replace('1000,600,300,100','1000000000,600000000,300000000,100000000')+activity+`
   INSERT INTO veinvite_multilevel_staging.verified_events(
     network,policy_version,round_id,event_key,event_kind,actor_wallet,first_onboarded_round_id,
@@ -124,7 +129,7 @@ const fail=(stmt,reason)=>`DO $bad$ BEGIN
   EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'${reason}' THEN RAISE; END IF; END;
 END; $bad$;`;
 const all=parts.map(upload).join('\n');
-execFileSync('psql',localArgs,{input:largeSetup+upload(parts[0])+upload(parts[0])+
+execFileSync('psql',localArgs,{timeout:90000,input:largeSetup+upload(parts[0])+upload(parts[0])+
   fail(seal,'INCOMPLETE_OR_CORRUPT_STAGE')+
   fail(upload({...parts[0],p_chunk:'YQ=='}).slice(7,-1),'CONFLICTING_STAGE_PART')+
   'SAVEPOINT corrupt;'+parts.slice(1).map(p=>upload({...p,p_chunk:'YQ=='})).join('\n')+
@@ -221,7 +226,7 @@ execFileSync('psql',localArgs,{input:`BEGIN;
     THEN RAISE EXCEPTION 'Expired demand revived'; END IF;
  END; $d$; ROLLBACK;`,stdio:['pipe','inherit','inherit']});
 
-execFileSync('psql',walletArgs,{input:walletSetup+openWallet+`
+const projectionTest=walletSetup+openWallet+`
  INSERT INTO veinvite_multilevel_staging.pool_windows_v2 VALUES('testnet',992131,now()-interval '1 hour',now()+interval '1 hour',1000);
  INSERT INTO veinvite_multilevel_staging.members_v2(network,wallet,inviter,first_round,blocked,country,chosen_language) VALUES
  ('testnet','${who(1)}',null,992120,false,'KR',null),
@@ -248,7 +253,8 @@ execFileSync('psql',walletArgs,{input:walletSetup+openWallet+`
   IF ranks#>>'{rows,0,id}' IS DISTINCT FROM '${who(5)}' OR ranks#>>'{rows,0,invited}' IS DISTINCT FROM '1'
    THEN RAISE EXCEPTION 'Activity changed the leader: %',ranks; END IF;
  END; $projection$;
- ROLLBACK;`,stdio:['pipe','inherit','inherit']});
+ ROLLBACK;`;
+execFileSync('psql',walletArgs,{input:projectionTest,stdio:['pipe','inherit','inherit']});
 
 const legacySetup=setup.replace('{"uplines"', '{"leaderOnly":true,"uplines"')+activity;
 const legacyInput=JSON.parse(execFileSync('psql',localArgs,{encoding:'utf8',
@@ -418,6 +424,91 @@ for(const driver of ['watch','tick']){
 }
 console.log('Verified independent expiry, pending claims and exact credit after window recovery');
 
+const viewsFile=suffix=>readFileSync(new URL('../docs/staged-sql/20261224_multilevel_round_views_'+suffix+'.sql',import.meta.url),'utf8');
+execFileSync('psql',localArgs,{input:viewsFile('preview_v2'),stdio:['pipe','inherit','inherit']});
+execFileSync('psql',[...walletArgs,'-v','emptyround='+JSON.stringify(nextEmpty)],{
+  input:walletSetup+viewsFile('fixture_test'),stdio:['pipe','inherit','inherit']});
+console.log('Verified home, network, rankings and claims against one ledger through a round change');
+
+for(const name of ['20261119_multilevel_readonly_review_packets_preview_v1',
+  '20261224_multilevel_legacy_overlap_preview_v2','20261224_multilevel_post_lock_preview_v2',
+  '20261224_multilevel_legacy_overlap_fixture_test']){
+  const file=new URL('../docs/staged-sql/'+name+'.sql',import.meta.url);
+  execFileSync('psql',localArgs,{input:readFileSync(file,'utf8'),stdio:['pipe','inherit','inherit']});
+}
+console.log('Verified earlier missions and X posts cannot be rewarded twice');
+
+for(const suffix of ['preview_v2','fixture_test']){
+  const file=new URL('../docs/staged-sql/20261224_multilevel_reward_notice_'+suffix+'.sql',import.meta.url);
+  execFileSync('psql',localArgs,{input:readFileSync(file,'utf8'),stdio:['pipe','inherit','inherit']});
+}
+console.log('Verified claim notice, single opening, confirmed payment history and paging');
+
+for(const suffix of ['preview_v2','fixture_test']){
+  const file=new URL('../docs/staged-sql/20261224_multilevel_share_search_'+suffix+'.sql',import.meta.url);
+  execFileSync('psql',localArgs,{input:readFileSync(file,'utf8'),stdio:['pipe','inherit','inherit']});
+}
+execFileSync('psql',localArgs,{input:readFileSync(new URL('../docs/staged-sql/20261221_multilevel_x_evidence_fixture_test.sql',
+  import.meta.url),'utf8'),stdio:['pipe','inherit','inherit']});
+console.log('Verified fewer share searches with unchanged expiry, hold and return rules');
+
+// Collect, re-check, promote and seal one round, then open its claims and fund the next pool.
+const staged=name=>readFileSync(new URL('../docs/staged-sql/'+name+'.sql',import.meta.url),'utf8');
+execFileSync('psql',localArgs,{stdio:['pipe','inherit','inherit'],input:`-- Only the columns the settlement reads. Skipped where the real tables already exist.
+CREATE TABLE IF NOT EXISTS public.sybil_v2_wallet_restrictions(network text,wallet_address text,status text);
+CREATE TABLE IF NOT EXISTS public.sybil_v2_referral_invalidations(network text,invitee_wallet text,status text);
+CREATE TABLE IF NOT EXISTS public.sybil_v2_referral_assessments(network text,invite_code text,state text,revision bigint);
+CREATE TABLE IF NOT EXISTS public.referral_activation_country_facts(source_invitation_id bigint,country_code text,country_source text);
+CREATE TABLE IF NOT EXISTS public.referral_activation_language_facts(source_invitation_id bigint,language_code text);
+CREATE TABLE IF NOT EXISTS public.referral_acquisition_country_facts(source_invitation_id bigint,country_code text,country_source text);
+CREATE TABLE IF NOT EXISTS public.referral_country_recovery_facts(source_invitation_id bigint,country_code text,country_source text);
+CREATE TABLE IF NOT EXISTS public.wallet_preferences(wallet_address text,language text);
+ALTER TABLE public.invitations ADD COLUMN IF NOT EXISTS inviter_wallet text,ADD COLUMN IF NOT EXISTS sybil_status text,
+ ADD COLUMN IF NOT EXISTS ineligible_at timestamptz;`});
+for(const name of ['20261119_multilevel_review_accept_new_onboarding_preview_v1','20261225_multilevel_settlement_preview_v2'])
+  execFileSync('psql',localArgs,{input:staged(name),stdio:['pipe','inherit','inherit']});
+const settleFixture=staged('20261225_multilevel_settlement_fixture_test');
+const settleNext=settleFixture.lastIndexOf('-- NEXT');
+assert.ok(settleNext>0);
+const settled=execFileSync('psql',localArgs,{encoding:'utf8',
+  input:settleFixture.slice(0,settleNext)+"SELECT 'INPUT'||public.multilevel_preview_round_input_v1('testnet-staging',100)::text; ROLLBACK;"});
+const settledRound=JSON.parse(settled.split('\n').find(line=>line.startsWith('INPUT')).slice(5));
+const settledManifest=buildMultilevelSettlementManifest(settledRound);
+// b earns the whole first level of c, a is no longer active, and a's share of b is returned.
+assert.deepEqual(settledManifest.entitlements.map(e=>[e.category,e.level,e.grossWei]),
+  [['onboarding',1,'420000'],['leader',0,'100000']]);
+execFileSync('psql',[...localArgs,'-v','manifest='+JSON.stringify(settledManifest)],{stdio:['pipe','inherit','inherit'],
+  input:settleFixture.slice(0,settleNext)+String.raw`
+  SELECT set_config('qa.settled',:'manifest',true) IS NOT NULL;
+  DO $seal$ DECLARE t jsonb; BEGIN
+   IF public.multilevel_preview_rehearse_settlement_v1('testnet-staging',100,current_setting('qa.settled')::jsonb)
+     <>'REHEARSAL_SEALED_NO_PAYOUT' THEN RAISE EXCEPTION 'NOT_SEALED'; END IF;
+   IF public.multilevel_preview_settle_status_v2('testnet-staging')->>'phase'<>'IDLE' THEN RAISE EXCEPTION 'STILL_OPEN'; END IF;
+  END $seal$;
+  INSERT INTO veinvite_multilevel_staging.fresh_v2(network,round_id,amount,reference) VALUES('testnet-staging',101,500,'fixture-next');
+  DO $open$ DECLARE t jsonb:=public.multilevel_preview_tick_v2('testnet-staging'); BEGIN
+   IF t->>'state'<>'OPEN' OR (t->>'round')::int<>100 OR t->>'funding'<>'FUNDED' THEN RAISE EXCEPTION 'NOT_OPENED %',t; END IF;
+   IF (SELECT concat_ws('|',wallet,gross) FROM veinvite_multilevel_staging.wallet_claims_v2 WHERE network='testnet-staging' AND round_id=100)
+     <>pg_temp.w('b')||'|520000' THEN RAISE EXCEPTION 'WRONG_CLAIM'; END IF;
+   -- 1,000,000 less 520,000 returns to the next pool with the new 500.
+   IF (SELECT participant_pool_wei FROM veinvite_multilevel_staging.round_books WHERE network='testnet-staging' AND round_id=101)
+     <>480500 THEN RAISE EXCEPTION 'NEXT_POOL'; END IF;
+  END $open$;
+  ROLLBACK;`});
+execFileSync('psql',localArgs,{input:settleFixture,stdio:['pipe','inherit','inherit']});
+console.log('Verified automatic settlement from round windows to sealed claims');
+
+execFileSync('psql',localArgs,{input:staged('20261225_multilevel_live_results_preview_v2'),stdio:['pipe','inherit','inherit']});
+execFileSync('psql',localArgs,{input:staged('20261225_multilevel_live_results_fixture_test'),stdio:['pipe','inherit','inherit']});
+for(const suffix of ['preview_v2','fixture_test'])
+  execFileSync('psql',localArgs,{input:staged('20261225_multilevel_place_fill_'+suffix),stdio:['pipe','inherit','inherit']});
+execFileSync('psql',localArgs,{input:staged('20261226_multilevel_arrived_preview_v2'),stdio:['pipe','inherit','inherit']});
+// Everything the running round showed before still holds, and an arrived payment shows on the claim card.
+execFileSync('psql',localArgs,{input:staged('20261225_multilevel_live_results_fixture_test'),stdio:['pipe','inherit','inherit']});
+// The settled projection is unchanged where no five-level round has started.
+execFileSync('psql',walletArgs,{input:projectionTest,stdio:['pipe','inherit','inherit']});
+console.log('Verified provisional results of a running round and payments awaiting finality');
+
 // Only the disposable Actions PostgreSQL service sees committed synthetic seed data.
 // Hold the first reservation open until the second session returns a different job.
 if(process.env.GITHUB_ACTIONS==='true' && process.env.PGUSER==='postgres' && process.env.PGPASSWORD==='disposable'){
@@ -433,7 +524,7 @@ if(process.env.GITHUB_ACTIONS==='true' && process.env.PGUSER==='postgres' && pro
      WHERE network='testnet' AND round_id=992216;
     COMMIT;`);
   const take="SELECT public.multilevel_preview_take_transfer_v2('testnet','SEND')->>'key';";
-  const first=spawn('psql',localArgs,{stdio:['pipe','pipe','inherit'],timeout:15000});
+  const first=spawn('psql',localArgs,{env:{...process.env,PSQL_STREAM:'1'},stdio:['pipe','pipe','inherit'],timeout:15000});
   const lines=createInterface({input:first.stdout});
   try {
     first.stdin.write('BEGIN; '+take+'\n');
@@ -463,7 +554,7 @@ if(process.env.GITHUB_ACTIONS==='true' && process.env.PGUSER==='postgres' && pro
       FROM generate_series(5,6) i;
       COMMIT;`);
     const session=()=>{
-      const client=spawn('psql',localArgs,{stdio:['pipe','pipe','inherit'],timeout:15000});
+      const client=spawn('psql',localArgs,{env:{...process.env,PSQL_STREAM:'1'},stdio:['pipe','pipe','inherit'],timeout:15000});
       const output=createInterface({input:client.stdout})[Symbol.asyncIterator]();
       return {client,read:async()=> (await output.next()).value};
     };

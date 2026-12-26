@@ -21,3 +21,4 @@ import '@/lib/i18n/referralLinkCopyFinalHardening';
 import '@/lib/i18n/guideRewardClaimHardening';
 import '@/lib/i18n/greekFinalPolish';
 import '@/lib/i18n/networkNavigationCopyPolish';
+import '@/lib/i18n/plainWordingPolish';

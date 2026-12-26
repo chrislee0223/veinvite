@@ -5,15 +5,19 @@ import {
 
 import {
   CURRENT_PRIVACY_VERSION,
-  CURRENT_TERMS_VERSION,
   LEGAL_CONSENT_INTENT,
+  termsVersion,
   type LegalConsentSource,
 } from '@/lib/legalConsent';
+import { previewV2Network } from '@/lib/rewards/multilevelPreviewDemand';
 import { supabaseAdmin } from '@/lib/supabaseServer';
 import {
   requireWalletSession,
   WalletAuthenticationError,
 } from '@/lib/walletAuthServer';
+
+const currentTermsVersion = () =>
+  termsVersion(previewV2Network() !== null);
 
 function noStoreJson(
   body: Record<string, unknown>,
@@ -53,7 +57,7 @@ async function readCurrentConsent(
     .from('wallet_legal_consents')
     .select('accepted_at, acceptance_source')
     .eq('wallet_address', walletAddress)
-    .eq('terms_version', CURRENT_TERMS_VERSION)
+    .eq('terms_version', currentTermsVersion())
     .eq('privacy_version', CURRENT_PRIVACY_VERSION)
     .maybeSingle();
 
@@ -93,7 +97,7 @@ export async function GET(
     return noStoreJson({
       accepted: Boolean(consent),
       walletAddress,
-      termsVersion: CURRENT_TERMS_VERSION,
+      termsVersion: currentTermsVersion(),
       privacyVersion: CURRENT_PRIVACY_VERSION,
       acceptedAt:
         consent?.accepted_at ?? null,
@@ -174,6 +178,20 @@ export async function POST(
     );
   }
 
+  // A page opened before the Terms changed must not record consent to the new
+  // Terms, and an older stored consent never covers them.
+  if (
+    currentTermsVersion() !== termsVersion(false) &&
+    (source !== 'ui' ||
+      !('termsVersion' in body) ||
+      body.termsVersion !== currentTermsVersion())
+  ) {
+    return noStoreJson(
+      { error: 'The Terms have changed. Please reload.' },
+      409,
+    );
+  }
+
   try {
     const session =
       await requireWalletSession({ request });
@@ -186,7 +204,7 @@ export async function POST(
         {
           wallet_address: walletAddress,
           terms_version:
-            CURRENT_TERMS_VERSION,
+            currentTermsVersion(),
           privacy_version:
             CURRENT_PRIVACY_VERSION,
           acceptance_source: source,
@@ -216,7 +234,7 @@ export async function POST(
     return noStoreJson({
       accepted: true,
       walletAddress,
-      termsVersion: CURRENT_TERMS_VERSION,
+      termsVersion: currentTermsVersion(),
       privacyVersion: CURRENT_PRIVACY_VERSION,
       acceptedAt: consent.accepted_at,
     });

@@ -3,7 +3,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
-import { Certificate } from '@vechain/sdk-core';
+import { Blake2b256, Certificate } from '@vechain/sdk-core';
 import { getBytes, Wallet, verifyMessage, verifyTypedData } from 'ethers';
 import ts from 'typescript';
 
@@ -11,6 +11,7 @@ import {
   verifyVeWorldCertificate,
   diagnoseVeWorldCertificateSignature,
 } from '../src/lib/walletCertificateVerification.ts';
+import { verifySmartAccountCertificate } from '../src/lib/walletSmartAccountVerification.ts';
 import {
   isWalletChallengeRequestBody,
   isWalletVerifyRequestBody,
@@ -52,7 +53,7 @@ function loadRoute(file, mocks) {
   return module.exports;
 }
 
-function harness() {
+function harness({ smartAccountReader } = {}) {
   const challenges = [];
   const sessions = [];
   const writes = [];
@@ -165,6 +166,14 @@ function harness() {
     '@/lib/walletCertificateVerification': {
       verifyVeWorldCertificate, diagnoseVeWorldCertificateSignature,
     },
+    '@/lib/walletSmartAccountVerification': { verifySmartAccountCertificate },
+    '@/lib/walletSmartAccountReader': {
+      createSmartAccountOwnershipReader: () => smartAccountReader ?? {
+        getAccountAddress: async () => '0x' + '00'.repeat(20),
+        isDeployed: async () => false,
+        getOwner: async () => '0x' + '00'.repeat(20),
+      },
+    },
     '@/lib/walletAuthServer': {
       WALLET_SESSION_COOKIE_NAME: WALLET_COOKIE,
       LEGACY_WALLET_SESSION_COOKIE_NAME: 'veinvite_session',
@@ -228,7 +237,7 @@ function harness() {
   }
 
   return {
-    issue: () => challengeRoute.POST(request('challenge', { walletAddress: WALLET.address })),
+    issue: (walletAddress = WALLET.address) => challengeRoute.POST(request('challenge', { walletAddress })),
     verify: (body) => verifyRoute.POST(request('verify', body)),
     readSession: (token) => sessionRoute.GET(request('session', null, token)),
     revokeSession: (token) => sessionRoute.DELETE(request('session', null, token)),
@@ -338,4 +347,89 @@ test('expired or tampered signed challenge fails closed before a database transa
     401,
   );
   assert.equal(changed.sessions.length, 0);
+});
+
+// Mirrors VeWorld's social-login wallet: the certificate names the smart
+// account, while the owner's key signs the certificate hash via personal_sign.
+const SMART_ACCOUNT = '0x' + 'ab'.repeat(20);
+const OWNER = WALLET.address.toLowerCase();
+
+async function smartAccountProof(h, {
+  key = KEY, asText = false, domain = new URL(ORIGIN).host,
+} = {}) {
+  const fresh = (await h.issue(SMART_ACCOUNT)).body;
+  const fields = {
+    purpose: 'agreement',
+    payload: { type: 'text', content: fresh.message },
+    domain,
+    timestamp: Math.floor(Date.now() / 1000),
+    signer: SMART_ACCOUNT,
+  };
+  const hash = Blake2b256.of(Certificate.of(fields).encode());
+  const signature = await new Wallet(key).signMessage(asText ? hash.toString() : hash.bytes);
+  return {
+    walletAddress: SMART_ACCOUNT,
+    nonce: fresh.nonce,
+    proofType: 'certificate',
+    certificate: { ...fields, signature },
+  };
+}
+
+function ownershipReader({ deployed = true, owner = OWNER } = {}) {
+  return {
+    getAccountAddress: async (candidate) =>
+      candidate === OWNER ? SMART_ACCOUNT : '0x' + 'cd'.repeat(20),
+    isDeployed: async () => deployed,
+    getOwner: async () => owner,
+  };
+}
+
+test('VeWorld social-login wallet signs in through its on-chain owner', async () => {
+  for (const deployed of [true, false]) {
+    for (const asText of [false, true]) {
+      const h = harness({ smartAccountReader: ownershipReader({ deployed }) });
+      const proof = await smartAccountProof(h, { asText });
+      const verified = await h.verify(proof);
+      assert.equal(verified.status, 201);
+      assert.equal(verified.body.walletAddress, SMART_ACCOUNT);
+      assert.equal(h.sessions[0].wallet_address, SMART_ACCOUNT);
+      assert.equal((await h.verify(proof)).status, 409, 'proof stays one-time only');
+    }
+  }
+});
+
+test('a smart account rejects strangers, former owners, other sites and altered proofs', async () => {
+  const refused = async (readerOptions, proofOptions, alter = (proof) => proof) => {
+    const h = harness({ smartAccountReader: ownershipReader(readerOptions) });
+    const result = await h.verify(alter(await smartAccountProof(h, proofOptions)));
+    assert.equal(result.status, 401);
+    assert.equal(h.sessions.length, 0);
+    assert.equal(h.challenges[0].used_at, null);
+  };
+  await refused({}, { key: '0x' + '34'.repeat(32) });
+  await refused({ owner: '0x' + '56'.repeat(20) }, {});
+  await refused({}, { domain: 'attacker.example' });
+  await refused({}, {}, (proof) => ({
+    ...proof,
+    certificate: { ...proof.certificate, timestamp: proof.certificate.timestamp - 1 },
+  }));
+});
+
+test('an unreadable chain neither signs in nor burns the smart wallet challenge', async () => {
+  let down = true;
+  const reader = ownershipReader();
+  const h = harness({
+    smartAccountReader: {
+      ...reader,
+      getAccountAddress: async (owner) => {
+        if (down) throw new Error('node unavailable');
+        return reader.getAccountAddress(owner);
+      },
+    },
+  });
+  const proof = await smartAccountProof(h);
+  assert.equal((await h.verify(proof)).status, 503);
+  assert.equal(h.sessions.length, 0);
+  down = false;
+  assert.equal((await h.verify(proof)).status, 201);
 });

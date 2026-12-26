@@ -16,11 +16,16 @@ const services={
    if(globalThis.fixture.wait) await globalThis.fixture.wait;
    if(globalThis.fixture.receipt) return globalThis.fixture.receipt;
    throw Object.assign(new RewardTransactionVerificationError(),{code:globalThis.fixture.failure});
+ }
+ export async function verifyCanonicalRewardTransactionOnChain(){
+   if(!globalThis.fixture.seenBlock) throw Error('No canonical evidence');
+   return {blockNumber:globalThis.fixture.seenBlock};
  }`,
  '@vechain/sdk-core':`export const Address={ofPrivateKey:()=>globalThis.fixture.operator};
  export const Hex={of:v=>({bytes:new Uint8Array(1),toString:()=>'0xab'})};
  export const Transaction={of:()=>({sign:()=>globalThis.fixture.tx}),decode:()=>globalThis.fixture.tx}`,
  '@vechain/sdk-network':`export const ThorClient={at:()=>globalThis.fixture.thor}`,
+ './rewardDistributorSecret':'export const prepareRewardDistributorSecret=()=>{globalThis.fixture.prepared=(globalThis.fixture.prepared??0)+1}',
  ethers:`export class Interface{encodeFunctionData(_,args){return JSON.stringify(args)}}`,
 };
 const hooks=registerHooks({resolve(id,ctx,next){
@@ -46,11 +51,11 @@ globalThis.fixture={operator,tx,config:{network:'testnet',nodeUrl:'https://testn
      return {data:next?{...next,lease:'ticket-'+next.key}:null};
    }
    const data={
-    multilevel_preview_due_x_v2:due,multilevel_preview_list_wallet_v2:rows,multilevel_preview_share_check_v2:'HOLDING',
+    multilevel_preview_due_x_v2:due,multilevel_preview_list_wallet_v2:rows,multilevel_preview_share_check_v2:'HOLDING',multilevel_preview_share_searched_v2:1,
     multilevel_preview_next_transfer_v1:item,multilevel_preview_journal_transfer_v1:'JOURNALED',
     multilevel_preview_payment_watch_v2:{raised:[],resolved:[]},
     multilevel_preview_commit_send_v2:globalThis.fixture.commit??'JOURNALED',
-    multilevel_preview_release_transfer_v2:true,
+    multilevel_preview_release_transfer_v2:true,multilevel_preview_payment_seen_v2:true,
     multilevel_preview_confirm_transfer_v2:'CONFIRMED'
    };
    if(!Object.hasOwn(data,name)) throw Error('Unexpected RPC');
@@ -84,6 +89,41 @@ test('production and missing grouped approval cannot access the test ledger',asy
  assert.equal(await advanceTestnetTransfers(),'DISABLED');
  assert.equal(calls.length,0);
  Object.assign(process.env,env);
+});
+test('the live ledger pays only with every live switch on, and only from the live distributor',async()=>{
+ const f=globalThis.fixture,config={...f.config},status={...f.pool},startCalls=calls.length,startSent=sent.length;
+ const live={VERCEL_ENV:'production',VECHAIN_NETWORK:'mainnet',NEXT_PUBLIC_SUPABASE_URL:'https://upfjvkidaqtnbmmnhupz.supabase.co',
+  VEINVITE_FIVE_LEVEL_LIVE_ENABLED:'true',VEINVITE_FIVE_LEVEL_TRANSFERS_ENABLED:'true',VEINVITE_AUTOMATIC_REWARDS_ENABLED:'true',
+  VEINVITE_REWARD_DISTRIBUTOR_ADDRESS:operator,VEINVITE_REWARD_DISTRIBUTOR_PRIVATE_KEY:'mock'};
+ try{
+  Object.assign(process.env,live);
+  Object.assign(f.config,{network:'mainnet',nodeUrl:'https://mainnet.vechain.org'});
+  f.pool.network='mainnet';
+  item={component:'BASE',round:131,wallet,key:'live',created:'2026-12-01T00:00:00Z',amount:'100',outstanding:'120',state:'READY'};
+  for(const [key,value] of [['VEINVITE_FIVE_LEVEL_LIVE_ENABLED','false'],['VEINVITE_FIVE_LEVEL_TRANSFERS_ENABLED','false'],
+   ['VEINVITE_AUTOMATIC_REWARDS_ENABLED','false'],['VERCEL_ENV','preview'],['NEXT_PUBLIC_SUPABASE_URL',env.NEXT_PUBLIC_SUPABASE_URL],
+   ['VEBETTER_ALLOW_NODE_OVERRIDE','true'],['VEBETTER_ALLOW_CONTRACT_OVERRIDE','true']]){
+   const saved=process.env[key];process.env[key]=value;
+   assert.equal(await advanceTestnetClaim('SEND'),'DISABLED',key);
+   process.env[key]=saved;
+  }
+  f.config.nodeUrl='https://testnet.vechain.org';
+  assert.equal(await advanceTestnetClaim('SEND'),'DISABLED');
+  f.config.nodeUrl='https://mainnet.vechain.org';
+  assert.equal(calls.length,startCalls,'a closed switch must not even read the ledger');
+  delete process.env.VEINVITE_REWARD_DISTRIBUTOR_ADDRESS;
+  assert.equal(await advanceTestnetClaim('SEND'),'SIGNER_UNAVAILABLE','the test signer is configured but must not be used');
+  process.env.VEINVITE_REWARD_DISTRIBUTOR_ADDRESS=operator;
+  assert.equal(sent.length,startSent);
+  assert.equal(await advanceTestnetClaim('SEND'),'WAITING_FINALITY');
+  assert.equal(sent.length,startSent+1);
+  assert.ok(f.prepared>0,'the same secret handling as the existing payments');
+  assert.ok(calls.slice(startCalls).every(([,args])=>args?.p_network==='mainnet'));
+ }finally{
+  for(const key of Object.keys(live)) delete process.env[key];
+  Object.assign(process.env,env);Object.assign(f.config,config);Object.assign(f.pool,status);
+  item=undefined;calls.length=startCalls;sent.length=startSent;
+ }
 });
 test('no transfer ledger access with a substituted node or contract override',async()=>{
  const count=calls.length;
@@ -144,6 +184,15 @@ test('reserve before sending, recover the same mock transfer, check rotation and
  globalThis.fixture.failure='TX_NOT_FINALIZED';
  assert.equal(await advanceTestnetClaim('CHECK'),'WAITING_FINALITY');
  assert.equal(sent.length,2);
+ // Unreadable evidence shows nothing. A matching block is shown as provisional and is not a receipt.
+ const seen=()=>calls.filter(([name])=>name==='multilevel_preview_payment_seen_v2');
+ const before=seen().length;
+ assert.equal(seen().at(-1)[1].p_block,null);
+ globalThis.fixture.seenBlock=11;
+ assert.equal(await advanceTestnetClaim('CHECK'),'WAITING_FINALITY');
+ assert.equal(seen().length,before+1);
+ assert.deepEqual(seen().at(-1)[1],{p_network:'testnet',p_key:'example',p_lease:'ticket-example',p_tx:tx.id,p_wallet:wallet,p_amount:'100',p_block:11});
+ assert.equal(calls.some(([name])=>name==='multilevel_preview_confirm_transfer_v2'),false);
  globalThis.fixture.receipt={txId:tx.id,txOrigin:operator,totalAmountWei:'100',blockNumber:11,finalizedHeadNumber:12,blockTimestamp:1800000000};
  assert.equal(await advanceTestnetClaim('CHECK'),'CONFIRMED');
  assert.equal(calls.findLast(([name])=>name==='multilevel_preview_confirm_transfer_v2')[1].p_wallet,wallet);
@@ -223,7 +272,7 @@ test('three independent shares, one identity and wallet read, one timeline and t
  due={wallet,opened,offers,scan:'sweep'};
  rows=[{round:130,offers,breakdown:categories.map(category=>({category,baseClaimWei:'9000000000000000000'}))}];
  const posts=offers.map(({category,token},i)=>{
-  const link='https://veinvite.vercel.app/s/abcdefghijklmnop?xp='+token;
+  const link='https://veinvite.vercel.app/s/abcdefghijklmnop?xp='+token+'&card='+category;
   return {id:String(i+1),edit_history_tweet_ids:[String(i+1)],author_id:'42',created_at:opened,entities:{urls:[{expanded_url:link}]},
    text:shareCopy({category,round:130,base:'9000000000000000000',link})};
  });
@@ -346,7 +395,7 @@ test('revisions are checked against the first publication even if the latest pos
    state:'HOLDING',checkAt:new Date(Date.now()+11*3600000).toISOString()}];
  due={wallet,opened:posted,scan:'during',offers};
  rows=[{round:130,offers,breakdown:[{category:'leader',baseClaimWei:'100'}]}];
- const link='https://veinvite.vercel.app/s/abcdefghijklmnop?xp=edit';
+ const link='https://veinvite.vercel.app/s/abcdefghijklmnop?xp=edit&card=leader';
  const text=shareCopy({category:'leader',base:'100',round:130,link});
  const editions=['501','502','503'];
  let change;
@@ -366,6 +415,31 @@ test('revisions are checked against the first publication even if the latest pos
  }
 });
 
+test('an X API that knows only post names still confirms a share and proves an empty window',async()=>{
+ const listed=new Set(['created_at','entities']);
+ const opened=new Date(Date.now()-30*3600000).toISOString();
+ const offers=[{category:'active',token:'named',post:null,state:'OFFERED'}];
+ due={wallet,opened,scan:'names',offers};
+ rows=[{round:130,offers,breakdown:[{category:'active',baseClaimWei:'100'}]}];
+ const link='https://veinvite.vercel.app/s/abcdefghijklmnop?xp=named&card=active';
+ const post={id:'901',edit_history_post_ids:['901'],author_id:'42',created_at:opened,
+   text:shareCopy({category:'active',base:'100',round:130,link}),entities:{urls:[{expanded_url:link}]}};
+ const other={...post,id:'902',edit_history_post_ids:['902'],text:'Hello',entities:{}};
+ let timeline;
+ globalThis.fetch=async raw=>{
+   const url=new URL(raw),fields=url.searchParams.get('post.fields');
+   if(url.searchParams.has('tweet.fields')||fields?.split(',').some(name=>!listed.has(name)))
+     return Response.json({errors:[{}]},{status:400});
+   const users=[{id:'42',protected:false}];
+   if(/^\/2\/users\/\d+$/.test(url.pathname)) return Response.json({data:users[0]});
+   return Response.json(url.pathname.endsWith('/tweets')?{data:[timeline],meta:{result_count:1}}:{data:post,includes:{users}});
+ };
+ for(const [found,expected] of [[post,'PUBLIC'],[other,'ABSENT']]){
+   timeline=found;calls.length=0;await advancePreviewShares();
+   assert.deepEqual(calls.filter(([name])=>name==='multilevel_preview_share_check_v2').map(([,args])=>args.p_kind),[expected]);
+ }
+});
+
 test('an unreadable matching candidate is protected before absence can be considered',async()=>{
  const opened='2026-12-01T00:00:00Z';
  const offers=[{category:'active',token:'kept',post:null,state:'OFFERED'}];
@@ -378,4 +452,25 @@ test('an unreadable matching candidate is protected before absence can be consid
  calls.length=0;await advancePreviewShares();
  const writes=calls.filter(([name])=>name==='multilevel_preview_share_check_v2');
  assert.deepEqual(writes.map(([,a])=>a.p_kind),['CANDIDATE']);
+});
+
+test('only a completed search without a possible post counts, so failures are repeated soon',async()=>{
+ const {scanShares}=await import('../src/lib/rewards/multilevelShareScan.ts');
+ const run=async(hours,timeline,verdict='HOLDING')=>{
+  const done=[],opened=new Date(Date.now()-hours*3600000).toISOString();
+  await scanShares({opened,offers:[{token:'one',post:null},{token:'two',post:null}]},'42','key',
+   async()=>({status:'READY',truncated:false,posts:[],...timeline}),async()=>verdict,undefined,
+   async tokens=>{done.push(...tokens)});
+  return done;
+ };
+ const shared=hours=>({posts:[{id:'7',author_id:'42',created_at:new Date(Date.now()-hours*3600000+60000).toISOString(),
+  entities:{urls:[{expanded_url:'https://veinvite.vercel.app/s/key?xp=one'}]}}]});
+ assert.deepEqual(await run(2,{}),['one','two']);
+ for(const status of ['BUDGET_LIMIT','COOLDOWN','UNAVAILABLE']) assert.deepEqual(await run(2,{status}),[]);
+ // A found post is never counted as missing, whether or not it could be confirmed.
+ assert.deepEqual(await run(2,shared(2)),['two']);
+ assert.deepEqual(await run(2,shared(2),'RETRY'),['two']);
+ // A busy account can hide its share behind newer posts until the window closes.
+ assert.deepEqual(await run(2,{truncated:true}),[]);
+ assert.deepEqual(await run(26,{truncated:true}),['one','two']);
 });

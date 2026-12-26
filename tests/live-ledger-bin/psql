@@ -1,0 +1,39 @@
+#!/usr/bin/env node
+// Puts the wording of the live ledger into every statement, so the existing rehearsals also check it
+// without a second copy. Use: PATH="$PWD/tests/live-ledger-bin:$PATH" node tests/multilevel-postgres-rehearsal.mjs
+const {spawn} = require('node:child_process');
+const {readFileSync} = require('node:fs');
+const {createInterface} = require('node:readline');
+const path = require('node:path');
+
+const args = process.argv.slice(2), file = args.indexOf('-f');
+const name = file < 0 ? null : args.splice(file, 2)[1];
+const env = {...process.env, PATH: process.env.PATH.split(path.delimiter).filter(p => path.resolve(p) !== __dirname).join(path.delimiter)};
+
+import('../../scripts/build-five-level-live-sql.mjs').then(({toLive}) => {
+  const count = (sql, word) => sql.split(word).length - 1;
+  function translate(sql) {
+    // A fixture runs on one test network and uses the other one to prove they are kept apart.
+    const main = count(sql, "'testnet-staging'") > count(sql, "'testnet'") ? 'testnet-staging' : 'testnet';
+    // Checks that the live network is refused become checks that the test network is refused.
+    // The live ledger has no second enabled network. It refuses the call instead of finding nothing.
+    const single = main === 'testnet-staging' ? sql : sql.replace(/^ *(OR|PERFORM) public\.multilevel_preview_take_\w+\('testnet-staging'.*$/gm, '');
+    const swapped = single.replace(/enabled_v2\('mainnet'\)|'mainnet'(,'testnet)?/g, (all, listed) => all.startsWith('e') || listed ? all : '@other@');
+    // Lines with enabled_v2 are already complete.
+    return toLive(swapped).split('\n').map(line => line.includes("enabled_v2('") ? line : line.replaceAll(`'${main}'`, "'mainnet'"))
+      .join('\n').replaceAll('@other@', "'testnet'");
+  }
+  const command = args.indexOf('-c') + 1;
+  if (command) args[command] = translate(args[command]);
+  const child = spawn('psql', args, {env, stdio: [command ? 'ignore' : 'pipe', 'inherit', 'inherit']});
+  child.on('close', code => process.exit(code ?? 1));
+  if (command) return;
+  child.stdin.on('error', () => {});
+  if (process.env.PSQL_STREAM) {
+    // A session held open by a concurrency check. Every line must reach the server at once.
+    createInterface({input: process.stdin}).on('line', line => child.stdin.write(translate(line) + '\n')).on('close', () => child.stdin.end());
+  } else {
+    const sql = readFileSync(name ?? 0, 'utf8').replace(/^\\ir (\S+)$/gm, (_, other) => readFileSync(path.join(path.dirname(name ?? '.'), other), 'utf8'));
+    child.stdin.end(translate(sql));
+  }
+});

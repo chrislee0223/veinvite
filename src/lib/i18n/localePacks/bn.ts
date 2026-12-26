@@ -145,7 +145,6 @@ export const BN_LOCALE_PACK: LocalePack = {
     connectWallet: 'ওয়ালেট সংযুক্ত করুন',
     walletConnected: 'সংযুক্ত ওয়ালেট',
     checkEligibility: 'যোগ্যতা যাচাই করুন',
-    connectThenContinue: 'আগে ওয়ালেট সংযুক্ত করুন',
     checkingTitle: 'আপনার যোগ্যতা যাচাই হচ্ছে',
     checkingDescription: 'আমন্ত্রণ লিঙ্ক, ওয়ালেট এবং VeBetterDAO কার্যকলাপের ইতিহাস নিরাপদভাবে যাচাই করা হচ্ছে।',
     checkingLink: 'আমন্ত্রণ লিঙ্ক যাচাই হচ্ছে',

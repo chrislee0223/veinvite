@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 import {supabaseAdmin} from '@/lib/supabaseServer';
 import {linkedReferralKey} from './multilevelPreviewX';
 import {parseXPostUrl,lookupXPromotionPost,groupedAuthorVisibility} from './rewardXPromotionXApi';
-import {verifyShareContent,type WalletRound} from './multilevelSharePolicy';
+import {isShareLink,shareLink,verifyShareContent,type WalletRound} from './multilevelSharePolicy';
 
 async function loadWallet(network:string,wallet:string) {
   const {data,error}=await supabaseAdmin.rpc('multilevel_preview_list_wallet_v2',{p_network:network,p_wallet:wallet});
@@ -18,7 +18,7 @@ async function loadWallet(network:string,wallet:string) {
   const identity=rows.some(r=>r.offers.length)?await linkedReferralKey(wallet,network):null;
   if(identity?.author) {
     for(const row of rows) for(const offer of row.offers) {
-      offer.link='https://veinvite.vercel.app/s/'+encodeURIComponent(identity.key)+'?xp='+offer.token;
+      offer.link=shareLink(identity.key,offer.token,offer.category);
     }
   }
   return {rows,identity,registered};
@@ -113,7 +113,7 @@ export async function prepareWalletPostChecks(network:string,wallet:string,scan?
       const result=verifyShareContent(facts,entry.text,entry.expandedUrls);
       const fullLinks=typeof entry.text==='string'&&
         (entry.text.match(/https?:\/\/\S+/gi)??[]).length===entry.expandedUrls.length;
-      const removedLink=!!held&&version!==held.id&&fullLinks&&!entry.expandedUrls.includes(facts.link);
+      const removedLink=!!held&&version!==held.id&&fullLinks&&!entry.expandedUrls.some(url=>isShareLink(url,facts.link));
       if(result==='RETRY'&&!removedLink) return retry();
       if(result==='MISMATCH'||removedLink){
         if(!held) return 'INVALID_POST';
