@@ -146,7 +146,10 @@ export function MultilevelClaims({wallet,locale,onDemand}:{wallet:string;locale:
       setReload(previous=>previous+1);
     } catch {setFailed(true); setBusy(false);}
   }
-  if (failed) return <p role="status">{t.unavailable} <button type="button" disabled={busy} onClick={()=>setReload(x=>x+1)}>{LEADERBOARD_COPY[locale].retry}</button></p>;
+  if (failed) return <div className={styles.root}><article>
+    <p role="status">{t.unavailable}</p>
+    <button type="button" disabled={busy} onClick={()=>setReload(x=>x+1)}>{LEADERBOARD_COPY[locale].retry}</button>
+  </article></div>;
   if (rounds) return <div id={ROUND_REWARDS_ID} tabIndex={-1} className={styles.root}>
     {ended!==null&&<p role="status">{fill(t.ended,ended)}</p>}
     {rounds.length>0&&<WalletRoundCards rows={rounds} locale={locale} wallet={wallet} busy={busy} reload={()=>setReload(n=>n+1)}/>}
