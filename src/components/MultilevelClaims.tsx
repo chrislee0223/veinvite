@@ -7,6 +7,7 @@ import {ROUND_REWARDS_ID} from '@/lib/rewards/roundRewardHistory';
 import type {SupportedLocale} from '@/lib/i18n/locales';
 import {fill,roundRewardCopy} from '@/lib/i18n/roundRewardCopy';
 import {LEADERBOARD_COPY} from '@/lib/i18n/leaderboardCopy';
+import {fetchWithin} from '@/lib/fetchWithin';
 import type {WalletRound} from '@/lib/rewards/multilevelSharePolicy';
 import {useEffect, useRef, useState} from 'react';
 
@@ -28,7 +29,7 @@ async function readPage(wallet:string, after:string|null, signal?:AbortSignal, p
   const query=new URLSearchParams({wallet});
   if (payments) query.set('panel','payments');
   if (after) query.set('after',after);
-  const response=await fetch(endpoint+'?'+query,{cache:'no-store',signal});
+  const response=await fetchWithin(20000,endpoint+'?'+query,{cache:'no-store',signal});
   if (response.status===401 || response.status===403) throw new Error('SESSION_REQUIRED');
   if (!response.ok) throw new Error('CLAIM_READ_FAILED');
   return await response.json() as {waiting?:number|null;rounds?:WalletRound[];rows:Claim[];after:string|null};
@@ -50,16 +51,16 @@ export function MultilevelClaims({wallet,locale,onDemand}:{wallet:string;locale:
   useEffect(()=>{
     const controller=new AbortController();
     let timer:ReturnType<typeof setTimeout>|undefined;
-    let pending=false,reading=false,signedOut=false,delay=3000;
+    let pending=false,unread=false,reading=false,signedOut=false,delay=3000;
     const started=Date.now();
     const stopped=()=>controller.signal.aborted;
     const closed=(row:WalletRound)=>row.state==='OPEN'&&!!row.closes&&Date.parse(row.closes)<=Date.now();
     // The server decides whether a claim is open. The device clock only decides when to ask again.
     function schedule() {
       clearTimeout(timer);
-      if(stopped()||document.hidden||signedOut||!(pending||shown.current)) return;
+      if(stopped()||document.hidden||signedOut||!(pending||unread||shown.current)) return;
       let wait=300000;
-      if(pending||shown.current?.some(closed)) {
+      if(pending||unread||shown.current?.some(closed)) {
         wait=delay;
         // Someone who just claimed is watching the screen. The payment itself takes about a minute.
         const watching=shown.current?.some(row=>row.state==='RESERVED'&&!row.arrived);
@@ -90,10 +91,13 @@ export function MultilevelClaims({wallet,locale,onDemand}:{wallet:string;locale:
         }
         shown.current=page.rounds;
         setRounds(page.rounds); setRows(page.rows); setAfter(page.after); setFailed(false);
+        unread=false;
         pending=!!page.rounds?.some(row=>row.state==='RESERVED'||
           row.shareResults?.some(share=>share.state==='QUEUED'));
       } catch(error) {
         // Preserve the last known status on a transient failure. Never resubmit a claim.
+        // A first read that failed is tried again by itself, so a short outage clears without a press.
+        if(!stopped()&&!shown.current) unread=true;
         if(!stopped() && (!background||error instanceof Error&&error.message==='SESSION_REQUIRED')) {
           pending=false;
           signedOut=error instanceof Error&&error.message==='SESSION_REQUIRED';
@@ -109,7 +113,7 @@ export function MultilevelClaims({wallet,locale,onDemand}:{wallet:string;locale:
     }
     function visibilityChanged() {
       clearTimeout(timer);
-      if(!signedOut&&(pending||shown.current)&&!document.hidden) void refresh(true);
+      if(!signedOut&&(pending||unread||shown.current)&&!document.hidden) void refresh(true);
     }
     setBusy(true);
     void refresh(false);

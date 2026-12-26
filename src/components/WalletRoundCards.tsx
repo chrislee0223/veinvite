@@ -3,6 +3,7 @@
 import {useEffect,useState} from 'react';
 import styles from './RoundRewards.module.css';
 import {ROUND_REWARDS_CHANGED_EVENT} from '@/lib/rewards/roundRewardHistory';
+import {fetchWithin} from '@/lib/fetchWithin';
 import {rewardNetwork} from '@/lib/rewards/roundRewardNetwork';
 import type {SupportedLocale} from '@/lib/i18n/locales';
 import {b3trText,fill,roundRewardCopy,roundRewardTime} from '@/lib/i18n/roundRewardCopy';
@@ -19,6 +20,9 @@ export function WalletRoundCards({rows,locale,wallet,reload,busy}:{
 }) {
   const [loading,setLoading]=useState(false);
   const [error,setError]=useState(false);
+  // Accepted, until the ledger is read again: the button must not offer the claim in between.
+  const [sent,setSent]=useState(false);
+  useEffect(()=>setSent(false),[rows]);
   const t=roundRewardCopy(locale);
   const [now,setNow]=useState(()=>Date.now());
   const nextDeadline=Math.min(...rows.flatMap(r=>r.offers
@@ -33,12 +37,13 @@ export function WalletRoundCards({rows,locale,wallet,reload,busy}:{
     if(busy||loading) return;
     setError(false);setLoading(true);
     try {
-      const response=await fetch('/api/rewards/multilevel/claims',{method:'POST',
+      const response=await fetchWithin(20000,'/api/rewards/multilevel/claims',{method:'POST',
         headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,wallet})});
       if(body.component==='BASE') window.dispatchEvent(new Event(ROUND_REWARDS_CHANGED_EVENT));
       // The round may have ended while this screen was open. Show the ledger, not a stale button.
       if(response.status===404&&body.component==='BASE') {reload();return;}
       if(!response.ok) throw new Error('UNAVAILABLE');
+      setSent(body.component==='BASE');
       reload();
     } catch {setError(true);} finally {setLoading(false);}
   }
@@ -64,7 +69,7 @@ export function WalletRoundCards({rows,locale,wallet,reload,busy}:{
         <p role="status">{t.roundChanged}</p>:
       row.state==='OPEN'?<button className={styles.primary} disabled={busy||loading}
         onClick={()=>void submit({component:'BASE',round:row.round})}>
-        {t.claimAll}</button>:
+        {loading||sent?t.processing:t.claimAll}</button>:
       <p role="status" className={row.state==='CONFIRMED'||row.arrived?styles.paid:undefined}>
         {row.state==='CONFIRMED'?t.paid:row.arrived?t.arrived:t.processing}</p>}
       {row.state==='RESERVED'&&row.arrived&&<p>{t.arrivedNote}</p>}

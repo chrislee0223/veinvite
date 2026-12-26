@@ -43,4 +43,9 @@ test('errors recover after another press',async({page})=>{
   await page.getByLabel('상황 고르기').selectOption('do:load-error');
   await app.getByRole('button',{name:'다시 불러오기'}).click();
   await expect(app.getByRole('button',{name:'한 번에 수령'})).toBeVisible();
+  // Without a press, a first read that failed is tried again by itself.
+  await page.getByLabel('상황 고르기').selectOption('do:none');
+  await page.getByLabel('상황 고르기').selectOption('do:load-error');
+  await expect(app.getByRole('button',{name:'다시 불러오기'})).toBeVisible();
+  await expect(app.getByRole('button',{name:'한 번에 수령'})).toBeVisible();
 });
