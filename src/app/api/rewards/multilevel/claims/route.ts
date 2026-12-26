@@ -1,13 +1,17 @@
 import {previewV2Network,trackPreviewVisit} from '@/lib/rewards/multilevelPreviewDemand';
 import {walletRounds,observeWalletPost} from '@/lib/rewards/multilevelWalletApi';
 import {historyCursor} from '@/lib/rewards/roundRewardHistory';
-import { NextRequest, NextResponse } from 'next/server';
+import { after as afterResponse, NextRequest, NextResponse } from 'next/server';
+import { runTestAppSchedule } from '@/lib/rewards/testAppSchedule';
 import { enforceRateLimits } from '@/lib/rateLimitServer';
 import { supabaseAdmin } from '@/lib/supabaseServer';
 import { groupedClaims, previewClaimNetwork } from '@/lib/rewards/multilevelPreviewConfig';
 import { checkPreviewXPost, linkedReferralKey } from '@/lib/rewards/multilevelPreviewX';
 import { xOAuthConfig } from '@/lib/rewards/rewardXPromotionOAuth';
 import { requireWalletSession, WalletAuthenticationError } from '@/lib/walletAuthServer';
+
+// Test app branch only: preview deployments have no scheduled jobs, so an open reward screen starts them.
+export const maxDuration = 300;
 
 function reply(status:number, result:string) {
   return NextResponse.json({result}, {status, headers:{'Cache-Control':'no-store'}});
@@ -61,6 +65,7 @@ export async function GET(request:NextRequest) {
     }
     if(groupedClaims()) {
       const address=session.walletAddress.toLowerCase();
+      afterResponse(runTestAppSchedule);
       const [rounds,waiting]=await Promise.all([
         walletRounds(network,address,Boolean(xOAuthConfig(request.nextUrl.origin))),
         query.get('panel')==='payments'?null:trackPreviewVisit(address,'VISIT'),
@@ -129,6 +134,7 @@ export async function POST(request:NextRequest) {
         p_network:network,p_round_id:body.round,p_wallet:wallet,
       });
       if(round.error) return reply(503,'CLAIM_UNAVAILABLE');
+      afterResponse(runTestAppSchedule);
       return ['RESERVED','ALREADY_RECORDED'].includes(round.data)?reply(200,round.data):reply(404,'UNAVAILABLE');
     }
     const key=body?.entitlementKey;

@@ -9,8 +9,9 @@ import {
 
 export const VEINVITE_APP_ID =
   '0x29acc8863cf2ab7a82d16c62d61ca84b6650cede4c4fd69073148c875349021e';
-export const VEINVITE_EXPECTED_TEAM_ALLOCATION_PERCENTAGE = '20';
-export const VEINVITE_EXPECTED_USER_REWARD_PERCENTAGE = '80';
+// Test app branch only, never merged: the testnet-staging app shares nothing with the team.
+export const VEINVITE_EXPECTED_TEAM_ALLOCATION_PERCENTAGE = '0';
+export const VEINVITE_EXPECTED_USER_REWARD_PERCENTAGE = '100';
 
 const ADDRESS_PATTERN = /^0x[0-9a-f]{40}$/;
 const INTEGER_PATTERN = /^\d+$/;

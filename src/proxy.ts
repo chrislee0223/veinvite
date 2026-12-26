@@ -77,6 +77,15 @@ function isCrossSiteApiMutation(
   );
 }
 
+function fromQaScreen(referer: string | null): boolean {
+  if (!referer) return false;
+  try {
+    return new URL(referer).pathname.startsWith('/qa/');
+  } catch {
+    return false;
+  }
+}
+
 export function proxy(request: NextRequest) {
   const host = requestHost(request);
   const pathname = request.nextUrl.pathname;
@@ -95,6 +104,15 @@ export function proxy(request: NextRequest) {
   if (
     pathname.startsWith('/api/') &&
     isDedicatedQaHost(host)
+  ) {
+    return notFoundResponse();
+  }
+
+  // Test app branch only: the situation picker shares this deployment with the working test app.
+  // Its screens keep getting no server answers.
+  if (
+    pathname.startsWith('/api/') &&
+    fromQaScreen(request.headers.get('referer'))
   ) {
     return notFoundResponse();
   }
