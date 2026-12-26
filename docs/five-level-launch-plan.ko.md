@@ -29,9 +29,10 @@
 
 ### 3. 데이터베이스 설치, 스위치 꺼짐 (승인, 권장 12-27 일)
 
-1. `veinvite-backups`의 Backup 작업을 손으로 실행하고 성공을 확인한다. 새 스키마 `veinvite_five_level`도 백업 대상인지 확인한다.
-2. `node scripts/build-five-level-live-sql.mjs`로 SQL을 다시 만들고 해시가 아래 기록과 같은지 확인한다. 파일이 약 300KB라 Chris가 PC의 Supabase SQL Editor(프로젝트 `veinvite`)에 붙여 실행한다.
+1. `veinvite-backups`의 Backup 작업을 손으로 실행한다(`check_only=false`, 약 5분). 초록색이고 새 release가 생겼을 때만 계속한다. 매일 자동 백업은 몇 시간 늦을 수 있어 믿지 않는다. 새 스키마와 새 표는 목록을 고치지 않아도 백업된다(2026-12-26 로컬 백업·복원 비교로 확인).
+2. `node scripts/build-five-level-live-sql.mjs`로 SQL을 다시 만들고 해시가 아래 기록과 같은지 확인한다. 파일이 약 300KB라 Chris가 PC의 Supabase SQL Editor(프로젝트 `veinvite`)에 붙여 실행한다. 이 크기의 붙여넣기는 아직 해 보지 않았다(이전 최대 48KB). 편집기가 거부하면 바뀐 것은 없으므로 다른 설치 방법을 Chris에게 묻는다.
 3. 확인: `SELECT mode FROM veinvite_five_level.policy_control;`이 `OFF`, `reward_admission_bridge.five_level_cutover_v1`이 0행, 기존 보상 화면 정상.
+4. Backup을 한 번 더 실행한다. 새 장부가 들어간 첫 실제 백업이다.
 - 한 거래로 설치된다. 실패하면 아무것도 남지 않으므로 오류를 고친 뒤 처음부터 다시 실행한다. `SOURCE_DRIFT`는 운영 함수가 바뀌었다는 뜻이므로 멈추고 1단계로 돌아간다. `lock timeout`은 잠시 뒤 다시 실행한다.
 - 멈추면: 꺼진 상태에서는 기존 동작과 같다(사본 연습으로 확인). 기한 없음.
 
@@ -39,6 +40,7 @@
 
 Chris는 "옮겨도 된다"는 말을 듣기 전에는 배정금을 보상 풀로 옮기지 않는다.
 
+0. 켜기 직전에 Backup을 한 번 더 실행하고 성공을 확인한다.
 1. `node scripts/read-five-level-start.mjs 131`을 실행한다. 체인에서 라운드, 첫 블록, 시작 시각을 읽어 실행할 문장 하나를 출력한다. 라운드가 다르거나 너무 이르거나 늦으면 문장을 내지 않는다.
 2. 그 문장을 운영 데이터베이스에서 한 번 실행한다. **여기서부터 되돌릴 수 없다.**
 3. Vercel 프로젝트 `veinvite`의 Production에 넣는다: `VEINVITE_FIVE_LEVEL_LIVE_ENABLED`, `VEINVITE_FIVE_LEVEL_POOL_ENABLED`, `VEINVITE_FIVE_LEVEL_SETTLEMENT_ENABLED`, `VEINVITE_FIVE_LEVEL_X_ENABLED` = `true`. `VEINVITE_FIVE_LEVEL_TRANSFERS_ENABLED`는 아직 넣지 않는다. 미리 넣지도 않는다. 다른 배포가 먼저 화면을 켜 버릴 수 있다.
@@ -64,6 +66,7 @@ Chris는 "옮겨도 된다"는 말을 듣기 전에는 배정금을 보상 풀�
 - 새 보상만: `SELECT veinvite_five_level.pause_v1(true);` 수령, 정산, 지급이 멈춘다. `false`로 다시 켠다. 멈춘 동안에도 수령 기한은 흐르고 기존 방식의 새 금액 산정도 기다린다.
 - 지급만: `VEINVITE_FIVE_LEVEL_TRANSFERS_ENABLED`를 빼고 다시 배포한다.
 - 모든 보상: 기존 관리자 비상 정지. 새 장부의 새 지급도 함께 멈춘다.
+- 백업을 복원하면 스위치도 백업 시점으로 돌아간다. 장부를 체인과 대조하기 전에는 지급을 멈춰 둔다.
 - 이미 서명된 거래는 멈추지 않고 결과까지 확인한다.
 
 ## 켠 뒤 되돌릴 수 없는 것
