@@ -1,3 +1,4 @@
+import { runSettledReturns } from '@/lib/sybil/v2/settledReturns';
 import { timingSafeEqual } from 'node:crypto';
 
 import {
@@ -120,6 +121,7 @@ type CronStageFailure =
   | 'SYBIL_BEHAVIOR_OBSERVATION'
   | 'AUTOMATIC_REWARD_PAYOUT'
   | 'B3TR_RECIPIENT_OBSERVATION'
+  | 'SYBIL_V218_RETURNS'
   | 'SYBIL_V2_POST_PAYOUT'
   | 'ROUND_GROWTH_REPORTING'
   | 'LEADERBOARD_SNAPSHOTS'
@@ -381,6 +383,13 @@ export async function GET(
   } catch (error) {
     failedStages.push('SYBIL_V2_POST_PAYOUT');
     logStageFailure('SYBIL_V2_POST_PAYOUT', error);
+  }
+
+  try {
+    await runSettledReturns();
+  } catch (error) {
+    failedStages.push('SYBIL_V218_RETURNS');
+    logStageFailure('SYBIL_V218_RETURNS', error);
   }
 
   if (summary) {

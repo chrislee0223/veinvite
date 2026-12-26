@@ -24,9 +24,10 @@ const configuration = JSON.parse(
 test('post-vote observation is bounded by referral activation and voting finality', () => {
   assert.match(observer, /activationBlock <= 0/u);
   assert.match(observer, /voteBlock < activationBlock/u);
-  assert.match(observer, /voteBlock - activationBlock > MAX_BLOCK_SPAN/u);
-  assert.match(observer, /from: activationBlock/u);
-  assert.match(observer, /to: voteBlock/u);
+  assert.match(observer, /let from = activationBlock; from <= voteBlock/u);
+  assert.match(observer, /const to = Math\.min\(from \+ MAX_BLOCK_SPAN, voteBlock\)/u);
+  assert.match(observer, /from = to \+ 1/u);
+  assert.match(observer, /parseTransfer\(event, asset, from, to\)/u);
   assert.match(observer, /MAX_LOGS_PER_ASSET/u);
   assert.match(observer, /reached its per-asset event limit/u);
   assert.match(cron, /\.eq\('vote_completed', true\)/u);
@@ -34,8 +35,8 @@ test('post-vote observation is bounded by referral activation and voting finalit
 });
 
 test('B3TR and VTHO observations exclude protocol contracts and preserve source-level evidence', () => {
-  assert.match(observer, /address: config\.b3trAddress/u);
-  assert.match(observer, /address: VTHO_ADDRESS/u);
+  assert.match(observer, /read\('B3TR', config\.b3trAddress\)/u);
+  assert.match(observer, /read\('VTHO', VTHO_ADDRESS\)/u);
   assert.match(observer, /protocolSources\.has\(transfer\.sender\)/u);
   assert.match(observer, /prior\.totalAmountWei/u);
   assert.match(observer, /MAX_SOURCES_PER_ASSET/u);
