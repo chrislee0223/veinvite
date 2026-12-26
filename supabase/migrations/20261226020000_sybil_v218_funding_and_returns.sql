@@ -9,6 +9,7 @@ create table public.sybil_v218_rollout (
 );
 alter table public.sybil_v218_rollout enable row level security;
 revoke all on public.sybil_v218_rollout from public,anon,authenticated;
+revoke all on public.sybil_v218_rollout from service_role;
 grant select on public.sybil_v218_rollout to service_role;
 insert into public.sybil_v218_rollout default values;
 
@@ -100,7 +101,7 @@ create trigger zzzz_sybil_v218_funding_gate before insert or update of status,sy
 on public.reward_queue_entries for each row execute function public.guard_sybil_v218_funding();
 
 -- Only settled mainnet referrals with matching chain receipts. The cursor is
--- append-only. Each scan starts from the last finalized block minus five minutes.
+-- append-only. The reader keeps a five-minute lookahead for the gas movement.
 create view public.sybil_v218_return_due with (security_invoker=true) as
 select i.invite_code,lower(i.invitee_wallet) wallet,i.vote_completed_block vote_block,
   r.payout_block_number paid_block, c.last_block, c.last_check
@@ -158,7 +159,7 @@ create view public.sybil_v218_return_findings with (security_invoker=true) as
 with transfers as materialized (
  select distinct e.invite_code, e.subject_wallet wallet,e.related_wallet sink,
    e.observed_at sent,e.evidence->>'tx' tx,
-   (e.evidence->>'direct'='true' and e.evidence->>'plainAccount'='true'
+   (e.evidence->>'direct'='true' and e.evidence->>'gasWei' ~ '^[1-9][0-9]*$' and e.evidence->>'plainAccount'='true'
     and e.evidence->>'gasTx' ~ '^0x[0-9a-f]{64}$' and e.evidence->>'gasTx'<>e.evidence->>'tx'
     and (e.evidence->>'gasDelay')::int between 1 and 300) paired
  from public.sybil_v2_evidence_records e
@@ -168,13 +169,17 @@ with transfers as materialized (
   and r.chain_evidence_matches and lower(r.recipient_wallet)=lower(i.inviter_wallet)
  where e.network='mainnet' and e.signal_code='V218_B3TR_RETURN'
   and i.reward_paid_at >= (select started_at from public.sybil_v218_rollout)
+  and e.evidence_family='POST_PAYOUT' and e.evidence->>'amountWei' ~ '^[1-9][0-9]*$'
   and e.subject_wallet<>e.related_wallet and e.evidence->>'tx' ~ '^0x[0-9a-f]{64}$'
   and e.observed_block>i.vote_completed_block and e.observed_block<=r.payout_block_number+259200
-  and e.observed_at is not null and e.evidence->>'plainAccount'='true'
+  and e.observed_at is not null and e.observed_at>=i.vote_completed_at and e.evidence->>'plainAccount'='true'
   and not exists(select from public.sybil_v2_cluster_hub_allowlist h
     where h.network=e.network and lower(h.wallet_address)=e.related_wallet)
   and not exists(select from public.sybil_v2_referral_invalidations v
     where v.invite_code=i.invite_code and v.network=e.network and v.status='REINSTATED')
+  and not exists(select from public.sybil_v218_review_decisions m
+    where m.invite_code=e.invite_code and m.evidence_key in
+      ('PAIRED_RETURN:'||(e.evidence->>'tx'), 'COMMON_DESTINATION:'||(e.evidence->>'tx')))
 ), windows as (
  select a.sent start_at,b.* from (select distinct sink,sent from transfers) a
  join transfers b on b.sink=a.sink and b.sent between a.sent and a.sent+interval '30 minutes'
@@ -188,8 +193,9 @@ with transfers as materialized (
 ), confirmed as (
  select sink,start_at,funder, array_agg(distinct tx order by tx) txs
  from members m where paired and funder is not null and
-   exists(select from public.invitations k where k.activation_network='mainnet' and k.invitee_wallet is not null
-    and lower(k.inviter_wallet)=m.sink and k.activated_at<=m.sent)
+   exists(select from members peer join public.invitations k on k.invite_code=peer.invite_code
+    where peer.paired and peer.sink=m.sink and peer.start_at=m.start_at and peer.funder=m.funder
+      and lower(k.inviter_wallet)=m.sink and k.activated_at<=peer.sent)
  group by sink,start_at,funder having count(distinct wallet)>=3 and count(distinct tx)>=3
 ), findings as (
  select m.*, c.txs, (c.txs is not null and m.paired) strong
@@ -217,8 +223,10 @@ begin
   if not found or exists(select from public.sybil_v2_referral_invalidations
       where network='mainnet' and invite_code=p_code) then return 'SKIP'; end if;
   select * into f from public.sybil_v218_return_findings where invite_code=p_code and wallet=lower(i.invitee_wallet);
-  if not found or not f.strong then return 'NOT_PROVEN'; end if;
-  if exists(select from public.sybil_v2_wallet_restrictions where network='mainnet'
+  if not found then return 'NOT_PROVEN'; end if;
+  if f.strong is not true then return 'NOT_PROVEN'; end if;
+  if i.slot_released_at is null
+    or exists(select from public.sybil_v2_wallet_restrictions where network='mainnet'
         and wallet_address=f.wallet and status='ACTIVE')
     or not exists(select from public.sybil_v2_referral_assessments where network='mainnet'
         and invite_code=p_code and source='SYSTEM' and state='CLEAR')

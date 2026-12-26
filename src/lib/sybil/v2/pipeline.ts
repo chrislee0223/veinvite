@@ -3350,6 +3350,21 @@ async function issueClearance(
   return result;
 }
 
+async function newFundingForOperatorClear(code: string, current: AssessmentRow) {
+  // A pre-vote operator decision cannot approve a later funding window.
+  if (!current.completed_checks?.includes('FINALIZED_FUNDING')) return true;
+  const result = await supabaseAdmin.rpc('sybil_v218_funding_check', { p_code: code });
+  if (result.error || result.data?.ready !== true || !Array.isArray(result.data.matches)) {
+    throw new Error('Funding clearance refresh unavailable');
+  }
+  if (!result.data.hold) return false;
+  const funders = (result.data.matches as { funder: string }[]).map(row => row.funder);
+  const newer = await supabaseAdmin.from('sybil_v218_funding_sources')
+    .select('invite_code').in('funder', funders).gt('created_at', current.updated_at).limit(1);
+  if (newer.error) throw newer.error;
+  return !!newer.data?.length;
+}
+
 export async function assessSybilV2Referral(
   inviteCode: string,
 ): Promise<SybilV2AssessmentResult> {
@@ -3411,7 +3426,10 @@ export async function assessSybilV2Referral(
     }
 
     const hasNewEvidence =
-      await hasNewEvidenceForCurrentAssessment(normalizedCode);
+      await hasNewEvidenceForCurrentAssessment(normalizedCode) ||
+      (invitation.activation_network === 'mainnet' && invitation.vote_completed &&
+        invitation.reward_status === 'ELIGIBLE' &&
+        await newFundingForOperatorClear(normalizedCode, currentAssessment));
 
     // The operator cleared the exact evidence set represented by this revision.
     // Keep that decision stable until genuinely newer evidence arrives.
@@ -3581,9 +3599,9 @@ export async function assessSybilV2Referral(
     }
   }
   const activeRestriction = await hasActiveRestriction(invitation);
-  const decisionChecksComplete = (!fundingRequired || funding !== null) && DECISION_CHECKS.every((check) =>
+  const decisionChecksComplete = DECISION_CHECKS.every((check) =>
     completedChecks.includes(check),
-  );
+  ) && (!fundingRequired || funding !== null || !completedChecks.includes('CHAIN_FINALITY'));
 
   // Finality protects reward clearance/reservation, not the abuse verdict itself.
   // This lets CLEAR/HOLD be decided on the next assessment pass while the
@@ -4118,6 +4136,7 @@ export async function assessSybilV2Referral(
   if (
     revision !== null &&
     invitation.reward_status !== 'PAID' &&
+    (!fundingRequired || funding !== null) &&
     policy.state === 'CLEAR'
   ) {
     const clearance = await issueClearance(normalizedCode, revision);
