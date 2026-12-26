@@ -200,7 +200,7 @@ test('known shared swap infrastructure is excluded from Sybil hub inference', ()
 test('reviewed behavior update advances the Sybil policy version', () => {
   assert.match(
     policy,
-    /SYBIL_V2_POLICY_VERSION = 'sybil-v2\.17'/u,
+    /SYBIL_V2_POLICY_VERSION = 'sybil-v2\.18'/u,
   );
 });
 
