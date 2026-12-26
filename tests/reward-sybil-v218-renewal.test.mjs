@@ -126,3 +126,19 @@ test('an early vote and later app completion remain the same reviewed attempt',a
   values.sybil_v2_evidence_records={created_at:'2026-12-25T11:00:00Z'};
   assert.equal(await check('TESTRZ2'),true);
 });
+
+test('both token filters preserve the exact bounds, deny malformed ranges and skip protocol sources', async()=>{
+  const seen = [];
+  const scan = reader(async ({criteriaSet,range})=>{
+    seen.push([criteriaSet[0].address,range.from,range.to]);
+    return [log(range.from,1,1),log(range.to,2,3)];
+  });
+  const args={walletAddress:wallet,network:'mainnet',activationBlock:20,voteBlock:21,
+    protocolSources:new Set(['0x'+'1'.padStart(40,'0')])};
+  await assert.rejects(scan({...args,voteBlock:19}),/invalid scan boundaries/);
+  const proof=await scan(args);
+  assert.deepEqual(seen,[['token',20,21],['0x0000000000000000000000000000456e65726779',20,21]]);
+  assert.equal(proof.excludedProtocolTransfers,2);
+  assert.deepEqual(proof.sources.map(row=>row.asset),['B3TR','VTHO']);
+  assert.ok(proof.sources.every(row=>row.firstBlock===21 && row.lastBlock===21));
+});
