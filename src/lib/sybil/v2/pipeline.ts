@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { checkFinalizedFunding, type FundingCheck } from '@/lib/sybil/v2/fundingGate';
+import { assessMissionFunding, newFundingForOperatorClear } from '@/lib/sybil/v2/fundingGate';
 import { ThorClient } from '@vechain/sdk-network';
 
 import {
@@ -3350,21 +3350,6 @@ async function issueClearance(
   return result;
 }
 
-async function newFundingForOperatorClear(code: string, current: AssessmentRow) {
-  // A pre-vote operator decision cannot approve a later funding window.
-  if (!current.completed_checks?.includes('FINALIZED_FUNDING')) return true;
-  const result = await supabaseAdmin.rpc('sybil_v218_funding_check', { p_code: code });
-  if (result.error || result.data?.ready !== true || !Array.isArray(result.data.matches)) {
-    throw new Error('Funding clearance refresh unavailable');
-  }
-  if (!result.data.hold) return false;
-  const funders = (result.data.matches as { funder: string }[]).map(row => row.funder);
-  const newer = await supabaseAdmin.from('sybil_v218_funding_sources')
-    .select('invite_code').in('funder', funders).gt('created_at', current.updated_at).limit(1);
-  if (newer.error) throw newer.error;
-  return !!newer.data?.length;
-}
-
 export async function assessSybilV2Referral(
   inviteCode: string,
 ): Promise<SybilV2AssessmentResult> {
@@ -3542,10 +3527,7 @@ export async function assessSybilV2Referral(
     completedChecks.push('VEPASSPORT');
   }
 
-  // WATCH follow-up evidence is reintroduced into the normal policy.
-  // Direct post-payout links use the POST_PAYOUT domain, while a concentration
-  // hub link is deliberately collapsed back into HISTORICAL_ACTIVITY so the
-  // same consolidation relationship cannot be counted twice.
+  // Legacy WATCH links remain part of the ordinary assessment.
   signals.push(
     ...await loadWatchFollowupSignals(
       invitation,
@@ -3574,39 +3556,15 @@ export async function assessSybilV2Referral(
     finalizedBlock = null;
   }
 
-  const fundingRequired = invitation.activation_network === 'mainnet' &&
-    invitation.vote_completed && invitation.reward_status !== 'PAID' &&
-    invitation.reward_status !== 'FORFEITED';
-  let funding: FundingCheck | null = null;
-  if (fundingRequired && completedChecks.includes('CHAIN_FINALITY')) {
-    try {
-      const vote = Number(invitation.vote_completed_block);
-      funding = await checkFinalizedFunding(
-        normalizedCode, normalizeWallet(invitation.invitee_wallet),
-        Number(invitation.activation_block), vote,
-        mission.retry?.attemptNo != null ? Number(mission.retry.completionBlock) : vote,
-        protocolDestinations,
-      );
-      completedChecks.push('FINALIZED_FUNDING');
-      if (funding.hold) {
-        signals.push({ family: 'FUNDING', code: 'COORDINATED_MISSION_FUNDING',
-          strength: 'HIGH', score: 60 });
-      }
-    } catch (error) {
-      // Missing data is retryable. Neither issue a clearance nor infer abuse.
-      console.error('Sybil v2.18 funding check pending', normalizedCode,
-        error instanceof Error ? error.message : 'source read failed');
-    }
-  }
+  const { funding, fundingRequired } = await assessMissionFunding(
+    invitation, mission.retry?.completionBlock ?? null, protocolDestinations, completedChecks, signals,
+  );
   const activeRestriction = await hasActiveRestriction(invitation);
   const decisionChecksComplete = DECISION_CHECKS.every((check) =>
     completedChecks.includes(check),
   ) && (!fundingRequired || funding !== null || !completedChecks.includes('CHAIN_FINALITY'));
 
-  // Finality protects reward clearance/reservation, not the abuse verdict itself.
-  // This lets CLEAR/HOLD be decided on the next assessment pass while the
-  // existing DB clearance gate still requires CHAIN_FINALITY before any reward
-  // can be reserved or claimed. WATCH is legacy-only as of Sybil v2.10.
+  // A verdict can precede finality. A clearance cannot.
   const policy = evaluateSybilV2Policy({
     signals,
     requiredChecksComplete: decisionChecksComplete,

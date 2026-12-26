@@ -5,8 +5,10 @@ import { readFile } from 'node:fs/promises';
 
 test('A post-vote clearance needs finality and a complete funding check', async () => {
   const pipeline = await readFile('src/lib/sybil/v2/pipeline.ts','utf8');
-  assert.match(pipeline, /fundingRequired && completedChecks.includes\('CHAIN_FINALITY'\)/u);
-  assert.match(pipeline, /funding = await checkFinalizedFunding\([\s\S]*?completedChecks.push\('FINALIZED_FUNDING'\)/u);
+  const gate = await readFile('src/lib/sybil/v2/fundingGate.ts','utf8');
+  assert.match(pipeline, /await assessMissionFunding\(/u);
+  assert.match(gate, /fundingRequired && completedChecks.includes\('CHAIN_FINALITY'\)/u);
+  assert.match(gate, /funding = await checkFinalizedFunding\([\s\S]*?completedChecks.push\('FINALIZED_FUNDING'\)/u);
   assert.match(pipeline, /!fundingRequired \|\| funding !== null\) &&\s*policy.state === 'CLEAR'/u);
 });
 test('The settled scanner and verdict both exclude earlier payouts', async () => {
