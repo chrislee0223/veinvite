@@ -363,3 +363,21 @@ test('a failed claim can be checked again without a second request',async ({page
   await expect(card.getByRole('button')).toHaveCount(0);
   expect(requests).toBe(1);
 });
+
+test('a claim shows at once that it was pressed, and a connection that never answers ends',async ({page})=>{
+  await page.clock.install();
+  let held=true;
+  await page.route('**/api/rewards/multilevel/claims*',async route=>{
+    if(route.request().method()==='POST'){if(held) return;await route.fulfill({json:{result:'RESERVED'}});return;}
+    await route.fulfill({json:{after:null,rows:[],rounds:[{round:128,base:'9000000000000000000',state:'OPEN',offers:[],
+      breakdown:[{category:'active',baseClaimWei:'9000000000000000000',xShareHeldWei:'0'}]}]}});
+  });
+  await page.goto('/qa/render?scenario=multilevel-claims&locale=ko');
+  const card=page.getByRole('region',{name:'라운드 보상'});
+  await card.getByRole('button',{name:'한 번에 수령'}).click();
+  await expect(card.getByRole('button',{name:'지급 처리 중'})).toBeDisabled();
+  await page.clock.fastForward(21000);
+  held=false;
+  await expect(card.getByRole('alert')).toBeVisible();
+  await expect(card.getByRole('button',{name:'한 번에 수령'})).toBeEnabled();
+});

@@ -5,6 +5,7 @@ import styles from './RoundRewards.module.css';
 import type {SupportedLocale} from '@/lib/i18n/locales';
 import {b3trText,fill,roundRewardCopy,roundRewardTime} from '@/lib/i18n/roundRewardCopy';
 import {LEADERBOARD_COPY} from '@/lib/i18n/leaderboardCopy';
+import {fetchWithin} from '@/lib/fetchWithin';
 import type {RoundPayment,RoundPaymentPage} from '@/lib/rewards/roundRewardHistory';
 import {rewardNetwork} from '@/lib/rewards/roundRewardNetwork';
 import {getVeChainExplorerTransactionUrl} from '@/lib/vechainExplorer';
@@ -30,7 +31,7 @@ export function RoundRewardHistory({wallet,locale,version}:{wallet:string;locale
     try {
       const query=new URLSearchParams({wallet,panel:'history'});
       if(before!==null) query.set('before',String(before));
-      const response=await fetch('/api/rewards/multilevel/claims?'+query,{cache:'no-store',signal:controller.signal});
+      const response=await fetchWithin(20000,'/api/rewards/multilevel/claims?'+query,{cache:'no-store',signal:controller.signal});
       if(!response.ok) throw new Error('HISTORY_UNAVAILABLE');
       const page=await response.json() as RoundPaymentPage;
       if(controller.signal.aborted) return;

@@ -14,6 +14,7 @@ import {
   LEGAL_CONSENT_COPY,
 } from '@/lib/i18n/legalConsentCopy';
 import type { Locale } from '@/lib/i18n/locales';
+import { fetchWithin } from '@/lib/fetchWithin';
 import { termsChangedCopy } from '@/lib/i18n/termsChangedCopy';
 import type { InitialLegalConsentStatus } from '@/lib/legalConsent';
 import {
@@ -542,7 +543,8 @@ export function LegalConsentGate({
     ) => {
       if (previewMode) return;
 
-      const response = await fetch(
+      const response = await fetchWithin(
+        20000,
         '/api/legal/consent',
         {
           method: 'POST',
@@ -623,7 +625,8 @@ export function LegalConsentGate({
           return;
         }
 
-        const response = await fetch(
+        const response = await fetchWithin(
+          20000,
           '/api/legal/consent',
           {
             method: 'GET',
@@ -662,11 +665,9 @@ export function LegalConsentGate({
 
         await resolveMissingConsent();
       } catch (error) {
-        if (
-          !active ||
-          (error instanceof DOMException &&
-            error.name === 'AbortError')
-        ) {
+        // Leaving this screen also aborts the request. A request that got no
+        // answer in time must reach the error state instead.
+        if (!active) {
           return;
         }
 
