@@ -15,8 +15,8 @@ const TERMS: Record<SupportedLocale, FiveLevelTerms> = {
   en, ko, ja, zh, 'zh-tw': zhTw, es, pt, it, fr, ro, de, nl, sv, cs, ru, id, vi, tr, el, sw, ha, pcm, ar, arz, ur, hi, mr, bn, te,
 };
 
-/** The day the five-level rewards start. Set it in the launch change; until then no date is shown. */
-export const FIVE_LEVEL_TERMS_DATE = '';
+/** The day the five-level rewards start. Shown only when those rewards are on. Correct it if the start moves. */
+export const FIVE_LEVEL_TERMS_DATE = '2026-12-28';
 
 /** The legal text to show: the Terms change only once the five-level rewards are on. */
 export function legalDocumentCopy(kind: LegalDocumentKind, locale: SupportedLocale, fiveLevel: boolean) {
