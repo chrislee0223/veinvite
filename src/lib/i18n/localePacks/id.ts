@@ -145,7 +145,6 @@ export const ID_LOCALE_PACK: LocalePack = {
     connectWallet: 'Hubungkan Wallet',
     walletConnected: 'Wallet terhubung',
     checkEligibility: 'Periksa Kelayakan',
-    connectThenContinue: 'Hubungkan wallet terlebih dahulu',
     checkingTitle: 'Memeriksa kelayakan Anda',
     checkingDescription: 'Kami sedang memeriksa link undangan, wallet, dan riwayat aktivitas VeBetterDAO secara aman.',
     checkingLink: 'Memeriksa link undangan',

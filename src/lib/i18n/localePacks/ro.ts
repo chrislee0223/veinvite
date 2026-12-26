@@ -145,7 +145,6 @@ export const RO_LOCALE_PACK: LocalePack = {
     connectWallet: 'Conectează portofelul',
     walletConnected: 'Portofel conectat',
     checkEligibility: 'Verifică eligibilitatea',
-    connectThenContinue: 'Conectează mai întâi portofelul',
     checkingTitle: 'Îți verificăm eligibilitatea',
     checkingDescription: 'Verificăm în siguranță linkul de invitație, portofelul și istoricul activității VeBetterDAO.',
     checkingLink: 'Se verifică linkul de invitație',

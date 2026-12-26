@@ -23,7 +23,9 @@ function needsInviteEnhancements(pathname: string): boolean {
   return (
     pathname.startsWith('/i/') ||
     pathname.startsWith('/r/') ||
-    pathname.startsWith('/ui-test')
+    pathname.startsWith('/ui-test') ||
+    // The review screens must look like the pages they stand for.
+    pathname === '/qa/state'
   );
 }
 

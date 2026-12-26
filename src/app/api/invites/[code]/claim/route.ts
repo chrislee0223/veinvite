@@ -1,3 +1,5 @@
+import {previewV2Network,trackPreviewVisit} from '@/lib/rewards/multilevelPreviewDemand';
+import {isReturningEntryClosed} from '@/lib/rewards/returningMissionCutover';
 import {
   NextRequest,
   NextResponse,
@@ -657,6 +659,9 @@ export async function POST(
     );
   }
 
+  if(previewV2Network() && entryCheck.entryClass==='returning_user') {
+    return NextResponse.json({outcome:'active_existing_user',entryClass:'active_existing_user'}, {status:422});
+  }
   if (
     entryCheck.entryClass ===
     'active_existing_user'
@@ -741,6 +746,9 @@ export async function POST(
   );
 
   if (claimError) {
+    if (isReturningEntryClosed(claimError)) {
+      return NextResponse.json({outcome:'active_existing_user',entryClass:'active_existing_user'}, {status:422});
+    }
     if (claimError.code === '23505') {
       const recovered =
         await recoverUniqueInviteeConflict(
@@ -799,6 +807,7 @@ export async function POST(
     );
   }
 
+  if(previewV2Network()) await trackPreviewVisit(inviteeAddress,'JOINED');
   const claimedInvitation =
     rpcResultToInvitation(
       claimResult,

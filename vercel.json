@@ -64,6 +64,10 @@
       "schedule": "* * * * *"
     },
     {
+      "path": "/api/cron/multilevel",
+      "schedule": "* * * * *"
+    },
+    {
       "path": "/api/cron/x-promotion-maintenance",
       "schedule": "*/15 * * * *"
     },

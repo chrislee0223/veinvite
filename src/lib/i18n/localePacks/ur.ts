@@ -145,7 +145,6 @@ export const UR_LOCALE_PACK: LocalePack = {
     connectWallet: 'والیٹ کنیکٹ کریں',
     walletConnected: 'والیٹ کنیکٹ ہے',
     checkEligibility: 'اہلیت چیک کریں',
-    connectThenContinue: 'پہلے والیٹ کنیکٹ کریں',
     checkingTitle: 'آپ کی اہلیت چیک ہو رہی ہے',
     checkingDescription: 'ہم دعوتی لنک، والیٹ اور VeBetterDAO سرگرمی کی تاریخ محفوظ طریقے سے چیک کر رہے ہیں۔',
     checkingLink: 'دعوتی لنک چیک ہو رہا ہے',

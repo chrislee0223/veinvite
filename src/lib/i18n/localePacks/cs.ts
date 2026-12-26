@@ -145,7 +145,6 @@ export const CS_LOCALE_PACK: LocalePack = {
     connectWallet: 'Připojit peněženku',
     walletConnected: 'Peněženka připojena',
     checkEligibility: 'Ověřit způsobilost',
-    connectThenContinue: 'Nejdřív připoj peněženku',
     checkingTitle: 'Ověřujeme tvoji způsobilost',
     checkingDescription: 'Bezpečně kontrolujeme odkaz pozvánky, peněženku a historii aktivity ve VeBetterDAO.',
     checkingLink: 'Kontrola odkazu pozvánky',

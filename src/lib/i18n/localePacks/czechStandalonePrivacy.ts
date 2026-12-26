@@ -1,4 +1,8 @@
 import {
+  PRIVACY_NETWORK_ENGAGEMENT_COPY,
+  type PrivacyNetworkEngagementCopy,
+} from '../privacyNetworkEngagementCopy';
+import {
   PRIVACY_PRODUCT_ANALYTICS_COPY,
   type PrivacyProductAnalyticsCopy,
 } from '../privacyProductAnalyticsCopy';
@@ -15,7 +19,7 @@ import {
   type PrivacyWalletLanguageCopy,
 } from '../privacyWalletLanguageCopy';
 
-// These four privacy tables predate the typed expanded-locale packs. Keep the
+// These privacy tables predate the typed expanded-locale packs. Keep the
 // Czech additions together so a newly registered locale cannot silently lose
 // privacy sections just because a legacy table still uses string keys.
 const CZECH_USAGE_ANALYTICS_COPY = {
@@ -30,6 +34,11 @@ const CZECH_PRODUCT_ANALYTICS_COPY = {
   body: 'Když jsou anonymní statistiky používání zapnuté, může VeInvite zaznamenávat také omezený soubor akcí, například zahájení připojení peněženky, úspěch nebo neúspěch ověření peněženky, kopírování či sdílení odkazu pozvánky, výsledek přijetí pozvánky, otevření odkazu mise a výsledek vyzvednutí odměny. Tyto události používají stejný denní anonymní identifikátor prohlížeče a pouze obecné údaje, jako jsou část aplikace, zvolený jazyk, kategorie zařízení, kategorie zdroje návštěvy a verze aplikace. Neobsahují adresy peněženek, kódy pozvánek nebo doporučení, úplné adresy URL, řetězce dotazů ani volně zapisovaná metadata. Nezpracované záznamy těchto událostí se v aktivní databázi uchovávají nejvýše 365 dní. Než mohou být starší záznamy z aktivní databáze odstraněny, musí být zkopírovány do chráněného dlouhodobého archivu a ověřeny; souhrnné počty bez identifikátorů zůstávají zachovány pro dlouhodobé statistiky. Tyto statistiky nikdy neurčují vztah doporučení, splnění mise, způsobilost, stav Sybil ani odměny.',
 } satisfies PrivacyProductAnalyticsCopy;
 
+const CZECH_NETWORK_ENGAGEMENT_COPY = {
+  heading: 'Používání Network a opakované návštěvy',
+  body: 'Pokud jsou statistiky používání zapnuté, mohou se dokončené přesuny uzlů a úpravy skupin v Network počítat napříč dny pomocí jednosměrného pseudonymu, který server vytvoří tajným klíčem z ověřené peněženky. Původní adresy peněženek se v těchto statistikách neukládají. Stejná peněženka se na různých zařízeních počítá jednou; více peněženek jedné osoby nelze propojit. Vypnutím statistik se zastaví nové záznamy, dosavadní souhrnné počty zůstávají. Tyto statistiky nikdy neovlivňují odměny.',
+} satisfies PrivacyNetworkEngagementCopy;
+
 const CZECH_WALLET_LANGUAGE_COPY = {
   updated: 'Poslední aktualizace: 4. září 2026',
   heading: 'Nastavení jazyka peněženky',
@@ -43,6 +52,7 @@ const CZECH_USAGE_ANALYTICS_CONTROL_COPY = {
 export function registerCzechStandalonePrivacyCopy(): void {
   PRIVACY_USAGE_ANALYTICS_COPY.cs = CZECH_USAGE_ANALYTICS_COPY;
   PRIVACY_PRODUCT_ANALYTICS_COPY.cs = CZECH_PRODUCT_ANALYTICS_COPY;
+  PRIVACY_NETWORK_ENGAGEMENT_COPY.cs = CZECH_NETWORK_ENGAGEMENT_COPY;
   PRIVACY_WALLET_LANGUAGE_COPY.cs = CZECH_WALLET_LANGUAGE_COPY;
   PRIVACY_USAGE_ANALYTICS_CONTROL_COPY.cs = CZECH_USAGE_ANALYTICS_CONTROL_COPY;
 }

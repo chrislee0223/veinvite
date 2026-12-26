@@ -65,7 +65,9 @@ export async function GET(request: NextRequest) {
       return finish(request, 'wallet');
     }
     const { network } = getVeBetterNetworkConfig();
-    const verifiedOffer = await supabaseAdmin
+    const verifiedOffer = pending.inviteCode.startsWith('ml:')
+      ? await (await import('@/lib/rewards/multilevelPreviewX')).previewConnectOffer(pending.wallet, pending.inviteCode)
+      : await supabaseAdmin
       .from('reward_x_promotion_opportunities')
       .select('recipient_wallet,policy_version')
       .eq('invite_code', pending.inviteCode)

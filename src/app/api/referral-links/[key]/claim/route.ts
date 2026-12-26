@@ -1,3 +1,5 @@
+import {previewV2Network,trackPreviewVisit} from '@/lib/rewards/multilevelPreviewDemand';
+import {isReturningEntryClosed} from '@/lib/rewards/returningMissionCutover';
 import { NextRequest, NextResponse } from 'next/server';
 
 import {
@@ -387,18 +389,23 @@ export async function POST(
     return NextResponse.json({ outcome: 'already_referred' }, { status: 422 });
   }
 
+  const phaseTwo=previewV2Network();
+  let atCapacity=false;
   // Do a cheap authenticated concurrency check before the expensive chain
   // eligibility scan. This is only an early exit; the atomic database RPC is
   // still authoritative and closes races between this read and reservation.
   try {
     if (!(await hasFreeSlot(link.inviter_wallet))) {
-      await recordAttempt({
-        linkId: link.id,
-        walletAddress: inviteeAddress,
-        outcome: 'SLOTS_FULL',
-        details: { source: 'capacity_precheck' },
+      atCapacity=true;
+      if (!phaseTwo) {
+        await recordAttempt({
+          linkId: link.id,
+          walletAddress: inviteeAddress,
+          outcome: 'SLOTS_FULL',
+          details: { source: 'capacity_precheck' },
       });
       return NextResponse.json({ outcome: 'slots_full' }, { status: 409 });
+      }
     }
   } catch (error) {
     console.error('Failed to check permanent-referral slot capacity:', error);
@@ -424,6 +431,9 @@ export async function POST(
     );
   }
 
+  if (phaseTwo && entryCheck.entryClass==='returning_user') {
+    return NextResponse.json({outcome:'active_existing_user',entryClass:'active_existing_user'}, {status:422});
+  }
   if (entryCheck.entryClass === 'active_existing_user') {
     await recordAttempt({
       linkId: link.id,
@@ -437,6 +447,10 @@ export async function POST(
     );
   }
 
+  if (atCapacity && phaseTwo) {
+    await trackPreviewVisit(inviteeAddress,'FULL',link.inviter_wallet,entryCheck.dormancyWindow.currentRoundId);
+    return NextResponse.json({outcome:'slots_full'},{status:409});
+  }
   const storedEntryClass = toStoredEntryClass(entryCheck.entryClass);
   const priorRewardTxId =
     entryCheck.entryClass === 'returning_user'
@@ -468,6 +482,9 @@ export async function POST(
     );
 
     if (error?.code === '23505') continue;
+    if (isReturningEntryClosed(error)) {
+      return NextResponse.json({outcome:'active_existing_user',entryClass:'active_existing_user'}, {status:422});
+    }
     if (error) {
       console.error('Failed to atomically claim permanent referral:', error);
       return NextResponse.json(
@@ -479,6 +496,7 @@ export async function POST(
     const result = (data ?? {}) as PermanentClaimResult;
     switch (result.result) {
       case 'SLOTS_FULL':
+        if(phaseTwo) await trackPreviewVisit(inviteeAddress,'FULL',link.inviter_wallet,entryCheck.dormancyWindow.currentRoundId);
         return NextResponse.json({ outcome: 'slots_full' }, { status: 409 });
       case 'SELF_REFERRAL':
         return NextResponse.json({ outcome: 'self_referral' }, { status: 422 });
@@ -501,6 +519,7 @@ export async function POST(
       case 'NOT_FOUND':
         return NextResponse.json({ outcome: 'invalid_link' }, { status: 404 });
       case 'CLAIMED': {
+        if(phaseTwo) await trackPreviewVisit(inviteeAddress,'JOINED');
         const invite = toInviteRecord(result);
         if (!invite || !result.entry_class) {
           return NextResponse.json({ outcome: 'server_error' }, { status: 500 });

@@ -1,14 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { enforceRateLimits } from '@/lib/rateLimitServer';
 import {
-  createXConnectState, signXConnectState, xAuthorizationUrl,
+  createXConnectState, isXConnectReference, signXConnectState, xAuthorizationUrl,
   xConnectCookieOptions, xOAuthConfig, X_OAUTH_COOKIE,
 } from '@/lib/rewards/rewardXPromotionOAuth';
 import { supabaseAdmin } from '@/lib/supabaseServer';
 import { requireWalletSession, WalletAuthenticationError } from '@/lib/walletAuthServer';
 
 export const dynamic = 'force-dynamic';
-const INVITE = /^[A-HJ-NP-Z2-9]{7}$/u;
 
 export async function GET(request: NextRequest) {
   const config = xOAuthConfig(request.nextUrl.origin);
@@ -16,8 +15,9 @@ export async function GET(request: NextRequest) {
     { error: 'X account connection has not been configured.' },
     { status: 503, headers: { 'Cache-Control': 'no-store' } },
   );
-  const inviteCode = request.nextUrl.searchParams.get('inviteCode')?.trim().toUpperCase() ?? '';
-  if (!INVITE.test(inviteCode)) return NextResponse.json(
+  const reference = request.nextUrl.searchParams.get('inviteCode')?.trim() ?? '';
+  const inviteCode = reference.startsWith('ml:') ? reference : reference.toUpperCase();
+  if (!isXConnectReference(inviteCode)) return NextResponse.json(
     { error: 'Invalid invite code.' },
     { status: 400, headers: { 'Cache-Control': 'no-store' } },
   );
@@ -31,7 +31,9 @@ export async function GET(request: NextRequest) {
     ]);
     if (blocked) return blocked;
 
-    const opportunity = await supabaseAdmin
+    const opportunity = inviteCode.startsWith('ml:')
+      ? await (await import('@/lib/rewards/multilevelPreviewX')).previewConnectOffer(wallet, inviteCode)
+      : await supabaseAdmin
       .from('reward_x_promotion_opportunities')
       .select('recipient_wallet,post_deadline_at')
       .eq('invite_code', inviteCode).maybeSingle();

@@ -1,4 +1,11 @@
 export const CURRENT_TERMS_VERSION = 1;
+// The Terms change with the five-level round rewards, so every wallet is asked
+// once more when those rewards are switched on, and not before.
+export const FIVE_LEVEL_TERMS_VERSION = 2;
+
+export const termsVersion = (fiveLevel: boolean): number =>
+  fiveLevel ? FIVE_LEVEL_TERMS_VERSION : CURRENT_TERMS_VERSION;
+
 // Privacy v3 (September 6, 2026) updates the anonymous analytics retention
 // disclosure: raw usage/product analytics may remain in the active database for
 // up to 365 days and older raw analytics may move to a verified protected

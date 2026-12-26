@@ -36,6 +36,18 @@ function setup(config = {}) {
 const WALLET = '0x1111111111111111111111111111111111111111';
 const INVITE = 'ABCDEFG';
 
+test('a signed five-level offer is accepted only in the preview environment', () => {
+  const reference = 'ml:12345678-1234-4321-a123-123456789012';
+  const preview = setup({VERCEL_ENV:'preview'});
+  const production = setup({VERCEL_ENV:'production'});
+  const state = preview.createXConnectState(WALLET, reference);
+  const cookie = preview.signXConnectState(state,preview.secret);
+  assert.equal(preview.readXConnectState(cookie,preview.secret)?.inviteCode,reference);
+  assert.equal(production.readXConnectState(cookie,production.secret),null);
+  assert.throws(()=>production.createXConnectState(WALLET,reference));
+  assert.throws(()=>preview.createXConnectState(WALLET,'ml:invalid'));
+});
+
 test('OAuth disabled without all three server-only configuration inputs', () => {
   assert.equal(setup({ X_OAUTH_CLIENT_ID: '' }).xOAuthConfig('https://veinvite.vercel.app'), null);
   assert.equal(setup({ X_OAUTH_STATE_SECRET: 'tiny' }).xOAuthConfig('https://veinvite.vercel.app'), null);

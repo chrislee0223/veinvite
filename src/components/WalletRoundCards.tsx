@@ -1,0 +1,107 @@
+'use client';
+
+import {useEffect,useState} from 'react';
+import styles from './RoundRewards.module.css';
+import {ROUND_REWARDS_CHANGED_EVENT} from '@/lib/rewards/roundRewardHistory';
+import {rewardNetwork} from '@/lib/rewards/roundRewardNetwork';
+import type {SupportedLocale} from '@/lib/i18n/locales';
+import {b3trText,fill,roundRewardCopy,roundRewardTime} from '@/lib/i18n/roundRewardCopy';
+import {LEADERBOARD_COPY} from '@/lib/i18n/leaderboardCopy';
+import {REWARD_X_PROMOTION_AUTO_COPY} from '@/lib/i18n/rewardXPromotionAutoCopy';
+import {rewardReceiptShareLabel} from '@/lib/rewards/rewardReceiptShare';
+import {categories,shareCopy,type WalletRound} from '@/lib/rewards/multilevelSharePolicy';
+
+const shareStatus={QUEUED:'shareQueued',PAID:'sharePaid',RETURNED:'shareReturned',REVIEW:'shareReview'} as const;
+const returnReason={UNSHARED:'unshared',PRIVATE:'madePrivate',DELETED:'deleted',EDITED:'edited'} as const;
+
+export function WalletRoundCards({rows,locale,wallet,reload,busy}:{
+  rows:WalletRound[];locale:SupportedLocale;wallet:string;reload:()=>void;busy:boolean;
+}) {
+  const [loading,setLoading]=useState(false);
+  const [error,setError]=useState(false);
+  const t=roundRewardCopy(locale);
+  const [now,setNow]=useState(()=>Date.now());
+  const nextDeadline=Math.min(...rows.flatMap(r=>r.offers
+    .map(o=>Date.parse(o.state==='HOLDING'?o.checkAt??'':o.deadline)).filter(t=>t>now)));
+  useEffect(()=>{
+    if(!Number.isFinite(nextDeadline)) return;
+    const timer=setTimeout(()=>setNow(Date.now()),Math.min(86400000,Math.max(0,nextDeadline-Date.now())));
+    return ()=>clearTimeout(timer);
+  },[nextDeadline,now]);
+  const connect=rows.find(r=>r.connectUrl&&r.offers.some(o=>o.state==='OFFERED'&&Date.parse(o.deadline)>now));
+  async function submit(body:Record<string,unknown>) {
+    if(busy||loading) return;
+    setError(false);setLoading(true);
+    try {
+      const response=await fetch('/api/rewards/multilevel/claims',{method:'POST',
+        headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,wallet})});
+      if(body.component==='BASE') window.dispatchEvent(new Event(ROUND_REWARDS_CHANGED_EVENT));
+      // The round may have ended while this screen was open. Show the ledger, not a stale button.
+      if(response.status===404&&body.component==='BASE') {reload();return;}
+      if(!response.ok) throw new Error('UNAVAILABLE');
+      reload();
+    } catch {setError(true);} finally {setLoading(false);}
+  }
+  return <section aria-label={t.rewards} style={{overflowWrap:'anywhere'}}>
+    {rows.map(row=><article key={row.round}>
+      <strong>{fill(t.round,row.round)}{rewardNetwork==='testnet'&&(locale==='ko'?' · 테스트넷':' · Testnet')}</strong>
+      <h3>{t.baseTotal} {b3trText(locale,row.base)}</h3>
+      {categories.map(category=>{
+        const part=row.breakdown.find(p=>p.category===category);
+        if(!part||part.baseClaimWei==='0') return null;
+        return <div key={category} className={styles.part}>
+          <div className={styles.line}>
+            <span>{t[category]}</span><b>{b3trText(locale,part.baseClaimWei)}</b>
+          </div>
+          {row.state!=='CONFIRMED'&&part.xShareHeldWei&&part.xShareHeldWei!=='0'&&
+            <div className={styles.share}>
+              {t.xExtra} · {b3trText(locale,part.xShareHeldWei,'+')}
+            </div>}
+        </div>;
+      })}
+      {row.state==='OPEN'&&!row.closing&&<p>{t.claimBefore}</p>}
+      {row.state==='OPEN'&&row.closing?
+        <p role="status">{t.roundChanged}</p>:
+      row.state==='OPEN'?<button className={styles.primary} disabled={busy||loading}
+        onClick={()=>void submit({component:'BASE',round:row.round})}>
+        {t.claimAll}</button>:
+      <p role="status" className={row.state==='CONFIRMED'||row.arrived?styles.paid:undefined}>
+        {row.state==='CONFIRMED'?t.paid:row.arrived?t.arrived:t.processing}</p>}
+      {row.state==='RESERVED'&&row.arrived&&<p>{t.arrivedNote}</p>}
+      {row.state==='CONFIRMED'&&<>
+        {row===connect?<p>{t.connectFirst}</p>:
+        row.offers.some(o=>o.state==='OFFERED'&&Date.parse(o.deadline)>now)&&<p>{t.shareHow}</p>}
+        {row===connect&&<a href={row.connectUrl} className={styles.connect}>{REWARD_X_PROMOTION_AUTO_COPY[locale].connectX}</a>}
+        {categories.map(category=>{
+          const result=row.shareResults?.find(o=>o.category===category);
+          if(result) return <div key={category} className={styles.item}>
+            <b>{t[category]} · {b3trText(locale,result.amount)}</b>
+            <p role="status">{t[shareStatus[result.state]]}</p>
+            {result.state==='RETURNED'&&result.reason&&<p>{t[returnReason[result.reason]]}</p>}
+          </div>;
+          const offer=row.offers.find(o=>o.category===category);
+          const part=row.breakdown.find(p=>p.category===category);
+          if(!offer||!part) return null;
+          const canShare=offer.state==='OFFERED'&&Date.parse(offer.deadline)>now;
+          const text=offer.link?shareCopy({category,round:row.round,base:part.baseClaimWei,link:offer.link}):'';
+          return <div key={offer.token} className={styles.item}>
+            <b>{t[category]} · {b3trText(locale,offer.amount)}</b>
+            <p>{offer.state==='HOLDING'?t.keepUntil:t.shareBy}
+              {' '}<time className={styles.when} dateTime={offer.checkAt??offer.deadline}>{roundRewardTime(locale,offer.checkAt??offer.deadline)}</time></p>
+            {offer.review&&<p role="status">{t.checkDelayed}</p>}
+            {offer.state==='HOLDING'&&<p role="status">{t.postFound}</p>}
+            {offer.state==='OFFERED'&&!canShare&&<p>{t.windowClosed}</p>}
+            {offer.state==='OFFERED'&&text?canShare&&<>
+              <a href={'https://x.com/intent/post?text='+encodeURIComponent(text)} target="_blank" rel="noopener noreferrer"
+                className={styles.shareAction}>{rewardReceiptShareLabel(locale)} <b>{b3trText(locale,offer.amount,'+')}</b></a>
+              <details><summary>{t.previewPost}</summary>
+                <p className={styles.post} dir="ltr">{text}</p></details>
+            </>:(connect||offer.state==='HOLDING')?null:<p>{t.needLink}</p>}
+          </div>;
+        })}
+      </>}
+    </article>)}
+    {error&&<p role="alert">{t.failed}{' '}
+      <button disabled={busy||loading} onClick={()=>{setError(false);reload();}}>{LEADERBOARD_COPY[locale].retry}</button></p>}
+  </section>;
+}

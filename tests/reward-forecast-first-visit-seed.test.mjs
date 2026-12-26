@@ -16,7 +16,7 @@ test('first HTML paint includes only the approved current-cohort estimate', () =
   assert.doesNotMatch(homePage, /RewardForecastSeedProvider|HOME_FORECAST_PREFILL_BUDGET_MS/);
   assert.match(homePage, /Promise\.all\(\[/);
   assert.match(homePage, /readPublicSharedPoolFirstPaintForecast\(\)/);
-  assert.match(homePage, /<HomeClient initialRewardForecast=\{initialRewardForecast\} \/>/);
+  assert.match(homePage, /<HomeClient\b[^>]*\binitialRewardForecast=\{initialRewardForecast\}/);
   assert.match(homeClient, /initialForecast=\{initialRewardForecast\}/);
   assert.match(forecastCard, /normalizeForecastResponse\(initialForecast\)/);
   assert.match(forecastCard, /pickPreferredForecast\([\s\S]*seeded/);

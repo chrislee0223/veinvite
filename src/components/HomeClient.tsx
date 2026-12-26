@@ -14,6 +14,8 @@ import {
   type AppTab,
 } from './AppBottomNavigation';
 import { AppHeader } from './AppHeader';
+import { PreviewRanks } from './PreviewRanks';
+import { PreviewRoundPool } from './PreviewRoundPool';
 import { PublicRewardForecastCard } from './PublicRewardForecastCard';
 import type { FirstPaintPublicRewardForecast } from '@/lib/rewards/publicRewardForecastFirstPaint';
 import {
@@ -26,6 +28,8 @@ import {
   type TransientFeedbackKind,
 } from './TransientSnackbar';
 import { useWalletLauncher } from './WalletControl';
+import { MultilevelClaims } from './MultilevelClaims';
+import { useOpenRoundRewards } from '@/hooks/useRoundRewardNotice';
 import {
   publishHomeStartupState,
 } from '@/lib/homeStartupReadiness';
@@ -38,6 +42,7 @@ import { NOTIFICATION_COPY } from '@/lib/i18n/notificationCopy';
 import { rewardAdjustedCopy } from '@/lib/i18n/rewardAdjustedCopy';
 import { PROGRESS_CLAIM_COPY } from '@/lib/i18n/progressClaimCopy';
 import { REFERRAL_LINK_COPY } from '@/lib/i18n/referralLinkCopy';
+import { fill, roundRewardCopy } from '@/lib/i18n/roundRewardCopy';
 import {
   LANGUAGE_STORAGE_KEY,
   isCjkLocale,
@@ -100,7 +105,9 @@ const HOME_DATA_REFRESH_REQUESTED_EVENT =
 const HOME_DATA_REFRESH_SETTLED_EVENT =
   'veinvite-home-data-refresh-settled';
 
-export function HomeClient({ initialRewardForecast = null }: {
+export function HomeClient({ initialRewardForecast = null, showPreviewClaims = false, previewV2 = false }: {
+  previewV2?: boolean;
+  showPreviewClaims?: boolean;
   initialRewardForecast?: FirstPaintPublicRewardForecast | null;
 }) {
   const {
@@ -126,6 +133,7 @@ export function HomeClient({ initialRewardForecast = null }: {
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] =
     useState<TransientFeedback | null>(null);
+  const [demand,setDemand]=useState<{wallet:string;count:number}|null>(null);
   const [activeTab, setActiveTab] = useState<AppTab>('home');
   const [vercelShareToken, setVercelShareToken] = useState('');
   const [cancelTarget, setCancelTarget] =
@@ -304,6 +312,7 @@ export function HomeClient({ initialRewardForecast = null }: {
     setCancelTarget(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+  useOpenRoundRewards(() => changeTab('home'));
 
   useEffect(() => {
     const openPublicNetwork = (event: Event) => {
@@ -956,6 +965,15 @@ export function HomeClient({ initialRewardForecast = null }: {
     }
   };
 
+  function selectInvite(invite: InviteRecord, trigger: HTMLButtonElement) {
+    cancelTriggerRef.current = trigger;
+    setCancelVisible(false);
+    setCancelTarget(invite);
+  }
+  function copyLegacy(invite: InviteRecord) {
+    void copyUrl(legacyInviteUrl(invite), 'legacy_invite');
+  }
+
   return (
     <main className={`screen${activeTab === 'guide' ? ' networkScreen' : ''}`}>
       <AppHeader
@@ -974,6 +992,7 @@ export function HomeClient({ initialRewardForecast = null }: {
       {activeTab === 'home' ? (
         <section className="missionCard">
           <div className="cardGlow" />
+          {showPreviewClaims && wallet && <MultilevelClaims onDemand={setDemand} key={wallet} wallet={wallet} locale={locale} />}
 
           <div
             className={
@@ -985,7 +1004,7 @@ export function HomeClient({ initialRewardForecast = null }: {
             <h1>{referral.homeTitle}</h1>
           </div>
 
-          <PublicRewardForecastCard locale={locale} initialForecast={initialRewardForecast} />
+          {previewV2?<PreviewRoundPool onTab={changeTab} locale={locale}/>:<PublicRewardForecastCard locale={locale} initialForecast={initialRewardForecast} />}
 
           {!wallet ? (
             <button
@@ -1043,6 +1062,8 @@ export function HomeClient({ initialRewardForecast = null }: {
                 <div className="slotsBlock">
                   <div className="slotsHeading">
                     <strong>{referral.slotsLabel}</strong>
+                    {previewV2 && demand && demand.wallet===wallet && demand.count>0 &&
+                      <small style={{color:'#ffcc78'}}>{fill(roundRewardCopy(locale).waiting,demand.count)}</small>}
                     <span>{displayedSlotInvites.size}/2</span>
                   </div>
                   <FriendSlot
@@ -1052,25 +1073,13 @@ export function HomeClient({ initialRewardForecast = null }: {
                     progressCopy={progressCopy}
                     onShare={() => void shareUrl(permanentInviteUrl)}
                     shareDisabled={!referralLinkVerified || !permanentInviteUrl}
-                    onCopyLegacy={(invite) =>
-                      void copyUrl(
-                        legacyInviteUrl(invite),
-                        'legacy_invite',
-                      )}
-                    onCancelLegacy={(invite, trigger) => {
-                      cancelTriggerRef.current = trigger;
-                      setCancelVisible(false);
-                      setCancelTarget(invite);
-                    }}
+                    onCopyLegacy={copyLegacy}
+                    onCancelLegacy={selectInvite}
                     copyLabel={t.copyLink}
                     cancelLabel={t.cancelInvite}
                     releaseLabel={releaseCopy.confirm}
                     canaryReleaseEnabled={showingCanarySlots}
-                    onReleaseInvite={(invite, trigger) => {
-                      cancelTriggerRef.current = trigger;
-                      setCancelVisible(false);
-                      setCancelTarget(invite);
-                    }}
+                    onReleaseInvite={(invite, trigger) => selectInvite(invite, trigger)}
                   />
                   <FriendSlot
                     number={2}
@@ -1079,25 +1088,13 @@ export function HomeClient({ initialRewardForecast = null }: {
                     progressCopy={progressCopy}
                     onShare={() => void shareUrl(permanentInviteUrl)}
                     shareDisabled={!referralLinkVerified || !permanentInviteUrl}
-                    onCopyLegacy={(invite) =>
-                      void copyUrl(
-                        legacyInviteUrl(invite),
-                        'legacy_invite',
-                      )}
-                    onCancelLegacy={(invite, trigger) => {
-                      cancelTriggerRef.current = trigger;
-                      setCancelVisible(false);
-                      setCancelTarget(invite);
-                    }}
+                    onCopyLegacy={copyLegacy}
+                    onCancelLegacy={selectInvite}
                     copyLabel={t.copyLink}
                     cancelLabel={t.cancelInvite}
                     releaseLabel={releaseCopy.confirm}
                     canaryReleaseEnabled={showingCanarySlots}
-                    onReleaseInvite={(invite, trigger) => {
-                      cancelTriggerRef.current = trigger;
-                      setCancelVisible(false);
-                      setCancelTarget(invite);
-                    }}
+                    onReleaseInvite={(invite, trigger) => selectInvite(invite, trigger)}
                   />
                 </div>
               ) : (
@@ -1148,7 +1145,7 @@ export function HomeClient({ initialRewardForecast = null }: {
                       <div className="rewardMeta">
                         <small>
                           {invite.inviteeAddress
-                            ? `${invite.inviteeAddress.slice(0, 7)}…${invite.inviteeAddress.slice(-5)}`
+                            ? nodeWallet(invite.inviteeAddress)
                             : invite.code}
                         </small>
                         <strong>{progressCopy.fixedReward} · {claimAmount} B3TR</strong>
@@ -1188,7 +1185,7 @@ export function HomeClient({ initialRewardForecast = null }: {
           <AppGuide locale={locale} />
         </div>
       ) : activeTab === 'leaderboard' ? (
-        <PublicLeaderboard locale={locale} wallet={wallet} />
+        previewV2?<PreviewRanks locale={locale} wallet={wallet}/>:<PublicLeaderboard locale={locale} wallet={wallet} />
       ) : (
         <AppSettings
           locale={locale}
@@ -1314,7 +1311,7 @@ export function HomeClient({ initialRewardForecast = null }: {
         .claimButton:disabled { opacity:.55; cursor:not-allowed; }
         .processingBadge { max-width:130px; padding:6px 8px; border:1px solid rgba(255,255,255,.08); border-radius:10px; background:rgba(255,255,255,.035); color:#9b979f; font-size:.58rem; font-weight:850; text-align:center; overflow-wrap:anywhere; }
         .modalBackdrop { position:fixed; z-index:100; inset:0; display:grid; place-items:center; padding:20px; background:rgba(2,3,10,.78); backdrop-filter:blur(10px); }
-        .modalCard { width:min(100%,410px); max-height:calc(100dvh - 40px); overflow-y:auto; box-sizing:border-box; padding:25px; border:1px solid rgba(255,255,255,.1); border-radius:25px; background:#121421; text-align:center; box-shadow:0 30px 90px rgba(0,0,0,.5); }
+        .modalCard { width:min(100%,410px); max-height:calc(100dvh - 40px); overflow-y:auto; box-sizing:border-box; padding:25px; border:1px solid rgba(255,205,80,.2); border-radius:25px; background:#11120f; text-align:center; box-shadow:0 30px 90px rgba(0,0,0,.5); }
         .warningIcon { width:50px; height:50px; margin:0 auto 15px; border-radius:17px; display:grid; place-items:center; background:rgba(255,91,111,.1); color:#ff7186; font-size:1.2rem; font-weight:950; }
         .modalCard h2 { margin:0; font-size:1.4rem; letter-spacing:-.03em; overflow-wrap:anywhere; }
         .modalCard p { margin:11px 0 0; color:#a39eaf; font-size:.88rem; line-height:1.55; overflow-wrap:anywhere; }
@@ -1477,13 +1474,9 @@ function FriendSlot({
           ) : null}
         </div>
         <MissionDots invite={invite} />
-        <span className="stageText">
-          {finalChecking
-            ? progressCopy.finalCheck
-            : nextLabel
-              ? `${progressCopy.currentStep} · ${nextLabel}`
-              : progressCopy.finalCheck}
-        </span>
+        {nextLabel && !finalChecking ? (
+          <span className="stageText">{`${progressCopy.currentStep} · ${nextLabel}`}</span>
+        ) : null}
       </div>
       {showRelease ? (
         <button
@@ -1510,6 +1503,7 @@ const slotStyles = `
   .friendSlot.review { border-color:rgba(255,205,80,.2); background:rgba(244,183,40,.055); }
   .friendSlot.progress { border-color:rgba(91,212,162,.16); background:rgba(42,164,116,.05); }
   .friendSlot.detailed { position:relative; align-items:start; min-height:94px; grid-template-columns:auto minmax(0,1fr); }
+  .friendSlot.detailed.review { min-height:68px; }
   .friendSlot.detailed.releasable { padding-right:50px; }
   .slotReleaseButton { position:absolute; top:7px; right:7px; width:38px; height:38px; display:grid; place-items:center; padding:0; border:1px solid rgba(255,255,255,.1); border-radius:12px; background:rgba(255,255,255,.045); color:#e4b6bc; font:inherit; font-size:1.25rem; line-height:1; cursor:pointer; }
   .slotReleaseButton:hover:not(:disabled),.slotReleaseButton:focus-visible { border-color:rgba(255,123,139,.5); background:rgba(255,91,111,.1); }

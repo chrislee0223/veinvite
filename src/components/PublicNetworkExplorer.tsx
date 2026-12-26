@@ -115,7 +115,7 @@ type Point = { x: number; y: number };
 
 function shortWallet(wallet: string): string {
   if (wallet.length < 12) return wallet;
-  return `${wallet.slice(0, 5)}...${wallet.slice(-3).toUpperCase()}`;
+  return `0x${wallet.slice(2, 5).toUpperCase()}…${wallet.slice(-3).toUpperCase()}`;
 }
 
 function publicEdgePath(x1: number, y1: number, x2: number, y2: number): string {

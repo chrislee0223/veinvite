@@ -328,7 +328,7 @@ html[lang='ur'] .bottomNavigation button {
 .screen .modalCard .cancelConfirm {
   display: flex;
   width: 100%;
-  min-height: 44px;
+  min-height: 48px;
   align-items: center;
   justify-content: center;
   padding: 10px 12px;
@@ -363,5 +363,86 @@ html[lang='ur'] .screen .modalCard :is(h2, p, button) {
     padding: 18px 16px;
     border-radius: 20px;
     max-height: calc(100dvh - 24px);
+  }
+}
+
+/* One long word fills the invite link title in German, Dutch and Swedish. Keep it whole on phones. */
+@media (max-width: 440px) {
+  html:is([lang='de'], [lang='nl'], [lang='sv']) .missionCopy h1 {
+    font-size: 8.2vw !important;
+  }
+}
+
+@media (max-width: 359px) {
+  html[lang='de'] .centeredFlow h1 {
+    font-size: 7.6vw !important;
+  }
+}
+
+/* globals.css still gives this class the dark text of an earlier light card, which hid the title. */
+.screen .modalCard h2 {
+  color: #f8f6ef;
+}
+
+html[lang='ko'] .notice {
+  word-break: keep-all;
+}
+
+/* Mission cards on phones: the explanation uses the full width below the title and its status, so
+ * long words no longer run under the status. Below 380px the status moves under the explanation. */
+@media (max-width: 480px) {
+  .mission {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: 12px;
+    row-gap: 4px;
+  }
+
+  .mission > div {
+    display: contents;
+  }
+
+  .mission > div > b {
+    align-self: center;
+    line-height: 1.4;
+  }
+
+  .mission > div > p {
+    grid-column: 2 / -1;
+    grid-row: 2;
+    margin: 0;
+  }
+
+  .mission > :is(a, em) {
+    grid-column: 3;
+    grid-row: 1;
+  }
+}
+
+@media (max-width: 379px) {
+  .mission > div > b {
+    grid-column: 2 / -1;
+  }
+
+  .mission > :is(a, em) {
+    grid-column: 2 / -1;
+    grid-row: 3;
+    justify-self: start;
+    margin-top: 6px;
+  }
+}
+
+/* German and Swedish name the voting mission with one long word that reaches the status on
+ * slightly wider phones too. */
+@media (min-width: 380px) and (max-width: 429px) {
+  html:is([lang='de'], [lang='sv']) .mission > div > b {
+    grid-column: 2 / -1;
+  }
+
+  html:is([lang='de'], [lang='sv']) .mission > :is(a, em) {
+    grid-column: 2 / -1;
+    grid-row: 3;
+    justify-self: start;
+    margin-top: 6px;
   }
 }

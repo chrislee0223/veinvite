@@ -1,15 +1,14 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useContext, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 
+import { PreviewV2 } from './PreviewV2';
 import {
   SOFT_FOCUS_MOTION_CSS,
 } from './SoftFocusMotion';
-import {
-  LEGAL_COPY,
-  type LegalDocumentKind,
-} from '@/lib/i18n/legalCopy';
+import { legalDocumentCopy } from '@/lib/i18n/fiveLevelTerms';
+import type { LegalDocumentKind } from '@/lib/i18n/legalCopy';
 import { PRIVACY_COUNTRY_OBSERVATION_COPY } from '@/lib/i18n/privacyCountryObservationCopy';
 import { PRIVACY_NETWORK_ENGAGEMENT_COPY } from '@/lib/i18n/privacyNetworkEngagementCopy';
 import { PRIVACY_PRODUCT_ANALYTICS_COPY } from '@/lib/i18n/privacyProductAnalyticsCopy';
@@ -37,7 +36,7 @@ export function LegalDocumentSheet({
   const closeRef = useRef<HTMLButtonElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const direction = getLocaleDirection(locale);
-  const copy = LEGAL_COPY[kind][locale] ?? LEGAL_COPY[kind].en;
+  const copy = legalDocumentCopy(kind, locale, useContext(PreviewV2));
   const usageAnalyticsCopy =
     kind === 'privacy' ? PRIVACY_USAGE_ANALYTICS_COPY[locale] : null;
   const productAnalyticsCopy =

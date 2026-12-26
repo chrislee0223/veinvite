@@ -1,8 +1,10 @@
 import type { Metadata } from 'next';
 
 import { InviteeClient } from '@/components/InviteeClient';
+import { PreviewV2Provider } from '@/components/PreviewV2';
 import { ReferralWalletBootstrapBoundary } from '@/components/ReferralWalletBootstrapBoundary';
 import { WalletSessionGate } from '@/components/WalletSessionGate';
+import { previewV2Network } from '@/lib/rewards/multilevelPreviewDemand';
 import {
   buildProductionSharePageUrl,
   INVITE_OG_IMAGE_URL,
@@ -80,7 +82,9 @@ export default async function InvitePage({
         initialRestrictionKind={bootstrap.initialRestrictionKind}
         initialLegalConsentStatus={bootstrap.initialLegalConsentStatus}
       >
-        <InviteeClient code={normalizedCode} />
+        <PreviewV2Provider enabled={Boolean(previewV2Network())}>
+          <InviteeClient code={normalizedCode} />
+        </PreviewV2Provider>
       </WalletSessionGate>
     </ReferralWalletBootstrapBoundary>
   );

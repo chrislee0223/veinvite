@@ -22,6 +22,7 @@ export type AuthorTimelineRead = {
   status: 'READY' | 'BUDGET_LIMIT' | 'COOLDOWN' | 'DISABLED' | 'UNAVAILABLE';
   posts: AuthorTimelinePost[];
   truncated: boolean;
+  completeWindow?: boolean;
 };
 
 function readDailyLimit(): number {
@@ -33,6 +34,7 @@ function readDailyLimit(): number {
 export async function readBoundAuthorPosts(
   authorId: string,
   openedAt: string,
+  grouped = false,
 ): Promise<AuthorTimelineRead> {
   const empty = (status: AuthorTimelineRead['status']): AuthorTimelineRead => ({
     status, posts: [], truncated: false,
@@ -72,7 +74,11 @@ export async function readBoundAuthorPosts(
   const endpoint = new URL(`https://api.x.com/2/users/${authorId}/tweets`);
   endpoint.searchParams.set('max_results', String(MAX_POSTS_PER_READ));
   endpoint.searchParams.set('start_time', new Date(Date.parse(openedAt) - 60_000).toISOString());
+  const end = Math.floor((Date.parse(openedAt) + 86_400_000) / 1000) * 1000 + 1000;
+  const closed = grouped && Date.now() > end + 60_000;
+  if (closed) endpoint.searchParams.set('end_time',new Date(end).toISOString());
   endpoint.searchParams.set('exclude', 'replies,retweets');
+  // The edit history comes by default and is not a listed post.fields value.
   endpoint.searchParams.set('post.fields', 'created_at,entities');
   endpoint.searchParams.set('expansions', 'author_id,referenced_posts');
 
@@ -86,10 +92,11 @@ export async function readBoundAuthorPosts(
     };
     let response = await fetch(endpoint, init);
     if (response.status === 400) {
+      if (grouped && !await reserveXApiReadBudget('TIMELINE')) return empty('BUDGET_LIMIT');
       const alternate = new URL(endpoint);
       alternate.searchParams.delete('post.fields');
       alternate.searchParams.delete('expansions');
-      alternate.searchParams.set('tweet.fields', 'created_at,entities,author_id,referenced_tweets');
+      alternate.searchParams.set('tweet.fields', 'created_at,entities,author_id,referenced_tweets'+(grouped?',edit_history_tweet_ids':''));
       response = await fetch(alternate, init);
     }
     if (!response.ok) return empty('UNAVAILABLE');
@@ -99,9 +106,11 @@ export async function readBoundAuthorPosts(
     }
     const data = body as {
       data?: AuthorTimelinePost[];
-      meta?: { next_token?: string };
+      meta?: { next_token?: string; result_count?:number };
+      errors?:unknown;
     };
     if (data.data !== undefined && !Array.isArray(data.data)) return empty('UNAVAILABLE');
+    if(grouped&&data.errors!==undefined) return empty('UNAVAILABLE');
     const posts = (data.data ?? [])
       .filter((post) => post && typeof post === 'object' &&
         (post.author_id === undefined || post.author_id === authorId))
@@ -109,6 +118,9 @@ export async function readBoundAuthorPosts(
     return {
       status: 'READY',
       posts,
+      ...(grouped?{completeWindow:closed && data.meta?.result_count===(data.data??[]).length &&
+        data.meta?.next_token===undefined && posts.length<MAX_POSTS_PER_READ &&
+        (data.data??[]).every(p=>p?.author_id===authorId && completePost(p))}:{}),
       truncated: typeof data.meta?.next_token === 'string' &&
         data.meta.next_token.length > 0,
     };
@@ -117,4 +129,15 @@ export async function readBoundAuthorPosts(
   } finally {
     clearTimeout(timeout);
   }
+}
+
+// Only evidence for the grouped worker. A partial page can discover a post but cannot prove absence.
+function completePost(post:AuthorTimelinePost & {text?:string;edit_history_tweet_ids?:string[];edit_history_post_ids?:string[]}) {
+  const editions=post.edit_history_tweet_ids??post.edit_history_post_ids;
+  if(!post.id||!/^\d{1,32}$/.test(post.id)||!Number.isFinite(Date.parse(post.created_at??''))||
+    typeof post.text!=='string'||!post.text.trim()||editions?.length!==1||
+    editions[0]!==post.id) return false;
+  const urls=post.entities?.urls??[];
+  return Array.isArray(urls)&&urls.length===(post.text.match(/https?:\/\/\S+/gi)??[]).length &&
+    urls.every(url=>typeof url?.expanded_url==='string'&&/^https?:\/\//i.test(url.expanded_url));
 }

@@ -19,6 +19,9 @@ type XUrlEntity = {
 };
 
 type XPostData = {
+  edit_history_tweet_ids?: string[];
+  edit_history_post_ids?: string[];
+  text?: string;
   id?: string;
   author_id?: string;
   created_at?: string;
@@ -32,6 +35,9 @@ type XPostData = {
 export type XPromotionPostLookup =
   | {
       status: 'FOUND';
+      editions?: string[];
+      protectedAuthor?:boolean;
+      text?: string;
       postId: string;
       authorId: string;
       createdAt: string;
@@ -161,6 +167,7 @@ export function findVeInvitePromotionUrl(
 
 export async function lookupXPromotionPost(
   postId: string,
+  grouped = false,
 ): Promise<XPromotionPostLookup> {
   if (!X_POST_ID_PATTERN.test(postId)) {
     return {
@@ -195,9 +202,14 @@ export async function lookupXPromotionPost(
       'entities',
       'author_id',
       'referenced_tweets',
+      ...(grouped?['edit_history_tweet_ids']:[]),
     ].join(','),
   );
 
+  if(grouped) {
+    endpoint.searchParams.set('expansions','author_id');
+    endpoint.searchParams.set('user.fields','protected');
+  }
   const controller = new AbortController();
   const timer = setTimeout(
     () => controller.abort(),
@@ -227,6 +239,7 @@ export async function lookupXPromotionPost(
       }
       const currentEndpoint = new URL(endpoint);
       currentEndpoint.searchParams.delete('tweet.fields');
+      // The edit history comes by default and is not a listed post.fields value.
       currentEndpoint.searchParams.set('post.fields', 'created_at,entities');
       currentEndpoint.searchParams.set('expansions', 'author_id,referenced_posts');
       response = await fetch(currentEndpoint, init);
@@ -313,9 +326,27 @@ export async function lookupXPromotionPost(
     };
   }
 
+  const details=payload as {errors?:unknown;includes?:{users?:{id?:string;protected?:boolean}[]}};
+  const users=details.includes?.users;
+  const profile=Array.isArray(users)?users.find(user=>user?.id===data.author_id):undefined;
+  // X answers with post names when asked with post.fields.
+  const editions=data.edit_history_tweet_ids??data.edit_history_post_ids;
+  if(grouped && (details.errors!==undefined||!Array.isArray(editions)||!editions.includes(data.id)||
+      !editions.length||editions.length>6||new Set(editions).size!==editions.length||
+      !editions.every(id=>typeof id==='string'&&X_POST_ID_PATTERN.test(id))||
+      typeof profile?.protected!=='boolean'||!data.text||typeof data.text!=='string'||
+      (data.entities?.urls!==undefined&&!Array.isArray(data.entities.urls))||
+      data.entities?.urls?.some(item=>!item?.expanded_url)||
+      (data.referenced_tweets!==undefined&&!Array.isArray(data.referenced_tweets))||
+      (data.referenced_posts!==undefined&&!Array.isArray(data.referenced_posts)))) {
+    return {status:'RETRY',reason:'X_API_RESPONSE_INVALID'};
+  }
+
   return {
     status: 'FOUND',
+    ...(grouped?{editions,protectedAuthor:profile?.protected}:{}),
     postId: data.id,
+    ...(typeof data.text==='string'?{text:data.text}:{}),
     authorId: data.author_id,
     createdAt: new Date(data.created_at).toISOString(),
     expandedUrls: safeExpandedUrls(data),
@@ -325,4 +356,20 @@ export async function lookupXPromotionPost(
       (!Array.isArray(data.referenced_posts) ||
        data.referenced_posts.length === 0),
   };
+}
+
+// A missing post alone never proves deletion or account protection.
+export async function groupedAuthorVisibility(author:string) {
+  const bearer=process.env.X_API_BEARER_TOKEN?.trim();
+  if(!bearer||!/^\d{1,19}$/.test(author)||!await reserveXApiReadBudget('OAUTH_USER')) return 'UNKNOWN';
+  try {
+    const response=await fetch('https://api.x.com/2/users/'+author+'?user.fields=protected',{
+      headers:{Authorization:'Bearer '+bearer,Accept:'application/json'},
+      signal:AbortSignal.timeout(X_API_TIMEOUT_MS),cache:'no-store',
+    });
+    if(!response.ok) return 'UNKNOWN';
+    const result=await response.json();
+    if(result?.errors!==undefined||result?.data?.id!==author||typeof result.data.protected!=='boolean') return 'UNKNOWN';
+    return result.data.protected?'PRIVATE':'PUBLIC';
+  } catch {return 'UNKNOWN'}
 }

@@ -1,5 +1,8 @@
 'use client';
 
+import {useContext} from 'react';
+import {PreviewV2} from './PreviewV2';
+import {PreviewNetworkStats} from './PreviewRewardPanels';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { NETWORK_EXPERIENCE_COPY } from '@/lib/i18n/networkExperienceCopy';
@@ -103,6 +106,7 @@ function StateCard({
 export function AppNetworkHub({ locale }: { locale: Locale }) {
   const t = NETWORK_EXPERIENCE_COPY[locale as SupportedLocale];
   const h = NETWORK_HUB_COPY[locale as SupportedLocale];
+  const preview=useContext(PreviewV2);
   const { wallet, openWallet, isWalletActionPending } = useWalletLauncher();
   const activeWalletRef = useRef<string | null>(wallet);
   activeWalletRef.current = wallet;
@@ -220,7 +224,8 @@ export function AppNetworkHub({ locale }: { locale: Locale }) {
   // remain visible. Only an explicit runtime maintenance state blocks it.
 
   return (
-    <section className="networkHubShell">
+    <section className="networkHubShell" style={preview?{flexDirection:'column'}:undefined}>
+      {preview&&<PreviewNetworkStats key={wallet+(publicRootWallet??'')} wallet={wallet} root={publicRootWallet??wallet} locale={locale}/>}
       {publicRootWallet ? (
         <PublicNetworkExplorer
           locale={locale}
