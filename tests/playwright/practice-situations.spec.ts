@@ -11,7 +11,7 @@ async function open(page:Page,situation:string) {
   await page.goto('/qa/view');
   await page.getByLabel('상황 고르기').selectOption(situation);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-  return {sent,app:page.frameLocator('iframe')};
+  return {sent,app:page.frameLocator('iframe[src^="/qa/"]')};
 }
 
 test('a claim goes from open to paid inside the picker',async({page})=>{

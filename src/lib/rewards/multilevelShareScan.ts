@@ -1,4 +1,4 @@
-import {shareLink} from './multilevelSharePolicy.ts';
+import {isShareLink,shareLink} from './multilevelSharePolicy.ts';
 type Due = {opened:string;offers:{token:string;post:string|null}[]};
 type Timeline = {status:string;completeWindow?:boolean;truncated?:boolean;posts:{id?:string;author_id?:string;created_at?:string;
   entities?:{urls?:{expanded_url?:string}[]}}[]};
@@ -23,7 +23,7 @@ export async function scanShares(due:Due,author:string,key:string,
         const time=Date.parse(p.created_at??'');
         return p.author_id===author && p.id && /^\d{1,32}$/.test(p.id)
           && time>=opened && time<=opened+86400000
-          && p.entities?.urls?.some(u=>u.expanded_url===link||u.expanded_url?.startsWith(link+'&card='));
+          && p.entities?.urls?.some(u=>isShareLink(u.expanded_url,link));
       });
       let accepted=false;
       for(const match of matches){

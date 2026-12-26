@@ -24,16 +24,28 @@ export function shareLink(key:string,token:string,category?:MultilevelCategory) 
   return 'https://veinvite.vercel.app/s/'+encodeURIComponent(key)+'?xp='+token+(category?'&card='+category:'');
 }
 
+/** X may return the same address in a slightly different form. Site, page and token must match. `card` is decoration. */
+export function isShareLink(candidate:string|undefined,link:string) {
+  try {
+    const [found,expected]=[candidate??'',link].map(raw=>new URL(raw.trim().replace(/&amp;/gi,'&')));
+    const page=(url:URL)=>url.origin+url.pathname.replace(/\/$/,'');
+    const tokens=found.searchParams.getAll('xp');
+    return page(found)===page(expected) && !found.username && !found.password && tokens.length===1 &&
+      tokens[0].toLowerCase()===expected.searchParams.get('xp')?.toLowerCase();
+  } catch {return false}
+}
+
 export type ShareFacts = {category:MultilevelCategory;round:number;base:string;link:string};
 const messages = {
-  onboarding:'I invited a friend to VeBetterDAO through VeInvite!',
-  active:'My friends kept using VeBetterDAO after joining through VeInvite!',
-  leader:'I invited the most friends to VeBetterDAO through VeInvite this round!',
+  onboarding:'I invited a friend to VeBetterDAO through @Veinvite!',
+  active:'My friends kept using VeBetterDAO after joining through @Veinvite!',
+  leader:'I invited the most friends to VeBetterDAO through @Veinvite this round!',
 };
+/** The mention and the last line match the live app's posts. Only #B3TR and #VeBetterDAO are checked. */
 export function shareCopy(f:ShareFacts) {
   const reward=labels[f.category][0]+' reward';
   return [messages[f.category],reward+' · '+displayB3tr(f.base)+' #B3TR',
-    'VeBetter Round '+f.round+' #VeBetterDAO',f.link].join('\n');
+    'VeBetter Round '+f.round+' #VeBetterDAO',f.link,'','#VeChain #Web3 #Crypto'].join('\n');
 }
 
 // Verify only positive evidence. Unreadable or incomplete observations remain pending.
@@ -44,7 +56,7 @@ export function verifyShareContent(f:ShareFacts,text:string|undefined,links:read
   const rounds=[...visible.matchAll(/\bround\s+([0-9]\S*)/g)];
   const ok = Number.isSafeInteger(f.round) && f.round>0 &&
     rounds.length===1 && rounds[0][1]===String(f.round) &&
-    links.includes(f.link) && /\bveinvite\b/.test(visible) &&
+    links.some(url=>isShareLink(url,f.link)) && /\bveinvite\b/.test(visible) &&
     /(?:^|\s)#vebetterdao\b/.test(visible) &&
     new RegExp('\\b'+labels[f.category][0].toLowerCase()+' reward\\b').test(visible) &&
     new RegExp('(?:^|\\s)'+amount+' #b3tr\\b').test(visible);
