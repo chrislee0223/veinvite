@@ -14,6 +14,7 @@ import {
   LEGAL_CONSENT_COPY,
 } from '@/lib/i18n/legalConsentCopy';
 import type { Locale } from '@/lib/i18n/locales';
+import { termsChangedCopy } from '@/lib/i18n/termsChangedCopy';
 import type { InitialLegalConsentStatus } from '@/lib/legalConsent';
 import {
   CURRENT_PRIVACY_VERSION,
@@ -213,6 +214,7 @@ export function LegalConsentSurface({
   onExitComplete: () => void;
 }) {
   const t = LEGAL_CONSENT_COPY[locale];
+  const termsChanged = useContext(PreviewV2);
   const failed = state === 'error';
   const busy =
     isAccepting || isDisconnecting || isExiting;
@@ -306,7 +308,7 @@ export function LegalConsentSurface({
         >
           {failed
             ? t.errorDescription
-            : t.description}
+            : <>{termsChanged && <>{termsChangedCopy(locale)}<br /></>}{t.description}</>}
         </span>
 
         {state === 'required' ? (
@@ -555,6 +557,10 @@ export function LegalConsentGate({
           }),
         },
       );
+      if (response.status === 409) {
+        // The Terms changed after this page was opened: show the current ones.
+        window.location.reload();
+      }
       const result =
         await readConsentResponse(response);
 
