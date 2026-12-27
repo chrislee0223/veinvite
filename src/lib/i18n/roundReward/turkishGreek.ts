@@ -38,7 +38,7 @@ export const tr: RoundRewardCopy = {
   unavailable: 'Ödül bilgileri görüntülenemiyor.', ended: 'Tur {round} için alım süresi bitti. Alınmayan ödüller ortak havuza döner.',
   noticeTitle: 'Tur {round} ödüllerin hazır', totalNow: 'Şimdi alınacak toplam', goClaim: 'Ödülü almaya git',
   history: 'Ödül geçmişi', viewPayment: 'Ödemeyi gör', received: 'Alınan', xShare: 'X paylaşımı', notPaid: 'Henüz ödenmedi',
-  historyEmpty: 'Henüz ödül almadın.', historyLoading: 'Geçmiş yükleniyor.', historyFailed: 'Geçmiş yüklenemedi.', older: 'Eskileri göster',
+  historyLoading: 'Geçmiş yükleniyor.', historyFailed: 'Geçmiş yüklenemedi.', older: 'Eskileri göster',
   guideTitle: 'Sonraki turda hepsini birden al',
   guideBody: 'Arkadaşının görevleri bitirdiği tur sona erince ödüller kesinleşir. Sonraki tur bitmeden hepsini birden al.',
 };
@@ -81,7 +81,7 @@ export const el: RoundRewardCopy = {
   unavailable: 'Τα στοιχεία ανταμοιβών δεν είναι διαθέσιμα.', ended: 'Η περίοδος παραλαβής για τον γύρο {round} έληξε. Όσα δεν παραλήφθηκαν επιστρέφουν στο κοινό ταμείο.',
   noticeTitle: 'Οι ανταμοιβές του γύρου {round} είναι έτοιμες', totalNow: 'Σύνολο για παραλαβή', goClaim: 'Μετάβαση στην παραλαβή',
   history: 'Ιστορικό ανταμοιβών', viewPayment: 'Προβολή πληρωμής', received: 'Έλαβες', xShare: 'Ανάρτηση X', notPaid: 'Δεν πληρώθηκε ακόμη',
-  historyEmpty: 'Δεν έχεις λάβει ακόμη ανταμοιβές.', historyLoading: 'Φόρτωση ιστορικού.', historyFailed: 'Το ιστορικό δεν φορτώθηκε.', older: 'Παλαιότερες',
+  historyLoading: 'Φόρτωση ιστορικού.', historyFailed: 'Το ιστορικό δεν φορτώθηκε.', older: 'Παλαιότερες',
   guideTitle: 'Παραλαβή όλων στον επόμενο γύρο',
   guideBody: 'Οι ανταμοιβές επιβεβαιώνονται στο τέλος του γύρου όπου ο φίλος σου ολοκληρώνει τις αποστολές. Παράλαβέ τες μαζί πριν τελειώσει ο επόμενος γύρος.',
 };

@@ -12,12 +12,17 @@ import {getVeChainExplorerTransactionUrl} from '@/lib/vechainExplorer';
 
 const shareState={PAID:'sharePaid',RETURNED:'shareReturned',PENDING:'notPaid'} as const;
 
-/** Confirmed payments only. `version` changes when the claim cards read a new ledger state. */
+/**
+ * Confirmed payments only. Someone without one sees nothing here, not an empty list: the list knows only the
+ * five-level rewards, and "none yet" would be wrong for anyone paid before them. `version` changes when the claim cards
+ * read a new ledger state.
+ */
 export function RoundRewardHistory({wallet,locale,version}:{wallet:string;locale:SupportedLocale;version:string}) {
-  const [open,setOpen]=useState(false);
   const [rows,setRows]=useState<RoundPayment[]|null>(null);
   const [next,setNext]=useState<number|null>(null);
   const [failed,setFailed]=useState(false);
+  // A first read that failed proves nothing, so the list stays reachable until an answer says it is empty.
+  const [unsure,setUnsure]=useState(false);
   const [busy,setBusy]=useState(false);
   const [retry,setRetry]=useState(0);
   const request=useRef<AbortController|null>(null);
@@ -38,22 +43,22 @@ export function RoundRewardHistory({wallet,locale,version}:{wallet:string;locale
       setRows(previous=>before===null?page.rows:[...(previous??[]),...page.rows]);
       setNext(page.next);
     } catch {
-      if(!controller.signal.aborted) setFailed(true);
+      if(!controller.signal.aborted) {setFailed(true);setUnsure(true);}
     } finally {
       if(!controller.signal.aborted) setBusy(false);
     }
   }
   useEffect(()=>{
-    if(!open) return;
     void load(null);
     return ()=>request.current?.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[open,wallet,version,retry]);
+  },[wallet,version,retry]);
 
+  if(rows?!rows.length:!unsure) return null;
   const time=(value:string)=>roundRewardTime(locale,value);
   const link=(tx:string|null)=>tx&&<a href={getVeChainExplorerTransactionUrl(tx,rewardNetwork)} target="_blank" rel="noopener noreferrer">
     {t.viewPayment}<span aria-hidden="true">↗</span></a>;
-  return <details className={styles.history} onToggle={event=>setOpen(event.currentTarget.open)}>
+  return <details className={styles.history} onToggle={event=>{if(event.currentTarget.open&&!failed) void load(null);}}>
     <summary>{t.history}</summary>
     <section aria-label={t.history} aria-busy={busy}>
       {rows?.map(row=><article key={row.round}>
@@ -70,7 +75,6 @@ export function RoundRewardHistory({wallet,locale,version}:{wallet:string;locale
           {link(share.tx)}
         </div>)}
       </article>)}
-      {rows?.length===0&&!failed&&<p>{t.historyEmpty}</p>}
       {rows===null&&busy&&<p role="status">{t.historyLoading}</p>}
       {failed&&<p role="alert">{t.historyFailed}{' '}
         <button type="button" onClick={()=>setRetry(n=>n+1)}>{LEADERBOARD_COPY[locale].retry}</button></p>}

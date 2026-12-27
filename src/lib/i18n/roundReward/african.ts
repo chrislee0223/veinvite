@@ -38,7 +38,7 @@ export const sw: RoundRewardCopy = {
   unavailable: 'Maelezo ya zawadi hayapatikani.', ended: 'Muda wa kudai raundi {round} umeisha. Zawadi zisizodaiwa hurudi kwenye mfuko wa pamoja.',
   noticeTitle: 'Zawadi za raundi {round} ziko tayari', totalNow: 'Jumla ya kudai sasa', goClaim: 'Nenda kudai',
   history: 'Historia ya zawadi', viewPayment: 'Tazama malipo', received: 'Umepokea', xShare: 'Chapisho la X', notPaid: 'Bado haijalipwa',
-  historyEmpty: 'Bado hujapokea zawadi.', historyLoading: 'Tunapakia historia.', historyFailed: 'Historia haikuweza kupakiwa.', older: 'Onyesha za zamani',
+  historyLoading: 'Tunapakia historia.', historyFailed: 'Historia haikuweza kupakiwa.', older: 'Onyesha za zamani',
   guideTitle: 'Dai zote pamoja raundi ijayo',
   guideBody: 'Zawadi huthibitishwa raundi ambayo rafiki yako alikamilisha ikiisha. Dai zote pamoja kabla raundi inayofuata haijaisha.',
 };
@@ -81,7 +81,7 @@ export const ha: RoundRewardCopy = {
   unavailable: 'Ba a samun bayanan lada.', ended: 'Lokacin karɓar ladan zagaye {round} ya ƙare. Ladan da ba a karɓa ba zai koma asusun kowa.',
   noticeTitle: 'Ladan zagaye {round} ya shirya', totalNow: 'Jimlar karɓa yanzu', goClaim: 'Je ka karɓa',
   history: 'Tarihin lada', viewPayment: 'Duba biya', received: 'An karɓa', xShare: 'Rabawa a X', notPaid: 'Ba a biya ba tukuna',
-  historyEmpty: 'Ba ka karɓi lada ba tukuna.', historyLoading: 'Ana buɗe tarihi.', historyFailed: 'Ba a iya buɗe tarihi ba.', older: 'Nuna na baya',
+  historyLoading: 'Ana buɗe tarihi.', historyFailed: 'Ba a iya buɗe tarihi ba.', older: 'Nuna na baya',
   guideTitle: 'Karɓi duka a zagaye na gaba',
   guideBody: 'Ana tabbatar da lada bayan zagayen da abokinka ya kammala ya ƙare. Karɓi duka kafin zagaye na gaba ya ƙare.',
 };
@@ -124,7 +124,7 @@ export const pcm: RoundRewardCopy = {
   unavailable: 'Reward details no dey available.', ended: 'Time to claim round {round} don finish. Reward wey you no claim go go back to everybody pool.',
   noticeTitle: 'Round {round} rewards don ready', totalNow: 'Total to claim now', goClaim: 'Go claim am',
   history: 'Reward history', viewPayment: 'See payment', received: 'Collected', xShare: 'X share', notPaid: 'Never pay yet',
-  historyEmpty: 'You never collect any reward.', historyLoading: 'We dey load your history.', historyFailed: 'Your history no gree load.', older: 'Show older ones',
+  historyLoading: 'We dey load your history.', historyFailed: 'Your history no gree load.', older: 'Show older ones',
   guideTitle: 'Claim everything together next round',
   guideBody: 'Rewards go confirm after the round wey your friend finish don end. Claim everything together before the next round end.',
 };
