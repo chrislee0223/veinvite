@@ -509,6 +509,42 @@ execFileSync('psql',localArgs,{input:staged('20261225_multilevel_live_results_fi
 execFileSync('psql',walletArgs,{input:projectionTest,stdio:['pipe','inherit','inherit']});
 console.log('Verified provisional results of a running round and payments awaiting finality');
 
+// The final check and the application must agree on who can be the leader.
+execFileSync('psql',localArgs,{input:staged('20261227_multilevel_leader_activity_preview_v2'),stdio:['pipe','inherit','inherit']});
+assert.throws(()=>execFileSync('psql',localArgs,{input:staged('20261227_multilevel_leader_activity_preview_v2'),stdio:'pipe'}),
+  /LEADER_ACTIVITY_ALREADY_APPLIED/);
+// 0x…02 invited one person and is inactive, or invited three. 0x…08 invited one and was active.
+const lead=(...events)=>{
+  const quiet=setup.replaceAll('0002","active":true','0002","active":false')
+    +activity.replace(/\n\('testnet','multilevel-v1',992131,'0x0{39}2'[^\n]*/,'')
+    +`INSERT INTO veinvite_multilevel_staging.verified_round_activity(network,policy_version,round_id,wallet,chain_proof_fingerprint,review_reference)
+      VALUES('testnet','multilevel-v1',992131,'0x${'0'.repeat(39)}8',repeat('8',64),'SYNTHETIC-TEST-ONLY-8');`
+    +events.map(([actor,by,on,old])=>`INSERT INTO veinvite_multilevel_staging.verified_events(network,policy_version,round_id,event_key,event_kind,
+      actor_wallet,first_onboarded_round_id,rewarded_dapp_round_id,proof_version,chain_proof_fingerprint,identity_clearance_ref,evidence)
+      VALUES('testnet','multilevel-v1',992131,'lead_${actor}','ONBOARDING','0x'||repeat('${actor}',40),992131,992130,'fixture',repeat('${actor}',64),
+      'lead-${actor}','{"uplines":[{"wallet":"0x${'0'.repeat(39)}${by}","active":${on}}]${old?',"leaderOnly":true':''}}');`).join('\n');
+  const input=JSON.parse(execFileSync('psql',localArgs,{encoding:'utf8',
+    input:quiet+"SELECT public.multilevel_preview_round_input_v1('testnet',992131); ROLLBACK;"}));
+  const manifest=buildMultilevelSettlementManifest(input);
+  const seal=m=>execFileSync('psql',[...localArgs,'-v','manifest='+JSON.stringify(m)],{stdio:'pipe',
+    input:quiet+"SELECT public.multilevel_preview_rehearse_settlement_v1('testnet',992131,:'manifest'::jsonb); ROLLBACK;"});
+  seal(manifest);
+  // The old rule: the inactive inviter as the leader, or as one more leader. The ledger refuses it.
+  const inactive={...input,onboardingEvents:input.onboardingEvents.map(e=>({...e,uplines:e.uplines.map((u,i)=>i?u:{...u,active:true})}))};
+  const old=buildMultilevelSettlementManifest(inactive),leader=x=>x.category==='leader';
+  const swapped={...manifest,entitlements:[...manifest.entitlements.filter(x=>!leader(x)),...old.entitlements.filter(leader)],
+    generalReturnDetails:[...manifest.generalReturnDetails.filter(x=>!leader(x)),...old.generalReturnDetails.filter(leader)]};
+  const sum=(rows,key)=>rows.reduce((n,x)=>n+BigInt(x[key]),0n).toString();
+  swapped.grossEntitlementsWei=sum(swapped.entitlements,'grossWei');
+  swapped.generalReturnNextWei=sum(swapped.generalReturnDetails,'amountWei');
+  assert.throws(()=>seal(swapped),/MULTILEVEL_EXACT_(EMPTY_LEADER|LEADER_\w+)/);
+  return manifest.entitlements.filter(leader).map(e=>[Number(e.recipientWallet),e.grossWei]);
+};
+assert.deepEqual(lead(),[]);
+assert.deepEqual(lead(['a',2,false],['b',2,false],['e',8,true]),[[8,'100']]);
+assert.deepEqual(lead(['a',2,false,true],['b',2,false,true],['e',8,true,true]),[[8,'100']]);
+console.log('Verified only an inviter active in the round can be the leader, in the application and the ledger');
+
 // Only the disposable Actions PostgreSQL service sees committed synthetic seed data.
 // Hold the first reservation open until the second session returns a different job.
 if(process.env.GITHUB_ACTIONS==='true' && process.env.PGUSER==='postgres' && process.env.PGPASSWORD==='disposable'){

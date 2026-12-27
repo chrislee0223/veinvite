@@ -257,10 +257,13 @@ export function calculateMultilevelRound(
   distribute('onboarding', onboardings.filter(e=>!e.leaderOnly));
   distribute('active', activities);
 
-  // Leader = most *direct* successful new onboardings this round; ties split.
+  // Leader = most *direct* successful new onboardings this round, among inviters
+  // who were active in it themselves; ties split. Nobody active: the share returns.
   const leaderCounts = new Map<string, number>();
   for (const event of onboardings) {
-    const direct = event.uplines[0]!.wallet!;
+    const inviter = event.uplines[0]!;
+    if (!inviter.active) continue;
+    const direct = inviter.wallet!;
     leaderCounts.set(direct, (leaderCounts.get(direct) ?? 0) + 1);
   }
   if (leaderCounts.size === 0) {

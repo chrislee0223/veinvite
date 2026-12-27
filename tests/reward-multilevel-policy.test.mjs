@@ -80,8 +80,8 @@ test('onboarding direct inviter is paid despite inactivity; inactive uplines nev
   assert.equal(by(out, 'onboarding', 5).length, 0);
   assert.equal(out.categoryCarryNextWei.active, '0');
   // Empty active category: all 300 return to the general pool.
-  // New onboarding missing ancestors: 132 general.
-  assert.equal(out.generalReturnNextWei, '432');
+  // New onboarding missing ancestors: 132 general. No active leader: 100 general.
+  assert.equal(out.generalReturnNextWei, '532');
   assertBalanced(out);
 });
 
@@ -93,7 +93,7 @@ test('active network requires each upstream inviter to be active in same round',
   assert.equal(by(out, 'active', 1).length, 0);
   assert.equal(by(out, 'active', 2)[0].grossWei, '45');
   // We never reassign unclaimed first-level 210 to second-level.
-  assert.equal(out.generalReturnNextWei, '435'); // new missing 180 + active missing 255
+  assert.equal(out.generalReturnNextWei, '535'); // new missing 180 + active missing 255 + leader 100
   assertBalanced(out);
 });
 
@@ -120,7 +120,7 @@ test('active users exist but every inviter is inactive => full active amount ret
 
 test('leader is based only on direct first-ever onboarding count, ties are equal', () => {
   const out = run({ onboarding: [
-    event('new-1', 1, [[2, false], [3, true]]),
+    event('new-1', 1, [[2, true], [3, true]]),
     event('new-2', 4, [[8, true]]),
   ] });
   const leaders = by(out, 'leader', 0);
@@ -132,12 +132,24 @@ test('leader is based only on direct first-ever onboarding count, ties are equal
 
 test('same direct inviter wins leader alone with multiple completed onboardings', () => {
   const out = run({ onboarding: [
-    event('new-1', 1, [[2, false]]),
-    event('new-2', 3, [[2, false]]),
-    event('new-3', 4, [[8, false]]),
+    event('new-1', 1, [[2, true]]),
+    event('new-2', 3, [[2, true]]),
+    event('new-3', 4, [[8, true]]),
   ] });
   assert.deepEqual(by(out, 'leader', 0).map(x=>x.recipientWallet), [wallet(2)]);
   assertBalanced(out);
+});
+
+test('an inviter who was not active in the round cannot be the leader', () => {
+  const most = [event('new-1', 1, [[2, false]]), event('new-2', 3, [[2, false]])];
+  const next = run({ onboarding: [...most, event('new-3', 4, [[8, true]])] });
+  assert.deepEqual(by(next, 'leader', 0).map(x=>[x.recipientWallet, x.grossWei]), [[wallet(8), '100']]);
+  assertBalanced(next);
+  const nobody = run({ onboarding: most });
+  assert.equal(by(nobody, 'leader', 0).length, 0);
+  assert.deepEqual(nobody.generalReturnDetails.filter(x=>x.category==='leader').map(x=>[x.reason, x.amountWei]),
+    [['EMPTY_CATEGORY_GENERAL', '100']]);
+  assertBalanced(nobody);
 });
 
 test('90 + 10 X promotion stays inside entitlement, is not additive', () => {

@@ -2,6 +2,7 @@
 // It reads the reviewed test files and changes only the network, the schema name and the switch, so the
 // live ledger cannot drift from the one that was tested. Applies nothing and needs no credentials.
 // Usage: node scripts/build-five-level-live-sql.mjs > five-level-live.sql
+// A later change to an installed ledger: node scripts/build-five-level-live-sql.mjs <staged file name> > change.sql
 import {readFileSync, realpathSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 
@@ -40,6 +41,7 @@ export const LEDGER_FILES = [
   '20261225_multilevel_live_results_preview_v2',
   '20261225_multilevel_place_fill_preview_v2',
   '20261226_multilevel_arrived_preview_v2',
+  '20261227_multilevel_leader_activity_preview_v2',
 ];
 export const CUTOVER_FILES = [
   '20261224_multilevel_legacy_reward_cutover_v1',
@@ -112,4 +114,8 @@ COMMIT;
 `;
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) process.stdout.write(buildLiveSql());
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const change = process.argv[2];
+  if (change && !LEDGER_FILES.includes(change)) throw new Error('UNKNOWN_LEDGER_FILE');
+  process.stdout.write(change ? toLive(read(change)) : buildLiveSql());
+}
