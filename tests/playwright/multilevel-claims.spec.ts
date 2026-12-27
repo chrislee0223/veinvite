@@ -321,7 +321,8 @@ for(const locale of ['ko','en']){
     await expect(card).toContainText('18.00 B3TR');
     await expect(button).toBeEnabled();
     await expect(ended).toHaveCount(0);
-    expect(visits.slice(before).every(panel=>panel==='payments')).toBe(true);
+    // Background reads never count as a visit. The payment history is read again with the cards.
+    expect(visits.slice(before).every(panel=>panel==='payments'||panel==='history')).toBe(true);
     expect(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
   });
 

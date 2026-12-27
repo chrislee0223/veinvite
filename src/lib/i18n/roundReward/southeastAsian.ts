@@ -38,7 +38,7 @@ export const id: RoundRewardCopy = {
   unavailable: 'Detail reward tidak tersedia.', ended: 'Masa klaim ronde {round} sudah berakhir. Reward yang tidak diklaim kembali ke dana bersama.',
   noticeTitle: 'Reward ronde {round} siap diklaim', totalNow: 'Total yang bisa diklaim', goClaim: 'Klaim sekarang',
   history: 'Riwayat reward', viewPayment: 'Lihat pembayaran', received: 'Diterima', xShare: 'Berbagi di X', notPaid: 'Belum dibayar',
-  historyEmpty: 'Belum ada reward yang diterima.', historyLoading: 'Memuat riwayat.', historyFailed: 'Riwayat tidak dapat dimuat.', older: 'Lihat sebelumnya',
+  historyLoading: 'Memuat riwayat.', historyFailed: 'Riwayat tidak dapat dimuat.', older: 'Lihat sebelumnya',
   guideTitle: 'Klaim sekaligus di ronde berikutnya',
   guideBody: 'Reward dipastikan setelah ronde saat teman Anda selesai berakhir. Klaim semuanya sebelum ronde berikutnya berakhir.',
 };
@@ -81,7 +81,7 @@ export const vi: RoundRewardCopy = {
   unavailable: 'Không xem được thông tin phần thưởng.', ended: 'Đã hết hạn nhận thưởng của vòng {round}. Phần thưởng chưa nhận sẽ trở về quỹ chung.',
   noticeTitle: 'Phần thưởng vòng {round} đã sẵn sàng', totalNow: 'Tổng có thể nhận', goClaim: 'Đi nhận thưởng',
   history: 'Lịch sử phần thưởng', viewPayment: 'Xem thanh toán', received: 'Đã nhận', xShare: 'Chia sẻ X', notPaid: 'Chưa trả',
-  historyEmpty: 'Bạn chưa nhận phần thưởng nào.', historyLoading: 'Đang tải lịch sử.', historyFailed: 'Không tải được lịch sử.', older: 'Xem cũ hơn',
+  historyLoading: 'Đang tải lịch sử.', historyFailed: 'Không tải được lịch sử.', older: 'Xem cũ hơn',
   guideTitle: 'Nhận tất cả ở vòng sau',
   guideBody: 'Phần thưởng được chốt khi vòng mà bạn của bạn hoàn thành kết thúc. Hãy nhận tất cả trước khi vòng tiếp theo kết thúc.',
 };

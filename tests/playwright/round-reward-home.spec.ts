@@ -109,7 +109,7 @@ test('payment history pages, separates X shares and recovers from a failed read'
       {category:'active',amount:b3(1),state:'RETURNED',paidAt:null,tx:null}]}]};
   }});
   await expect(page.locator('#round-rewards')).toBeVisible();
-  expect(asked).toEqual([]);
+  // The first read failed. That does not prove an empty history, so the list stays.
   await page.getByText('보상 받은 내역').click();
   const history=page.getByRole('region',{name:'보상 받은 내역'});
   await expect(history).toContainText('내역을 불러오지 못했어요');
@@ -127,4 +127,21 @@ test('payment history pages, separates X shares and recovers from a failed read'
   expect(asked.at(-1)).toBe('118');
   expect(await history.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
   await history.screenshot({path:'test-results/history-ko.png'});
+});
+
+test('the payment history appears with the first payment, never as an empty list',async({page})=>{
+  let paid=false;
+  const asked:(string|null)[]=[];
+  const state={...start(),notice:null,history:(before:string|null)=>{
+    asked.push(before);
+    return {rows:paid?[{round:128,paidAt:'2026-12-20T03:00:00Z',base:b3(36),received:b3(36),tx:null,breakdown,shares:[]}]:[],next:null};
+  }};
+  await home(page,'ko',state);
+  await expect(page.locator('#round-rewards article')).toHaveCount(1);
+  await expect.poll(()=>asked.length).toBeGreaterThan(0);
+  await expect(page.getByText('보상 받은 내역')).toHaveCount(0);
+  paid=true;
+  await page.locator('#round-rewards article button').first().click();
+  await page.getByText('보상 받은 내역').click();
+  await expect(page.getByRole('region',{name:'보상 받은 내역'})).toContainText('36.00 B3TR');
 });

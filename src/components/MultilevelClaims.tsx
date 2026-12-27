@@ -160,7 +160,7 @@ export function MultilevelClaims({wallet,locale,onDemand}:{wallet:string;locale:
   if (rounds) return <div id={ROUND_REWARDS_ID} tabIndex={-1} className={styles.root}>
     {ended!==null&&<p role="status">{fill(t.ended,ended)}</p>}
     {rounds.length>0&&<WalletRoundCards rows={rounds} locale={locale} wallet={wallet} busy={busy} reload={()=>setReload(n=>n+1)}/>}
-    <RoundRewardHistory wallet={wallet} locale={locale} version={JSON.stringify(rounds.map(row=>
+    <RoundRewardHistory key={wallet} wallet={wallet} locale={locale} version={JSON.stringify(rounds.map(row=>
       [row.round,row.state,row.shareResults?.map(share=>share.state)]))}/>
   </div>;
   if (!rows.length) return null;

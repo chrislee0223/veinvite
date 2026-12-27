@@ -38,7 +38,7 @@ export const de: RoundRewardCopy = {
   unavailable: 'Prämieninfos sind nicht verfügbar.', ended: 'Die Abholfrist für Runde {round} ist vorbei. Nicht abgeholte Prämien gehen zurück in den gemeinsamen Pool.',
   noticeTitle: 'Prämien aus Runde {round} sind da', totalNow: 'Jetzt abholbar', goClaim: 'Zum Abholen',
   history: 'Prämienverlauf', viewPayment: 'Zahlung ansehen', received: 'Erhalten', xShare: 'X-Post', notPaid: 'Noch nicht gezahlt',
-  historyEmpty: 'Noch keine Prämien erhalten.', historyLoading: 'Verlauf wird geladen.', historyFailed: 'Verlauf konnte nicht geladen werden.', older: 'Ältere anzeigen',
+  historyLoading: 'Verlauf wird geladen.', historyFailed: 'Verlauf konnte nicht geladen werden.', older: 'Ältere anzeigen',
   guideTitle: 'In der nächsten Runde alles abholen',
   guideBody: 'Prämien stehen fest, sobald die Runde endet, in der dein Freund fertig wird. Hol sie dir gemeinsam vor Ende der nächsten Runde.',
 };
@@ -81,7 +81,7 @@ export const nl: RoundRewardCopy = {
   unavailable: 'Beloningsgegevens zijn niet beschikbaar.', ended: 'De claimperiode van ronde {round} is voorbij. Wat niet is geclaimd, gaat terug naar de gezamenlijke pot.',
   noticeTitle: 'Beloningen van ronde {round} staan klaar', totalNow: 'Nu te claimen', goClaim: 'Naar claimen',
   history: 'Beloningsgeschiedenis', viewPayment: 'Betaling bekijken', received: 'Ontvangen', xShare: 'X-post', notPaid: 'Nog niet betaald',
-  historyEmpty: 'Nog geen beloningen ontvangen.', historyLoading: 'Geschiedenis wordt geladen.', historyFailed: 'Geschiedenis kon niet worden geladen.', older: 'Oudere tonen',
+  historyLoading: 'Geschiedenis wordt geladen.', historyFailed: 'Geschiedenis kon niet worden geladen.', older: 'Oudere tonen',
   guideTitle: 'Alles claimen in de volgende ronde',
   guideBody: 'Beloningen staan vast na de ronde waarin je vriend klaar is. Claim ze samen voordat de volgende ronde eindigt.',
 };
@@ -124,7 +124,7 @@ export const sv: RoundRewardCopy = {
   unavailable: 'Belöningsinformationen är inte tillgänglig.', ended: 'Tiden för att hämta ut runda {round} har gått ut. Det som inte hämtats går tillbaka till den gemensamma potten.',
   noticeTitle: 'Belöningar från runda {round} är klara', totalNow: 'Att hämta nu', goClaim: 'Gå och hämta',
   history: 'Belöningshistorik', viewPayment: 'Visa betalning', received: 'Mottaget', xShare: 'X-inlägg', notPaid: 'Inte utbetald än',
-  historyEmpty: 'Du har inte fått några belöningar ännu.', historyLoading: 'Läser in historiken.', historyFailed: 'Historiken kunde inte läsas in.', older: 'Visa äldre',
+  historyLoading: 'Läser in historiken.', historyFailed: 'Historiken kunde inte läsas in.', older: 'Visa äldre',
   guideTitle: 'Hämta allt i nästa runda',
   guideBody: 'Belöningarna fastställs när rundan där din vän blev klar är slut. Hämta dem tillsammans innan nästa runda slutar.',
 };
@@ -167,7 +167,7 @@ export const cs: RoundRewardCopy = {
   unavailable: 'Informace o odměnách nejsou dostupné.', ended: 'Lhůta pro kolo {round} skončila. Nevyzvednuté odměny se vrátí do společného fondu.',
   noticeTitle: 'Odměny z kola {round} jsou připravené', totalNow: 'Celkem k vyzvednutí', goClaim: 'Vyzvednout odměny',
   history: 'Historie odměn', viewPayment: 'Zobrazit platbu', received: 'Přijato', xShare: 'Sdílení na X', notPaid: 'Zatím nevyplaceno',
-  historyEmpty: 'Zatím žádné přijaté odměny.', historyLoading: 'Načítáme historii.', historyFailed: 'Historii se nepodařilo načíst.', older: 'Zobrazit starší',
+  historyLoading: 'Načítáme historii.', historyFailed: 'Historii se nepodařilo načíst.', older: 'Zobrazit starší',
   guideTitle: 'Vyzvedni vše najednou v dalším kole',
   guideBody: 'Odměny se potvrdí po skončení kola, ve kterém tvůj přítel splní mise. Vyzvedni je najednou do konce dalšího kola.',
 };
@@ -210,7 +210,7 @@ export const ru: RoundRewardCopy = {
   unavailable: 'Данные о наградах недоступны.', ended: 'Срок получения наград за раунд {round} истёк. Неполученные награды возвращаются в общий фонд.',
   noticeTitle: 'Награды за раунд {round} готовы', totalNow: 'Можно забрать сейчас', goClaim: 'Забрать награды',
   history: 'История наград', viewPayment: 'Посмотреть выплату', received: 'Получено', xShare: 'Публикация в X', notPaid: 'Ещё не выплачено',
-  historyEmpty: 'Наград пока нет.', historyLoading: 'Загружаем историю.', historyFailed: 'Не удалось загрузить историю.', older: 'Показать ранние',
+  historyLoading: 'Загружаем историю.', historyFailed: 'Не удалось загрузить историю.', older: 'Показать ранние',
   guideTitle: 'Заберите всё сразу в следующем раунде',
   guideBody: 'Награды подтверждаются после раунда, в котором друг выполнил миссии. Заберите их вместе до конца следующего раунда.',
 };

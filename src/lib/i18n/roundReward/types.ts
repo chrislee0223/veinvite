@@ -31,7 +31,7 @@ export type RoundRewardCopy = {
   noticeTitle: string; totalNow: string; goClaim: string;
   // History
   history: string; viewPayment: string; received: string; xShare: string; notPaid: string;
-  historyEmpty: string; historyLoading: string; historyFailed: string; older: string;
+  historyLoading: string; historyFailed: string; older: string;
   // Guide
   guideTitle: string; guideBody: string;
 };

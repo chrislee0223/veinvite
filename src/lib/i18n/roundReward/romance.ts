@@ -38,7 +38,7 @@ export const es: RoundRewardCopy = {
   unavailable: 'No se pueden consultar las recompensas.', ended: 'El plazo de la ronda {round} ha terminado. Lo no reclamado vuelve al fondo común.',
   noticeTitle: 'Ya puedes reclamar la ronda {round}', totalNow: 'Total para reclamar', goClaim: 'Ir a reclamar',
   history: 'Historial de recompensas', viewPayment: 'Ver pago', received: 'Recibido', xShare: 'Compartir en X', notPaid: 'Aún sin pagar',
-  historyEmpty: 'Aún no has recibido recompensas.', historyLoading: 'Cargando el historial.', historyFailed: 'No se pudo cargar el historial.', older: 'Ver anteriores',
+  historyLoading: 'Cargando el historial.', historyFailed: 'No se pudo cargar el historial.', older: 'Ver anteriores',
   guideTitle: 'Reclámalo todo en la siguiente ronda',
   guideBody: 'Las recompensas se confirman al terminar la ronda en la que tu amigo completa sus misiones. Reclámalas juntas antes de que acabe la siguiente.',
 };
@@ -81,7 +81,7 @@ export const pt: RoundRewardCopy = {
   unavailable: 'Não foi possível consultar as recompensas.', ended: 'O prazo da rodada {round} terminou. O que não foi resgatado volta ao fundo de todos.',
   noticeTitle: 'Recompensas da rodada {round} liberadas', totalNow: 'Total para resgatar', goClaim: 'Ir para o resgate',
   history: 'Histórico de recompensas', viewPayment: 'Ver pagamento', received: 'Recebido', xShare: 'Post no X', notPaid: 'Ainda não pago',
-  historyEmpty: 'Você ainda não recebeu recompensas.', historyLoading: 'Carregando o histórico.', historyFailed: 'Não foi possível carregar o histórico.', older: 'Ver anteriores',
+  historyLoading: 'Carregando o histórico.', historyFailed: 'Não foi possível carregar o histórico.', older: 'Ver anteriores',
   guideTitle: 'Resgate tudo na próxima rodada',
   guideBody: 'As recompensas são confirmadas no fim da rodada em que seu amigo conclui as missões. Resgate tudo antes do fim da rodada seguinte.',
 };
@@ -124,7 +124,7 @@ export const it: RoundRewardCopy = {
   unavailable: 'Informazioni sulle ricompense non disponibili.', ended: 'Il periodo di riscossione del round {round} è terminato. Ciò che non è stato riscosso torna al fondo comune.',
   noticeTitle: 'Le ricompense del round {round} sono pronte', totalNow: 'Totale da riscuotere', goClaim: 'Vai a riscuotere',
   history: 'Storico ricompense', viewPayment: 'Vedi pagamento', received: 'Ricevuto', xShare: 'Post su X', notPaid: 'Non ancora pagata',
-  historyEmpty: 'Non hai ancora ricevuto ricompense.', historyLoading: 'Caricamento dello storico.', historyFailed: 'Impossibile caricare lo storico.', older: 'Mostra precedenti',
+  historyLoading: 'Caricamento dello storico.', historyFailed: 'Impossibile caricare lo storico.', older: 'Mostra precedenti',
   guideTitle: 'Riscuoti tutto nel round successivo',
   guideBody: 'Le ricompense sono confermate alla fine del round in cui il tuo amico completa le missioni. Riscuotile insieme prima che finisca il round successivo.',
 };
@@ -167,7 +167,7 @@ export const fr: RoundRewardCopy = {
   unavailable: 'Informations sur les récompenses indisponibles.', ended: 'La période de réclamation du round {round} est terminée. Les récompenses non réclamées reviennent à la cagnotte commune.',
   noticeTitle: 'Les récompenses du round {round} sont prêtes', totalNow: 'Total à réclamer', goClaim: 'Aller réclamer',
   history: 'Historique des récompenses', viewPayment: 'Voir le paiement', received: 'Reçu', xShare: 'Partage X', notPaid: 'Pas encore versé',
-  historyEmpty: 'Aucune récompense reçue pour l’instant.', historyLoading: 'Chargement de l’historique.', historyFailed: 'Impossible de charger l’historique.', older: 'Voir les précédentes',
+  historyLoading: 'Chargement de l’historique.', historyFailed: 'Impossible de charger l’historique.', older: 'Voir les précédentes',
   guideTitle: 'Tout réclamer au round suivant',
   guideBody: 'Les récompenses sont confirmées à la fin du round où votre ami termine ses missions. Réclamez-les ensemble avant la fin du round suivant.',
 };
@@ -210,7 +210,7 @@ export const ro: RoundRewardCopy = {
   unavailable: 'Informațiile despre recompense nu sunt disponibile.', ended: 'Perioada de revendicare pentru runda {round} s-a încheiat. Recompensele nerevendicate revin în fondul comun.',
   noticeTitle: 'Recompensele rundei {round} sunt gata', totalNow: 'Total de revendicat', goClaim: 'Mergi la revendicare',
   history: 'Istoricul recompenselor', viewPayment: 'Vezi plata', received: 'Primit', xShare: 'Postare X', notPaid: 'Încă neplătită',
-  historyEmpty: 'Nu ai primit încă recompense.', historyLoading: 'Se încarcă istoricul.', historyFailed: 'Istoricul nu a putut fi încărcat.', older: 'Vezi mai vechi',
+  historyLoading: 'Se încarcă istoricul.', historyFailed: 'Istoricul nu a putut fi încărcat.', older: 'Vezi mai vechi',
   guideTitle: 'Revendică totul în runda următoare',
   guideBody: 'Recompensele se confirmă la finalul rundei în care prietenul tău termină misiunile. Revendică-le împreună înainte să se încheie runda următoare.',
 };

@@ -40,7 +40,7 @@ export const en: RoundRewardCopy = {
   unavailable: 'Reward details are unavailable.', ended: 'The claim period for round {round} has ended. Unclaimed rewards return to the shared pool.',
   noticeTitle: 'Round {round} rewards are ready', totalNow: 'Total to claim now', goClaim: 'Go to claim',
   history: 'Reward history', viewPayment: 'View payment', received: 'Received', xShare: 'X share', notPaid: 'Not paid yet',
-  historyEmpty: 'No rewards received yet.', historyLoading: 'Loading your history.', historyFailed: 'Your history could not be loaded.', older: 'Show older rewards',
+  historyLoading: 'Loading your history.', historyFailed: 'Your history could not be loaded.', older: 'Show older rewards',
   guideTitle: 'Claim together next round',
   guideBody: 'Rewards are confirmed after the round in which your friend finishes. Claim them together before the next round ends.',
 };
@@ -83,7 +83,7 @@ export const ko: RoundRewardCopy = {
   unavailable: '보상 정보를 확인할 수 없습니다.', ended: '{round}라운드 보상의 수령 기간이 끝났어요. 받지 않은 보상은 전체 참여자 보상 풀로 반환돼요.',
   noticeTitle: '{round}라운드 보상을 받을 수 있어요', totalNow: '지금 받을 합계', goClaim: '보상 받으러 가기',
   history: '보상 받은 내역', viewPayment: '지급 기록 보기', received: '받은 금액', xShare: 'X 공유', notPaid: '아직 지급 전',
-  historyEmpty: '아직 받은 보상이 없어요.', historyLoading: '내역을 불러오고 있어요.', historyFailed: '내역을 불러오지 못했어요.', older: '이전 내역 더 보기',
+  historyLoading: '내역을 불러오고 있어요.', historyFailed: '내역을 불러오지 못했어요.', older: '이전 내역 더 보기',
   guideTitle: '다음 라운드에 한 번에 수령',
   guideBody: '친구가 미션을 마친 라운드가 끝나면 보상이 확정돼요. 다음 라운드가 끝나기 전에 한 번에 수령해 주세요.',
 };
@@ -126,7 +126,7 @@ export const ja: RoundRewardCopy = {
   unavailable: '報酬情報を確認できません。', ended: 'ラウンド{round}の受取期間は終了しました。未受取の報酬は参加者全員の報酬プールに戻ります。',
   noticeTitle: 'ラウンド{round}の報酬を受け取れます', totalNow: '今受け取れる合計', goClaim: '報酬を受け取る',
   history: '受け取った報酬', viewPayment: '支払い記録を見る', received: '受取額', xShare: 'Xシェア', notPaid: '未払い',
-  historyEmpty: 'まだ受け取った報酬はありません。', historyLoading: '履歴を読み込んでいます。', historyFailed: '履歴を読み込めませんでした。', older: '以前の履歴を見る',
+  historyLoading: '履歴を読み込んでいます。', historyFailed: '履歴を読み込めませんでした。', older: '以前の履歴を見る',
   guideTitle: '次のラウンドでまとめて受け取り',
   guideBody: '友だちがミッションを完了したラウンドが終わると、報酬が確定します。次のラウンドが終わる前にまとめて受け取ってください。',
 };
@@ -169,7 +169,7 @@ export const zh: RoundRewardCopy = {
   unavailable: '暂时无法查看奖励信息。', ended: '第 {round} 轮奖励的领取期已结束。未领取的奖励将退回全体参与者的奖励池。',
   noticeTitle: '第 {round} 轮奖励可以领取了', totalNow: '现在可领取合计', goClaim: '前往领取',
   history: '奖励记录', viewPayment: '查看支付记录', received: '已收到', xShare: 'X 分享', notPaid: '尚未支付',
-  historyEmpty: '还没有收到奖励。', historyLoading: '正在加载记录。', historyFailed: '无法加载记录。', older: '查看更早的记录',
+  historyLoading: '正在加载记录。', historyFailed: '无法加载记录。', older: '查看更早的记录',
   guideTitle: '下一轮一次性领取',
   guideBody: '好友完成任务的那一轮结束后，奖励即会确定。请在下一轮结束前一次性领取。',
 };
@@ -212,7 +212,7 @@ export const zhTw: RoundRewardCopy = {
   unavailable: '目前無法查看獎勵資訊。', ended: '第 {round} 輪獎勵的領取期限已過。未領取的獎勵會退回全體參與者的獎勵池。',
   noticeTitle: '第 {round} 輪獎勵可以領取了', totalNow: '現在可領取合計', goClaim: '前往領取',
   history: '獎勵紀錄', viewPayment: '查看付款紀錄', received: '已收到', xShare: 'X 分享', notPaid: '尚未支付',
-  historyEmpty: '還沒有收到獎勵。', historyLoading: '正在載入紀錄。', historyFailed: '無法載入紀錄。', older: '查看更早的紀錄',
+  historyLoading: '正在載入紀錄。', historyFailed: '無法載入紀錄。', older: '查看更早的紀錄',
   guideTitle: '下一輪一次領取',
   guideBody: '好友完成任務的那一輪結束後，獎勵就會確定。請在下一輪結束前一次領取。',
 };
