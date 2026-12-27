@@ -31,11 +31,11 @@ test('conversion and allocation-vote copy matches the final mission policy in ev
   );
   assert.match(
     policySource,
-    /conversionMissionDescription: '수량과 관계없이 B3TR을 VOT3로 1회 전환하면 완료돼요\.'/,
+    /conversionMissionDescription: 'B3TR을 VOT3로 1회 전환하세요\. 투표하려면 1 VOT3 이상 필요해요\.'/,
   );
   assert.match(
     policySource,
-    /conversionMissionDescription: 'Convert any amount of B3TR to VOT3 once to complete this mission\.'/,
+    /conversionMissionDescription: 'Convert B3TR to VOT3 once\. Voting needs at least 1 VOT3\.'/,
   );
   assert.match(
     policySource,
@@ -43,11 +43,11 @@ test('conversion and allocation-vote copy matches the final mission policy in ev
   );
   assert.match(
     policySource,
-    /voteMissionDescription: 'VeBetterDAO에서 보상 배분 투표에 1회 참여하세요\.'/,
+    /voteMissionDescription: '새로 바꾼 VOT3는 다음 라운드부터 투표에 쓸 수 있어요\. 1회 투표하면 완료돼요\.'/,
   );
   assert.match(
     policySource,
-    /voteMissionDescription: 'Participate in VeBetterDAO Allocation Voting once\.'/,
+    /voteMissionDescription: 'Newly converted VOT3 can be used to vote from the next round\. Vote once to complete this mission\.'/,
   );
 
   assert.doesNotMatch(policySource, /at least 1 B3TR/i);
@@ -55,6 +55,12 @@ test('conversion and allocation-vote copy matches the final mission policy in ev
   assert.doesNotMatch(policySource, /전환을 완료한 뒤/);
   assert.doesNotMatch(policySource, /after the qualifying B3TR/i);
   assert.doesNotMatch(policySource, /1000000000000000000/);
+});
+
+test('every locale names the 1 VOT3 that voting needs and promises no amount', () => {
+  const descriptions = [...policySource.matchAll(/conversionMissionDescription: '([^']+)'/g)];
+  assert.equal(descriptions.length, 29);
+  for (const [, text] of descriptions) assert.match(text, /1 VOT3/u);
 });
 
 test('the mission policy patch is loaded after shared and mission copy hardening', () => {
@@ -113,6 +119,6 @@ test('late Greek product polish cannot restore the retired 1 B3TR minimum', () =
   assert.doesNotMatch(policySource, /Συμμετείχε μία φορά/);
   assert.match(
     policySource,
-    /el: \{ conversionMission: '[^']+'[,]? conversionMissionDescription: '[^']*οποιαδήποτε θετική ποσότητα B3TR/,
+    /el: \{ conversionMission: '[^']+'[,]? conversionMissionDescription: '[^']*τουλάχιστον 1 VOT3/,
   );
 });
