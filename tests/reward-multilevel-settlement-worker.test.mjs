@@ -105,17 +105,17 @@ function prepare(network) {
           select: () => query, order: () => query, limit: () => query,
           eq: (key, value) => { wanted[key] = value; return query; },
           maybeSingle: async () => ({data: rows()[0] ?? null, error: null}),
-          then: (ok, fail) => Promise.resolve({data: rows(), error: null}).then(ok, fail),
+          then: (ok, fail) => Promise.resolve({data: rows(), count: rows().length, error: null}).then(ok, fail),
         };
         return query;
       },
     },
   };
-  return {saved, sealed, queue};
+  return {saved, sealed, queue, invitations};
 }
 
 const setup = prepare('mainnet');
-const {advanceSettlement} = await import('../src/lib/rewards/multilevelSettlementWorker.ts');
+const {advanceSettlement, settlementStatus} = await import('../src/lib/rewards/multilevelSettlementWorker.ts');
 
 for (const network of ['mainnet', 'testnet']) {
   test(`${network}: a finished round is reviewed from the first item to the seal request`, async () => {
@@ -129,6 +129,20 @@ for (const network of ['mainnet', 'testnet']) {
     assert.equal(queue.length, 0);
   });
 }
+
+test('a voter whose invitation is under review keeps the round open and alerts a person', async () => {
+  const {saved, sealed, queue, invitations} = prepare('mainnet');
+  const held = {...invitations[0], invite_code: 'GHJ2345', invitee_wallet: wallet(4), status: 'UNDER_REVIEW', sybil_status: 'REVIEW'};
+  invitations.push(held);
+  assert.deepEqual(await advanceSettlement(), {phase: 'WAITING', checked: 0});
+  assert.equal((await settlementStatus()).review, 1);
+  assert.deepEqual([saved.length, sealed.length, queue.length], [0, 0, 3]);
+  // A review of another round does not wait here.
+  held.vote_round_id = 133;
+  assert.equal((await settlementStatus()).review, 0);
+  await assert.rejects(advanceSettlement(), /MULTILEVEL_INCOMPLETE_REVIEW_SNAPSHOT/);
+  assert.equal(sealed.length, 1);
+});
 
 test('the worker stays closed without its switch and never reads a record of another network', async () => {
   prepare('mainnet');
