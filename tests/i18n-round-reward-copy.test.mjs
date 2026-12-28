@@ -30,7 +30,8 @@ test('brand names, currency and time limits survive translation', () => {
   for (const locale of SUPPORTED_LOCALES) {
     const copy = ROUND_REWARD_COPY[locale];
     assert.match(copy.whyActive, /VeBetter/u, locale);
-    assert.match(copy.paidNote, /B3TR/u, locale);
+    assert.match(copy.paidNote, /X/u, locale);
+    assert.doesNotMatch(copy.paidNote, /B3TR|·/u, locale);
     assert.match(copy.unlockHint, /dApp/iu, locale);
     for (const key of ['connectFirst', 'shareHow', 'postFound', 'madePrivate', 'deleted', 'edited']) {
       assert.match(copy[key], /24/u, `${locale}.${key}`);

@@ -18,7 +18,7 @@ export type RoundRewardCopy = {
   colTotal: string; colOnboarding: string; colActive: string; colLeader: string;
   colInvited: string; colNewUsers: string; colActiveUsers: string;
   unknown: string; ranksWait: string; noResults: string; provisional: string; provisionalNote: string;
-  paidNote: string; roundNote: string; trophyNote: string; trophy: string; previous: string; next: string;
+  paidNote: string; roundNote: string; trophy: string; previous: string; next: string;
   // Claim cards
   rewards: string; baseTotal: string; xExtra: string; claimBefore: string; roundChanged: string;
   claimAll: string; processing: string; arrived: string; arrivedNote: string; paid: string; connectFirst: string; shareHow: string;
