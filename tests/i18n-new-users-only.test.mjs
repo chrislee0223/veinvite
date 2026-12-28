@@ -30,12 +30,18 @@ test('the consent card says in all 29 languages why wallets are asked again', as
   assert.match(await source('src/components/LegalConsentGate.tsx'), /termsChanged && <>\{termsChangedCopy\(locale\)\}/u);
 });
 
-test('the first five-level round explains in all 29 languages why it shows no amounts', async () => {
+test('the first five-level round shows a marked estimate in all 29 languages', async () => {
   const copy = await source('src/lib/i18n/firstRoundCopy.ts');
-  assert.equal(new Set([...copy.matchAll(/^ {2}'?([a-z-]+)'?: '[^']{15,}',$/gmu)].map(([, locale]) => locale)).size, 29);
-  // Home explains the first round once. Network leaves the estimate out and does not repeat the text.
+  assert.equal(new Set([...copy.matchAll(/^ {2}'?([a-z-]+)'?: \['[^']{2,}', '[^']{15,}'\],$/gmu)].map(([, locale]) => locale)).size, 29);
+  const { wholeB3tr } = await import('../src/lib/i18n/firstRoundCopy.ts');
+  assert.equal(wholeB3tr('ko', 3000, true), '약 3,000 B3TR');
+  assert.equal(wholeB3tr('de', 3000, true), '~3000 B3TR');
+  assert.equal(wholeB3tr('ar', 1800), '\u20661,800 B3TR\u2069');
+  // Network leaves the estimate out, and only the first round shows the fixed one on Home.
   const network = await source('src/components/PreviewRewardPanels.tsx');
   assert.match(network, /self&&!data\.sharedBefore&&<div className=\{styles\.mine\}>/u);
   assert.doesNotMatch(network, /firstRoundCopy/u);
-  assert.match(await source('src/components/PreviewRoundPool.tsx'), /current\?\.sharedBefore\) return [\s\S]*firstRoundCopy\(locale\)/u);
+  const home = await source('src/components/PreviewRoundPool.tsx');
+  assert.match(home, /if\(current\?\.sharedBefore\)\{[\s\S]*FIRST_POOL_ESTIMATE,true\)\}<\/span><small>\{t\.expected\}<\/small>/u);
+  assert.equal(home.slice(home.lastIndexOf('return <section')).includes('FIRST_POOL_ESTIMATE'), false);
 });
