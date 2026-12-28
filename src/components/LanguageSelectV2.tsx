@@ -76,7 +76,7 @@ export function LanguageSelectV2({ locale, onSelect, onContinue }: LanguageSelec
         .topBar { width:min(100%,520px); min-height:44px; display:flex; align-items:center; margin-bottom:18px; }
         .card { width:min(100%,520px); box-sizing:border-box; padding:24px 18px 18px; border:1px solid var(--gx-line); border-radius:30px; }
         h1 { margin:0 0 18px; text-align:center; font-size:27px; line-height:1.25; overflow-wrap:anywhere; }
-        .languageGrid { display:grid; gap:9px; max-height:min(56svh,480px); overflow:auto; scrollbar-width:thin; }
+        .languageGrid { display:grid; gap:9px; max-height:clamp(180px,calc(100svh - 410px),480px); overflow:auto; scrollbar-width:thin; }
         .languageCard { width:100%; min-height:56px; box-sizing:border-box; display:grid; grid-template-columns:42px 1fr 26px; align-items:center; gap:12px; padding:9px 13px; border:1px solid var(--gx-line); border-radius:16px; background:none; color:var(--gx-ink); text-align:start; cursor:pointer; }
         .languageCard:hover { border-color:var(--gx-edge); }
         .languageCard.selected { border-color:var(--gx-gold-edge); }

@@ -33,7 +33,7 @@
 :root[data-theme='light'] .gx { color-scheme: light; }
 .gx > * { width: min(100%, 520px); margin-inline: auto; }
 .gx h1, .gx h2, .gx p { margin: 0; overflow-wrap: break-word; }
-.gx h1 { font-size: clamp(24px, 7.4vw, 30px); line-height: 1.22; letter-spacing: -.6px; font-weight: 800; text-wrap: balance; }
+.gx h1 { font-size: clamp(24px, 7.4vw, 30px); line-height: 1.22; letter-spacing: -.6px; font-weight: 800; text-wrap: balance; hyphens: auto; }
 .gx h2 { font-size: 20px; line-height: 1.32; letter-spacing: -.3px; font-weight: 800; text-wrap: balance; }
 .gx p { font-size: 15px; line-height: 1.5; color: var(--gx-sub); text-wrap: balance; }
 .gx:lang(ko) :is(h1, h2, p, b, button) { word-break: keep-all; }
@@ -44,6 +44,7 @@
 .gx-card + .gx-card, .gx-extra { margin-top: 14px; }
 .gx-card > p { margin-top: 8px; }
 .gx-mine { width: min(100%, 520px); margin: 0 auto 14px; color: var(--gx-ink); }
+.gx-mine .gx-btn.quiet { margin-top: 18px; }
 .gx-mine h2 { margin: 0; font-size: 20px; line-height: 1.32; }
 
 .gx-btn { display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%; min-height: 58px; margin-top: 20px; padding: 10px 16px; border: 2px solid var(--gx-gold); border-radius: 18px; background: var(--gx-gold); color: var(--gx-on-gold); font-size: 17px; font-weight: 800; line-height: 1.25; text-align: center; text-decoration: none; cursor: pointer; transition: transform 90ms ease; }
@@ -89,6 +90,8 @@
 
 .gx .gx-note { margin-top: 14px; padding-inline: 12px; font-size: 13px; text-align: center; }
 
+.gx .gx-back > .gx-sheet { max-width: 520px !important; }
+.gx-top .headerLanguageFlag { box-shadow: 0 0 0 1px var(--gx-line); }
 .gx-back { position: fixed; inset: 0; z-index: 400; display: flex; align-items: flex-end; justify-content: center; width: 100%; margin: 0; background: rgba(0, 0, 0, .7); animation: gx-fade .16s ease-out; }
 .gx-sheet { width: min(100%, 520px); max-height: 92svh; overflow: auto; padding: 26px 20px max(20px, env(safe-area-inset-bottom)); border-top: 1px solid var(--gx-line); border-radius: 26px 26px 0 0; background: var(--gx-bg); text-align: center; animation: gx-up .22s ease-out; }
 
@@ -111,7 +114,9 @@
 
 @media (max-width: 350px) {
   .gx-map li { font-size: 12px; letter-spacing: -.02em; }
+  .gx-map:lang(ru) li { font-size: 11px; }
   .gx-card .gx-map { margin-inline: -10px; }
+  .gx h1 { font-size: 22px; }
   .gx-tile { width: 48px; height: 48px; }
   .gx-map li + li::before { top: 23px; inset-inline-end: calc(50% + 27px); width: calc(100% - 54px); }
 }
