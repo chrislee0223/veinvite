@@ -727,7 +727,7 @@ export function PublicLeaderboardHub({
           align-items:center;
           justify-content:center;
           gap:8px;
-          color:#8f8a80;
+          color:var(--gx-dim);
           font-size:.68rem;
           line-height:1.4;
           text-align:center;
@@ -735,10 +735,10 @@ export function PublicLeaderboardHub({
         .personalizationInlineError button {
           min-height:30px;
           padding:0 9px;
-          border:1px solid rgba(255,205,80,.2);
+          border:1px solid var(--gx-line);
           border-radius:9px;
-          background:rgba(244,183,40,.06);
-          color:#e7c86d;
+          background:transparent;
+          color:var(--gx-gold-text);
           font:inherit;
           font-weight:850;
           cursor:pointer;
@@ -756,9 +756,9 @@ export function PublicLeaderboardHub({
           padding:8px 14px 12px;
           overflow:hidden;
           overflow-anchor:none;
-          border:1px solid rgba(255,205,80,.14);
+          border:1px solid var(--gx-line);
           border-radius:21px;
-          background:rgba(255,255,255,.035);
+          background:transparent;
         }
         .rankingTabs {
           display:grid;
@@ -777,7 +777,7 @@ export function PublicLeaderboardHub({
           border:0;
           border-radius:0;
           background:transparent;
-          color:#777269;
+          color:var(--gx-dim);
           font:inherit;
           font-size:.72rem;
           font-weight:900;
@@ -805,22 +805,22 @@ export function PublicLeaderboardHub({
         }
         .rankingTabs button.active {
           background:transparent;
-          color:#ffd45f;
+          color:var(--gx-gold-text);
           box-shadow:none;
         }
         .rankingTabs button.active::after {
-          background:#f4b728;
-          box-shadow:0 0 9px rgba(244,183,40,.16);
+          background:var(--gx-gold);
+          box-shadow:none;
         }
         .rankingTabs button:disabled {
           cursor:default;
         }
         .rankingTabs button:hover:not(.active):not(:disabled) {
-          color:#aaa49a;
+          color:var(--gx-sub);
         }
         .rankingTabs button:focus-visible,
         .countryError button:focus-visible {
-          outline:1px solid rgba(255,205,80,.55);
+          outline:1px solid var(--gx-gold-edge);
           outline-offset:-3px;
         }
         @media (max-width:430px) {

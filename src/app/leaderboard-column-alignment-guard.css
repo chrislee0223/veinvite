@@ -52,8 +52,8 @@ html body .leaderboardHub {
   --leaderboard-header-size: .61rem;
   --leaderboard-value-size: .72rem;
   --leaderboard-value-weight: 850;
-  --leaderboard-value-color: #e9e5dc;
-  --leaderboard-placeholder-color: #68645d;
+  --leaderboard-value-color: var(--gx-ink);
+  --leaderboard-placeholder-color: var(--gx-dim);
   --leaderboard-row-height: 50px;
 }
 
@@ -187,7 +187,7 @@ html body .leaderboardHub .countryMetricValue {
 }
 
 html body .leaderboardHub .countryTotal {
-  color: #ffd35c !important;
+  color: var(--gx-gold-text) !important;
   font-size: var(--leaderboard-value-size) !important;
   font-weight: 900 !important;
 }

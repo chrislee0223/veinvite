@@ -1117,9 +1117,9 @@ export function PublicLeaderboard({
         .impactCard,.rankingCard {
           margin-top:18px;
           padding:18px;
-          border:1px solid rgba(255,205,80,.14);
+          border:1px solid var(--gx-line);
           border-radius:21px;
-          background:rgba(255,255,255,.035);
+          background:transparent;
         }
         .impactCard {
           margin-top:0;
@@ -1139,10 +1139,10 @@ export function PublicLeaderboard({
           grid-template-rows:auto 1fr;
           align-items:center;
           gap:4px 12px;
-          border:1px solid rgba(255,205,80,.16);
+          border:1px solid var(--gx-line);
           border-radius:17px;
-          background:linear-gradient(135deg,rgba(244,183,40,.11),rgba(255,255,255,.025));
-          color:#f8f4e8;
+          background:transparent;
+          color:var(--gx-ink);
           text-align:left;
           cursor:pointer;
           transform-origin:center;
@@ -1152,9 +1152,9 @@ export function PublicLeaderboard({
             transform 80ms ease-out;
         }
         .impactSummaryButton:hover,.impactSummaryButton:focus-visible {
-          border-color:rgba(255,205,80,.4);
+          border-color:var(--gx-gold-edge);
           outline:none;
-          box-shadow:0 0 0 3px rgba(244,183,40,.08);
+          box-shadow:none;
         }
         .impactSummaryButton:active:not(:disabled) {
           transform:scale(.98);
@@ -1164,17 +1164,17 @@ export function PublicLeaderboard({
           opacity:.72;
         }
         .impactSummaryButton:disabled:hover {
-          border-color:rgba(255,205,80,.16);
+          border-color:var(--gx-line);
           box-shadow:none;
         }
         .impactSummaryButton span {
-          color:#928c80;
+          color:var(--gx-dim);
           font-size:.7rem;
           font-weight:850;
         }
         .impactSummaryButton strong {
           grid-row:2;
-          color:#ffd35c;
+          color:var(--gx-gold-text);
           font-size:2rem;
           line-height:1;
           font-variant-numeric:tabular-nums;
@@ -1182,13 +1182,13 @@ export function PublicLeaderboard({
         .impactSummaryButton b {
           grid-column:2;
           grid-row:1 / span 2;
-          color:#d9b956;
+          color:var(--gx-gold-text);
           font-size:1.55rem;
           font-weight:500;
         }
         .impactNote {
           margin:11px 2px 0;
-          color:#817c73;
+          color:var(--gx-dim);
           font-size:.7rem;
           line-height:1.5;
           overflow-wrap:anywhere;
@@ -1222,8 +1222,8 @@ export function PublicLeaderboard({
           min-height:34px;
           margin-bottom:8px;
           padding:0 12px 9px;
-          border-bottom:1px solid rgba(255,205,80,.09);
-          color:#777269;
+          border-bottom:1px solid var(--gx-line);
+          color:var(--gx-dim);
           font-size:.61rem;
           font-weight:900;
         }
@@ -1258,7 +1258,7 @@ export function PublicLeaderboard({
           overscroll-behavior:contain;
           scrollbar-gutter:stable;
           scrollbar-width:thin;
-          scrollbar-color:rgba(244,183,40,.45) transparent;
+          scrollbar-color:var(--gx-gold-edge) transparent;
         }
         .rankScroll::-webkit-scrollbar {
           width:5px;
@@ -1268,7 +1268,7 @@ export function PublicLeaderboard({
         }
         .rankScroll::-webkit-scrollbar-thumb {
           border-radius:999px;
-          background:rgba(244,183,40,.45);
+          background:var(--gx-line);
         }
         .leaderboardPage .rankRow,
         .leaderboardPage .rankRow.featured,
@@ -1278,10 +1278,10 @@ export function PublicLeaderboard({
           max-height:var(--rank-row-height) !important;
           padding:0 12px;
           border:0;
-          border-bottom:1px solid rgba(255,255,255,.055);
+          border-bottom:1px solid var(--gx-line);
           border-radius:0;
           background:transparent;
-          color:#e9e5dc;
+          color:var(--gx-ink);
           font:inherit;
           line-height:1 !important;
           cursor:pointer;
@@ -1294,7 +1294,7 @@ export function PublicLeaderboard({
         }
         .placeholderRow .walletText,
         .placeholderRow .rankMetric b {
-          color:#68645d;
+          color:var(--gx-dim);
           font-weight:700;
         }
         .leaderboardPage .rankRow.trailingCurrent {
@@ -1303,19 +1303,19 @@ export function PublicLeaderboard({
           max-height:54px !important;
         }
         .rankRow:hover,.rankRow:focus-visible {
-          background:rgba(255,205,80,.045);
+          background:transparent;
           outline:none;
         }
         .rankRow:focus-visible {
-          box-shadow:inset 0 0 0 1px rgba(255,205,80,.38);
+          box-shadow:none;
         }
         .rankRow.current {
-          background:linear-gradient(135deg,rgba(244,183,40,.10),rgba(244,183,40,.025));
-          box-shadow:inset 3px 0 0 rgba(255,203,66,.72);
+          background:transparent;
+          box-shadow:inset 3px 0 0 var(--gx-gold-edge);
         }
         .rankRow.current .rankValue,
         .rankRow.current .rankMetric b {
-          color:#ffd45f;
+          color:var(--gx-gold-text);
         }
         .rankStack {
           grid-column:1;
@@ -1341,7 +1341,7 @@ export function PublicLeaderboard({
           display:grid;
           place-items:center;
           transform:none;
-          color:#f0ede6;
+          color:var(--gx-ink);
           font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
           font-size:.74rem;
           font-weight:850;
@@ -1397,7 +1397,7 @@ export function PublicLeaderboard({
           opacity:var(--podium-opacity);
           transform:translate(-50%,-50%);
           transform-origin:50% 50%;
-          filter:drop-shadow(0 0 1px rgba(255,255,255,.12));
+          filter:none;
           pointer-events:none;
         }
         .rankRow[data-rank='1'] .rankStack::after {
@@ -1409,11 +1409,11 @@ export function PublicLeaderboard({
           width:12px;
           height:7px;
           border-radius:1px;
-          background:linear-gradient(135deg,#fff2a6 0%,#f8c64a 36%,#d89720 70%,#ffe17a 100%);
+          background:var(--gx-gold);
           clip-path:polygon(0 100%,0 42%,18% 64%,34% 8%,50% 59%,68% 7%,83% 64%,100% 40%,100% 100%);
           transform:translateX(-50%);
           transform-origin:50% 50%;
-          filter:drop-shadow(0 0 1px rgba(241,189,52,.3));
+          filter:none;
           pointer-events:none;
         }
         .rankMovement {
@@ -1428,7 +1428,7 @@ export function PublicLeaderboard({
           padding:0;
           transform:none;
           overflow:hidden;
-          color:#8f8a80;
+          color:var(--gx-dim);
           font-size:.52rem;
           font-weight:950;
           line-height:1 !important;
@@ -1438,10 +1438,10 @@ export function PublicLeaderboard({
           white-space:nowrap;
           font-variant-numeric:tabular-nums;
         }
-        .rankMovement.up { color:#9bcfa7; }
-        .rankMovement.down { color:#cba1a1; }
-        .rankMovement.new { color:#e8bd4b; }
-        .rankMovement.same { color:#7f7a72; }
+        .rankMovement.up { color:var(--gx-gold-text); }
+        .rankMovement.down { color:var(--gx-bad); }
+        .rankMovement.new { color:var(--gx-gold-text); }
+        .rankMovement.same { color:var(--gx-dim); }
         .walletCell {
           grid-column:2;
           min-width:0;
@@ -1450,7 +1450,7 @@ export function PublicLeaderboard({
           justify-content:center;
           gap:7px;
           overflow:hidden;
-          color:#bcb6aa;
+          color:var(--gx-sub);
           font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
           font-size:.72rem;
           line-height:1.2;
@@ -1462,17 +1462,17 @@ export function PublicLeaderboard({
           width:22px;
           height:22px;
           overflow:hidden;
-          border:1px solid rgba(255,205,80,.14);
+          border:1px solid var(--gx-line);
           border-radius:50%;
-          background:rgba(255,205,80,.055);
-          box-shadow:inset 0 0 0 1px rgba(255,255,255,.02);
+          background:transparent;
+          box-shadow:none;
         }
         .walletAvatarNeutral {
           width:100%;
           height:100%;
           display:block;
           border-radius:inherit;
-          background:radial-gradient(circle at 38% 34%,rgba(255,222,126,.16),rgba(255,205,80,.045) 58%,rgba(255,255,255,.018));
+          background:transparent;
         }
         .walletText {
           min-width:0;
@@ -1503,7 +1503,7 @@ export function PublicLeaderboard({
         }
         .rankMetric b {
           min-width:0;
-          color:#e9e5dc;
+          color:var(--gx-ink);
           font-size:.72rem;
           font-weight:850;
           line-height:1;
@@ -1519,7 +1519,7 @@ export function PublicLeaderboard({
           display:grid;
           place-items:center;
           padding:3px 0 1px;
-          color:#7d786f;
+          color:var(--gx-dim);
           font-size:1.2rem;
           line-height:1;
           letter-spacing:0;
@@ -1533,7 +1533,7 @@ export function PublicLeaderboard({
         }
         .rankContextNote,.empty {
           margin:10px 0 0;
-          color:#827e76;
+          color:var(--gx-dim);
           font-size:.7rem;
           line-height:1.45;
           text-align:center;
@@ -1545,10 +1545,10 @@ export function PublicLeaderboard({
           align-items:center;
           justify-content:center;
           gap:10px;
-          border:1px solid rgba(255,116,116,.16);
+          border:1px solid var(--gx-line);
           border-radius:14px;
-          background:rgba(150,45,45,.08);
-          color:#b99595;
+          background:transparent;
+          color:var(--gx-sub);
           font-size:.7rem;
           line-height:1.4;
           text-align:center;
@@ -1557,10 +1557,10 @@ export function PublicLeaderboard({
           flex:0 0 auto;
           min-height:34px;
           padding:0 10px;
-          border:1px solid rgba(255,205,80,.22);
+          border:1px solid var(--gx-line);
           border-radius:10px;
-          background:rgba(244,183,40,.08);
-          color:#e7c86d;
+          background:transparent;
+          color:var(--gx-gold-text);
           font:inherit;
           font-weight:850;
           cursor:pointer;
@@ -1572,7 +1572,7 @@ export function PublicLeaderboard({
           display:grid;
           place-items:center;
           padding:16px;
-          background:rgba(2,3,8,.82);
+          background:var(--gx-bg);
           backdrop-filter:blur(10px);
         }
         .impactModalBackdrop {
@@ -1584,10 +1584,10 @@ export function PublicLeaderboard({
           overflow:auto;
           box-sizing:border-box;
           padding:20px;
-          border:1px solid rgba(255,205,80,.22);
+          border:1px solid var(--gx-line);
           border-radius:24px;
-          background:#11120f;
-          box-shadow:0 28px 90px rgba(0,0,0,.55);
+          background:var(--gx-bg);
+          box-shadow:none;
         }
         .impactDialog {
           overscroll-behavior:contain;
@@ -1600,7 +1600,7 @@ export function PublicLeaderboard({
           gap:14px;
         }
         .dialogTop small {
-          color:#f4bd35;
+          color:var(--gx-gold-text);
           font-size:.68rem;
           font-weight:900;
           letter-spacing:.08em;
@@ -1631,17 +1631,17 @@ export function PublicLeaderboard({
           flex:0 0 auto;
           width:42px;
           height:42px;
-          border:1px solid rgba(255,255,255,.1);
+          border:1px solid var(--gx-line);
           border-radius:13px;
-          background:rgba(255,255,255,.04);
-          color:#fff;
+          background:transparent;
+          color:var(--gx-ink);
           font-size:1.3rem;
           cursor:pointer;
         }
         .walletDialog > label {
           display:block;
           margin-top:18px;
-          color:#817d74;
+          color:var(--gx-dim);
           font-size:.68rem;
           font-weight:800;
         }
@@ -1650,8 +1650,8 @@ export function PublicLeaderboard({
           margin-top:7px;
           padding:12px;
           border-radius:13px;
-          background:#080906;
-          color:#e9c457;
+          background:var(--gx-bg);
+          color:var(--gx-gold-text);
           font-size:.7rem;
           line-height:1.5;
           overflow-wrap:anywhere;
@@ -1667,12 +1667,12 @@ export function PublicLeaderboard({
           padding:12px;
           display:grid;
           gap:5px;
-          border:1px solid rgba(255,255,255,.06);
+          border:1px solid var(--gx-line);
           border-radius:13px;
-          background:rgba(255,255,255,.025);
+          background:transparent;
         }
         .dialogStats small,.impactBreakdown small {
-          color:#7e796f;
+          color:var(--gx-dim);
           font-size:.64rem;
         }
         .dialogStats strong,.impactBreakdown strong {
@@ -1680,13 +1680,13 @@ export function PublicLeaderboard({
           font-variant-numeric:tabular-nums;
         }
         .impactBreakdown strong {
-          color:#ffd35c;
+          color:var(--gx-gold-text);
           font-size:1.35rem;
         }
         .reportingSince {
           display:block;
           margin-top:12px;
-          color:#706c65;
+          color:var(--gx-dim);
           font-size:.65rem;
         }
         .walletDialog :global(a) {
@@ -1698,8 +1698,8 @@ export function PublicLeaderboard({
           justify-content:center;
           gap:8px;
           border-radius:15px;
-          background:linear-gradient(135deg,#ffd24d,#efa718);
-          color:#17120a;
+          background:var(--gx-gold);
+          color:var(--gx-on-gold);
           font-size:.82rem;
           font-weight:950;
           text-decoration:none;
@@ -1714,27 +1714,27 @@ export function PublicLeaderboard({
           align-items:center;
           justify-content:center;
           gap:8px;
-          border:1px solid rgba(255,205,80,.18);
+          border:1px solid var(--gx-line);
           border-radius:15px;
-          background:rgba(244,183,40,.055);
-          color:#e7cf84;
+          background:transparent;
+          color:var(--gx-gold-text);
           font:inherit;
           font-size:.8rem;
           font-weight:900;
           cursor:pointer;
         }
         .networkViewButton:hover {
-          border-color:rgba(255,205,80,.34);
-          background:rgba(244,183,40,.085);
+          border-color:var(--gx-gold-edge);
+          background:transparent;
         }
         .networkViewButton:focus-visible {
-          outline:2px solid rgba(255,205,80,.72);
+          outline:2px solid var(--gx-gold-edge);
           outline-offset:2px;
         }
         .walletDialog > p {
           margin:9px 0 0;
           text-align:center;
-          color:#777269;
+          color:var(--gx-dim);
           font-size:.66rem;
         }
         @media (max-width:420px) {

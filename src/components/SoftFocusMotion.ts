@@ -70,8 +70,8 @@ export const SOFT_FOCUS_MOTION_CSS = `
     justify-content: flex-end;
     box-sizing: border-box;
     padding: 10px 12px 8px;
-    border-bottom: 1px solid rgba(255,255,255,.045);
-    background: rgba(255,255,255,.012);
+    border-bottom: 1px solid var(--gx-line);
+    background: transparent;
   }
   .veinviteSoftFocusScroll {
     flex: 1 1 auto;
@@ -88,10 +88,10 @@ export const SOFT_FOCUS_MOTION_CSS = `
     display: grid;
     place-items: center;
     padding: 0;
-    border: 1px solid rgba(255,255,255,.12);
+    border: 1px solid var(--gx-line);
     border-radius: 12px;
-    background: rgba(255,255,255,.055);
-    color: #fff;
+    background: transparent;
+    color: var(--gx-ink);
     cursor: pointer;
     line-height: 0;
   }
@@ -114,12 +114,12 @@ export const SOFT_FOCUS_MOTION_CSS = `
     transform: translate(-50%, -50%) rotate(-45deg);
   }
   .veinviteSoftFocusClose:hover {
-    border-color: rgba(255,255,255,.2);
-    background: rgba(255,255,255,.085);
+    border-color: var(--gx-line);
+    background: transparent;
   }
   .veinviteSoftFocusClose:focus-visible {
     outline: none;
-    box-shadow: 0 0 0 3px rgba(244,183,40,.1);
+    box-shadow: none;
   }
   @media (prefers-reduced-motion: reduce) {
     .veinviteSoftFocusBackdrop,

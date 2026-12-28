@@ -10,7 +10,7 @@
   flex: 0 0 24px;
   display: grid;
   place-items: center;
-  color: #a49f94;
+  color: var(--gx-sub);
   font-size: 1.45rem;
   line-height: 1;
   text-align: center;

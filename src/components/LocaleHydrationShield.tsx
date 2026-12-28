@@ -368,7 +368,7 @@ function LocaleHydrationShieldRuntime() {
         padding: hasError ? '24px' : undefined,
         boxSizing: 'border-box',
         background:
-          'radial-gradient(circle at 50% 38%, rgba(244, 183, 40, 0.1), transparent 32%), #080807',
+          'var(--gx-bg)',
         pointerEvents: hasError ? 'auto' : 'none',
       }}
     >
@@ -382,12 +382,12 @@ function LocaleHydrationShieldRuntime() {
             padding: '26px 22px',
             boxSizing: 'border-box',
             border:
-              '1px solid rgba(255,205,80,0.22)',
+              '1px solid var(--gx-line)',
             borderRadius: '24px',
-            background: '#11120f',
+            background: 'var(--gx-bg)',
             boxShadow:
-              '0 24px 70px rgba(0,0,0,0.34)',
-            color: '#ffffff',
+              'none',
+            color: 'var(--gx-ink)',
             textAlign: 'center',
           }}
         >
@@ -403,7 +403,7 @@ function LocaleHydrationShieldRuntime() {
           </strong>
           <span
             style={{
-              color: '#aaa5b3',
+              color: 'var(--gx-sub)',
               fontSize: '0.88rem',
               lineHeight: 1.55,
             }}
@@ -443,8 +443,8 @@ function LocaleHydrationShieldRuntime() {
               border: 0,
               borderRadius: '15px',
               background:
-                'linear-gradient(135deg,#ffd24d,#efa718)',
-              color: '#17120a',
+                'var(--gx-gold)',
+              color: 'var(--gx-on-gold)',
               font: 'inherit',
               fontWeight: 900,
               cursor: 'pointer',

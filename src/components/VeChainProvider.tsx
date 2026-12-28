@@ -219,7 +219,7 @@ export function VeChainProvider({
   );
 
   const theme = useMemo(
-    () => ({ accent: '#f4b728' }),
+    () => ({ accent: '#fcc101' }),
     [],
   );
 

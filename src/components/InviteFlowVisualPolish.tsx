@@ -93,10 +93,10 @@ export function InviteFlowVisualPolish() {
         min-height: 44px !important;
         box-sizing: border-box !important;
         padding: 5px 34px 5px 12px !important;
-        border: 1px solid rgba(255,255,255,.1) !important;
+        border: 1px solid var(--gx-line) !important;
         border-radius: 13px !important;
-        background: #141625 !important;
-        color: #fff !important;
+        background: var(--gx-bg) !important;
+        color: var(--gx-ink) !important;
         font-size: .76rem !important;
         font-weight: 800 !important;
       }
@@ -133,7 +133,7 @@ export function InviteFlowVisualPolish() {
 
       /* Keep the automatic-verification note secondary to the missions. */
       .missionPanel > .notice:not(.successNotice) {
-        color: #b8b4aa !important;
+        color: var(--gx-sub) !important;
         font-weight: 600 !important;
       }
 
@@ -153,7 +153,7 @@ export function InviteFlowVisualPolish() {
         width: 30px;
         height: 3px;
         border-radius: 999px;
-        background: #fff;
+        background: var(--gx-ink);
         transform-origin: center;
       }
 

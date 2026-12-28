@@ -89,13 +89,13 @@ export function PublicNetworkOwnerGroups({
           grid-template-rows:auto auto;
           column-gap:7px;
           align-items:center;
-          border:1px solid rgba(244,183,40,.2);
+          border:1px solid var(--gx-line);
           border-radius:14px;
-          background:rgba(22,20,14,.96);
-          color:#d8c786;
+          background:var(--gx-bg);
+          color:var(--gx-gold-text);
           font:inherit;
           text-align:start;
-          box-shadow:0 9px 24px rgba(0,0,0,.28);
+          box-shadow:none;
           cursor:pointer;
           touch-action:none;
           user-select:none;
@@ -103,8 +103,8 @@ export function PublicNetworkOwnerGroups({
         }
         .publicGroupNode:hover,
         .publicGroupNode.expanded {
-          border-color:rgba(244,183,40,.38);
-          background:rgba(30,25,14,.97);
+          border-color:var(--gx-gold-edge);
+          background:var(--gx-bg);
         }
         .publicGroupGlyph {
           grid-row:1 / span 2;
@@ -113,8 +113,8 @@ export function PublicNetworkOwnerGroups({
           display:grid;
           place-items:center;
           border-radius:8px;
-          background:rgba(244,183,40,.08);
-          color:#d6ad43;
+          background:transparent;
+          color:var(--gx-gold-text);
         }
         .publicGroupNode strong {
           min-width:0;
@@ -125,7 +125,7 @@ export function PublicNetworkOwnerGroups({
           font-weight:900;
         }
         .publicGroupNode small {
-          color:#827b6e;
+          color:var(--gx-dim);
           font-size:.49rem;
           font-weight:750;
         }

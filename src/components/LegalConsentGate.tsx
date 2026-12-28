@@ -185,7 +185,7 @@ function LegalConsentCheckingSurface() {
         display: 'grid',
         placeItems: 'center',
         background:
-          'radial-gradient(circle at 50% 38%, rgba(244, 183, 40, 0.1), transparent 32%), #080807',
+          'var(--gx-bg)',
       }}
     >
       <Brand compact />
@@ -241,8 +241,8 @@ export function LegalConsentSurface({
         boxSizing: 'border-box',
         padding: '24px',
         background:
-          'radial-gradient(circle at 50% 32%, rgba(244,183,40,0.16), transparent 34%), #080807',
-        color: '#ffffff',
+          'var(--gx-bg)',
+        color: 'var(--gx-ink)',
         textAlign: 'center',
       }}
     >
@@ -258,12 +258,12 @@ export function LegalConsentSurface({
           gap: '14px',
           padding: '26px 22px',
           border:
-            '1px solid rgba(255,205,80,0.22)',
+            '1px solid var(--gx-line)',
           borderRadius: '24px',
           background:
-            '#11120f',
+            'var(--gx-bg)',
           boxShadow:
-            '0 24px 70px rgba(0,0,0,0.34)',
+            'none',
         }}
       >
         <div
@@ -275,12 +275,10 @@ export function LegalConsentSurface({
             display: 'grid',
             placeItems: 'center',
             borderRadius: '16px',
-            background: failed
-              ? 'rgba(255,113,134,0.12)'
-              : 'rgba(244,183,40,0.14)',
+            border: '2px solid currentColor',
             color: failed
-              ? '#ff8da0'
-              : '#ffd66e',
+              ? 'var(--gx-bad)'
+              : 'var(--gx-gold-text)',
             fontSize: '1.3rem',
             fontWeight: 900,
           }}
@@ -335,10 +333,10 @@ export function LegalConsentSurface({
                 textAlign: 'center',
                 borderRadius: '12px',
                 border:
-                  '1px solid rgba(255,255,255,0.14)',
+                  '1px solid var(--gx-line)',
                 background:
-                  'rgba(255,255,255,0.04)',
-                color: '#f8f6ef',
+                  'transparent',
+                color: 'var(--gx-ink)',
                 textDecoration: 'none',
                 fontSize: '0.86rem',
                 fontWeight: 700,
@@ -359,10 +357,10 @@ export function LegalConsentSurface({
                 textAlign: 'center',
                 borderRadius: '12px',
                 border:
-                  '1px solid rgba(255,255,255,0.14)',
+                  '1px solid var(--gx-line)',
                 background:
-                  'rgba(255,255,255,0.04)',
-                color: '#f8f6ef',
+                  'transparent',
+                color: 'var(--gx-ink)',
                 textDecoration: 'none',
                 fontSize: '0.86rem',
                 fontWeight: 700,
@@ -391,8 +389,8 @@ export function LegalConsentSurface({
                 borderRadius: '14px',
                 border: 0,
                 background:
-                  'linear-gradient(135deg, #ffd24d, #efa718)',
-                color: '#17120a',
+                  'var(--gx-gold)',
+                color: 'var(--gx-on-gold)',
                 cursor: busy
                   ? 'wait'
                   : 'pointer',
@@ -418,8 +416,8 @@ export function LegalConsentSurface({
                 borderRadius: '14px',
                 border: 0,
                 background:
-                  'linear-gradient(135deg, #ffd24d, #efa718)',
-                color: '#17120a',
+                  'var(--gx-gold)',
+                color: 'var(--gx-on-gold)',
                 cursor: busy
                   ? 'wait'
                   : 'pointer',
@@ -441,10 +439,10 @@ export function LegalConsentSurface({
               minHeight: '46px',
               borderRadius: '14px',
               border:
-                '1px solid rgba(255,255,255,0.16)',
+                '1px solid var(--gx-line)',
               background:
-                'rgba(255,255,255,0.04)',
-              color: '#f8f6ef',
+                'transparent',
+              color: 'var(--gx-ink)',
               cursor: busy
                 ? 'wait'
                 : 'pointer',

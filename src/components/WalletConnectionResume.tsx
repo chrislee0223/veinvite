@@ -369,7 +369,7 @@ export function WalletConnectionResume() {
         display: 'grid',
         placeItems: 'center',
         background:
-          'radial-gradient(circle at 50% 38%, rgba(244,183,40,0.10), transparent 32%), #080807',
+          'var(--gx-bg)',
         pointerEvents: 'none',
       }}
     >

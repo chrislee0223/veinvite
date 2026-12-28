@@ -95,9 +95,9 @@ export function SybilAppealForm({
   const fieldStyle = {
     boxSizing: 'border-box',
     width: '100%',
-    border: '1px solid rgba(255,255,255,0.19)',
+    border: '1px solid var(--gx-line)',
     borderRadius: '12px',
-    background: 'rgba(0,0,0,0.20)',
+    background: 'transparent',
     color: 'inherit',
     font: 'inherit',
     fontSize: '0.85rem',
@@ -108,7 +108,7 @@ export function SybilAppealForm({
     <section
       data-veinvite-sybil-appeal="review-only"
       style={{
-        border: '1px solid rgba(255,255,255,0.16)',
+        border: '1px solid var(--gx-line)',
         borderRadius: '16px',
         display: 'grid',
         textAlign: 'start',
@@ -165,8 +165,8 @@ export function SybilAppealForm({
               minHeight: '44px',
               borderRadius: '12px',
               border: 0,
-              background: 'rgba(255,210,77,0.95)',
-              color: '#17120a',
+              background: 'var(--gx-gold)',
+              color: 'var(--gx-on-gold)',
               font: 'inherit',
               fontWeight: 750,
               opacity: disabled || explanation.trim().length < 25 ? 0.55 : 1,
@@ -176,7 +176,7 @@ export function SybilAppealForm({
             {state === 'sending' ? copy.submitting : copy.submit}
           </button>
           {state === 'failed' ? (
-            <p role="alert" style={{ fontSize: '0.78rem', color: '#ffb9c5' }}>
+            <p role="alert" style={{ fontSize: '0.78rem', color: 'var(--gx-bad)' }}>
               {copy.failed}
             </p>
           ) : null}

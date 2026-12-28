@@ -41,7 +41,7 @@ html body .leaderboardHub .countryHeader {
   margin-bottom: 4px;
   padding: 0 10px 6px;
   border-bottom: 0;
-  color: #777269;
+  color: var(--gx-dim);
   font-size: .61rem;
   font-weight: 900;
 }
@@ -63,11 +63,11 @@ html body .leaderboardHub .countryRow,
 html body .leaderboardHub .countryPlaceholderRow {
   padding-inline: 10px;
   border-bottom: 0;
-  color: #e9e5dc;
+  color: var(--gx-ink);
 }
 
 html body .leaderboardHub .countryPlaceholderRow {
-  color: #68645d;
+  color: var(--gx-dim);
   font-size: .72rem;
   text-align: center;
 }
@@ -78,7 +78,7 @@ html body .leaderboardHub .countryScroll {
   overscroll-behavior: contain;
   scrollbar-gutter: auto;
   scrollbar-width: thin;
-  scrollbar-color: rgba(244, 183, 40, .45) transparent;
+  scrollbar-color: var(--gx-gold-edge) transparent;
 }
 
 html body .leaderboardHub .countryScroll::-webkit-scrollbar {
@@ -87,12 +87,12 @@ html body .leaderboardHub .countryScroll::-webkit-scrollbar {
 
 html body .leaderboardHub .countryScroll::-webkit-scrollbar-thumb {
   border-radius: 999px;
-  background: rgba(244, 183, 40, .45);
+  background: var(--gx-line);
 }
 
 html body .leaderboardHub .countryRank {
   text-align: center;
-  color: #bdb7ac;
+  color: var(--gx-sub);
   font-size: .74rem;
   font-weight: 850;
   line-height: 1;
@@ -125,29 +125,29 @@ html body .leaderboardHub .countryRankMovement {
 }
 
 html body .leaderboardHub .countryRankMovement.new {
-  color: #d8b76a;
+  color: var(--gx-gold-text);
 }
 
 html body .leaderboardHub .countryRankMovement.up {
-  color: #68b995;
+  color: var(--gx-gold-text);
 }
 
 html body .leaderboardHub .countryRankMovement.down {
-  color: #db8d89;
+  color: var(--gx-bad);
 }
 
 html body .leaderboardHub .countryRow[data-rank='1'] .countryRank {
-  color: #f1c84c;
+  color: var(--gx-gold-text);
   font-weight: 950;
 }
 
 html body .leaderboardHub .countryRow[data-rank='2'] .countryRank {
-  color: #c7ccd3;
+  color: var(--gx-ink);
   font-weight: 950;
 }
 
 html body .leaderboardHub .countryRow[data-rank='3'] .countryRank {
-  color: #c98756;
+  color: var(--gx-bad);
   font-weight: 950;
 }
 
@@ -180,7 +180,7 @@ html body .leaderboardHub .countryNameLine strong {
 html body .leaderboardHub .countryMetricValue {
   min-width: 0;
   text-align: center;
-  color: #c5c0b6;
+  color: var(--gx-sub);
   font-size: .72rem;
   font-weight: 850;
   line-height: 1;
@@ -190,11 +190,11 @@ html body .leaderboardHub .countryMetricValue {
 }
 
 html body .leaderboardHub .countryReturning {
-  color: #aaa49a;
+  color: var(--gx-sub);
 }
 
 html body .leaderboardHub .countryTotal {
-  color: #ffd35c;
+  color: var(--gx-gold-text);
   font-size: .72rem;
   font-weight: 900;
 }
@@ -206,7 +206,7 @@ html body .leaderboardHub .countryState {
   align-content: center;
   gap: 12px;
   box-sizing: border-box;
-  color: #817c73;
+  color: var(--gx-dim);
   font-size: .72rem;
   font-weight: 800;
   line-height: 1.6;
@@ -216,10 +216,10 @@ html body .leaderboardHub .countryState {
 html body .leaderboardHub .countryError button {
   min-height: 36px;
   padding: 0 13px;
-  border: 1px solid rgba(255, 205, 80, .2);
+  border: 1px solid var(--gx-line);
   border-radius: 11px;
-  background: rgba(244, 183, 40, .08);
-  color: #d9ba55;
+  background: transparent;
+  color: var(--gx-gold-text);
   font: inherit;
   font-size: .65rem;
   font-weight: 900;

@@ -577,10 +577,10 @@ export function InfiniteReferralCanvas({
           width:100%;
           min-width:0;
           overflow:hidden;
-          border:1px solid rgba(244,183,40,.16);
+          border:1px solid var(--gx-line);
           border-radius:24px;
-          background:#0e0b14;
-          box-shadow:0 22px 70px rgba(0,0,0,.3);
+          background:var(--gx-bg);
+          box-shadow:none;
         }
         .infiniteReferralToolbar {
           min-height:56px;
@@ -589,9 +589,9 @@ export function InfiniteReferralCanvas({
           align-items:center;
           justify-content:space-between;
           gap:12px;
-          border-bottom:1px solid rgba(255,255,255,.06);
-          background:rgba(255,255,255,.025);
-          color:#8e8797;
+          border-bottom:1px solid var(--gx-line);
+          background:var(--gx-line);
+          color:var(--gx-dim);
           font-size:.72rem;
           font-weight:750;
         }
@@ -603,10 +603,10 @@ export function InfiniteReferralCanvas({
         .infiniteReferralToolbar button {
           height:34px;
           min-width:34px;
-          border:1px solid rgba(244,183,40,.18);
+          border:1px solid var(--gx-line);
           border-radius:10px;
-          background:rgba(244,183,40,.08);
-          color:#f5c95c;
+          background:var(--gx-line);
+          color:var(--gx-gold-text);
           font:inherit;
           font-size:.92rem;
           font-weight:950;
@@ -626,11 +626,7 @@ export function InfiniteReferralCanvas({
           cursor:grab;
           user-select:none;
           background:
-            radial-gradient(circle at 50% 18%, rgba(99,53,143,.22), transparent 38%),
-            radial-gradient(circle at 50% 58%, rgba(244,183,40,.055), transparent 34%),
-            linear-gradient(rgba(255,255,255,.018) 1px, transparent 1px),
-            linear-gradient(90deg, rgba(255,255,255,.018) 1px, transparent 1px),
-            #0b0810;
+            var(--gx-bg);
           background-size:auto,auto,42px 42px,42px 42px,auto;
         }
         .infiniteReferralViewport:active { cursor:grabbing; }
@@ -649,14 +645,14 @@ export function InfiniteReferralCanvas({
         }
         .edge {
           fill:none;
-          stroke:rgba(166,123,214,.38);
+          stroke:var(--gx-edge);
           stroke-width:3;
           vector-effect:non-scaling-stroke;
         }
-        .edge-new { stroke:rgba(244,183,40,.58); }
-        .edge-returning { stroke:rgba(167,130,218,.66); }
-        .edge-pending { stroke:rgba(255,255,255,.22); stroke-dasharray:7 7; }
-        .edge-open { stroke:rgba(255,255,255,.1); stroke-dasharray:5 9; }
+        .edge-new { stroke:var(--gx-gold-edge); }
+        .edge-returning { stroke:var(--gx-edge); }
+        .edge-pending { stroke:var(--gx-line); stroke-dasharray:7 7; }
+        .edge-open { stroke:var(--gx-line); stroke-dasharray:5 9; }
         .referralNode {
           position:absolute;
           z-index:2;
@@ -667,18 +663,18 @@ export function InfiniteReferralCanvas({
           align-items:center;
           justify-content:center;
           gap:4px;
-          border:1px solid rgba(255,255,255,.13);
+          border:1px solid var(--gx-line);
           border-radius:18px;
-          background:linear-gradient(160deg,rgba(31,23,41,.98),rgba(13,10,18,.98));
-          color:#f8f4e9;
-          box-shadow:0 12px 28px rgba(0,0,0,.32);
+          background:var(--gx-bg);
+          color:var(--gx-ink);
+          box-shadow:none;
           cursor:pointer;
           transition:border-color .16s ease,box-shadow .16s ease,transform .16s ease;
         }
         .referralNode:hover,
         .referralNode.isSelected {
-          border-color:rgba(244,183,40,.62);
-          box-shadow:0 0 0 3px rgba(244,183,40,.08),0 14px 34px rgba(0,0,0,.36);
+          border-color:var(--gx-gold-edge);
+          box-shadow:none;
         }
         .referralNode:hover { transform:translate(-50%,-50%) scale(1.035); }
         .referralNode strong {
@@ -690,36 +686,36 @@ export function InfiniteReferralCanvas({
           letter-spacing:-.02em;
         }
         .referralNode small {
-          color:#91899a;
+          color:var(--gx-dim);
           font-size:.61rem;
           font-weight:750;
         }
         .nodeStatus {
-          color:#f4b728;
+          color:var(--gx-gold-text);
           font-size:.58rem;
           font-weight:950;
           letter-spacing:.055em;
           text-transform:uppercase;
         }
         .node-root {
-          border-color:rgba(244,183,40,.6);
-          background:linear-gradient(150deg,rgba(244,183,40,.2),rgba(70,38,94,.85));
-          box-shadow:0 0 42px rgba(244,183,40,.12),0 14px 34px rgba(0,0,0,.38);
+          border-color:var(--gx-gold-edge);
+          background:var(--gx-line);
+          box-shadow:none;
         }
-        .node-returning .nodeStatus { color:#c6a5ee; }
+        .node-returning .nodeStatus { color:var(--gx-ink); }
         .node-pending { opacity:.78; }
-        .node-pending .nodeStatus { color:#b8b0be; }
+        .node-pending .nodeStatus { color:var(--gx-sub); }
         .node-open {
           border-style:dashed;
-          border-color:rgba(244,183,40,.22);
-          background:rgba(244,183,40,.035);
-          color:#8f7b48;
+          border-color:var(--gx-line);
+          background:transparent;
+          color:var(--gx-gold-text);
           box-shadow:none;
         }
         .node-open:hover {
-          color:#f4c85a;
-          border-color:rgba(244,183,40,.52);
-          background:rgba(244,183,40,.075);
+          color:var(--gx-gold-text);
+          border-color:var(--gx-gold-edge);
+          background:transparent;
         }
         .selectedNodeCard {
           position:absolute;
@@ -731,16 +727,16 @@ export function InfiniteReferralCanvas({
           padding:12px 14px;
           display:grid;
           gap:3px;
-          border:1px solid rgba(244,183,40,.16);
+          border:1px solid var(--gx-line);
           border-radius:15px;
-          background:rgba(14,10,20,.9);
-          color:#f8f4e9;
-          box-shadow:0 12px 34px rgba(0,0,0,.3);
+          background:var(--gx-bg);
+          color:var(--gx-ink);
+          box-shadow:none;
           backdrop-filter:blur(12px);
           pointer-events:none;
         }
         .selectedNodeCard span {
-          color:#857e8c;
+          color:var(--gx-dim);
           font-size:.58rem;
           font-weight:850;
           letter-spacing:.06em;
@@ -748,13 +744,13 @@ export function InfiniteReferralCanvas({
         }
         .selectedNodeCard strong { font-size:.76rem; }
         .selectedNodeCard em {
-          color:#f4c85a;
+          color:var(--gx-gold-text);
           font-size:.64rem;
           font-style:normal;
           font-weight:900;
         }
         .selectedNodeCard small {
-          color:#938c99;
+          color:var(--gx-dim);
           font-size:.62rem;
           font-weight:700;
         }

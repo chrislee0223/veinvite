@@ -193,7 +193,7 @@ export function HomeGuideInfoPortal({ locale }: { locale: Locale }) {
               display: grid;
               place-items: center;
               padding: 16px;
-              background: rgba(0,0,0,.7);
+              background: rgba(0, 0, 0, .7);
             }
             .veinviteGuideDialog {
               width: min(100%,600px);

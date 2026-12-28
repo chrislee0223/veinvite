@@ -8,15 +8,15 @@ export function LeaderboardMovementColorPolish() {
        * never becomes the only way to understand the state.
        */
       .leaderboardPage .rankMovement.up {
-        color:#76d394 !important;
+        color:var(--gx-gold-text) !important;
       }
 
       .leaderboardPage .rankMovement.down {
-        color:#ff7b7b !important;
+        color:var(--gx-bad) !important;
       }
 
       .leaderboardPage .rankMovement.new {
-        color:#f0ede6 !important;
+        color:var(--gx-ink) !important;
       }
     `}</style>
   );

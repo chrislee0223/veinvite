@@ -205,11 +205,11 @@ export function TransientSnackbar({
           gap: 10px;
           padding-block: 8px;
           padding-inline: 12px 6px;
-          border: 1px solid rgba(255,255,255,.12);
+          border: 1px solid var(--gx-line);
           border-radius: 17px;
-          background: rgba(24,26,30,.97);
-          color: #f7f7f3;
-          box-shadow: 0 18px 55px rgba(0,0,0,.46);
+          background: var(--gx-bg);
+          color: var(--gx-ink);
+          box-shadow: none;
           backdrop-filter: blur(16px);
           animation: snackbar-in 180ms ease-out both;
         }
@@ -217,17 +217,17 @@ export function TransientSnackbar({
           animation: snackbar-out 140ms ease-in both;
           pointer-events: none;
         }
-        .transientSnackbar.success { border-color: rgba(76,220,155,.24); background: rgba(18,34,29,.98); }
-        .transientSnackbar.info { border-color: rgba(255,205,80,.24); background: rgba(37,32,20,.98); }
-        .transientSnackbar.error { border-color: rgba(255,100,106,.3); background: rgba(42,22,25,.985); }
+        .transientSnackbar.success { border-color: var(--gx-line); background: var(--gx-bg); }
+        .transientSnackbar.info { border-color: var(--gx-line); background: var(--gx-bg); }
+        .transientSnackbar.error { border-color: var(--gx-bad); background: var(--gx-bg); }
         .transientSnackbar.reward {
           grid-template-columns: minmax(0, 1fr);
           align-items: start;
           gap: 9px;
           padding-block: 16px;
           padding-inline: 54px;
-          border-color: rgba(255,205,80,.28);
-          background: linear-gradient(145deg, rgba(35,29,16,.99), rgba(20,20,18,.99));
+          border-color: var(--gx-line);
+          background: var(--gx-bg);
         }
         .feedbackIcon {
           width: 30px;
@@ -235,14 +235,14 @@ export function TransientSnackbar({
           display: grid;
           place-items: center;
           border-radius: 50%;
-          background: rgba(255,255,255,.08);
-          color: #e7e7e2;
+          background: transparent;
+          color: var(--gx-ink);
           font-size: .78rem;
           font-weight: 950;
         }
-        .success .feedbackIcon { background: rgba(54,207,130,.18); color: #7cefc0; }
-        .info .feedbackIcon { background: rgba(244,183,40,.17); color: #ffd66e; }
-        .error .feedbackIcon { background: rgba(255,100,106,.17); color: #ff9ca0; }
+        .success .feedbackIcon { background: transparent; color: var(--gx-gold-text); }
+        .info .feedbackIcon { background: transparent; color: var(--gx-gold-text); }
+        .error .feedbackIcon { background: transparent; color: var(--gx-bad); }
         .reward .feedbackClose {
           position: absolute;
           top: 7px;
@@ -265,17 +265,17 @@ export function TransientSnackbar({
           border: 0;
           border-radius: 12px;
           background: transparent;
-          color: rgba(255,255,255,.72);
+          color: var(--gx-sub);
           font: inherit;
           font-size: 1.35rem;
           line-height: 1;
           cursor: pointer;
         }
-        .feedbackClose:hover { background: rgba(255,255,255,.07); color: #fff; }
+        .feedbackClose:hover { background: transparent; color: var(--gx-ink); }
         .feedbackClose:focus-visible,
         .rewardShareButton:focus-visible,
         .rewardConfirmButton:focus-visible {
-          outline: 2px solid rgba(255,205,80,.76);
+          outline: 2px solid var(--gx-gold-edge);
           outline-offset: 2px;
         }
         .rewardFeedbackBody {
@@ -284,13 +284,13 @@ export function TransientSnackbar({
         }
         .rewardFeedbackBody > strong {
           display: block;
-          color: #fff6d0;
+          color: var(--gx-gold-text);
           font-size: .88rem;
           line-height: 1.35;
         }
         .rewardFeedbackAmount {
           margin-top: 6px;
-          color: #ffd04a;
+          color: var(--gx-gold-text);
           font-size: 1.2rem;
           font-weight: 950;
           line-height: 1.1;
@@ -302,7 +302,7 @@ export function TransientSnackbar({
         }
         .rewardFeedbackBody p {
           margin: 7px 0 0;
-          color: #b8b1a7;
+          color: var(--gx-sub);
           font-size: .72rem;
           font-weight: 700;
           line-height: 1.45;
@@ -328,14 +328,14 @@ export function TransientSnackbar({
           cursor: pointer;
         }
         .rewardShareButton {
-          border: 1px solid rgba(255,255,255,.16);
-          background: #f7f7f5;
-          color: #0b0b0a;
+          border: 1px solid var(--gx-line);
+          background: var(--gx-ink);
+          color: var(--gx-on-gold);
         }
         .rewardConfirmButton {
-          border: 1px solid rgba(255,205,80,.2);
-          background: rgba(244,183,40,.08);
-          color: #f1cf65;
+          border: 1px solid var(--gx-line);
+          background: transparent;
+          color: var(--gx-gold-text);
         }
         @keyframes snackbar-in {
           from { opacity: 0; transform: translate(-50%, 7px); }

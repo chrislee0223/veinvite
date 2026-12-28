@@ -22,8 +22,8 @@ export default function GlobalError({
           minHeight: '100vh',
           display: 'grid',
           placeItems: 'center',
-          background: '#0b0b0b',
-          color: '#f5f5f5',
+          background: '#191919',
+          color: '#efefef',
           fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, sans-serif',
         }}
       >
@@ -42,10 +42,10 @@ export default function GlobalError({
             type="button"
             onClick={reset}
             style={{
-              border: '1px solid rgba(255,255,255,.24)',
+              border: '1px solid #777',
               borderRadius: 12,
               padding: '10px 18px',
-              background: '#171717',
+              background: '#191919',
               color: 'inherit',
               cursor: 'pointer',
               font: 'inherit',

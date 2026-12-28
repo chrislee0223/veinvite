@@ -57,7 +57,7 @@
   margin: 0 !important;
   padding-block: 13px 8px !important;
   padding-inline: 16px !important;
-  color: #8b857c !important;
+  color: var(--gx-dim) !important;
   font-size: 0.64rem !important;
   line-height: 1.3 !important;
   letter-spacing: 0.01em !important;
@@ -75,29 +75,25 @@
   box-sizing: border-box !important;
   padding-block: 13px 14px !important;
   padding-inline: 14px !important;
-  border: 1px solid rgba(255, 255, 255, 0.07) !important;
+  border: 1px solid var(--gx-line) !important;
   border-radius: 14px !important;
-  background: rgba(255, 255, 255, 0.018) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.018) !important;
+  background: transparent !important;
+  box-shadow: none !important;
 }
 
 .notificationHistoryPanel .notificationHistoryRow.isUnread {
-  border-color: rgba(244, 183, 40, 0.18) !important;
-  background: linear-gradient(
-    145deg,
-    rgba(244, 183, 40, 0.07),
-    rgba(244, 183, 40, 0.025)
-  ) !important;
+  border-color: var(--gx-line) !important;
+  background: transparent !important;
 }
 
 .notificationHistoryPanel .notificationHistoryRow.isUnread:hover,
 .notificationHistoryPanel .notificationHistoryRow.isInteractive:hover {
-  border-color: rgba(244, 183, 40, 0.24) !important;
-  background: rgba(244, 183, 40, 0.07) !important;
+  border-color: var(--gx-line) !important;
+  background: transparent !important;
 }
 
 .notificationHistoryPanel .notificationHistoryRow.isRead {
-  background: rgba(255, 255, 255, 0.012) !important;
+  background: transparent !important;
 }
 
 .notificationHistoryPanel .notificationHistoryContent {
@@ -135,7 +131,7 @@
 
 .notificationHistoryPanel .notificationHistoryTitle {
   min-width: 0 !important;
-  color: #f6f2e9 !important;
+  color: var(--gx-ink) !important;
   font-size: 0.79rem !important;
   font-weight: 850 !important;
   line-height: 1.45 !important;
@@ -166,7 +162,7 @@
   min-width: 0 !important;
   margin: 0 !important;
   padding-inline-start: 0 !important;
-  color: #aaa49b !important;
+  color: var(--gx-sub) !important;
   font-size: 0.67rem !important;
   line-height: 1.6 !important;
   overflow-wrap: break-word !important;
@@ -192,7 +188,7 @@
   align-self: start !important;
   justify-self: end !important;
   padding-top: 0.16rem !important;
-  color: #777168 !important;
+  color: var(--gx-dim) !important;
   font-size: 0.57rem !important;
   line-height: 1.3 !important;
   white-space: nowrap !important;
@@ -202,7 +198,7 @@
   display: inline-flex !important;
   align-items: center !important;
   gap: 4px !important;
-  color: #b9a76f !important;
+  color: var(--gx-gold-text) !important;
   font-size: 0.57rem !important;
   line-height: 1.3 !important;
   white-space: nowrap !important;
@@ -210,18 +206,18 @@
 
 .notificationHistoryPanel .notificationHistoryMeta b {
   padding: 4px 7px !important;
-  border: 1px solid rgba(244, 183, 40, 0.16) !important;
+  border: 1px solid var(--gx-line) !important;
   border-radius: 999px !important;
-  background: rgba(244, 183, 40, 0.08) !important;
-  color: #e8c862 !important;
+  background: transparent !important;
+  color: var(--gx-gold-text) !important;
   font-size: 0.57rem !important;
   line-height: 1.2 !important;
 }
 
 .notificationHistoryPanel .notificationHistoryRow.isRead .notificationHistoryMeta b {
-  border-color: rgba(255, 255, 255, 0.07) !important;
-  background: rgba(255, 255, 255, 0.03) !important;
-  color: #8b857c !important;
+  border-color: var(--gx-line) !important;
+  background: transparent !important;
+  color: var(--gx-dim) !important;
 }
 
 .notificationHistoryPanel .notificationHistoryMeta em {
@@ -229,12 +225,12 @@
 }
 
 .notificationHistoryPanel .notificationHistoryRow.isRead .notificationHistoryTitle {
-  color: #c0b9af !important;
+  color: var(--gx-sub) !important;
   font-weight: 760 !important;
 }
 
 .notificationHistoryPanel .notificationHistoryRow.isRead .notificationHistoryBody {
-  color: #817a72 !important;
+  color: var(--gx-dim) !important;
 }
 
 /* Reward actions use the same spacing/radius language as ordinary cards while
@@ -242,18 +238,14 @@
 .notificationHistoryPanel .notificationActionSection {
   margin: 8px 12px 4px !important;
   padding: 12px !important;
-  border: 1px solid rgba(244, 183, 40, 0.13) !important;
+  border: 1px solid var(--gx-line) !important;
   border-radius: 16px !important;
-  background: linear-gradient(
-    155deg,
-    rgba(244, 183, 40, 0.055),
-    rgba(255, 255, 255, 0.012)
-  ) !important;
+  background: transparent !important;
 }
 
 .notificationHistoryPanel .notificationActionHeading {
   margin: 0 2px 9px !important;
-  color: #d8c99f !important;
+  color: var(--gx-gold-text) !important;
   font-size: 0.66rem !important;
   line-height: 1.3 !important;
 }
@@ -261,9 +253,9 @@
 .notificationHistoryPanel .notificationActionCard {
   gap: 12px !important;
   padding: 13px !important;
-  border: 1px solid rgba(255, 255, 255, 0.07) !important;
+  border: 1px solid var(--gx-line) !important;
   border-radius: 14px !important;
-  background: rgba(8, 8, 7, 0.34) !important;
+  background: transparent !important;
 }
 
 .notificationHistoryPanel .notificationActionCopy {
@@ -292,7 +284,7 @@
   display: flex !important;
   flex-wrap: wrap !important;
   gap: 5px 9px !important;
-  color: #837d74 !important;
+  color: var(--gx-dim) !important;
 }
 
 .notificationHistoryPanel .notificationActionMetaItem {
@@ -304,7 +296,7 @@
 }
 
 .notificationHistoryPanel .notificationActionMetaItem > span:last-child {
-  color: #918a80 !important;
+  color: var(--gx-dim) !important;
   white-space: nowrap !important;
 }
 
@@ -344,7 +336,7 @@
 .notificationHistoryPanel .notificationHistoryInlineError {
   margin: 10px 12px 0 !important;
   padding: 10px 12px !important;
-  border: 1px solid rgba(255, 110, 120, 0.12) !important;
+  border: 1px solid var(--gx-line) !important;
   border-radius: 12px !important;
   font-size: 0.62rem !important;
   line-height: 1.45 !important;

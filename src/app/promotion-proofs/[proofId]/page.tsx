@@ -262,8 +262,8 @@ export default async function XPromotionProofPage({
     <main
       style={{
         minHeight: '100dvh',
-        background: '#fffaf0',
-        color: '#111111',
+        background: 'var(--gx-bg)',
+        color: 'var(--gx-ink)',
         padding: '32px 18px',
       }}
     >
@@ -272,12 +272,12 @@ export default async function XPromotionProofPage({
           width: '100%',
           maxWidth: 680,
           margin: '0 auto',
-          background: '#ffffff',
-          border: '1px solid #eadfca',
+          background: 'var(--gx-bg)',
+          border: '1px solid var(--gx-line)',
           borderRadius: 24,
           padding: 24,
           boxShadow:
-            '0 12px 36px rgba(17,17,17,0.06)',
+            'none',
         }}
       >
         <div
@@ -286,7 +286,7 @@ export default async function XPromotionProofPage({
             padding: '7px 11px',
             borderRadius: 999,
             background:
-              finalized ? '#eefbf2' : '#fff5dc',
+              'transparent',
             fontWeight: 800,
             fontSize: 13,
           }}
@@ -308,7 +308,7 @@ export default async function XPromotionProofPage({
         <p
           style={{
             margin: 0,
-            color: '#625d54',
+            color: 'var(--gx-sub)',
             lineHeight: 1.6,
           }}
         >
@@ -323,11 +323,11 @@ export default async function XPromotionProofPage({
             gap: '14px 18px',
             margin: '26px 0 0',
             paddingTop: 22,
-            borderTop: '1px solid #eee5d7',
+            borderTop: '1px solid var(--gx-line)',
             fontSize: 14,
           }}
         >
-          <dt style={{ color: '#766f64' }}>
+          <dt style={{ color: 'var(--gx-sub)' }}>
             Proof ID
           </dt>
           <dd
@@ -339,14 +339,14 @@ export default async function XPromotionProofPage({
             {publicProofId}
           </dd>
 
-          <dt style={{ color: '#766f64' }}>
+          <dt style={{ color: 'var(--gx-sub)' }}>
             Reward
           </dt>
           <dd style={{ margin: 0 }}>
             {formatWeiB3tr(amountWei)} B3TR
           </dd>
 
-          <dt style={{ color: '#766f64' }}>
+          <dt style={{ color: 'var(--gx-sub)' }}>
             Recipient
           </dt>
           <dd
@@ -362,13 +362,13 @@ export default async function XPromotionProofPage({
               )}
               target="_blank"
               rel="noreferrer"
-              style={{ color: '#8a5900' }}
+              style={{ color: 'var(--gx-gold-text)' }}
             >
               {shortenHex(recipientWallet)}
             </a>
           </dd>
 
-          <dt style={{ color: '#766f64' }}>
+          <dt style={{ color: 'var(--gx-sub)' }}>
             X Post
           </dt>
           <dd style={{ margin: 0 }}>
@@ -376,20 +376,20 @@ export default async function XPromotionProofPage({
               href={`https://x.com/i/web/status/${xPostId}`}
               target="_blank"
               rel="noreferrer"
-              style={{ color: '#8a5900' }}
+              style={{ color: 'var(--gx-gold-text)' }}
             >
               View verified Post
             </a>
           </dd>
 
-          <dt style={{ color: '#766f64' }}>
+          <dt style={{ color: 'var(--gx-sub)' }}>
             Network
           </dt>
           <dd style={{ margin: 0 }}>
             {network}
           </dd>
 
-          <dt style={{ color: '#766f64' }}>
+          <dt style={{ color: 'var(--gx-sub)' }}>
             Status
           </dt>
           <dd style={{ margin: 0 }}>
@@ -398,7 +398,7 @@ export default async function XPromotionProofPage({
               : 'Prepared / not yet finalized'}
           </dd>
 
-          <dt style={{ color: '#766f64' }}>
+          <dt style={{ color: 'var(--gx-sub)' }}>
             Manifest created
           </dt>
           <dd style={{ margin: 0 }}>
@@ -407,7 +407,7 @@ export default async function XPromotionProofPage({
 
           {receipt ? (
             <>
-              <dt style={{ color: '#766f64' }}>
+              <dt style={{ color: 'var(--gx-sub)' }}>
                 Paid at
               </dt>
               <dd style={{ margin: 0 }}>
@@ -418,7 +418,7 @@ export default async function XPromotionProofPage({
 
           {txId ? (
             <>
-              <dt style={{ color: '#766f64' }}>
+              <dt style={{ color: 'var(--gx-sub)' }}>
                 Promotion transaction
               </dt>
               <dd
@@ -434,7 +434,7 @@ export default async function XPromotionProofPage({
                   )}
                   target="_blank"
                   rel="noreferrer"
-                  style={{ color: '#8a5900' }}
+                  style={{ color: 'var(--gx-gold-text)' }}
                 >
                   {shortenHex(txId)}
                 </a>
@@ -447,8 +447,8 @@ export default async function XPromotionProofPage({
           style={{
             margin: '24px 0 0',
             paddingTop: 18,
-            borderTop: '1px solid #eee5d7',
-            color: '#766f64',
+            borderTop: '1px solid var(--gx-line)',
+            color: 'var(--gx-sub)',
             fontSize: 12,
             lineHeight: 1.6,
           }}

@@ -90,14 +90,14 @@ function StateCard({
       <p>{description}</p>
       {children}
       <style jsx>{`
-        .networkHubState{width:min(100%,520px);box-sizing:border-box;margin:0 auto;padding:27px 18px 25px;border:1px solid rgba(255,205,80,.14);border-radius:22px;background:radial-gradient(circle at 50% 0,rgba(244,183,40,.08),transparent 34%),rgba(255,255,255,.025);text-align:center}
-        .experienceGlyph{width:62px;height:62px;margin:0 auto 16px;display:grid;place-items:center;border:1px solid rgba(244,183,40,.19);border-radius:50%;background:rgba(244,183,40,.06);color:#d7aa3b}
-        h1{margin:0;color:#f1eee6;font-size:1.05rem;letter-spacing:-.025em}
-        p{max-width:410px;margin:9px auto 0;color:#858078;font-size:.72rem;line-height:1.55}
+        .networkHubState{width:min(100%,520px);box-sizing:border-box;margin:0 auto;padding:27px 18px 25px;border:1px solid var(--gx-line);border-radius:22px;background:transparent;text-align:center}
+        .experienceGlyph{width:62px;height:62px;margin:0 auto 16px;display:grid;place-items:center;border:1px solid var(--gx-line);border-radius:50%;background:transparent;color:var(--gx-gold-text)}
+        h1{margin:0;color:var(--gx-ink);font-size:1.05rem;letter-spacing:-.025em}
+        p{max-width:410px;margin:9px auto 0;color:var(--gx-dim);font-size:.72rem;line-height:1.55}
         .stateActions{width:min(100%,330px);margin:20px auto 0;display:grid;gap:8px}
         .stateActions :global(button){min-height:46px;border-radius:14px;font:inherit;font-size:.72rem;font-weight:900;cursor:pointer;transition:transform 90ms ease}.stateActions :global(button:active:not(:disabled)){transform:scale(.98)}
-        .stateActions :global(.primary){border:0;background:linear-gradient(135deg,#ffd24d,#efa718);color:#17120a}
-        .stateActions :global(.secondary){border:1px solid rgba(255,205,80,.17);background:rgba(244,183,40,.05);color:#d8c17d}@media(prefers-reduced-motion:reduce){.stateActions :global(button){transition:none}.stateActions :global(button:active:not(:disabled)){transform:none}}
+        .stateActions :global(.primary){border:0;background:var(--gx-gold);color:var(--gx-on-gold)}
+        .stateActions :global(.secondary){border:1px solid var(--gx-line);background:transparent;color:var(--gx-gold-text)}@media(prefers-reduced-motion:reduce){.stateActions :global(button){transition:none}.stateActions :global(button:active:not(:disabled)){transform:none}}
       `}</style>
     </section>
   );

@@ -186,7 +186,7 @@ function WalletSessionBrandSurface() {
         display: 'grid',
         placeItems: 'center',
         background:
-          'radial-gradient(circle at 50% 38%, rgba(244,183,40,0.10), transparent 32%), #080807',
+          'var(--gx-bg)',
       }}
     >
       <Brand compact />
@@ -263,8 +263,8 @@ function WalletSessionSurface({
         boxSizing: 'border-box',
         padding: '24px',
         background:
-          'radial-gradient(circle at 50% 32%, rgba(244,183,40,0.16), transparent 34%), #080807',
-        color: '#ffffff',
+          'var(--gx-bg)',
+        color: 'var(--gx-ink)',
         textAlign: 'center',
       }}
     >
@@ -277,12 +277,12 @@ function WalletSessionSurface({
           gap: '14px',
           padding: '26px 22px',
           border:
-            '1px solid rgba(255,205,80,0.22)',
+            '1px solid var(--gx-line)',
           borderRadius: '24px',
           background:
-            '#11120f',
+            'var(--gx-bg)',
           boxShadow:
-            '0 24px 70px rgba(0,0,0,0.34)',
+            'none',
         }}
       >
         <div
@@ -294,16 +294,12 @@ function WalletSessionSurface({
             display: 'grid',
             placeItems: 'center',
             borderRadius: '16px',
-            background: walletMismatch
-              ? 'rgba(244,183,40,0.14)'
-              : hasError
-                ? 'rgba(255,113,134,0.12)'
-                : 'rgba(244,183,40,0.14)',
+            border: '2px solid currentColor',
             color: walletMismatch
-              ? '#ffd66e'
+              ? 'var(--gx-gold-text)'
               : hasError
-                ? '#ff8da0'
-                : '#ffd66e',
+                ? 'var(--gx-bad)'
+                : 'var(--gx-gold-text)',
             fontSize: '1.35rem',
             fontWeight: 900,
           }}
@@ -405,8 +401,8 @@ function WalletSessionSurface({
                 borderRadius: '14px',
                 border: 0,
                 background:
-                  'linear-gradient(135deg, #ffd24d, #efa718)',
-                color: '#17120a',
+                  'var(--gx-gold)',
+                color: 'var(--gx-on-gold)',
                 cursor: isDisconnecting
                   ? 'wait'
                   : 'pointer',
@@ -431,10 +427,10 @@ function WalletSessionSurface({
               minHeight: '46px',
               borderRadius: '14px',
               border:
-                '1px solid rgba(255,255,255,0.16)',
+                '1px solid var(--gx-line)',
               background:
-                'rgba(255,255,255,0.04)',
-              color: '#f8f6ef',
+                'transparent',
+              color: 'var(--gx-ink)',
               cursor: isDisconnecting
                 ? 'wait'
                 : 'pointer',
@@ -489,8 +485,8 @@ function WalletRestrictionSurface({
         boxSizing: 'border-box',
         padding: '24px',
         background:
-          'radial-gradient(circle at 50% 32%, rgba(255,113,134,0.10), transparent 34%), #080807',
-        color: '#ffffff',
+          'var(--gx-bg)',
+        color: 'var(--gx-ink)',
         textAlign: 'center',
       }}
     >
@@ -503,10 +499,10 @@ function WalletRestrictionSurface({
           display: 'grid',
           gap: '14px',
           padding: '26px 22px',
-          border: '1px solid rgba(255,113,134,0.24)',
+          border: '1px solid var(--gx-line)',
           borderRadius: '24px',
-          background: '#11120f',
-          boxShadow: '0 24px 70px rgba(0,0,0,0.34)',
+          background: 'var(--gx-bg)',
+          boxShadow: 'none',
         }}
       >
         <div
@@ -518,8 +514,8 @@ function WalletRestrictionSurface({
             display: 'grid',
             placeItems: 'center',
             borderRadius: '16px',
-            background: 'rgba(255,113,134,0.12)',
-            color: '#ff8da0',
+            background: 'transparent',
+            color: 'var(--gx-bad)',
             fontSize: '1.35rem',
             fontWeight: 900,
           }}
@@ -588,8 +584,8 @@ function WalletRestrictionSurface({
               borderRadius: '14px',
               border: 0,
               background:
-                'linear-gradient(135deg, #ffd24d, #efa718)',
-              color: '#17120a',
+                'var(--gx-gold)',
+              color: 'var(--gx-on-gold)',
               cursor: isDisconnecting ? 'wait' : 'pointer',
               font: 'inherit',
               fontWeight: 800,
@@ -606,9 +602,9 @@ function WalletRestrictionSurface({
               width: '100%',
               minHeight: '46px',
               borderRadius: '14px',
-              border: '1px solid rgba(255,255,255,0.16)',
-              background: 'rgba(255,255,255,0.04)',
-              color: '#f8f6ef',
+              border: '1px solid var(--gx-line)',
+              background: 'transparent',
+              color: 'var(--gx-ink)',
               cursor: isDisconnecting ? 'wait' : 'pointer',
               font: 'inherit',
               fontWeight: 750,

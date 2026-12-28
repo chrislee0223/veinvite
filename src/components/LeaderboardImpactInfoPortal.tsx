@@ -156,18 +156,18 @@ export function LeaderboardImpactInfoPortal({ locale }: { locale: Locale }) {
               display: grid;
               place-items: center;
               padding: 0;
-              border: 1px solid rgba(255,211,92,.2);
+              border: 1px solid var(--gx-line);
               border-radius: 10px;
-              background: rgba(255,205,80,.06);
-              color: #f6ca59;
+              background: transparent;
+              color: var(--gx-gold-text);
               line-height: 0;
               cursor: pointer;
             }
             .veinviteImpactInfoButton:hover,
             .veinviteImpactInfoButton:focus-visible {
-              border-color: rgba(255,211,92,.46);
+              border-color: var(--gx-gold-edge);
               outline: none;
-              box-shadow: 0 0 0 3px rgba(244,183,40,.08);
+              box-shadow: none;
             }
             .veinviteImpactInfoButton svg {
               display: block;
@@ -244,7 +244,7 @@ export function LeaderboardImpactInfoPortal({ locale }: { locale: Locale }) {
               display: grid;
               place-items: center;
               padding: 16px;
-              background: rgba(2,3,8,.84);
+              background: var(--gx-bg);
               backdrop-filter: blur(10px);
             }
             .veinviteImpactInfoDialog {
@@ -252,11 +252,11 @@ export function LeaderboardImpactInfoPortal({ locale }: { locale: Locale }) {
               max-height: min(88svh,820px);
               box-sizing: border-box;
               padding: 0;
-              border: 1px solid rgba(255,205,80,.2);
+              border: 1px solid var(--gx-line);
               border-radius: 26px;
-              background: #11120f;
-              color: #fff;
-              box-shadow: 0 30px 90px rgba(0,0,0,.58);
+              background: var(--gx-bg);
+              color: var(--gx-ink);
+              box-shadow: none;
             }
             .veinviteImpactInfoDialog > .veinviteSoftFocusHeader {
               border-bottom: 0;
@@ -266,7 +266,7 @@ export function LeaderboardImpactInfoPortal({ locale }: { locale: Locale }) {
               border: 0;
               background: transparent;
               box-shadow: none;
-              color: #fff;
+              color: var(--gx-ink);
             }
             .veinviteImpactInfoDialog > .veinviteSoftFocusHeader .veinviteSoftFocusClose::before,
             .veinviteImpactInfoDialog > .veinviteSoftFocusHeader .veinviteSoftFocusClose::after {
@@ -285,9 +285,9 @@ export function LeaderboardImpactInfoPortal({ locale }: { locale: Locale }) {
             .veinviteImpactInfoCard {
               margin: 0;
               padding: 20px;
-              border: 1px solid rgba(255,205,80,.14);
+              border: 1px solid var(--gx-line);
               border-radius: 22px;
-              background: radial-gradient(circle at 90% 0,rgba(255,194,41,.1),transparent 34%),rgba(255,255,255,.03);
+              background: transparent;
             }
             .veinviteImpactInfoTop h2 {
               margin: 0 0 14px;
@@ -297,8 +297,8 @@ export function LeaderboardImpactInfoPortal({ locale }: { locale: Locale }) {
             .veinviteImpactInfoCard > p {
               margin: 0;
               padding: 12px 0 0;
-              border-top: 1px solid rgba(255,255,255,.06);
-              color: #8f8b83;
+              border-top: 1px solid var(--gx-line);
+              color: var(--gx-dim);
               font-size: .75rem;
               line-height: 1.5;
               overflow-wrap: anywhere;

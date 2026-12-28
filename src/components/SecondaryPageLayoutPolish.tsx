@@ -109,7 +109,7 @@ export function SecondaryPageLayoutPolish() {
         direction:ltr !important;
         scrollbar-gutter:stable !important;
         scrollbar-width:thin;
-        scrollbar-color:rgba(244,183,40,.45) transparent;
+        scrollbar-color:var(--gx-gold-edge) transparent;
       }
 
       .leaderboardPage .rankScroll::-webkit-scrollbar-track {
@@ -118,7 +118,7 @@ export function SecondaryPageLayoutPolish() {
 
       .leaderboardPage .rankScroll::-webkit-scrollbar-thumb {
         border-radius:999px;
-        background:rgba(244,183,40,.45);
+        background:var(--gx-line);
       }
 
       .leaderboardPage .rankRow,
@@ -260,9 +260,9 @@ export function SecondaryPageLayoutPolish() {
       }
 
       .leaderboardPage .walletAvatar:empty {
-        border:1px solid rgba(255,205,80,.14) !important;
-        background:rgba(255,205,80,.055) !important;
-        box-shadow:inset 0 0 0 1px rgba(255,255,255,.02) !important;
+        border:1px solid var(--gx-line) !important;
+        background:transparent !important;
+        box-shadow:none !important;
       }
 
       .leaderboardPage .walletAvatar img {
@@ -327,12 +327,7 @@ export function SecondaryPageLayoutPolish() {
       .leaderboardPage .rankRow.current:hover,
       .leaderboardPage .rankRow.current:focus,
       .leaderboardPage .rankRow.current:focus-visible {
-        background:linear-gradient(
-          90deg,
-          rgba(244,183,40,.10) 0%,
-          rgba(244,183,40,.055) 52%,
-          rgba(244,183,40,.08) 100%
-        ) !important;
+        background:var(--gx-line) !important;
         border:0 !important;
         outline:0 !important;
         box-shadow:none !important;
@@ -348,7 +343,7 @@ export function SecondaryPageLayoutPolish() {
 
       .leaderboardPage .rankRow.current .walletText,
       .leaderboardPage .rankRow.current .rankMetric b {
-        color:#fff8e7 !important;
+        color:var(--gx-ink) !important;
       }
 
       /*
@@ -363,7 +358,7 @@ export function SecondaryPageLayoutPolish() {
         display:grid !important;
         place-items:center !important;
         border:0 !important;
-        color:#777269 !important;
+        color:var(--gx-dim) !important;
         font-size:1rem !important;
         line-height:1 !important;
         letter-spacing:0 !important;
