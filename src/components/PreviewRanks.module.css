@@ -6,7 +6,7 @@
 .board .tabs button[aria-pressed=true] { color: var(--gx-gold-text); }
 .tabs button[aria-pressed=true]::after { content: ''; position: absolute; inset-inline: 22%; bottom: -1px; height: 2px; border-radius: 2px; background: var(--gx-gold); }
 .bar { min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px 4px 18px; font-size: .78rem; font-weight: 850; }
-.bar small { margin-inline-start: 4px; color: var(--gx-gold-text); font-size: .66rem; }
+.bar small { display: inline-block; white-space: nowrap; color: var(--gx-gold-text); font-size: .66rem; }
 .period { display: flex; flex-shrink: 0; padding: 3px; border-radius: 999px; background: transparent; }
 .board .period button { min-height: 32px; padding: 0 12px; border-radius: 999px; color: var(--gx-sub); font-size: .68rem; font-weight: 850; }
 .board .period button[aria-pressed=true] { background: var(--gx-gold); color: var(--gx-on-gold); }
@@ -40,13 +40,14 @@
 .who :global(.avatarSlot) { flex-shrink: 0; overflow: hidden; border-radius: 50%; }
 .who :global(.identityLabel) { max-width: 6.6rem; overflow: hidden; text-overflow: ellipsis; color: var(--gx-ink); font-size: .74rem; font-weight: 800; }
 .who > [role=img] { position: absolute; inset-inline-start: 13px; bottom: -4px; font-size: .72rem; line-height: 1; }
-/* The picture sits above the address, so the frozen side stays narrow and the numbers get the width. */
-.board table[data-people] :is(th,td):nth-child(2) { width: 78px; min-width: 78px; max-width: 78px; padding-inline: 2px; text-align: center; }
-.board table[data-people] th:nth-child(2) { overflow: hidden; text-overflow: ellipsis; }
+/* With six numbers the picture sits above the address, so the frozen side stays narrow. This round has two
+   numbers, so there the address stays beside the picture and the numbers stand close together. */
+.board table[data-paid] :is(th,td):nth-child(2) { width: 78px; min-width: 78px; max-width: 78px; padding-inline: 2px; text-align: center; }
+.board table[data-paid] th:nth-child(2) { overflow: hidden; text-overflow: ellipsis; }
 .board table[data-people] td { height: 58px; }
-.board table[data-people] :is(.who, .who :global(.identity)) { flex-direction: column; gap: 3px; }
-.board table[data-people] .who :global(.identityLabel) { max-width: 74px; font-size: .62rem; letter-spacing: -.2px; line-height: 1.2; }
-.board table[data-people] .who > [role=img] { inset-inline-start: calc(50% + 3px); top: 11px; bottom: auto; }
+.board table[data-paid] :is(.who, .who :global(.identity)) { flex-direction: column; gap: 3px; }
+.board table[data-paid] .who :global(.identityLabel) { max-width: 74px; font-size: .62rem; letter-spacing: -.2px; line-height: 1.2; }
+.board table[data-paid] .who > [role=img] { inset-inline-start: calc(50% + 3px); top: 11px; bottom: auto; }
 .pager { display: flex; justify-content: space-between; padding: 10px 18px 0; }
 .board .pager button { min-height: 44px; padding: 0 16px; border-radius: 12px; background: transparent; color: var(--gx-gold-text); font-size: .74rem; font-weight: 850; }
 .board .pager button:disabled { opacity: .4; }
@@ -70,5 +71,7 @@
  .who :global(.identityLabel) { max-width: 5.6rem; }
  .who { gap: 6px; }
  .board :is(th,td) { padding-inline: 5px; }
+ /* A long title takes a second line before the table has to scroll. */
+ .board table:not([data-paid]) th { white-space: normal; line-height: 1.2; }
  .frame::after { width: 30px; padding-inline-end: 8px; }
 }
