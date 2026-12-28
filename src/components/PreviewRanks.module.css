@@ -55,6 +55,14 @@
 /* A full touch size without making the row taller. */
 .board .notes button { flex-shrink: 0; width: 44px; height: 44px; margin-block: -12px -10px; margin-inline: 8px -12px; padding: 0; display: grid; place-items: center; color: var(--gx-dim); }
 .board .notes button[aria-expanded=true] { color: var(--gx-gold-text); }
+.frame > .scroll { transition: opacity .15s ease .15s; }
+.frame[aria-busy] > .scroll { opacity: .5; }
+/* The same rows, still empty, so that nothing jumps when the names arrive. */
+.waiting { padding-top: 38px; }
+.waiting i { position: relative; display: block; height: 58px; border-top: 1px solid var(--gx-line); }
+.waiting i::before, .waiting i::after { content: ''; position: absolute; top: 50%; border-radius: 999px; background: var(--gx-soft); }
+.waiting i::before { inset-inline-start: 18px; width: 86px; height: 14px; margin-top: -7px; }
+.waiting i::after { inset-inline-end: 24px; width: 130px; height: 14px; margin-top: -7px; }
 .state { padding: 28px 18px; text-align: center; }
 .board :is(button,a):focus-visible { outline: 2px solid var(--gx-gold-edge); outline-offset: -2px; }
 @media (max-width: 370px) {

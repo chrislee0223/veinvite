@@ -17,6 +17,9 @@ type Claim = {
   x_state:string|null; x_deadline:string|null; x_check_at:string|null; shareUrl:string|null;
   connectUrl:string|null;
 };
+// The last answer for a wallet, so that coming back to the home tab does not start from an empty place.
+// The buttons stay locked until the ledger has been read again.
+let kept:{wallet:string;rounds:WalletRound[]}|null=null;
 const endpoint='/api/rewards/multilevel/claims';
 
 function b3tr(wei:string) {
@@ -39,14 +42,14 @@ export function MultilevelClaims({wallet,locale,onDemand}:{wallet:string;locale:
   const t=roundRewardCopy(locale);
   // The older per-reward list below exists for testing only and stays in two languages.
   const korean=locale==='ko';
-  const [rounds,setRounds]=useState<WalletRound[]|undefined>();
+  const [rounds,setRounds]=useState<WalletRound[]|undefined>(()=>kept?.wallet===wallet?kept.rounds:undefined);
   const [rows,setRows]=useState<Claim[]>([]);
   const [after,setAfter]=useState<string|null>(null);
   const [busy,setBusy]=useState(true);
   const [failed,setFailed]=useState(false);
   const [reload,setReload]=useState(0);
   const [ended,setEnded]=useState<number|null>(null);
-  const shown=useRef<WalletRound[]|undefined>(undefined);
+  const shown=useRef<WalletRound[]|undefined>(rounds);
   const [feedback,setFeedback]=useState<{key:string;message:string}|null>(null);
   useEffect(()=>{
     const controller=new AbortController();
@@ -90,6 +93,7 @@ export function MultilevelClaims({wallet,locale,onDemand}:{wallet:string;locale:
           else if(page.rounds.some(row=>row.state==='OPEN')) setEnded(null);
         }
         shown.current=page.rounds;
+        kept=page.rounds?{wallet,rounds:page.rounds}:null;
         setRounds(page.rounds); setRows(page.rows); setAfter(page.after); setFailed(false);
         unread=false;
         pending=!!page.rounds?.some(row=>row.state==='RESERVED'||

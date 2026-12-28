@@ -17,9 +17,12 @@ const shareState={PAID:'sharePaid',RETURNED:'shareReturned',PENDING:'notPaid'} a
  * five-level rewards, and "none yet" would be wrong for anyone paid before them. `version` changes when the claim cards
  * read a new ledger state.
  */
+// Kept while the app is open, so that the line does not vanish and come back with each visit to the home tab.
+let kept:{wallet:string;rows:RoundPayment[];next:number|null}|null=null;
+
 export function RoundRewardHistory({wallet,locale,version}:{wallet:string;locale:SupportedLocale;version:string}) {
-  const [rows,setRows]=useState<RoundPayment[]|null>(null);
-  const [next,setNext]=useState<number|null>(null);
+  const [rows,setRows]=useState<RoundPayment[]|null>(()=>kept?.wallet===wallet?kept.rows:null);
+  const [next,setNext]=useState<number|null>(()=>kept?.wallet===wallet?kept.next:null);
   const [failed,setFailed]=useState(false);
   // A first read that failed proves nothing, so the list stays reachable until an answer says it is empty.
   const [unsure,setUnsure]=useState(false);
@@ -42,6 +45,7 @@ export function RoundRewardHistory({wallet,locale,version}:{wallet:string;locale
       if(controller.signal.aborted) return;
       setRows(previous=>before===null?page.rows:[...(previous??[]),...page.rows]);
       setNext(page.next);
+      if(before===null) kept={wallet,rows:page.rows,next:page.next};
     } catch {
       if(!controller.signal.aborted) {setFailed(true);setUnsure(true);}
     } finally {

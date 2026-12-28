@@ -3,6 +3,7 @@
 import {
   startTransition,
   useCallback,
+  useContext,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -22,9 +23,16 @@ import {
   prefetchNetworkSummary,
 } from '@/lib/networkSummaryClientCache';
 import { prefetchNetworkRoot } from '@/lib/networkRootClientCache';
+import {
+  keptPanel,
+  ranksQuery,
+  statsQuery,
+  warmPanel,
+} from '@/lib/rewards/previewPanelCache';
 import { HomeGuideInfoPortal } from './HomeGuideInfoPortal';
 import { LeaderboardAvatarWarmup } from './LeaderboardAvatarWarmup';
 import { LeaderboardImpactInfoPortal } from './LeaderboardImpactInfoPortal';
+import { PreviewV2 } from './PreviewV2';
 import { useActiveWallet } from './WalletControl';
 
 // Keep the legacy `guide` tab key while Network is only a Coming Soon surface.
@@ -38,12 +46,14 @@ const TAB_CONTENT_SELECTORS: Record<AppTab, string> = {
   home: '.missionCard',
   guide: '.networkCard',
   leaderboard:
-    '.leaderboardPage > .impactCard, .leaderboardPage > .rankingCard, .leaderboardPage > .leaderboardInlineError',
+    '[data-tab-content], .leaderboardPage > .impactCard, .leaderboardPage > .rankingCard, .leaderboardPage > .leaderboardInlineError',
   settings: '.settingsPage > header, .settingsPage > .settingsCard',
 };
 const TAB_ENTER_DURATION_MS = 160;
 const NAV_INDICATOR_DURATION_MS = 210;
 const NAV_INDICATOR_EASING = 'cubic-bezier(.22,1,.36,1)';
+// The ranking usually answers sooner. A slow connection opens the tab anyway.
+const RANKING_WAIT_MS = 350;
 const APP_READY_EVENT = 'veinvite-app-ready';
 const STARTUP_PREFETCH_IDLE_TIMEOUT_MS = 1_200;
 
@@ -88,6 +98,7 @@ export function AppBottomNavigation({
   const labels = NAV_COPY[locale];
   const network = NETWORK_COPY[locale as SupportedLocale];
   const wallet = useActiveWallet();
+  const roundRanking = useContext(PreviewV2);
   const navigationRequestRef = useRef(0);
   const pendingMotionTabRef = useRef<AppTab | null>(null);
   const navigationTrackRef = useRef<HTMLDivElement | null>(null);
@@ -117,6 +128,18 @@ export function AppBottomNavigation({
       .map((entry) => entry.walletAddress.toLowerCase());
     if (wallet) addresses.push(wallet.toLowerCase());
     setLeaderboardAvatarAddresses(Array.from(new Set(addresses)).slice(0, 6));
+  }, [wallet]);
+
+  const warmRoundRanking = useCallback(async () => {
+    const query = ranksQuery(false, false);
+    await warmPanel(query);
+    const rows = (keptPanel(query)?.data as { rows?: { id: string }[] } | undefined)
+      ?.rows ?? [];
+    const addresses = rows.slice(0, 5).map((row) => row.id.toLowerCase());
+    if (wallet) addresses.push(wallet.toLowerCase());
+    if (addresses.length > 0) {
+      setLeaderboardAvatarAddresses(Array.from(new Set(addresses)));
+    }
   }, [wallet]);
 
   const warmLeaderboard = useCallback(async () => {
@@ -166,8 +189,10 @@ export function AppBottomNavigation({
           preloadTabModule(tab as AppTab)
         ),
       );
-      void warmLeaderboard().catch(() => undefined);
+      if (roundRanking) void warmRoundRanking();
+      else void warmLeaderboard().catch(() => undefined);
       if (wallet) {
+        if (roundRanking) void warmPanel(statsQuery(wallet, wallet));
         void prefetchNetworkSummary(wallet).catch(() => undefined);
         void prefetchNetworkRoot(wallet).catch(() => undefined);
       }
@@ -227,7 +252,7 @@ export function AppBottomNavigation({
         idleWindow.cancelIdleCallback(idleId);
       }
     };
-  }, [wallet, warmLeaderboard]);
+  }, [wallet, roundRanking, warmRoundRanking, warmLeaderboard]);
 
   useEffect(() => {
     // A wallet change invalidates any personalization or Network readiness work
@@ -313,8 +338,10 @@ export function AppBottomNavigation({
   const warmTab = (tab: AppTab) => {
     void preloadTabModule(tab).catch(() => undefined);
     if (tab === 'leaderboard') {
-      void warmLeaderboard().catch(() => undefined);
+      if (roundRanking) void warmRoundRanking();
+      else void warmLeaderboard().catch(() => undefined);
     } else if (tab === 'guide' && wallet) {
+      if (roundRanking) void warmPanel(statsQuery(wallet, wallet));
       void prefetchNetworkSummary(wallet).catch(() => undefined);
       void prefetchNetworkRoot(wallet).catch(() => undefined);
     }
@@ -338,6 +365,16 @@ export function AppBottomNavigation({
 
     if (tab !== 'leaderboard') {
       return moduleReady;
+    }
+
+    if (roundRanking) {
+      if (keptPanel(ranksQuery(false, false))) return Promise.resolve();
+      return Promise.race([
+        warmRoundRanking(),
+        new Promise<void>((resolve) => {
+          window.setTimeout(resolve, RANKING_WAIT_MS);
+        }),
+      ]);
     }
 
     const cachedPublicLeaderboard = getCachedPublicLeaderboard(null);

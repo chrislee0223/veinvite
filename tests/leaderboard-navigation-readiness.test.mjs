@@ -82,7 +82,7 @@ test('Network tap never waits for data and warms summary plus root graph in the 
 test('leaderboard pointer, focus and touch warming shares public and avatar work', () => {
   assert.match(
     navigation,
-    /if \(tab === 'leaderboard'\) \{\s*void warmLeaderboard\(\)\.catch\(\(\) => undefined\);/,
+    /if \(tab === 'leaderboard'\) \{\s*if \(roundRanking\) void warmRoundRanking\(\);\s*else void warmLeaderboard\(\)\.catch\(\(\) => undefined\);/,
   );
   assert.match(navigation, /onPointerEnter=.*warmTab\(tab\)/);
   assert.match(navigation, /onFocus=.*warmTab\(tab\)/);
