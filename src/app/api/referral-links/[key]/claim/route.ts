@@ -11,6 +11,7 @@ import { createCode, normalizeAddress } from '@/lib/serverStore';
 import { supabaseAdmin } from '@/lib/supabaseServer';
 import { maybeReserveFundedReferralMinimumAfterActivation } from '@/lib/rewards/admissionGuaranteeActivation';
 import { enqueueSybilV2EvidenceCollection } from '@/lib/sybil/v2/evidenceQueue';
+import { isInviterPaused } from '@/lib/sybil/v2/inviterPause';
 import { anyActiveSybilV2Restriction } from '@/lib/sybil/v2/restrictions';
 import { getVeBetterNetwork } from '@/lib/vebetter/network';
 import {
@@ -347,6 +348,17 @@ export async function POST(
             : 'This referral cannot participate in VeInvite.',
           restrictionKind: restriction.restriction_kind,
           reviewPending,
+        },
+        { status: 403, headers: { 'Cache-Control': 'no-store' } },
+      );
+    }
+    if (await isInviterPaused(link.inviter_wallet, getVeBetterNetwork())) {
+      return NextResponse.json(
+        {
+          outcome: 'wallet_restricted',
+          error: 'This referral is temporarily paused while an additional security review is in progress.',
+          restrictionKind: 'INVITER_ESCALATION_HOLD',
+          reviewPending: true,
         },
         { status: 403, headers: { 'Cache-Control': 'no-store' } },
       );
