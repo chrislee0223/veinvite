@@ -10,6 +10,7 @@ import {
 import Link from 'next/link';
 
 import { LanguageFlag } from './LanguageFlag';
+import { ThemeSetting } from './ThemeSetting';
 import {
   SOFT_FOCUS_MOTION_CSS,
   softFocusCloseDelay,
@@ -481,6 +482,7 @@ export function AppSettings({
         )}
       </section>
 
+      <ThemeSetting locale={locale} />
       <section className="settingsCard languageCard">
         <button
           ref={languageTriggerRef}

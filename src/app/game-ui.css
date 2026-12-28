@@ -2,10 +2,11 @@
  * Shared look for the redesigned screens: flat background, unfilled cards with
  * thin lines and one accent, the logo gold.
  *
- * The light set is complete but stays off until every screen uses these
- * variables: nothing sets data-theme outside the QA pages yet.
+ * The light set follows the phone or the choice in Settings; src/lib/theme.ts
+ * writes it to data-theme before the first paint.
  */
 :root {
+  color-scheme: dark;
   --gx-bg: #191919;
   --gx-ink: #efefef;
   --gx-sub: #b4b4b4;
@@ -22,6 +23,7 @@
 }
 
 :root[data-theme='light'] {
+  color-scheme: light;
   --gx-bg: #fff;
   --gx-ink: #191919;
   --gx-sub: #555;
@@ -35,7 +37,6 @@
 }
 
 .gx { min-height: 100svh; width: 100%; padding: 18px 16px 32px; background: var(--gx-bg); color: var(--gx-ink); }
-:root[data-theme='light'] .gx { color-scheme: light; }
 .gx > * { width: min(100%, 520px); margin-inline: auto; }
 .gx h1, .gx h2, .gx p { margin: 0; overflow-wrap: break-word; }
 .gx h1 { font-size: clamp(24px, 7.4vw, 30px); line-height: 1.22; letter-spacing: -.6px; font-weight: 800; text-wrap: balance; hyphens: auto; }
