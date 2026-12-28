@@ -4,7 +4,7 @@ import { enforceRateLimits } from '@/lib/rateLimitServer';
 import { canOperateVeInviteRewards, readVeInviteRewardPoolStatus } from '@/lib/rewards/onchainPool';
 import { supabaseAdmin } from '@/lib/supabaseServer';
 import { FAMILY_DEPTH } from '@/lib/sybil/v2/familyMoneyRules';
-import { inviterPauseKey, loadPausedInviters } from '@/lib/sybil/v2/inviterPause';
+import { loadPausedInviters, resumeInviter } from '@/lib/sybil/v2/inviterPause';
 import { groupCases, type HeldReferral } from '@/lib/sybil/v2/reviewCases';
 import { requireWalletSession, WalletAuthenticationError } from '@/lib/walletAuthServer';
 
@@ -120,10 +120,9 @@ export async function POST(request: NextRequest) {
     if (!current || current.latestCode !== body.latestCode) {
       return reply({ error: '상태가 바뀌었어요. 새로고침해 주세요.' }, 409);
     }
-    const { error } = await supabaseAdmin.from('sybil_v218_review_decisions').insert({
-      invite_code: current.latestCode, evidence_key: inviterPauseKey(wallet),
-      operator_wallet: owner.wallet, reason });
-    if (error) throw error;
+    if (!await resumeInviter(current, owner.network, owner.wallet, reason)) {
+      return reply({ error: '이 초대자는 모든 초대가 무효 처리되어 다시 허용할 수 없어요.' }, 409);
+    }
     return reply({ resumed: true });
   } catch (error) {
     return failed(error);
