@@ -5,7 +5,8 @@
  * that a transaction is real: a trusted indexer MUST independently validate
  * all log receipts, app ownership, chain finality, wallet identity and Sybil.
  *
- * NEW onboarding: 3 distinct rewarded dApps in round N, vote in N+1;
+ * NEW onboarding: 3 distinct rewarded dApps from the start in round N until N+1 ends,
+ * vote in N+1. The third dApp may follow the vote, as in the app's own mission check;
  * entitlement is recognized only in the vote/completion round N+1.
  *
  * EXISTING active member: one positively rewarded dApp + any dApp vote
@@ -142,8 +143,7 @@ export function checkMissionEvidence(input: MissionEvidenceInput): MissionEviden
     (input.activationBlock ?? 0)>input.dappWindow.endBlock)) {
     return {eligible:false,reason:'INVALID_ONBOARDING_ACTIVATION'};
   }
-  const appIds = new Set<string>();
-  let firstRewardBlock = Infinity;
+  const appBlocks = new Map<string,number>();
   let earliestReward: (RewardedDappProof & Position) | null = null;
   for (const proof of input.member.rewardedDapps) {
     if (!proof || typeof proof.appId !== 'string' ||
@@ -151,8 +151,9 @@ export function checkMissionEvidence(input: MissionEvidenceInput): MissionEviden
       !APP_ID.test(proof.appId.toLowerCase()) ||
       !TX_ID.test(proof.txId.toLowerCase()) ||
       !WEI.test(proof.rewardWei) || BigInt(proof.rewardWei) <= 0n ||
-      proof.roundId !== dappRound ||
-      !inWindow(proof.blockNumber,input.dappWindow) ||
+      !((proof.roundId === dappRound && inWindow(proof.blockNumber,input.dappWindow)) ||
+        // A first mission may still collect its dApps until the vote round ends, as the app records it.
+        (input.kind==='ONBOARDING' && proof.roundId === round && inWindow(proof.blockNumber,input.voteWindow))) ||
       (input.kind==='ONBOARDING' && proof.blockNumber<(input.activationBlock ?? 0))) continue;
     if(input.kind==='ONBOARDING') {
       if(!safeIndex(proof.txIndex)||!safeIndex(proof.clauseIndex))continue;
@@ -160,11 +161,11 @@ export function checkMissionEvidence(input: MissionEvidenceInput): MissionEviden
         earliestReward=proof as RewardedDappProof & Position;
       }
     }
-    firstRewardBlock = Math.min(firstRewardBlock, proof.blockNumber);
-    appIds.add(proof.appId.toLowerCase());
+    const app = proof.appId.toLowerCase();
+    appBlocks.set(app, Math.min(appBlocks.get(app) ?? Infinity, proof.blockNumber));
   }
   const required = input.kind === 'ONBOARDING' ? 3 : 1;
-  if (appIds.size < required) {
+  if (appBlocks.size < required) {
     return { eligible:false, reason:'INSUFFICIENT_REWARDED_DAPPS' };
   }
   // Conversion must be a two-sided B3TR->VOT3 transfer attested by the
@@ -200,8 +201,9 @@ export function checkMissionEvidence(input: MissionEvidenceInput): MissionEviden
     }
   }
   if (!firstVote) return { eligible:false, reason:'MISSING_VALID_VOTE' };
+  const lastRequiredReward=[...appBlocks.values()].sort((a,b)=>a-b)[required-1];
   return {
-    eligible:true, countedAppIds:[...appIds].sort(), eligibleVoteTxId:firstVote.txId.toLowerCase(),
-    completionBlock:Math.max(firstRewardBlock,firstVote.blockNumber),
+    eligible:true, countedAppIds:[...appBlocks.keys()].sort(), eligibleVoteTxId:firstVote.txId.toLowerCase(),
+    completionBlock:Math.max(lastRequiredReward,firstVote.blockNumber),
   };
 }

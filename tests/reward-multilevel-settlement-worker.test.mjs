@@ -130,6 +130,32 @@ for (const network of ['mainnet', 'testnet']) {
   });
 }
 
+test('a third dApp after the vote counts, also for a restarted mission', async () => {
+  const late = input => {
+    const found = scan('mainnet', input);
+    if (input.kind === 'ONBOARDING') Object.assign(found.rewardedDapps[2], {blockNumber: 360, roundId: 132});
+    return found;
+  };
+  for (const [original, start] of [[210, started], [110, '2026-12-21T08:00:00+00:00']]) {
+    const {saved, invitations} = prepare('mainnet');
+    // The first start was in round 130; the ledger lists the restart at block 210.
+    Object.assign(invitations[0], {activation_block: original, activated_at: start, apps_completed_block: 360, vote_completed_block: 350});
+    globalThis.settle.chain = late;
+    const rpc = globalThis.settle.db.rpc;
+    globalThis.settle.db.rpc = async (name, args) => {
+      const answer = await rpc(name, args);
+      if (name === 'multilevel_preview_mission_history_v1') Object.assign(answer.data, {originalBlock: original, originalStart: start});
+      if (name === 'multilevel_preview_settle_graph_v2') answer.data.edges[0].effectiveBlock = original;
+      for (const item of answer.data?.items ?? []) if (item.kind === 'ONBOARDING') item.originalBlock = original;
+      return answer;
+    };
+    await assert.rejects(advanceSettlement(), /MULTILEVEL_INCOMPLETE_REVIEW_SNAPSHOT/);
+    const result = saved.find(x => x.p_kind === 'ONBOARDING');
+    assert.deepEqual([result.p_state, result.p_reason], ['DONE', null]);
+    assert.equal(result.p_packet.review.lineage.eventBlock, 360);
+  }
+});
+
 test('a voter whose invitation is under review keeps the round open and alerts a person', async () => {
   const {saved, sealed, queue, invitations} = prepare('mainnet');
   const held = {...invitations[0], invite_code: 'GHJ2345', invitee_wallet: wallet(4), status: 'UNDER_REVIEW', sybil_status: 'REVIEW'};

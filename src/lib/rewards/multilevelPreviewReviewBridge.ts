@@ -53,11 +53,17 @@ export async function reviewNewOnboarding(input: {
     p_network:legacy.network,p_wallet:legacy.wallet,p_code:invitation.inviteCode,
     p_dapp_round:input.chain.dappRoundId,p_vote_round:input.chain.earningRoundId,
   });
+  // The recorded history knows a restarted mission only when its third dApp came before the vote round.
+  // Otherwise the start is the one the ledger listed, which the chain reader already placed in this dApp round.
+  const third = invitation.appsCompletedBlock;
+  const thirdInVoteRound = third !== null && third >= input.chain.voteWindow.startBlock &&
+    third <= input.chain.voteWindow.endBlock;
+  const restartBlock = history?.retryBlock ?? (thirdInVoteRound ? input.chain.activationBlock : null);
   if (historyError || !history || history.originalBlock!==invitation.activationBlock ||
       Date.parse(history.originalStart)!==originalStartMs ||
       !input.chain.activationBlock || input.chain.activationBlock<invitation.activationBlock ||
       input.chain.activationBlock!==(input.originalStartRound===input.chain.dappRoundId
-        ? invitation.activationBlock : history.retryBlock)) {
+        ? invitation.activationBlock : restartBlock)) {
     throw new Error('MULTILEVEL_ORIGINAL_ACTIVATION_MISMATCH');
   }
   const onboarding:TrustedNewOnboarding={
