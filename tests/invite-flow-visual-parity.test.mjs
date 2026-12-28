@@ -43,7 +43,7 @@ test('first-time language setup stays on the same 520px visual frame', () => {
   assert.match(languageSetupSource, /<header className="topBar"><Brand \/><\/header>/u);
   assert.match(languageSetupSource, /\.topBar \{ width:min\(100%,520px\)/u);
   assert.match(languageSetupSource, /\.card \{[\s\S]*width:min\(100%,520px\)/u);
-  assert.match(languageSetupSource, /border-radius:30px/u);
+  assert.match(languageSetupSource, /border-radius:26px/u);
 });
 
 test('later invite states keep Home-scale shell and use the compact mission picker', () => {

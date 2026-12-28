@@ -35,6 +35,7 @@ import './leaderboard-rtl-hardening.css';
 import './game-ui.css';
 import './wallet-window.css';
 import './game-home.css';
+import './popup-unify.css';
 
 const siteUrl = 'https://veinvite.vercel.app';
 const title = 'VeInvite | Verified onboarding for VeBetterDAO';

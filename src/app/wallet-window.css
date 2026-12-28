@@ -5,15 +5,15 @@
   border: 1px solid var(--gx-line);
   background: var(--gx-bg);
 }
-.chakra-modal__content[role=dialog] .chakra-modal__header { padding: 20px 60px; line-height: 24px; }
+.chakra-modal__content[role=dialog] .chakra-modal__header { padding: 22px 64px; line-height: 24px; }
 .chakra-modal__content[role=dialog] .chakra-modal__header ~ .chakra-modal__close-btn,
 .chakra-modal__content[role=dialog] .chakra-button:is([aria-label=FAQ], [aria-label=Back], [aria-label=back]) {
   top: 12px;
   margin: 0;
-  width: 40px;
-  min-width: 40px;
-  height: 40px;
-  min-height: 40px;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
   padding: 0;
   display: grid;
   place-items: center;
@@ -29,7 +29,7 @@
 @media (max-width: 767px) {
   .chakra-modal__content[role=dialog] {
     margin-bottom: max(10px, env(safe-area-inset-bottom));
-    border-radius: 24px !important;
+    border-radius: 26px !important;
   }
 }
 /* The kit has no right-to-left language and falls back to English there. */

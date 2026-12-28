@@ -259,7 +259,7 @@ export function LegalConsentSurface({
           padding: '26px 22px',
           border:
             '1px solid var(--gx-line)',
-          borderRadius: '24px',
+          borderRadius: '26px',
           background:
             'var(--gx-bg)',
           boxShadow:
@@ -331,14 +331,14 @@ export function LegalConsentSurface({
                 display: 'grid',
                 placeItems: 'center',
                 textAlign: 'center',
-                borderRadius: '12px',
+                borderRadius: '14px',
                 border:
                   '1px solid var(--gx-line)',
                 background:
                   'transparent',
                 color: 'var(--gx-ink)',
                 textDecoration: 'none',
-                fontSize: '0.86rem',
+                fontSize: '14px',
                 fontWeight: 700,
               }}
             >
@@ -355,14 +355,14 @@ export function LegalConsentSurface({
                 display: 'grid',
                 placeItems: 'center',
                 textAlign: 'center',
-                borderRadius: '12px',
+                borderRadius: '14px',
                 border:
                   '1px solid var(--gx-line)',
                 background:
                   'transparent',
                 color: 'var(--gx-ink)',
                 textDecoration: 'none',
-                fontSize: '0.86rem',
+                fontSize: '14px',
                 fontWeight: 700,
               }}
             >
@@ -385,8 +385,9 @@ export function LegalConsentSurface({
               onClick={onAccept}
               style={{
                 width: '100%',
-                minHeight: '48px',
-                borderRadius: '14px',
+                minHeight: '58px',
+                padding: '10px 16px',
+                borderRadius: '18px',
                 border: 0,
                 background:
                   'var(--gx-gold)',
@@ -395,6 +396,8 @@ export function LegalConsentSurface({
                   ? 'wait'
                   : 'pointer',
                 font: 'inherit',
+                fontSize: '17px',
+                lineHeight: 1.25,
                 fontWeight: 800,
                 opacity: busy ? 0.62 : 1,
               }}
@@ -412,8 +415,9 @@ export function LegalConsentSurface({
               onClick={onRetry}
               style={{
                 width: '100%',
-                minHeight: '48px',
-                borderRadius: '14px',
+                minHeight: '58px',
+                padding: '10px 16px',
+                borderRadius: '18px',
                 border: 0,
                 background:
                   'var(--gx-gold)',
@@ -422,6 +426,8 @@ export function LegalConsentSurface({
                   ? 'wait'
                   : 'pointer',
                 font: 'inherit',
+                fontSize: '17px',
+                lineHeight: 1.25,
                 fontWeight: 800,
                 opacity: busy ? 0.62 : 1,
               }}
@@ -436,10 +442,11 @@ export function LegalConsentSurface({
             onClick={onDisconnect}
             style={{
               width: '100%',
-              minHeight: '46px',
-              borderRadius: '14px',
+              minHeight: '58px',
+              padding: '10px 16px',
+              borderRadius: '18px',
               border:
-                '1px solid var(--gx-line)',
+                '1px solid var(--gx-edge)',
               background:
                 'transparent',
               color: 'var(--gx-ink)',
@@ -447,8 +454,10 @@ export function LegalConsentSurface({
                 ? 'wait'
                 : 'pointer',
               font: 'inherit',
-              fontWeight: 750,
-              opacity: busy ? 0.62 : 0.9,
+              fontSize: '17px',
+              lineHeight: 1.25,
+              fontWeight: 800,
+              opacity: busy ? 0.62 : 1,
             }}
           >
             {isDisconnecting

@@ -278,7 +278,7 @@ function WalletSessionSurface({
           padding: '26px 22px',
           border:
             '1px solid var(--gx-line)',
-          borderRadius: '24px',
+          borderRadius: '26px',
           background:
             'var(--gx-bg)',
           boxShadow:
@@ -397,8 +397,9 @@ function WalletSessionSurface({
               onClick={onRetry}
               style={{
                 width: '100%',
-                minHeight: '48px',
-                borderRadius: '14px',
+                minHeight: '58px',
+                padding: '10px 16px',
+                borderRadius: '18px',
                 border: 0,
                 background:
                   'var(--gx-gold)',
@@ -407,6 +408,8 @@ function WalletSessionSurface({
                   ? 'wait'
                   : 'pointer',
                 font: 'inherit',
+                fontSize: '17px',
+                lineHeight: 1.25,
                 fontWeight: 800,
                 opacity: isDisconnecting ? 0.62 : 1,
               }}
@@ -424,10 +427,11 @@ function WalletSessionSurface({
             onClick={onSecondary}
             style={{
               width: '100%',
-              minHeight: '46px',
-              borderRadius: '14px',
+              minHeight: '58px',
+              padding: '10px 16px',
+              borderRadius: '18px',
               border:
-                '1px solid var(--gx-line)',
+                '1px solid var(--gx-edge)',
               background:
                 'transparent',
               color: 'var(--gx-ink)',
@@ -435,8 +439,10 @@ function WalletSessionSurface({
                 ? 'wait'
                 : 'pointer',
               font: 'inherit',
-              fontWeight: 750,
-              opacity: isDisconnecting ? 0.62 : 0.9,
+              fontSize: '17px',
+              lineHeight: 1.25,
+              fontWeight: 800,
+              opacity: isDisconnecting ? 0.62 : 1,
             }}
           >
             {walletMismatch
@@ -500,7 +506,7 @@ function WalletRestrictionSurface({
           gap: '14px',
           padding: '26px 22px',
           border: '1px solid var(--gx-line)',
-          borderRadius: '24px',
+          borderRadius: '26px',
           background: 'var(--gx-bg)',
           boxShadow: 'none',
         }}
@@ -580,14 +586,17 @@ function WalletRestrictionSurface({
             onClick={onChooseAnother}
             style={{
               width: '100%',
-              minHeight: '48px',
-              borderRadius: '14px',
+              minHeight: '58px',
+              padding: '10px 16px',
+              borderRadius: '18px',
               border: 0,
               background:
                 'var(--gx-gold)',
               color: 'var(--gx-on-gold)',
               cursor: isDisconnecting ? 'wait' : 'pointer',
               font: 'inherit',
+              fontSize: '17px',
+              lineHeight: 1.25,
               fontWeight: 800,
               opacity: isDisconnecting ? 0.62 : 1,
             }}
@@ -600,15 +609,18 @@ function WalletRestrictionSurface({
             onClick={onDisconnect}
             style={{
               width: '100%',
-              minHeight: '46px',
-              borderRadius: '14px',
-              border: '1px solid var(--gx-line)',
+              minHeight: '58px',
+              padding: '10px 16px',
+              borderRadius: '18px',
+              border: '1px solid var(--gx-edge)',
               background: 'transparent',
               color: 'var(--gx-ink)',
               cursor: isDisconnecting ? 'wait' : 'pointer',
               font: 'inherit',
-              fontWeight: 750,
-              opacity: isDisconnecting ? 0.62 : 0.9,
+              fontSize: '17px',
+              lineHeight: 1.25,
+              fontWeight: 800,
+              opacity: isDisconnecting ? 0.62 : 1,
             }}
           >
             {isDisconnecting

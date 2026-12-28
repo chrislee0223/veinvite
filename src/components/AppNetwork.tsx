@@ -2470,13 +2470,16 @@ export function AppNetwork({ locale }: { locale: Locale }) {
     transformOrigin: '0 0',
   };
   const highZoom = clamp((view.scale - 1.45) / (MAX_SCALE - 1.45), 0, 1);
-  const labelOpacity = clamp((view.scale - 0.48) / 0.52, 0, 1);
+  // A small network keeps its names readable at any zoom; a crowded one lets them fade as before.
+  const fewPeople = displayedChildren.length <= 12;
+  const labelOpacity = fewPeople ? 1 : clamp((view.scale - 0.48) / 0.52, 0, 1);
   const visualStyle = {
     '--network-node-scale': String(1 - highZoom * 0.32),
     '--network-node-selected-scale': String(Math.min(1.08, (1 - highZoom * 0.32) * 1.07)),
     '--network-center-scale': String(1 - highZoom * 0.38),
     '--network-center-selected-scale': String(Math.min(1.08, (1 - highZoom * 0.38) * 1.07)),
     '--network-label-opacity': String(labelOpacity),
+    ...(fewPeople ? { '--network-label-size': `${clamp(8.4 / view.scale, 7.4, 16)}px` } : {}),
   } as CSSProperties;
 
   return (
@@ -2938,6 +2941,7 @@ export function AppNetwork({ locale }: { locale: Locale }) {
                     setSelectedWallet(childKey);
                   }}
                   data-no-pan="true"
+                  data-label-above={child.y < FOCUS_Y && Math.abs(child.x - FOCUS_X) < 90 ? '' : undefined}
                   data-workspace-draggable={editingLayout ? 'true' : undefined}
                 >
                   <span className="nodeCircle"><NetworkWalletIdentity address={child.wallet} showLabel={false} /></span>
