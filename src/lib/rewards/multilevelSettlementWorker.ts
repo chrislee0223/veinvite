@@ -23,6 +23,18 @@ async function rpc(name: string, args: Record<string, unknown>) {
   return data;
 }
 
+/**
+ * People who voted in the round while their invitation itself is under review. The database lists only
+ * recorded and running missions, so sealing now would drop their reward even if the review clears them.
+ */
+async function heldForReview(network: string, round: number) {
+  const {count, error} = await supabaseAdmin.from('invitations').select('id', {count: 'exact', head: true})
+    .eq('activation_network', network).eq('status', 'UNDER_REVIEW')
+    .eq('vote_completed', true).eq('vote_round_id', round);
+  if (error || count === null) throw new Error('Settlement review read failed');
+  return count;
+}
+
 function closesOf(window: Window) {
   // While a round runs, count from the current block so slow blocks move the estimate back.
   return window.status === 'COMPLETED' ? window.roundEndAt
@@ -140,6 +152,7 @@ export async function advanceSettlement() {
     take: async () => {
       const status = await rpc('multilevel_preview_settle_status_v2', {p_network: network}) as {phase: string; round?: number};
       if (status.phase !== 'OPEN' || !status.round) return {phase: 'IDLE'};
+      if (await heldForReview(network, status.round)) return {phase: 'WAITING', round: status.round};
       const before = await windowOf(status.round - 1);
       if (before.network !== network) throw new Error('ROUND_NETWORK_MISMATCH');
       return await rpc('multilevel_preview_settle_take_v2', {p_network: network, p_round: status.round,
@@ -167,5 +180,7 @@ export async function advanceSettlement() {
 export async function settlementStatus() {
   const network = previewV2Network();
   if (!network) throw new Error('DISABLED');
-  return await rpc('multilevel_preview_settle_status_v2', {p_network: network}) as Record<string, unknown>;
+  const state = await rpc('multilevel_preview_settle_status_v2', {p_network: network}) as Record<string, unknown>;
+  if (state.phase !== 'OPEN' || typeof state.round !== 'number') return state;
+  return {...state, review: Number(state.review ?? 0) + await heldForReview(network, state.round)};
 }

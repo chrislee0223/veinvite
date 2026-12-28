@@ -178,10 +178,12 @@ export async function readMultilevelChainEvidence(input:{
   const resolveTxIndex=createTransactionIndexResolver(thor);
   const rewardTopics=rewardEvent.encodeFilterTopics([null,wallet,null]);
   const voteTopics=voteEvent.encodeFilterTopics([wallet,null]);
+  // A first mission may collect its three dApps until its vote round ends.
+  const rewardEndBlock=input.kind==='ONBOARDING' ? voteRound.voteEndBlock : dappRound.voteEndBlock;
   const rewardContext:MultilevelLogContext={
     expectedTopic0:requireSignatureTopics(rewardTopics),
     wallet,roundId:dappRoundId,
-    startBlock:dappRound.voteStartBlock,endBlock:dappRound.voteEndBlock,
+    startBlock:dappRound.voteStartBlock,endBlock:rewardEndBlock,
     excludedAppId:VEINVITE_APP_ID,
   };
   const voteContext:MultilevelLogContext={
@@ -194,7 +196,7 @@ export async function readMultilevelChainEvidence(input:{
     fetchBounded(thor,{
       address:x2EarnRewardsPoolAddress,topics:rewardTopics,
       from:input.kind==='ONBOARDING' ? input.activationBlock! : dappRound.voteStartBlock,
-      to:dappRound.voteEndBlock,
+      to:rewardEndBlock,
     }),
     fetchBounded(thor,{
       address:xAllocationVotingAddress,topics:voteTopics,
@@ -207,6 +209,7 @@ export async function readMultilevelChainEvidence(input:{
     const proof=parseMultilevelRewardLog(log,rewardContext);
     if(!proof || appIds.has(proof.appId))continue;
     if(input.kind==='ONBOARDING') {
+      if(proof.blockNumber>dappRound.voteEndBlock)proof.roundId=input.earningRoundId;
       proof.txIndex=await resolveTxIndex(proof.blockNumber,proof.txId);
       proof.clauseIndex=log.meta?.clauseIndex;
       if(!Number.isSafeInteger(proof.clauseIndex) || (proof.clauseIndex??-1)<0)continue;

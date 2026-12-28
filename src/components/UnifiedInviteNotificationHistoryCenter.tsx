@@ -20,6 +20,7 @@ import { NOTIFICATION_META_COPY } from '@/lib/i18n/notificationMetaCopy';
 import { NOTIFICATION_V2_COPY } from '@/lib/i18n/notificationV2Copy';
 import { notificationPresentationGroup } from '@/lib/notifications/notificationPresentationGroups';
 import { rewardPaidNotificationBody } from '@/lib/i18n/rewardPaidNotificationCopy';
+import { roundRewardCopy } from '@/lib/i18n/roundRewardCopy';
 import { REWARD_RECEIPT_COPY } from '@/lib/i18n/rewardReceiptCopy';
 import { REWARD_X_PROMOTION_COPY } from '@/lib/i18n/rewardXPromotionCopy';
 import { REWARD_X_PROMOTION_PAID_TITLE } from '@/lib/i18n/rewardXPromotionPaidNotificationCopy';
@@ -234,7 +235,8 @@ function itemCopy(
     case 'REWARD_READY':
       return {
         title: v2.rewardReadyTitle,
-        body: v2.rewardReadyBody,
+        // Without an amount the reward is settled when the round ends.
+        body: amount ? v2.rewardReadyBody : roundRewardCopy(locale).guideBody,
         hint: amount ? `${amount} B3TR` : null,
       };
     case 'REWARD_PAID':

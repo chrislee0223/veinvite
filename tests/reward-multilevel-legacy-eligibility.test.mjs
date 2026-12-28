@@ -44,12 +44,17 @@ test('an invitation is not valid from PAID status alone',()=>{
     {voteCompleted:false},{vot3Converted:false},
     {appsCompleted:2},{vot3ConversionTxId:null},
     {voteRoundId:null},{activationBlock:null},
-    {appsCompletedBlock:99},{voteCompletedBlock:119},
+    {appsCompletedBlock:99},{voteCompletedBlock:99},
   ]){
     const x=input({invitation:{...invitation,...patch}});
     const result=qualifyLegacyActiveMembership(x);
     assert.equal(result.eligible,false,JSON.stringify(patch));
   }
+});
+
+test('a third dApp after the vote is a finished mission',()=>{
+  assert.deepEqual(qualifyLegacyActiveMembership(input({invitation:{...invitation,appsCompletedBlock:250}})),
+    {eligible:true,firstOnboardedRoundId:129});
 });
 
 test('assessments must be exact, current, and from correct referral and network',()=>{
@@ -115,7 +120,7 @@ test('active invalidation overrides CLEAR and inconsistent block order remains o
  const blocked=reviewLegacyCutover([{...child,hasActiveInvalidation:true}],[parent],totals);
  assert.equal(blocked.links[0].restricted,true);
  assert.equal(blocked.links[0].firstRound,null);
- const held=reviewLegacyCutover([{...child,invitation:{...invitation,appsCompletedBlock:201}}],[parent],totals);
+ const held=reviewLegacyCutover([{...child,invitation:{...invitation,voteCompletedBlock:99}}],[parent],totals);
  assert.equal(held.holds[0].reason,'INCOMPLETE_LEGACY_PROOF');
  assert.equal(held.links[0].firstRound,null);
  assert.equal(held.accounts[0].outstanding,parent.outstandingWei);

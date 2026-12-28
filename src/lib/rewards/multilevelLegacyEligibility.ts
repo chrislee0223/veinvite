@@ -92,8 +92,9 @@ export function qualifyLegacyActiveMembership(
     !safe(i.appsCompletedBlock) || !safe(i.voteCompletedBlock) ||
     (i.appsCompleted??0)<3 || i.voteCompleted!==true ||
     i.vot3Converted!==true || !TX.test(i.vot3ConversionTxId?.toLowerCase()??'') ||
+    // The third dApp may come after the vote, so neither one has to be first.
     i.activationBlock!>i.appsCompletedBlock! ||
-    i.appsCompletedBlock!>i.voteCompletedBlock!) {
+    i.activationBlock!>i.voteCompletedBlock!) {
     return {eligible:false,reason:'INCOMPLETE_LEGACY_PROOF'};
   }
   if(i.voteRoundId!>=input.earningRoundId) {
