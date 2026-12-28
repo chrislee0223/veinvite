@@ -372,3 +372,11 @@ X의 현재 문서는 게시물 수정 이력을 `edit_history_post_ids`로 적�
 - 계산기는 고쳤다. 장부의 마지막 검증도 같아야 하므로 `20261227_multilevel_leader_activity_preview_v2.sql`을 운영 DB에 넣어야 한다. 넣을 SQL은 `node scripts/build-five-level-live-sql.mjs 20261227_multilevel_leader_activity_preview_v2`로 만든다. 별도 승인과 백업이 필요하다.
 - 기한: 132라운드 정산(2027-01-11 무렵) 전. 131라운드는 새 보상 풀이 0이라 어느 쪽 규칙으로도 결과가 같다. 넣기 전에 132라운드를 정산하면 1위가 활동하지 않은 경우 검증이 거절해 지급이 멈추고, 잘못 지급되지는 않는다.
 - 테스트 DB(`veinvite-preview`)에는 아직 넣지 않았다.
+
+### 2026-12-28 켠 뒤 발견한 리더보드 고장
+
+- 켠 뒤 순위와 내 네트워크 집계가 한 번도 끝나지 않았다. 운영 DB는 앱 연결에서 조건 없는 `DELETE`와 `UPDATE`를 거부하는데, 집계 함수에 조건 없는 `DELETE`가 있었다. 연습용 DB에는 이 안전장치가 없어 드러나지 않았다.
+- 이 문서에 남은 문제로 적어 둔 기존 회원 연결도 끝나지 않은 채 켰다. 새 순위는 전환 전 회원과 초대자를 읽지 못했다.
+- `20261228_multilevel_existing_members_preview_v2.sql`이 두 가지를 고친다. 함수 하나와 보기 하나만 바꾸고 회원·보상·지급 기록은 쓰지 않는다. 운영 적용은 승인받은 뒤 사람이 붙여넣는다.
+- 운영과 같은 안전장치와 8초 제한을 켜고 운영 구조 사본의 전환 연습 전체를 다시 통과했다. 모든 PL/pgSQL 함수도 정적으로 검사했다. 남은 조건 없는 삭제는 앱이 부르지 않는 옛 `rebuild_operator_fast_projections`뿐이다.
+- `tests/five-level-live-rehearsal.mjs`가 새 장부 함수의 조건 없는 `DELETE`와 `UPDATE`를 막는다.
