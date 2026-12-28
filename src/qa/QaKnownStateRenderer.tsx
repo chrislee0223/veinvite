@@ -36,7 +36,7 @@ export function QaKnownStateRenderer({
           placeItems: 'center',
           padding: '24px',
           background: 'var(--gx-bg)',
-          color: '#f8f6ef',
+          color: 'var(--gx-ink)',
           textAlign: 'center',
         }}
       >

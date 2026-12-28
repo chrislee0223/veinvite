@@ -229,7 +229,7 @@ export function QaLeaderboardStateHarness({
         boxSizing: 'border-box',
         padding: '22px 18px 118px',
         background: 'var(--gx-bg)',
-        color: '#fff',
+        color: 'var(--gx-ink)',
       }}
     >
       <PublicLeaderboard

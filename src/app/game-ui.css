@@ -103,6 +103,8 @@
 
 /* The shared language control, in the colours of this look. */
 .gx-top label { flex: 0 1 auto; min-width: 0; width: auto; }
+/* The browser's own list is as wide as its longest language name. */
+.gx-top select.languageSelect { box-sizing: border-box; width: 155px; max-width: 100%; }
 .gx-top .headerLanguagePickerMount, .gx-top .headerLanguagePicker { width: auto; max-width: 155px; }
 .gx-top .headerLanguageTrigger { grid-template-columns: 24px minmax(0, auto) 14px; }
 .gx-top :is(.headerLanguageTrigger, select.languageSelect) { min-height: 44px; padding: 5px 12px; border: 1px solid var(--gx-line); border-radius: 14px; background: none; color: var(--gx-ink); font-size: 13px; font-weight: 700; }
