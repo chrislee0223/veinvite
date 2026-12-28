@@ -132,3 +132,6 @@
   .gx-btn { transition: none; }
   .gx-btn:active:not(:disabled) { transform: none; }
 }
+
+/* White flags need an edge on a white page. */
+:root[data-theme='light'] .flagSvg { outline: 1px solid var(--gx-line); outline-offset: -1px; }
