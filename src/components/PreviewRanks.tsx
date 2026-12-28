@@ -60,7 +60,7 @@ export function PreviewRanks({locale,wallet}:{locale:SupportedLocale;wallet?:str
     </div>
     {!data?<p className={styles.state} role="status">{data===null?t.ranksWait:'…'}</p>:
       !rows.length?<p className={styles.state}>{t.noResults}</p>:
-      <div className={styles.frame} data-more={hidden||undefined}><div className={styles.scroll} ref={table} onScroll={measure}><table data-paid={paid||undefined}><thead><tr>
+      <div className={styles.frame} data-more={hidden||undefined}><div className={styles.scroll} ref={table} onScroll={measure}><table data-paid={paid||undefined} data-people={!country||undefined}><thead><tr>
         <th>{LEADERBOARD_COPY[locale].rank}</th><th>{country?COUNTRY_LEADERBOARD_COPY[locale].country:LEADERBOARD_COPY[locale].wallet}</th>
         {paid&&amounts.map(k=>head(k,rewards[k]))}
         {head('invited',country?t.colNewUsers:t.colInvited)}
