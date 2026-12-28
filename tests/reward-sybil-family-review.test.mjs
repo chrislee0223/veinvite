@@ -66,11 +66,17 @@ test('routine rechecks slow down and end', () => {
 
 test('three confirmed friends pause new invitations until the operator resumes them', async () => {
   const source = await readFile(new URL('../src/lib/sybil/v2/inviterPause.ts', import.meta.url), 'utf8');
+  const rows = { invitations: [{ invite_code: 'C' }, { invite_code: 'E' }],
+    sybil_v2_referral_invalidations: [{ invite_code: 'C' }], saved: [] };
   const module = { exports: {} };
   vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS,
     target: ts.ScriptTarget.ES2022 } }).outputText, { module, exports: module.exports,
-    require: name => name === 'server-only' ? {} : { supabaseAdmin: {} } });
-  const { pausedInviters, inviterPauseKey } = module.exports;
+    require: name => name === 'server-only' ? {} : { supabaseAdmin: { from: table => {
+      const query = { select: () => query, eq: () => query, limit: async () => ({ data: rows[table], error: null }),
+        insert: async row => (rows.saved.push(row), { error: null }) };
+      return query;
+    } } } });
+  const { pausedInviters, inviterPauseKey, resumeInviter } = module.exports;
   const row = (code, day) => ({ inviter_wallet: w(1), invite_code: code, recorded_at: `2026-12-0${day}T00:00:00Z` });
   const three = [row('A', 1), row('B', 2), row('C', 3)];
   assert.equal(pausedInviters(three.slice(1), new Map()).length, 0);
@@ -78,9 +84,15 @@ test('three confirmed friends pause new invitations until the operator resumes t
   const [paused] = pausedInviters(three, new Map());
   assert.equal(paused.count, 3);
   assert.equal(paused.latestCode, 'C');
-  const resumed = new Map([[inviterPauseKey(w(1)), '2026-12-04T00:00:00Z']]);
+  const resumed = new Map([[w(1), '2026-12-04T00:00:00Z']]);
   assert.equal(pausedInviters(three, resumed).length, 0);
   assert.equal(pausedInviters([...three, row('D', 5)], resumed).length, 1);
+  // The database refuses a decision on the invalidated referral C.
+  assert.equal(await resumeInviter(paused, 'mainnet', w(8), 'checked by hand'), true);
+  assert.equal(rows.saved[0].invite_code, 'E');
+  assert.equal(rows.saved[0].evidence_key, inviterPauseKey(w(1), 'C'));
+  rows.invitations.pop();
+  assert.equal(await resumeInviter(paused, 'mainnet', w(8), 'checked by hand'), false);
 });
 
 test('family findings never reach an automatic restriction', async () => {
