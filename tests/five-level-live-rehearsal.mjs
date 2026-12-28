@@ -134,12 +134,15 @@ assert.equal(oldQuote('ABCDEF2', 1000), 'FIVE_LEVEL_POOL_PENDING');
 run(`SELECT public.multilevel_preview_window_v2('mainnet',130,'${opened}',now()+interval '1 day');`);
 assert.equal(oldQuote('ABCDEF2', 6000), 'FIVE_LEVEL_POOL_PENDING', 'the arriving allocation must not be priced');
 
-const fund = (round, amount, balance, tx) => {
+const fund = (round, amount, balance, tx, phase = 'VERIFIED') => {
   run(`UPDATE veinvite_five_level.pool_checks_v2 SET checked=NULL,lease=NULL,lease_until=NULL;`);
   const job = JSON.parse(run("SELECT public.multilevel_preview_take_pool_v2('mainnet');"));
   assert.equal(job.round, round);
-  return JSON.parse(run(`SELECT public.multilevel_preview_finish_pool_v2('mainnet',${round},'${job.lease}','VERIFIED',clock_timestamp()-interval '1 second','0x${tx.repeat(64)}:0','${amount}','${balance}');`)).phase;
+  return JSON.parse(run(`SELECT public.multilevel_preview_finish_pool_v2('mainnet',${round},'${job.lease}','${phase}',${phase === 'READ_FAILED' ? 'NULL' : "clock_timestamp()-interval '1 second'"},'0x${tx.repeat(64)}:0','${amount}','${balance}');`)).phase;
 };
+const expected = () => run("SELECT v->>'expected' FROM public.multilevel_preview_pool_v2('mainnet') v;");
+assert.equal(fund(130, 5000, 6000, 'a', 'CONFIRMING'), 'CONFIRMING');
+assert.equal(expected(), '', 'the first round has no amount of its own to expect');
 assert.equal(fund(130, 5000, 6000, 'a'), 'READY');
 assert.equal(run("SELECT concat_ws('|',a.amount,f.fresh,w.pool) FROM veinvite_five_level.fresh_v2 a JOIN veinvite_five_level.funded_v2 f USING(network,round_id) JOIN veinvite_five_level.pool_windows_v2 w USING(network,round_id);"),
   '5000|0|0', 'the arrival is recorded, and none of it enters the new ledger');
@@ -164,7 +167,24 @@ run(`SELECT public.multilevel_preview_window_v2('mainnet',131,'${next}',now()+in
 assert.equal(oldQuote('ABCDEF4', 8000), 'AWAIT_CANONICAL_FINAL_EVIDENCE');
 run("SELECT public.qa_complete('ABCDEF4');");
 assert.equal(oldQuote('ABCDEF4', 8000), '2000', 'a share that is already protected is not delayed');
-assert.equal(fund(131, 2000, 8000, 'b'), 'SETTLING');
+assert.equal(fund(131, 2000, 8000, 'b', 'CONFIRMING'), 'CONFIRMING');
+assert.equal(expected(), '2000', 'the amount is known as soon as the transfer is seen');
+run("SELECT veinvite_five_level.refresh_facts_v2();");
+assert.equal(run("SELECT v->>'poolState'||'|'||(v#>>'{levels,0,estimate}') FROM public.multilevel_preview_stats_v2('mainnet','0x'||repeat('a',40),true) v;"),
+  'CHECKING|0', 'the personal estimate uses the same expected amount');
+assert.equal(fund(131, 2000, 8000, 'b', 'READ_FAILED'), 'READ_FAILED');
+assert.equal(expected(), '2000', 'one failed read does not hide it');
+// Older money joins only with an approval, and leaves out what is owed and what must stay: 9500-6000-2000-1000.
+run("INSERT INTO veinvite_five_level.saved_funds_v2(network,round_id,keep,at_most) VALUES('mainnet',131,1000,400);");
+assert.equal(fund(131, 2000, 9500, 'b'), 'SETTLING');
+assert.equal(expected(), '2400', 'never more than the approved maximum');
+run("UPDATE veinvite_five_level.saved_funds_v2 SET at_most=5000 WHERE round_id=131;");
+assert.equal(fund(131, 2000, 9500, 'b'), 'SETTLING');
+assert.equal(expected(), '2500');
+assert.equal(fund(131, 2000, 8900, 'b'), 'SETTLING');
+assert.equal(expected(), '2000', 'nothing is added when only the part to keep is left');
+assert.equal(fund(131, 2000, 9500, 'b'), 'SETTLING');
+assert.equal(run("SELECT count(*) FROM veinvite_five_level.fresh_v2 WHERE round_id=131;"), '0', 'an expected amount is not money yet');
 const round = JSON.parse(run("SELECT public.multilevel_preview_round_input_v1('mainnet',130);"));
 assert.equal(round.participantPoolWei, '0');
 // Activity in the first round counts for the rankings but creates no reward, not even an empty one.
@@ -177,12 +197,16 @@ assert.equal(manifest.generalReturnNextWei, '0');
 run(`SELECT public.multilevel_preview_rehearse_settlement_v1('mainnet',130,'${JSON.stringify(manifest)}'::jsonb);`);
 // One unit short of what both systems owe: 6000 and the 2000 that arrived.
 assert.equal(fund(131, 2000, 7999, 'b'), 'REVIEW');
+assert.equal(expected(), '', 'a mismatch hides the expected amount');
+assert.equal(run("SELECT used IS NULL FROM veinvite_five_level.saved_funds_v2;"), 't');
 assert.equal(run('SELECT count(*) FROM veinvite_five_level.funded_v2;'), '1', 'a refused pool leaves nothing behind');
-assert.equal(fund(131, 2000, 8000, 'b'), 'READY');
-assert.equal(run("SELECT concat_ws('|',w.pool,b.budget_onboarding_wei,b.budget_active_wei,b.budget_leader_wei) FROM veinvite_five_level.pool_windows_v2 w JOIN veinvite_five_level.round_books b USING(network,round_id) WHERE round_id=131;"), '2000|1200|600|200');
-assert.equal(shown(), '131|2000|false');
-assert.equal(run("SELECT veinvite_five_level.own_money_v1('mainnet');"), '2000');
-assert.equal(liability(), '8000');
+assert.equal(fund(131, 2000, 9500, 'b'), 'READY');
+assert.equal(expected(), '');
+assert.equal(run('SELECT used FROM veinvite_five_level.saved_funds_v2;'), '500');
+assert.equal(run("SELECT concat_ws('|',w.pool,b.budget_onboarding_wei,b.budget_active_wei,b.budget_leader_wei) FROM veinvite_five_level.pool_windows_v2 w JOIN veinvite_five_level.round_books b USING(network,round_id) WHERE round_id=131;"), '2500|1500|750|250');
+assert.equal(shown(), '131|2500|false');
+assert.equal(run("SELECT veinvite_five_level.own_money_v1('mainnet');"), '2500');
+assert.equal(liability(), '8500', '9500 less the 1000 that stays');
 console.log('Verified the second pool belongs to the new ledger alone, and nothing is counted twice');
 
 // The emergency stop of the live app reaches the new ledger before anything is signed into it.
@@ -195,7 +219,7 @@ assert.equal(run(`SELECT public.multilevel_preview_commit_send_v2('mainnet','${'
 // An emergency stop closes the new ledger without releasing its money to the existing system.
 assert.equal(run('SELECT veinvite_five_level.pause_v1(true);'), 'OFF');
 refuses("PERFORM public.multilevel_preview_tick_v2('mainnet')", 'DISABLED');
-assert.equal(liability(), '8000');
+assert.equal(liability(), '8500');
 assert.equal(run("SELECT veinvite_five_level.old_quotes_wait_v1('mainnet');"), 't');
 assert.equal(run('SELECT veinvite_five_level.pause_v1(false);'), 'LIVE');
 assert.equal(run("SELECT veinvite_five_level.old_quotes_wait_v1('mainnet');"), 'f');

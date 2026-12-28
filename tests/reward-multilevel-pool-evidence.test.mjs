@@ -32,7 +32,7 @@ test('a current finalized net deposit and its matching increase release exactly 
 test('timing begins at inclusion but no balance is released until finality',()=>{
   const pending=move();
   pending.receipt.finalizedHeadNumber=102;
-  assert.deepEqual(classifyPool(scope,[claim()],[pending]),{phase:'CONFIRMING',at:new Date(103000).toISOString()});
+  assert.deepEqual(classifyPool(scope,[claim()],[pending]),{phase:'CONFIRMING',at:new Date(103000).toISOString(),amount:'10000',balance:scope.balance});
   const c=claim();
   c.receipt.finalizedHeadNumber=99;
   assert.deepEqual(classifyPool(scope,[c],[]),{phase:'CONFIRMING'});

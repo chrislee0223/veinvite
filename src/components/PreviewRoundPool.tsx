@@ -7,13 +7,17 @@ import {firstRoundCopy} from '@/lib/i18n/firstRoundCopy';
 import {b3trText,fill,roundRewardCopy} from '@/lib/i18n/roundRewardCopy';
 
 type Pool={round:number;state:PoolState;pool:string|null;successes:number;closes:string;
+  /** Known from the weekly transfer while the chain still confirms it. */
+  expected?:string|null;
   /** The first five-level round: its allocation pays the missions from before the change. */
   sharedBefore?:boolean};
 export function PreviewRoundPool({locale,fixture,onTab}:{locale:SupportedLocale;fixture?:Pool;onTab?:(tab:"guide"|"leaderboard")=>void}) {
   const t=roundRewardCopy(locale);
   const response=usePreviewPanel<Pool>('panel=pool',fixture);
   const current=response?.data;
-  const pool=current?.state==='READY'&&current.pool!==null?{...current,pool:current.pool}:null;
+  const expected=current?.state!=='READY'&&/^[1-9]\d{0,77}$/.test(current?.expected??'');
+  const amount=current?.state==='READY'?current.pool:expected?current?.expected:null;
+  const pool=current&&amount?{...current,pool:amount}:null;
   const state=response?.retry&&current?.state!=='DELAYED'?'RETRY':current?.state;
   const why={onboarding:t.whyOnboarding,active:t.whyActive,leader:t.whyLeader};
   const title=<span className={styles.eyebrow}>{t.pool}{current?' · '+fill(t.round,current.round):''}</span>;
@@ -24,7 +28,7 @@ export function PreviewRoundPool({locale,fixture,onTab}:{locale:SupportedLocale;
   return <section aria-label={t.pool} className={styles.pool}>
     {title}
     <div role="status" aria-live="polite" className={styles.amount}>
-      {pool?b3trText(locale,pool.pool):poolMessage(state,t)}</div>
+      {pool?<><span>{b3trText(locale,pool.pool)}</span>{expected&&<small>{t.expected}</small>}</>:poolMessage(state,t)}</div>
     {pool&&response?.retry&&<p>{poolMessage('RETRY',t)}</p>}
     {categories.map((key,i)=>{
       const percent=[60,30,10][i];

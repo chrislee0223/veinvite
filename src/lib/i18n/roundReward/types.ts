@@ -8,6 +8,8 @@ export type RoundRewardCopy = {
   round: string; level: string; thisRound: string; allTime: string; inProgress: string;
   // Home: reward pool
   pool: string; poolChecking: string; poolRetry: string; poolDelayed: string;
+  /** One word beside the amount until the chain has confirmed it. */
+  expected: string;
   whyOnboarding: string; whyActive: string; whyLeader: string;
   perInvite: string; myNetwork: string; roundRanks: string; waiting: string;
   // Network: activity of levels 1 to 5

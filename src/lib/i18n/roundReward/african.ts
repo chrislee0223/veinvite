@@ -3,7 +3,7 @@ import type { RoundRewardCopy } from './types.ts';
 export const sw: RoundRewardCopy = {
   onboarding: 'Zawadi za Mialiko Mipya', active: 'Zawadi za Shughuli za Marafiki', leader: 'Zawadi za Kinara',
   round: 'Raundi {round}', level: 'Ngazi {n}', thisRound: 'Raundi hii', allTime: 'Zote', inProgress: 'Inaendelea',
-  pool: 'Mfuko wa zawadi wa raundi', poolChecking: 'Tunakagua mfuko wa zawadi', poolRetry: 'Tunakagua tena mfuko wa zawadi', poolDelayed: 'Uthibitisho wa mfuko umechelewa',
+  pool: 'Mfuko wa zawadi wa raundi', poolChecking: 'Tunakagua mfuko wa zawadi', poolRetry: 'Tunakagua tena mfuko wa zawadi', poolDelayed: 'Uthibitisho wa mfuko umechelewa', expected: 'Makadirio',
   whyOnboarding: 'Pata zawadi rafiki uliyemwalika akikamilisha jukumu la kwanza.',
   whyActive: 'Pata zawadi wewe na marafiki mliounganishwa kwa mialiko mkitumia VeBetter na kupiga kura.',
   whyLeader: 'Pata zawadi ukiwa na mialiko ya moja kwa moja iliyofaulu zaidi kati ya waalikaji waliotumia VeBetter na kupiga kura katika raundi hii.',
@@ -46,7 +46,7 @@ export const sw: RoundRewardCopy = {
 export const ha: RoundRewardCopy = {
   onboarding: 'Ladan Sabbin Gayyata', active: 'Ladan Ayyukan Abokai', leader: 'Ladan Jagora',
   round: 'Zagaye {round}', level: 'Mataki {n}', thisRound: 'Wannan zagaye', allTime: 'Duka', inProgress: 'Ana ciki',
-  pool: 'Asusun ladan zagaye', poolChecking: 'Ana duba asusun lada', poolRetry: 'Ana sake duba asusun lada', poolDelayed: 'Tabbatar da asusun ya yi jinkiri',
+  pool: 'Asusun ladan zagaye', poolChecking: 'Ana duba asusun lada', poolRetry: 'Ana sake duba asusun lada', poolDelayed: 'Tabbatar da asusun ya yi jinkiri', expected: 'Kiyasi',
   whyOnboarding: 'Za ka samu lada idan abokin da ka gayyata ya kammala aikin farko.',
   whyActive: 'Za ka samu lada idan kai da abokan da gayyata ta haɗa kuka yi amfani da VeBetter kuka kaɗa ƙuri’a.',
   whyLeader: 'Za ka samu lada idan ka fi yawan gayyatar kai tsaye da ta yi nasara cikin waɗanda suka yi amfani da VeBetter suka kaɗa ƙuri’a a zagayen nan.',
@@ -89,7 +89,7 @@ export const ha: RoundRewardCopy = {
 export const pcm: RoundRewardCopy = {
   onboarding: 'New Invite Rewards', active: 'Friend Activity Rewards', leader: 'Leader Rewards',
   round: 'Round {round}', level: 'Level {n}', thisRound: 'This round', allTime: 'All time', inProgress: 'Dey go on',
-  pool: 'Reward pool for this round', poolChecking: 'We dey check the reward pool', poolRetry: 'We dey check the reward pool again', poolDelayed: 'Reward pool confirmation dey delay',
+  pool: 'Reward pool for this round', poolChecking: 'We dey check the reward pool', poolRetry: 'We dey check the reward pool again', poolDelayed: 'Reward pool confirmation dey delay', expected: 'Estimate',
   whyOnboarding: 'You go earn when friend wey you invite finish the first mission.',
   whyActive: 'You go earn when you and friends wey join through invites use VeBetter and vote.',
   whyLeader: 'You go earn if your direct invites wey succeed pass, among people wey use VeBetter and vote this round.',

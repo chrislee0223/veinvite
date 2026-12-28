@@ -3,7 +3,7 @@ import type { RoundRewardCopy } from './types.ts';
 export const es: RoundRewardCopy = {
   onboarding: 'Recompensas por nuevas invitaciones', active: 'Recompensas por actividad de amigos', leader: 'Recompensas de líder',
   round: 'Ronda {round}', level: 'Nivel {n}', thisRound: 'Esta ronda', allTime: 'Histórico', inProgress: 'En curso',
-  pool: 'Fondo de recompensas de la ronda', poolChecking: 'Comprobando el fondo', poolRetry: 'Comprobando de nuevo el fondo', poolDelayed: 'La confirmación del fondo se retrasa',
+  pool: 'Fondo de recompensas de la ronda', poolChecking: 'Comprobando el fondo', poolRetry: 'Comprobando de nuevo el fondo', poolDelayed: 'La confirmación del fondo se retrasa', expected: 'Estimado',
   whyOnboarding: 'Ganas cuando un amigo invitado completa su primera misión.',
   whyActive: 'Ganas cuando tú y los amigos conectados por invitación usáis VeBetter y votáis.',
   whyLeader: 'Gana quien logra más invitaciones directas entre quienes usan VeBetter y votan en esta ronda.',
@@ -46,7 +46,7 @@ export const es: RoundRewardCopy = {
 export const pt: RoundRewardCopy = {
   onboarding: 'Recompensas por novos convites', active: 'Recompensas por atividade de amigos', leader: 'Recompensas de líder',
   round: 'Rodada {round}', level: 'Nível {n}', thisRound: 'Esta rodada', allTime: 'Geral', inProgress: 'Em andamento',
-  pool: 'Fundo de recompensas da rodada', poolChecking: 'Verificando o fundo', poolRetry: 'Verificando o fundo novamente', poolDelayed: 'A confirmação do fundo está atrasada',
+  pool: 'Fundo de recompensas da rodada', poolChecking: 'Verificando o fundo', poolRetry: 'Verificando o fundo novamente', poolDelayed: 'A confirmação do fundo está atrasada', expected: 'Estimado',
   whyOnboarding: 'Você ganha quando um amigo convidado conclui a primeira missão.',
   whyActive: 'Você ganha quando você e os amigos ligados por convite usam o VeBetter e votam.',
   whyLeader: 'Ganha quem tiver mais convites diretos concluídos entre quem usa o VeBetter e vota nesta rodada.',
@@ -89,7 +89,7 @@ export const pt: RoundRewardCopy = {
 export const it: RoundRewardCopy = {
   onboarding: 'Ricompense per nuovi inviti', active: 'Ricompense per attività degli amici', leader: 'Ricompense leader',
   round: 'Round {round}', level: 'Livello {n}', thisRound: 'Questo round', allTime: 'Totale', inProgress: 'In corso',
-  pool: 'Fondo ricompense del round', poolChecking: 'Verifica del fondo in corso', poolRetry: 'Nuova verifica del fondo', poolDelayed: 'Conferma del fondo in ritardo',
+  pool: 'Fondo ricompense del round', poolChecking: 'Verifica del fondo in corso', poolRetry: 'Nuova verifica del fondo', poolDelayed: 'Conferma del fondo in ritardo', expected: 'Stima',
   whyOnboarding: 'Guadagni quando un amico invitato completa la prima missione.',
   whyActive: 'Guadagni quando tu e gli amici collegati dagli inviti usate VeBetter e votate.',
   whyLeader: 'Guadagna chi ottiene più inviti diretti riusciti tra chi usa VeBetter e vota in questo round.',
@@ -132,7 +132,7 @@ export const it: RoundRewardCopy = {
 export const fr: RoundRewardCopy = {
   onboarding: 'Récompenses nouvelles invitations', active: 'Récompenses activité des amis', leader: 'Récompenses leader',
   round: 'Round {round}', level: 'Niveau {n}', thisRound: 'Ce round', allTime: 'Global', inProgress: 'En cours',
-  pool: 'Cagnotte du round', poolChecking: 'Vérification de la cagnotte', poolRetry: 'Nouvelle vérification de la cagnotte', poolDelayed: 'Confirmation de la cagnotte retardée',
+  pool: 'Cagnotte du round', poolChecking: 'Vérification de la cagnotte', poolRetry: 'Nouvelle vérification de la cagnotte', poolDelayed: 'Confirmation de la cagnotte retardée', expected: 'Estimation',
   whyOnboarding: 'Vous gagnez quand un ami invité termine sa première mission.',
   whyActive: 'Vous gagnez quand vous et vos amis liés par invitation utilisez VeBetter et votez.',
   whyLeader: 'Gagnez en réussissant le plus d’invitations directes parmi ceux qui utilisent VeBetter et votent pendant ce round.',
@@ -175,7 +175,7 @@ export const fr: RoundRewardCopy = {
 export const ro: RoundRewardCopy = {
   onboarding: 'Recompense pentru invitații noi', active: 'Recompense activitate prieteni', leader: 'Recompense de lider',
   round: 'Runda {round}', level: 'Nivelul {n}', thisRound: 'Runda aceasta', allTime: 'Total', inProgress: 'În curs',
-  pool: 'Fondul de recompense al rundei', poolChecking: 'Se verifică fondul', poolRetry: 'Se verifică din nou fondul', poolDelayed: 'Confirmarea fondului întârzie',
+  pool: 'Fondul de recompense al rundei', poolChecking: 'Se verifică fondul', poolRetry: 'Se verifică din nou fondul', poolDelayed: 'Confirmarea fondului întârzie', expected: 'Estimare',
   whyOnboarding: 'Câștigi când un prieten invitat termină prima misiune.',
   whyActive: 'Câștigi când tu și prietenii conectați prin invitații folosiți VeBetter și votați.',
   whyLeader: 'Câștigă cine are cele mai multe invitații directe reușite dintre cei care folosesc VeBetter și votează în această rundă.',
