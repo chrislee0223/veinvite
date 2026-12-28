@@ -15,6 +15,8 @@ type StoredInviteSlots = {
 };
 
 const SESSION_TTL_MS = 10_000;
+// How long the last known slots may open the Network screen while it re-reads them.
+const LAST_KNOWN_TTL_MS = 30 * 60_000;
 const SLOT_READ_TIMEOUT_MS = 5_000;
 const STORAGE_KEY = 'veinvite_network_invite_slots_v1';
 const memory = new Map<string, StoredInviteSlots>();
@@ -147,9 +149,30 @@ export function getCachedNetworkInviteSlots(
   if (cached && Date.now() - cached.savedAt <= SESSION_TTL_MS) {
     return cached.slots.map((slot) => ({ ...slot }));
   }
-  if (cached) memory.delete(key);
   const entry = readSession(wallet);
   return entry ? entry.slots.map((slot) => ({ ...slot })) : null;
+}
+
+/** For the first paint only: the caller must always re-read the slots. */
+export function getLastKnownNetworkInviteSlots(
+  wallet: string | null,
+): NetworkInviteSlotState[] | null {
+  if (!wallet) return null;
+  const cached = memory.get(walletKey(wallet));
+  if (cached && Date.now() - cached.savedAt <= LAST_KNOWN_TTL_MS) {
+    return cached.slots.map((slot) => ({ ...slot }));
+  }
+  return getCachedNetworkInviteSlots(wallet);
+}
+
+/** The read already on its way for this wallet, if any; never starts one. */
+export async function joinNetworkInviteSlotRead(
+  wallet: string,
+): Promise<NetworkInviteSlotState[] | null> {
+  const pending = rawRead;
+  if (!pending || pending.wallet !== walletKey(wallet) || pending.completedAt !== null) return null;
+  const payload = await pending.promise.catch(() => null);
+  return rawRead === pending && payload ? normalizeSlots(payload.slots) : null;
 }
 
 export function rememberNetworkInviteSlots(

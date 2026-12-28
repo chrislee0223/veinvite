@@ -22,7 +22,8 @@ import { NETWORK_WORKSPACE_COPY } from '@/lib/i18n/networkWorkspaceCopy';
 import { getLocaleDirection } from '@/lib/i18n/locales';
 import type { Locale, SupportedLocale } from '@/lib/i18n/locales';
 import {
-  getCachedNetworkInviteSlots,
+  getLastKnownNetworkInviteSlots,
+  joinNetworkInviteSlotRead,
   rememberNetworkInviteSlots,
   type NetworkInviteSlotState,
 } from '@/lib/networkInviteSlotsClientCache';
@@ -30,7 +31,8 @@ import {
   NETWORK_DATA_REFRESH_REQUESTED_EVENT,
   NETWORK_HEADER_METRICS_UPDATED_EVENT,
   getCachedNetworkHeaderMetrics,
-  getCachedNetworkRoot,
+  getLastKnownNetworkRoot,
+  joinNetworkRootRead,
   rememberNetworkRoot,
   type NetworkHeaderMetrics,
 } from '@/lib/networkRootClientCache';
@@ -258,7 +260,7 @@ export function AppNetwork({ locale }: { locale: Locale }) {
   const [cacheVersion, setCacheVersion] = useState(0);
   const [loadState, setLoadState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
   const [loadError, setLoadError] = useState('');
-  const initialInviteSlots = getCachedNetworkInviteSlots(wallet);
+  const initialInviteSlots = getLastKnownNetworkInviteSlots(wallet);
   const [inviteSlots, setInviteSlots] = useState<InviteSlotState[]>(
     () => initialInviteSlots ?? [],
   );
@@ -366,7 +368,7 @@ export function AppNetwork({ locale }: { locale: Locale }) {
     if (rootData && keyWallet(rootData.rootWallet) === keyWallet(wallet)) {
       return rootData;
     }
-    return (getCachedNetworkRoot(wallet) as NetworkData | null) ?? provisionalNetworkData(wallet);
+    return (getLastKnownNetworkRoot(wallet) as NetworkData | null) ?? provisionalNetworkData(wallet);
   }, [wallet, rootData]);
 
   const currentData = useMemo(() => {
@@ -835,10 +837,19 @@ export function AppNetwork({ locale }: { locale: Locale }) {
       setRootTopologyReady(true);
     };
 
+    // Home may already be reading this network: draw it as soon as that arrives.
+    let settled = false;
+    if (!getLastKnownNetworkRoot(requestWallet)) {
+      void joinNetworkRootRead(requestWallet).then((early) => {
+        if (early && !settled && canCommit()) commitRoot(early as NetworkData);
+      });
+    }
+
     try {
       const payload = await fetchNetwork(requestWallet, {
         signal: controller.signal,
       });
+      settled = true;
       if (!canCommit()) return;
       commitRoot(payload);
     } catch (error) {
@@ -870,7 +881,7 @@ export function AppNetwork({ locale }: { locale: Locale }) {
 
   useEffect(() => {
     const cachedInviteSlots = wallet
-      ? getCachedNetworkInviteSlots(wallet)
+      ? getLastKnownNetworkInviteSlots(wallet)
       : null;
     cacheRef.current.clear();
     returnViewByChildRef.current.clear();
@@ -896,7 +907,7 @@ export function AppNetwork({ locale }: { locale: Locale }) {
     resetSyncState(wallet, storedWorkspace);
     setWorkspaceStore(storedWorkspace);
 
-    const warmedRoot = wallet ? getCachedNetworkRoot(wallet) as NetworkData | null : null;
+    const warmedRoot = wallet ? getLastKnownNetworkRoot(wallet) as NetworkData | null : null;
     const initialRoot = wallet ? (warmedRoot ?? provisionalNetworkData(wallet)) : null;
     if (warmedRoot) setRootTopologyReady(true);
     setRootData(initialRoot);
@@ -955,7 +966,7 @@ export function AppNetwork({ locale }: { locale: Locale }) {
       return;
     }
 
-    const cachedSlots = getCachedNetworkInviteSlots(wallet);
+    const cachedSlots = getLastKnownNetworkInviteSlots(wallet);
     let active = true;
     if (cachedSlots) {
       setInviteSlots(cachedSlots);
@@ -968,10 +979,11 @@ export function AppNetwork({ locale }: { locale: Locale }) {
     const controller = new AbortController();
     let retryTimer: number | null = null;
     let refreshInFlight = false;
+    let settledOnce = false;
     let lastAttemptAt = 0;
     const SLOT_RETRY_DELAY_MS = 650;
     const SLOT_REFRESH_MIN_INTERVAL_MS = 1_500;
-    const SLOT_REQUEST_TIMEOUT_MS = 2_000;
+    const SLOT_REQUEST_TIMEOUT_MS = 5_000;
 
     const parseSlots = (
       payload: { slots?: unknown } | null,
@@ -1072,6 +1084,7 @@ export function AppNetwork({ locale }: { locale: Locale }) {
           window.clearTimeout(retryTimer);
           retryTimer = null;
         }
+        settledOnce = true;
         rememberNetworkInviteSlots(wallet, slots);
         setInviteSlots(slots);
         setInviteSlotsReady(true);
@@ -1102,6 +1115,13 @@ export function AppNetwork({ locale }: { locale: Locale }) {
       void refreshSlots(true, true);
     };
 
+    if (!cachedSlots) {
+      void joinNetworkInviteSlotRead(wallet).then((early) => {
+        if (!early || !active || settledOnce) return;
+        setInviteSlots(early);
+        setInviteSlotsReady(true);
+      });
+    }
     void refreshSlots(true, false);
     window.addEventListener('focus', handleResume);
     document.addEventListener('visibilitychange', handleResume);
@@ -2494,10 +2514,10 @@ export function AppNetwork({ locale }: { locale: Locale }) {
         <div className="networkIdentity">
           <div
             className="summaryTotal"
-            aria-label={`${t.networkSize}: ${headerNetwork.toLocaleString()}`}
+            aria-label={`${t.networkSize}: ${rootTopologyReady || headerMetrics ? headerNetwork.toLocaleString() : '–'}`}
           >
             <span>{NETWORK_TOTAL_COPY[locale as SupportedLocale]}</span>
-            <strong className="networkTotal" dir="ltr">{headerNetwork.toLocaleString()}</strong>
+            <strong className="networkTotal" dir="ltr">{rootTopologyReady || headerMetrics ? headerNetwork.toLocaleString() : '–'}</strong>
           </div>
           <button
             type="button"
@@ -3169,7 +3189,7 @@ export function AppNetwork({ locale }: { locale: Locale }) {
         .searchToggle{flex:0 0 auto;width:28px;height:29px;padding:0;display:grid;place-items:center;border:1px solid var(--gx-line);border-radius:8px;background:var(--gx-bg);color:var(--gx-sub);font:inherit;cursor:pointer}.searchToggle:hover,.searchToggle.active{border-color:var(--gx-line);color:var(--gx-gold-text);background:transparent}.searchToggle:disabled{opacity:.45;cursor:not-allowed}
         .networkSearchRow{position:absolute;z-index:85;top:44px;inset-inline:6px;padding:5px;box-sizing:border-box;border:1px solid var(--gx-line);border-radius:12px;background:var(--gx-bg);box-shadow:none;backdrop-filter:blur(10px)}.searchWrap{position:relative;width:100%}.searchField{width:100%;height:32px;box-sizing:border-box;padding-block:0;padding-inline:8px 3px;display:flex;align-items:center;gap:5px;border:1px solid var(--gx-line);border-radius:9px;background:var(--gx-bg);color:var(--gx-dim)}.searchField:focus-within{border-color:var(--gx-gold-edge)}.searchField input{min-width:0;width:100%;height:30px;box-sizing:border-box;padding:0;border:0;background:transparent;color:var(--gx-ink);font:inherit;font-size:16px;line-height:1.2;outline:none;user-select:text;-webkit-user-select:text;-webkit-touch-callout:default}.searchField input:disabled{opacity:.45}.searchClose{flex:0 0 25px;width:25px;height:25px;padding:0;border:0;border-radius:7px;background:transparent;color:var(--gx-dim);font:inherit;font-size:.9rem;cursor:pointer}.searchClose:hover{background:transparent;color:var(--gx-sub)}.searchResults{position:absolute;z-index:90;top:37px;inset-inline-start:0;width:100%;max-height:245px;overflow:auto;padding:5px;border:1px solid var(--gx-line);border-radius:12px;background:var(--gx-bg);box-shadow:none}.searchResults button{width:100%;padding:8px;border:0;border-radius:8px;background:transparent;color:var(--gx-ink);text-align:start;cursor:pointer}.searchResults button:hover{background:transparent}.searchResults strong{display:block;font-size:.62rem}.searchResults button span{display:block;margin-top:3px;color:var(--gx-dim);font-size:.52rem}.searchStatus{display:block;padding:11px 8px;color:var(--gx-dim);font-size:.56rem;line-height:1.45;text-align:center}
         .compactControls{flex:0 0 auto;margin-inline-start:auto;display:flex;align-items:center;gap:3px}.networkStage{position:relative;flex:1 1 auto;min-height:0;height:auto;overflow:hidden;touch-action:none;overscroll-behavior:contain;background:var(--gx-bg);cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.networkStage:active{cursor:grabbing}.networkStage.layoutEditing{box-shadow:none}
-        .world{position:absolute;top:0;left:0;will-change:transform;backface-visibility:hidden}.world.cameraTransition{transition:transform ${NAVIGATION_MS}ms cubic-bezier(.18,.82,.2,1)}.introActive .world.cameraTransition{transition-duration:${FIT_TRANSITION_MS}ms}.worldContent{position:absolute;inset:0;transform-origin:${FOCUS_X}px ${FOCUS_Y}px}.worldContent.scenePending{opacity:0;pointer-events:none}.worldContent.sceneReady{opacity:1;transition:opacity 120ms ease-out}.sparseRootIntro.introActive .worldContent.sceneReady{animation:networkSparseRootIntro ${FIT_TRANSITION_MS}ms ${INTRO_HOLD_MS}ms cubic-bezier(.18,.82,.2,1) both}.worldContent.nav-forward{animation:networkForward ${NAVIGATION_MS}ms cubic-bezier(.18,.82,.2,1)}.worldContent.nav-back{animation:networkBack ${NAVIGATION_MS}ms cubic-bezier(.18,.82,.2,1)}
+        .world{position:absolute;top:0;left:0;will-change:transform;backface-visibility:hidden}.world.cameraTransition{transition:transform ${NAVIGATION_MS}ms cubic-bezier(.18,.82,.2,1)}.introActive .world.cameraTransition{transition-duration:${FIT_TRANSITION_MS}ms}.worldContent{position:absolute;inset:0;transform-origin:${FOCUS_X}px ${FOCUS_Y}px}.worldContent.scenePending{pointer-events:none}.worldContent.scenePending>:not(.focusNode){opacity:0}.worldContent.sceneReady{opacity:1;transition:opacity 120ms ease-out}.sparseRootIntro.introActive .worldContent.sceneReady{animation:networkSparseRootIntro ${FIT_TRANSITION_MS}ms ${INTRO_HOLD_MS}ms cubic-bezier(.18,.82,.2,1) both}.worldContent.nav-forward{animation:networkForward ${NAVIGATION_MS}ms cubic-bezier(.18,.82,.2,1)}.worldContent.nav-back{animation:networkBack ${NAVIGATION_MS}ms cubic-bezier(.18,.82,.2,1)}
         .edges{position:absolute;inset:0;overflow:visible;pointer-events:none;z-index:2}.edge{fill:none;stroke:var(--gx-line);stroke-width:1.05;stroke-linecap:round;vector-effect:non-scaling-stroke}.edge.rewarded{stroke:var(--gx-gold-edge)}.edge.groupEdge{stroke:var(--gx-gold-edge);stroke-width:1.35}.groupMemberEdge{stroke:var(--gx-line);stroke-width:.82}.slotEdgeBase,.slotEdgePulse,.slotEdgeProgress{fill:none;stroke-linecap:round;pointer-events:none;vector-effect:non-scaling-stroke}.slotEdgeBase{stroke:var(--gx-gold-edge);stroke-width:1.05;opacity:.5}.slotEdgePulse{stroke:var(--gx-gold-edge);stroke-width:1.55;stroke-dasharray:5 38;opacity:.8;filter:none;animation:networkSlotFlow 2.45s linear infinite}.slotEdgeProgress{stroke:var(--gx-gold-edge);stroke-width:1.25;stroke-dasharray:3 7;opacity:.78}
         .personNode,.slotNode,.groupNode{position:absolute;z-index:6;transform:translate(-50%,-50%);font:inherit;translate:none}.personNode{min-width:0;width:52px;height:52px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--gx-ink);display:block;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;isolation:isolate}.focusNode{min-width:0;width:74px;height:74px;z-index:8}.childNode::before,.slotNode::before{content:'';position:absolute;left:50%;top:50%;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;z-index:0}.childNode::before{width:58px;height:58px;background:var(--gx-bg)}.slotNode::before{width:58px;height:58px;background:var(--gx-bg)}.nodeCircle,.slotCircle{position:absolute;inset:0;z-index:1;display:grid;place-items:center;border-radius:50%;box-sizing:border-box;background:var(--gx-bg);overflow:hidden;transition:transform 170ms ease,border-color 170ms ease,box-shadow 170ms ease}.nodeCircle{border:1px solid var(--gx-gold-edge);box-shadow:none;transform:scale(var(--network-node-scale,1))}.focusCircle{inset:7px;z-index:2;border-color:var(--gx-gold-edge);background:var(--gx-bg);box-shadow:none;transform:scale(var(--network-center-scale,1))}.focusNode::after{content:'';position:absolute;inset:0;z-index:0;border-radius:50%;background:var(--gx-bg);scale:var(--network-center-scale,1);transition:scale 170ms ease;pointer-events:none}.focusNode::before{content:'';position:absolute;inset:0;z-index:1;border:1px solid var(--gx-gold-edge);border-radius:50%;box-shadow:none;scale:var(--network-center-scale,1);transition:scale 170ms ease;animation:networkYouBreath 2.8s ease-in-out infinite;pointer-events:none}.introActive .focusNode::before{animation:networkYouIntro .72s ease-out both}.sparseRootIntro.introActive .focusNode::before{animation:none;opacity:.46;transform:scale(.96)}.personNode:hover .nodeCircle,.personNode:focus-visible .nodeCircle,.personNode.selected .nodeCircle{border-color:var(--gx-gold-edge);box-shadow:0 0 0 2px var(--gx-gold-edge);transform:scale(var(--network-node-selected-scale,1.07))}.personNode.selected .nodeCircle{border-color:var(--gx-gold-edge);box-shadow:none}.personNode.selected .nodeMeta{opacity:1}.focusNode:hover .focusCircle,.focusNode:focus-visible .focusCircle,.focusNode.selected .focusCircle{transform:scale(var(--network-center-selected-scale,1.07))}.childNode.status-rewarded .nodeCircle{border-color:var(--gx-gold-edge)}.childNode.status-qualified .nodeCircle{border-color:var(--gx-gold-edge)}.personNode.draggable,.slotNode.draggable,.groupNode.draggable{cursor:grab}.personNode.draggable:active,.slotNode.draggable:active,.groupNode.draggable:active{cursor:grabbing}.personNode.dragging,.slotNode.dragging{z-index:14}.personNode.dragGhostSource{opacity:.12}.personNode.dragging .nodeCircle,.slotNode.dragging .slotCircle{border-color:var(--gx-gold-edge);box-shadow:none}.groupNode.dragging{z-index:14;border-color:var(--gx-gold-edge);box-shadow:none}.personNode.grouping{animation:groupDropAway ${GROUP_DROP_MS}ms ease forwards}.personNode.restoring{animation:groupNodeRestore ${GROUP_DROP_MS}ms cubic-bezier(.2,.8,.2,1) both}
         .nodeCircle :global(.identity){width:100%;height:100%;display:grid;place-items:center}.nodeCircle :global(.avatarSlot){position:relative;display:grid;place-items:center}.childNode .nodeCircle :global(.avatarSlot),.childNode .nodeCircle :global(.neutralAvatar),.childNode .nodeCircle :global(.avatarSlot img){width:40px!important;height:40px!important}.focusNode .nodeCircle :global(.avatarSlot),.focusNode .nodeCircle :global(.neutralAvatar),.focusNode .nodeCircle :global(.avatarSlot img){width:56px!important;height:56px!important}.nodeCircle :global(.neutralAvatar){display:grid;place-items:center;border:0;border-radius:50%;background:var(--gx-bg);color:var(--gx-gold-text)}.nodeCircle :global(.avatarSlot img){position:absolute;inset:0;margin:auto;border-radius:50%;object-fit:cover;transition:opacity 160ms ease}.nodeMeta{position:absolute;left:50%;z-index:2;width:92px;display:grid;justify-items:center;gap:1px;transform:translateX(-50%);opacity:var(--network-label-opacity,1);pointer-events:none;transition:opacity 90ms linear}.childNode .nodeMeta{top:calc(100% + 6px)}.focusNode .nodeMeta{top:calc(100% + 7px);width:110px}.focusNode .nodeMeta.rootIdentityOnly{top:calc(100% + 8px)}.nodeMeta strong{max-width:90px;color:var(--gx-dim);font-size:.46rem;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nodeNetworkMetric{display:inline-flex;align-items:center;justify-content:center;gap:3px;color:var(--gx-gold-text);font-size:.48rem;font-weight:900;font-variant-numeric:tabular-nums;white-space:nowrap}.nodeNetworkMetric svg{flex:0 0 auto}.nodeProgressStatus{max-width:90px;overflow:hidden;text-overflow:ellipsis;color:var(--gx-gold-text)!important;font-size:.43rem!important;font-weight:900;white-space:nowrap}.focusNode .nodeMeta strong{color:var(--gx-dim);font-size:.48rem}.focusNode .nodeNetworkMetric{color:var(--gx-gold-text);font-size:.52rem}.nodeBusy{position:absolute;z-index:3;inset-inline-end:-2px;top:-2px;width:7px;height:7px;border-radius:50%;background:var(--gx-gold);box-shadow:none;animation:pulse 900ms ease-in-out infinite alternate}
@@ -3184,7 +3204,7 @@ export function AppNetwork({ locale }: { locale: Locale }) {
         .nodeDragGhost{position:fixed;z-index:220;left:0;top:0;width:52px;height:52px;pointer-events:none;touch-action:none;user-select:none;-webkit-user-select:none;filter:none;will-change:transform}.nodeDragGhost .nodeCircle{border-color:var(--gx-gold-edge);box-shadow:none}.nodeDragGhost .nodeMeta{top:calc(100% + 5px);opacity:.96}
         .workspaceNotice{position:absolute;z-index:96;left:50%;bottom:56px;transform:translateX(-50%);max-width:calc(100% - 28px);box-sizing:border-box;padding:7px 11px;border:1px solid var(--gx-line);border-radius:10px;background:var(--gx-bg);color:var(--gx-gold-text);font-size:.53rem;font-weight:850;line-height:1.25;text-align:center;white-space:normal;overflow-wrap:anywhere;box-shadow:none}
         .inlineError{position:absolute;z-index:90;left:50%;bottom:54px;transform:translateX(-50%);max-width:calc(100% - 28px);padding-block:8px;padding-inline:11px 9px;display:flex;align-items:center;gap:8px;border:1px solid var(--gx-line);border-radius:10px;background:var(--gx-bg);color:var(--gx-bad);font-size:.53rem;box-shadow:none}.inlineError span{min-width:0;overflow-wrap:anywhere}.inlineError button{border:0;background:transparent;color:var(--gx-dim);font-size:.8rem;cursor:pointer}
-        @keyframes networkPanelIn{from{opacity:0;translate:0 4px}to{opacity:1;translate:0 0}}@keyframes networkSparseRootIntro{0%{scale:1.14}100%{scale:1}}@keyframes networkForward{0%{opacity:.68;scale:.975}100%{opacity:1;scale:1}}@keyframes networkBack{0%{opacity:.74;scale:1.035}100%{opacity:1;scale:1}}@keyframes networkSlotFlow{from{stroke-dashoffset:43}to{stroke-dashoffset:-43}}@keyframes networkYouBreath{0%,100%{opacity:.46;transform:scale(.96)}50%{opacity:.92;transform:scale(1.06)}}@keyframes networkYouIntro{0%{opacity:.25;transform:scale(.78)}58%{opacity:1;transform:scale(1.14)}100%{opacity:.46;transform:scale(.96)}}@keyframes networkNodeBloom{0%{transform:scale(.45);box-shadow:none}55%{transform:scale(1.18);box-shadow:none}100%{transform:scale(var(--network-node-scale,1));box-shadow:none}}@keyframes slotPulse{0%,100%{box-shadow:none}50%{box-shadow:none}}@keyframes pulse{to{opacity:.38;transform:scale(.82)}}@keyframes groupDropAway{to{opacity:0;scale:.82}}@keyframes groupNodeRestore{0%{opacity:0;scale:.86}100%{opacity:1;scale:1}}@keyframes groupHubIn{0%{opacity:0;scale:.82}65%{opacity:1;scale:1.04}100%{opacity:1;scale:1}}@keyframes groupMemberIn{0%{opacity:0;translate:0 5px}100%{opacity:1;translate:0 0}}@keyframes groupCountPop{0%{scale:.8;opacity:.45}60%{scale:1.12;opacity:1}100%{scale:1;opacity:1}}
+        @keyframes networkPanelIn{from{opacity:0;translate:0 4px}to{opacity:1;translate:0 0}}@keyframes networkSparseRootIntro{0%,100%{scale:1}40%{scale:1.04}}@keyframes networkForward{0%{opacity:.68;scale:.975}100%{opacity:1;scale:1}}@keyframes networkBack{0%{opacity:.74;scale:1.035}100%{opacity:1;scale:1}}@keyframes networkSlotFlow{from{stroke-dashoffset:43}to{stroke-dashoffset:-43}}@keyframes networkYouBreath{0%,100%{opacity:.46;transform:scale(.96)}50%{opacity:.92;transform:scale(1.06)}}@keyframes networkYouIntro{0%{opacity:.25;transform:scale(.78)}58%{opacity:1;transform:scale(1.14)}100%{opacity:.46;transform:scale(.96)}}@keyframes networkNodeBloom{0%{transform:scale(.45);box-shadow:none}55%{transform:scale(1.18);box-shadow:none}100%{transform:scale(var(--network-node-scale,1));box-shadow:none}}@keyframes slotPulse{0%,100%{box-shadow:none}50%{box-shadow:none}}@keyframes pulse{to{opacity:.38;transform:scale(.82)}}@keyframes groupDropAway{to{opacity:0;scale:.82}}@keyframes groupNodeRestore{0%{opacity:0;scale:.86}100%{opacity:1;scale:1}}@keyframes groupHubIn{0%{opacity:0;scale:.82}65%{opacity:1;scale:1.04}100%{opacity:1;scale:1}}@keyframes groupMemberIn{0%{opacity:0;translate:0 5px}100%{opacity:1;translate:0 0}}@keyframes groupCountPop{0%{scale:.8;opacity:.45}60%{scale:1.12;opacity:1}100%{scale:1;opacity:1}}
         @media(prefers-reduced-motion:reduce){.world.cameraTransition{transition:none}.worldContent.sceneReady{transition:none}.sparseRootIntro.introActive .worldContent.sceneReady{animation:none!important}.groupDropZone,.createFirstGroup,.nodeCircle,.focusNode::after,.focusNode::before,.nodeMeta{transition:none}.personNode:hover .nodeCircle,.personNode:focus-visible .nodeCircle,.personNode.selected .nodeCircle,.slotNode:hover .slotCircle,.slotNode:focus-visible .slotCircle{transform:scale(var(--network-node-scale,1))!important}.focusNode:hover .focusCircle,.focusNode:focus-visible .focusCircle,.focusNode.selected .focusCircle{transform:scale(var(--network-center-scale,1))!important}.groupDropZone.active,.createFirstGroup.dropActive{transform:none!important}.groupsPanel,.groupBuilder,.profileCard,.worldContent.nav-forward,.worldContent.nav-back,.slotEdgePulse,.nodeBusy,.personNode.grouping,.personNode.restoring,.groupNode.created,.groupDraftMembers button,.groupDropZone.memberAdded small,.slotCircle,.focusNode::before,.worldContent.nav-forward .childNode .nodeCircle{animation:none!important}}
       `}</style>
     </section>
