@@ -64,8 +64,10 @@ for(const scenario of ['reward-panels-v2','pool-states-v2','multilevel-claims'])
         await expect(page.locator('table')).toBeVisible();
         await expect(page.locator('dl')).toBeVisible();
         await page.locator('button[aria-pressed]').nth(3).click();
+        await expect(page.locator('button[aria-pressed]').nth(3),locale).toHaveAttribute('aria-pressed','true');
         // The explanation stays closed until someone asks for it.
         await expect(page.getByRole('note')).toHaveCount(0);
+        await expect(page.locator('section button[aria-expanded]'),locale).toBeVisible({timeout:15_000});
         await page.locator('section button[aria-expanded]').click();
         await expect(page.getByRole('note')).toBeVisible();
       } else if(scenario==='pool-states-v2') await expect(page.locator('details')).toHaveCount(3);
