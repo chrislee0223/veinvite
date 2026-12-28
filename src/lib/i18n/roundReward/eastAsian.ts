@@ -4,7 +4,7 @@ export const en: RoundRewardCopy = {
   onboarding: 'New Invite Rewards', active: 'Friend Activity Rewards', leader: 'Leader Rewards',
   round: 'Round {round}', level: 'Level {n}', thisRound: 'This round', allTime: 'All time', inProgress: 'In progress',
   pool: 'Round reward pool', poolChecking: 'Checking reward pool', poolRetry: 'Rechecking reward pool',
-  poolDelayed: 'Reward pool confirmation delayed',
+  poolDelayed: 'Reward pool confirmation delayed', expected: 'Estimated',
   whyOnboarding: 'Earn when an invited friend finishes the first mission.',
   whyActive: 'Earn when you and friends connected by invites use VeBetter and vote.',
   whyLeader: 'Earn for the most successful direct invites among inviters who used VeBetter and voted this round.',
@@ -48,7 +48,7 @@ export const en: RoundRewardCopy = {
 export const ko: RoundRewardCopy = {
   onboarding: '신규 초대 보상', active: '친구 활동 보상', leader: '리더 보상',
   round: '{round}라운드', level: '{n}단계', thisRound: '이번 라운드', allTime: '전체 기간', inProgress: '진행 중',
-  pool: '이번 라운드 보상 풀', poolChecking: '보상 풀 확인 중', poolRetry: '보상 풀 재확인 중', poolDelayed: '보상 풀 확인 지연 중',
+  pool: '이번 라운드 보상 풀', poolChecking: '보상 풀 확인 중', poolRetry: '보상 풀 재확인 중', poolDelayed: '보상 풀 확인 지연 중', expected: '예상',
   whyOnboarding: '친구가 초대받아 첫 미션을 완료하면 보상을 받아요.',
   whyActive: '초대로 연결된 친구와 내가 VeBetter에서 활동하고 투표하면 보상을 받아요.',
   whyLeader: '이번 라운드에 활동하고 투표한 초대자 중 직접 초대 성공이 가장 많으면 보상을 받아요.',
@@ -91,7 +91,7 @@ export const ko: RoundRewardCopy = {
 export const ja: RoundRewardCopy = {
   onboarding: '新規招待報酬', active: '友だちの活動報酬', leader: 'リーダー報酬',
   round: 'ラウンド{round}', level: 'レベル{n}', thisRound: '今ラウンド', allTime: '全期間', inProgress: '進行中',
-  pool: '今ラウンドの報酬プール', poolChecking: '報酬プールを確認中', poolRetry: '報酬プールを再確認中', poolDelayed: '報酬プールの確認が遅れています',
+  pool: '今ラウンドの報酬プール', poolChecking: '報酬プールを確認中', poolRetry: '報酬プールを再確認中', poolDelayed: '報酬プールの確認が遅れています', expected: '予想',
   whyOnboarding: '招待した友だちが最初のミッションを完了すると受け取れます。',
   whyActive: 'あなたと招待でつながった友だちがVeBetterを利用して投票すると受け取れます。',
   whyLeader: '今ラウンドで活動して投票した招待者のうち、直接招待の成功数が最も多いと受け取れます。',
@@ -134,7 +134,7 @@ export const ja: RoundRewardCopy = {
 export const zh: RoundRewardCopy = {
   onboarding: '新邀请奖励', active: '好友活跃奖励', leader: '领先者奖励',
   round: '第 {round} 轮', level: '第 {n} 级', thisRound: '本轮', allTime: '全部', inProgress: '进行中',
-  pool: '本轮奖励池', poolChecking: '正在确认奖励池', poolRetry: '正在重新确认奖励池', poolDelayed: '奖励池确认延迟',
+  pool: '本轮奖励池', poolChecking: '正在确认奖励池', poolRetry: '正在重新确认奖励池', poolDelayed: '奖励池确认延迟', expected: '预计',
   whyOnboarding: '好友接受邀请并完成首次任务后，你即可获得奖励。',
   whyActive: '你和通过邀请相连的好友使用 VeBetter 并投票后，你即可获得奖励。',
   whyLeader: '本轮使用 VeBetter 并投票的邀请人中，直接邀请成功人数最多者可获得奖励。',
@@ -177,7 +177,7 @@ export const zh: RoundRewardCopy = {
 export const zhTw: RoundRewardCopy = {
   onboarding: '新邀請獎勵', active: '好友活動獎勵', leader: '領先者獎勵',
   round: '第 {round} 輪', level: '第 {n} 層', thisRound: '本輪', allTime: '全部期間', inProgress: '進行中',
-  pool: '本輪獎勵池', poolChecking: '正在確認獎勵池', poolRetry: '正在重新確認獎勵池', poolDelayed: '獎勵池確認延遲',
+  pool: '本輪獎勵池', poolChecking: '正在確認獎勵池', poolRetry: '正在重新確認獎勵池', poolDelayed: '獎勵池確認延遲', expected: '預估',
   whyOnboarding: '好友接受邀請並完成首次任務後，你就能獲得獎勵。',
   whyActive: '你和透過邀請連結的好友使用 VeBetter 並投票後，你就能獲得獎勵。',
   whyLeader: '本輪使用 VeBetter 並投票的邀請人中，直接邀請成功人數最多的人可獲得獎勵。',

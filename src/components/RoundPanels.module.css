@@ -2,6 +2,8 @@
 .pool { box-sizing: border-box; width: 100%; padding: 18px 18px 6px; border: 1px solid var(--gx-line); border-radius: 26px; overflow-wrap: anywhere; word-break: keep-all; }
 .eyebrow { color: var(--gx-gold-text); font-size: 13px; font-weight: 700; }
 .amount { margin-block: 2px 12px; color: var(--gx-gold-text); font-size: 27px; font-weight: 800; line-height: 1.25; letter-spacing: -.5px; }
+.amount span { white-space: nowrap; }
+.amount small { margin-inline-start: 8px; color: var(--gx-sub); font-size: 14px; font-weight: 700; letter-spacing: 0; }
 .pool details { border-top: 1px solid var(--gx-line); }
 /* The amount moves below the name only where a long word leaves no room beside it. */
 .pool summary { position: relative; min-height: 50px; box-sizing: border-box; padding-block: 6px; padding-inline-end: 22px; display: flex; flex-wrap: wrap; align-items: center; align-content: center; justify-content: space-between; gap: 2px 10px; list-style: none; cursor: pointer; color: var(--gx-ink); font-size: 15px; font-weight: 700; }

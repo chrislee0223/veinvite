@@ -3,7 +3,7 @@ import type { RoundRewardCopy } from './types.ts';
 export const tr: RoundRewardCopy = {
   onboarding: 'Yeni Davet Ödülleri', active: 'Arkadaş Etkinliği Ödülleri', leader: 'Lider Ödülleri',
   round: 'Tur {round}', level: 'Seviye {n}', thisRound: 'Bu tur', allTime: 'Tümü', inProgress: 'Sürüyor',
-  pool: 'Turun ödül havuzu', poolChecking: 'Ödül havuzu kontrol ediliyor', poolRetry: 'Ödül havuzu yeniden kontrol ediliyor', poolDelayed: 'Ödül havuzu onayı gecikiyor',
+  pool: 'Turun ödül havuzu', poolChecking: 'Ödül havuzu kontrol ediliyor', poolRetry: 'Ödül havuzu yeniden kontrol ediliyor', poolDelayed: 'Ödül havuzu onayı gecikiyor', expected: 'Tahmini',
   whyOnboarding: 'Davet ettiğin arkadaşın ilk görevini tamamlayınca kazanırsın.',
   whyActive: 'Sen ve davetle bağlı arkadaşların VeBetter’ı kullanıp oy verince kazanırsın.',
   whyLeader: 'Bu turda VeBetter’ı kullanıp oy verenler arasında en çok başarılı doğrudan daveti yapan kazanır.',
@@ -46,7 +46,7 @@ export const tr: RoundRewardCopy = {
 export const el: RoundRewardCopy = {
   onboarding: 'Ανταμοιβές νέων προσκλήσεων', active: 'Ανταμοιβές δραστηριότητας φίλων', leader: 'Ανταμοιβές πρωτοπόρου',
   round: 'Γύρος {round}', level: 'Επίπεδο {n}', thisRound: 'Αυτός ο γύρος', allTime: 'Συνολικά', inProgress: 'Σε εξέλιξη',
-  pool: 'Ταμείο ανταμοιβών του γύρου', poolChecking: 'Έλεγχος ταμείου', poolRetry: 'Νέος έλεγχος ταμείου', poolDelayed: 'Η επιβεβαίωση του ταμείου καθυστερεί',
+  pool: 'Ταμείο ανταμοιβών του γύρου', poolChecking: 'Έλεγχος ταμείου', poolRetry: 'Νέος έλεγχος ταμείου', poolDelayed: 'Η επιβεβαίωση του ταμείου καθυστερεί', expected: 'Εκτίμηση',
   whyOnboarding: 'Κερδίζεις όταν ένας προσκεκλημένος φίλος ολοκληρώνει την πρώτη αποστολή.',
   whyActive: 'Κερδίζεις όταν εσύ και οι φίλοι που συνδέονται με προσκλήσεις χρησιμοποιείτε το VeBetter και ψηφίζετε.',
   whyLeader: 'Κερδίζει όποιος έχει τις περισσότερες επιτυχημένες άμεσες προσκλήσεις ανάμεσα σε όσους χρησιμοποίησαν το VeBetter και ψήφισαν στον γύρο.',

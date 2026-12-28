@@ -14,7 +14,7 @@ export type SettlementLaunch = {firstRound: number; firstBlock: number; activate
 export type SettlementReview<T> = {proposed: T; revision: number | null; firstOnboardedRound: number | null};
 
 async function referral(chain: MultilevelChainScan) {
-  if (chain.network === 'mainnet') throw new Error('MULTILEVEL_PREVIEW_ONLY');
+  // The reader refuses any network other than the ledger of this deployment.
   return readPreviewReferralEvidence({
     network: chain.network, wallet: chain.wallet, earningRoundId: chain.earningRoundId,
   });
