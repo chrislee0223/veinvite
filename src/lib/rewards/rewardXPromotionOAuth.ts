@@ -9,11 +9,11 @@ export const X_OAUTH_COOKIE = process.env.NODE_ENV === 'production'
   : 'veinvite_x_connect';
 const CALLBACK_PATH = '/api/rewards/x-promotion/x-connect/callback';
 const INVITE = /^[A-HJ-NP-Z2-9]{7}$/u;
-const PREVIEW_OFFER = /^ml:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
+const ROUND_OFFER = /^ml:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 
 export function isXConnectReference(reference: string) {
-  return INVITE.test(reference) ||
-    (process.env.VERCEL_ENV === 'preview' && PREVIEW_OFFER.test(reference));
+  // Format only. The offer lookup decides whether this deployment has the five-level ledger.
+  return INVITE.test(reference) || ROUND_OFFER.test(reference);
 }
 const WALLET = /^0x[0-9a-f]{40}$/u;
 const STATE = /^[A-Za-z0-9_-]{32,96}$/u;
