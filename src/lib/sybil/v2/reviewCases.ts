@@ -46,9 +46,9 @@ export function groupCases(held: HeldReferral[]): ReviewCase[] {
       wallets: new Set(members.map(item => item.friend)).size, heldAt: members[0].heldAt,
       reasons: plainReasons(members.flatMap(item => item.codes)),
       advice: strong ? 'BLOCK' as const : 'CHECK' as const,
-      adviceText: confirmed > 0 ? `차단 추천: 같은 초대자의 친구 ${confirmed}명이 이미 시빌로 확정됐어요`
-        : strong ? '차단 추천: 서로 다른 단서가 2가지 이상 겹쳤어요'
-          : '확인 추천: 단서가 하나뿐이라 지인끼리 도운 것일 수 있어요',
+      adviceText: confirmed > 0 ? `차단 추천: 같은 초대자의 시빌 친구 ${confirmed}명`
+        : strong ? '차단 추천: 서로 다른 단서 2가지 이상'
+          : '확인 추천: 단서가 하나뿐이에요',
       waiting: members.some(item => !item.canClear),
     };
   }).sort((a, b) => a.heldAt.localeCompare(b.heldAt));

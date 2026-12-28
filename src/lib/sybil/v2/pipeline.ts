@@ -29,6 +29,8 @@ import {
 import { confirmedSiblingImmediateSwitch } from '@/lib/sybil/v2/preservedSiblingSwitch';
 import { approvedWatchDue, loadFamilySignals, recordApprovedWatch } from '@/lib/sybil/v2/familyMoney';
 import { routineRecheckMs } from '@/lib/sybil/v2/familyMoneyRules';
+import { loadAnalyticsExcludedWallets } from '@/lib/sybil/v2/analyticsExcludedWallets';
+import { vePassportSnapshotFingerprint } from '@/lib/sybil/v2/vePassportFingerprint';
 import { siblingSecuritySignals, distinctSiblingSecuritySignals } from '@/lib/sybil/v2/sameInviterSiblingSignals';
 import {
   loadRapidRewardConsolidationSignals,
@@ -1720,39 +1722,6 @@ async function loadMissionBehaviorSignals(
   return { signals, complete, retry };
 }
 
-async function loadAnalyticsExcludedWallets(
-  wallets: string[],
-): Promise<Set<string>> {
-  const normalized = unique(
-    wallets
-      .filter(Boolean)
-      .map((wallet) => normalizeWallet(wallet)),
-  );
-  if (normalized.length === 0) return new Set<string>();
-
-  const { data, error } = await supabaseAdmin
-    .from('analytics_excluded_wallets')
-    .select('wallet_address')
-    .eq('active', true)
-    .in('wallet_address', normalized);
-
-  if (error) {
-    throw new Error(
-      `Sybil analytics-exclusion lookup failed: ${error.message}`,
-    );
-  }
-
-  return new Set(
-    (data ?? [])
-      .map((row) =>
-        typeof row.wallet_address === 'string'
-          ? normalizeWallet(row.wallet_address)
-          : null,
-      )
-      .filter((wallet): wallet is string => Boolean(wallet)),
-  );
-}
-
 async function loadSecurityIdentitySignals(
   invitation: InvitationV2Row,
 ): Promise<{
@@ -2621,27 +2590,6 @@ async function loadVePassportEligibilityContext(
         ? data.entry_class
         : null,
   };
-}
-
-function vePassportSnapshotFingerprint(
-  snapshot: VePassportReferralSnapshot,
-  entryClass: string | null,
-): string {
-  return [
-    snapshot.passportVersion,
-    snapshot.activationRoundId ?? 'none',
-    entryClass ?? 'none',
-    snapshot.inviter.resolvedPassport,
-    snapshot.invitee.resolvedPassport,
-    snapshot.inviter.signalCount,
-    snapshot.invitee.signalCount,
-    snapshot.inviter.blacklisted ? 1 : 0,
-    snapshot.invitee.blacklisted ? 1 : 0,
-    snapshot.invitee.passportBlacklisted ? 1 : 0,
-    snapshot.invitee.preActivationCumulativeScore,
-    snapshot.invitee.delegatee ?? 'none',
-    snapshot.invitee.delegator ?? 'none',
-  ].join(':');
 }
 
 async function loadVePassportSignals(

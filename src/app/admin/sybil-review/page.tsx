@@ -849,7 +849,10 @@ export default function SybilReviewPage() {
               </div>
             ) : null}
 
-            <SybilCaseList refreshKey={overview} onOpen={(code) => void loadDetail(code)} />
+            <SybilCaseList refreshKey={overview} onOpen={(code) => {
+              void loadDetail(code);
+              document.getElementById('review-detail')?.scrollIntoView({ block: 'start' });
+            }} />
 
             <div className="grid">
               <section className="panel">
@@ -981,7 +984,7 @@ export default function SybilReviewPage() {
                 </div>
               </section>
 
-              <section className="panel detailPanel">
+              <section id="review-detail" className="panel detailPanel">
                 {detailLoading ? (
                   <div className="emptyState">검토 상세를 불러오는 중입니다…</div>
                 ) : !selected ? (
