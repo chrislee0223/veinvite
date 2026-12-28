@@ -1,7 +1,7 @@
 /* Home pool, rankings and network summary of the new round rewards, in the app's own colours. */
 .pool { box-sizing: border-box; width: 100%; padding: 18px 18px 6px; border: 1px solid var(--gx-line); border-radius: 26px; overflow-wrap: anywhere; word-break: keep-all; }
 .eyebrow { color: var(--gx-gold-text); font-size: 13px; font-weight: 700; }
-.amount { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; margin-block: 2px 12px; color: var(--gx-gold-text); font-size: 27px; font-weight: 800; line-height: 1.25; letter-spacing: -.5px; }
+.amount { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; margin-block: 2px 12px; color: var(--gx-gold-text); font-size: clamp(22px, 7vw, 27px); font-weight: 800; line-height: 1.25; letter-spacing: -.5px; }
 .amount span { white-space: nowrap; }
 .amount small { color: var(--gx-sub); font-size: 14px; font-weight: 700; letter-spacing: 0; }
 .pool details { border-top: 1px solid var(--gx-line); }
