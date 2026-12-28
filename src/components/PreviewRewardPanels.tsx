@@ -6,6 +6,7 @@ import {firstRoundCopy} from '@/lib/i18n/firstRoundCopy';
 import {b3trText,fill,roundRewardCopy} from '@/lib/i18n/roundRewardCopy';
 
 import {usePreviewPanel,poolMessage,type PoolState} from './usePreviewPanel';
+import {statsQuery} from '@/lib/rewards/previewPanelCache';
 import {basePart} from '@/lib/rewards/multilevelSharePolicy';
 
 type Level={depth:number;total:number;active:number;blocked:number;eligible:number;estimate:string|null};
@@ -13,7 +14,7 @@ export function PreviewNetworkStats({wallet,root,locale}:{wallet:string;root:str
   const t=roundRewardCopy(locale);
   const response=usePreviewPanel<{round:number;poolState:PoolState;levels:Level[];qualified:boolean|null;
     /** The first five-level round pays no activity reward, so it has nothing to estimate. */
-    sharedBefore?:boolean}>('panel=stats&wallet='+encodeURIComponent(wallet)+'&root='+encodeURIComponent(root));
+    sharedBefore?:boolean}>(statsQuery(wallet,root));
   const data=response?.data;
   if(!data) return response?.retry?<p role="status">{poolMessage('RETRY',t)}</p>:null;
   const count=(field:'total'|'active'|'blocked'|'eligible')=>data.levels.reduce((a,l)=>a+l[field],0);
