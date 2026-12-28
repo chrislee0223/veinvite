@@ -41,7 +41,8 @@ test('final Guide copy covers every supported locale', () => {
 });
 
 test('Guide keeps participation eligibility while public counting guidance lives with leaderboard impact', () => {
-  assert.match(guideSource, /<section className="guideCard eligibilityCard">/);
+  assert.match(guideSource, /<h3>\{t\.eligibilityTitle\}<\/h3>/);
+  assert.match(guideSource, /title: t\.newTitle, description: eligibility\.newDescription/);
   assert.doesNotMatch(guideSource, /<section className="countCard">/);
   assert.doesNotMatch(guideSource, /flow\.countDescription/);
   assert.match(leaderboardSource, /<p className="impactNote">\{t\.impactNote\}<\/p>/);
@@ -56,22 +57,13 @@ test('Korean Guide explains 3+ dApps and reusable slots precisely', () => {
   assert.match(hardeningSource, /완료된 친구의 슬롯은 다시 열려/);
 });
 
-test('Home Guide preserves its intro while using one shared card language for steps and eligibility', () => {
-  assert.match(guideSource, /<header className="guideIntro">/u);
-  assert.match(guideSource, /<span>\{t\.eyebrow\}<\/span>/u);
-  assert.match(guideSource, /<p>\{flow\.description\}<\/p>/u);
-  assert.match(guideSource, /<section className="guideCard stepsCard">/u);
+test('Home Guide shows the step names at a glance and keeps every full rule one tap away', () => {
   assert.match(guideSource, /<h2>\{t\.title\}<\/h2>/u);
   assert.doesNotMatch(guideSource, /<h1>\{t\.title\}<\/h1>/u);
-  assert.match(guideSource, /<section className="guideCard eligibilityCard">/u);
-  assert.match(
-    guideSource,
-    /<span className="stepNumber" aria-hidden="true">\{index \+ 1\}<\/span>/u,
-  );
-  assert.match(guideSource, /width:30px;[\s\S]*height:30px;/u);
-  assert.match(guideSource, /border-radius:10px;/u);
-  assert.match(guideSource, /background:rgba\(255,201,61,\.1\);/u);
-  assert.match(guideSource, /color:#ffc93d;/u);
+  assert.match(guideSource, /<details name="guide-step">/u);
+  assert.match(guideSource, /<strong>\{step\.title\}<\/strong>/u);
+  assert.match(guideSource, /<p>\{step\.description\}<\/p>/u);
+  assert.match(guideSource, /description: flow\.inviteDescription/u);
 });
 
 test('Home and Leaderboard info dialogs render one explicit close glyph and suppress generated bars', () => {

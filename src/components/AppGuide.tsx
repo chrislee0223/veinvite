@@ -1,5 +1,6 @@
 'use client';
 
+import { GameIcon } from './game/GameUi';
 import { AppNetworkComingSoon } from './AppNetworkComingSoon';
 import {useContext} from 'react';
 import {PreviewV2} from './PreviewV2';
@@ -39,106 +40,50 @@ export function InviteGuideContent({ locale }: { locale: Locale }) {
   const roundReward = { title: round.guideTitle, description: round.guideBody };
   const steps = [
     {
+      icon: 'share',
       title: t.inviteStepTitle,
       description: flow.inviteDescription,
     },
-    missionStep,
-    preview ? roundReward : rewardStep,
-  ];
+    { icon: 'flag', ...missionStep },
+    { icon: 'gift', ...(preview ? roundReward : rewardStep) },
+    { icon: 'friend', title: t.newTitle, description: eligibility.newDescription },
+    ...(preview ? [] : [{
+      icon: 'clock',
+      title: t.returningTitle,
+      description: eligibility.returningDescription,
+    } as const]),
+  ] as const;
 
+  // The names are enough at a glance. The full rule opens on a tap.
   return (
     <section className="guidePage">
-      <header className="guideIntro">
-        <span>{t.eyebrow}</span>
-        <p>{flow.description}</p>
-      </header>
-
-      <section className="guideCard stepsCard">
-        <h2>{t.title}</h2>
-        <ol className="steps">
-          {steps.map((step, index) => (
-            <li key={step.title}>
-              <span className="stepNumber" aria-hidden="true">{index + 1}</span>
-              <div>
-                <strong>{step.title}</strong>
-                <p>{step.description}</p>
-              </div>
-            </li>
-          ))}
-        </ol>
-      </section>
-
-      <section className="guideCard eligibilityCard">
-        <h2>{t.eligibilityTitle}</h2>
-        <Definition title={t.newTitle} description={eligibility.newDescription} icon="N" />
-        {!preview && <Definition title={t.returningTitle} description={eligibility.returningDescription} icon="R" />}
-      </section>
+      <h2>{t.title}</h2>
+      {steps.map((step, index) => (
+        <div key={step.title}>
+          {index === 3 ? <h3>{t.eligibilityTitle}</h3> : null}
+          <details name="guide-step">
+            <summary>
+              <span className="guideIcon"><GameIcon name={step.icon} /></span>
+              <strong>{step.title}</strong>
+            </summary>
+            <p>{step.description}</p>
+          </details>
+        </div>
+      ))}
 
       <style jsx>{`
-        .guidePage { width:min(100%,560px); margin:0 auto; padding-bottom:12px; }
-        .guideIntro { margin:0 0 22px; }
-        .guideIntro > span { color:#f8bc2e; font-size:.7rem; font-weight:950; letter-spacing:.12em; }
-        .guideIntro > p { margin:8px 0 0; color:#aaa69d; font-size:.82rem; line-height:1.58; }
-        .guideCard {
-          padding:20px;
-          border:1px solid rgba(255,205,80,.14);
-          border-radius:22px;
-          background:radial-gradient(circle at 90% 0,rgba(255,194,41,.1),transparent 34%),rgba(255,255,255,.03);
-        }
-        .guideCard + .guideCard { margin-top:18px; }
-        .guideCard h2 { margin:0 0 14px; font-size:1.08rem; letter-spacing:-.025em; }
-        .steps { margin:0; padding:0; list-style:none; }
-        .steps li {
-          padding:12px 0;
-          display:flex;
-          align-items:flex-start;
-          gap:12px;
-          border-top:1px solid rgba(255,255,255,.06);
-        }
-        .steps li > div { min-width:0; }
-        .stepNumber {
-          flex:0 0 auto;
-          width:30px;
-          height:30px;
-          display:grid;
-          place-items:center;
-          border-radius:10px;
-          background:rgba(255,201,61,.1);
-          color:#ffc93d;
-          font-size:.7rem;
-          font-weight:950;
-        }
-        .steps strong { display:block; font-size:.86rem; }
-        .steps p { margin:4px 0 0; color:#8f8b83; font-size:.75rem; line-height:1.5; overflow-wrap:anywhere; }
-        @media (max-width:560px) {
-          .guideIntro { margin-bottom:18px; }
-          .guideCard { padding:17px; }
-        }
+        .guidePage { width:min(100%,560px); margin:0 auto; }
+        h2 { margin:0 0 12px; font-size:21px; line-height:1.3; letter-spacing:-.3px; text-align:center; text-wrap:balance; }
+        h3 { margin:18px 0 4px; color:var(--gx-sub); font-size:14px; font-weight:700; }
+        details { border-bottom:1px solid var(--gx-line); }
+        summary { position:relative; min-height:74px; display:flex; align-items:center; gap:14px; padding-block:9px; padding-inline-end:26px; list-style:none; cursor:pointer; }
+        summary::-webkit-details-marker { display:none; }
+        summary::after { content:''; position:absolute; inset-inline-end:6px; width:8px; height:8px; border:solid var(--gx-gold-text); border-width:0 2px 2px 0; transform:translateY(-2px) rotate(45deg); }
+        details[open] summary::after { transform:translateY(2px) rotate(225deg); }
+        .guideIcon { flex:none; width:50px; height:50px; display:grid; place-items:center; border:1px solid var(--gx-line); border-radius:16px; color:var(--gx-gold-text); }
+        strong { min-width:0; font-size:16px; font-weight:800; line-height:1.35; overflow-wrap:anywhere; }
+        p { margin:0 0 16px; padding-inline-start:64px; color:var(--gx-sub); font-size:14px; line-height:1.55; overflow-wrap:anywhere; }
       `}</style>
     </section>
-  );
-}
-
-function Definition({
-  title,
-  description,
-  icon,
-}: {
-  title: string;
-  description: string;
-  icon: string;
-}) {
-  return (
-    <div className="definition">
-      <span aria-hidden="true">{icon}</span>
-      <div><strong>{title}</strong><p>{description}</p></div>
-      <style jsx>{`
-        .definition { padding:12px 0; display:flex; align-items:flex-start; gap:12px; border-top:1px solid rgba(255,255,255,.06); }
-        .definition > span { flex:0 0 auto; width:30px; height:30px; display:grid; place-items:center; border-radius:10px; background:rgba(255,201,61,.1); color:#ffc93d; font-size:.7rem; font-weight:950; }
-        .definition > div { min-width:0; }
-        strong { display:block; font-size:.86rem; }
-        p { margin:4px 0 0; color:#8f8b83; font-size:.75rem; line-height:1.5; overflow-wrap:anywhere; }
-      `}</style>
-    </div>
   );
 }

@@ -26,7 +26,8 @@ test('public reader does not expose fake slot states', () => {
 });
 
 test('Home uses the authenticated canary slots only in a display-only overlay', () => {
-  const home = readFileSync('src/components/HomeClient.tsx', 'utf8');
+  const home = readFileSync('src/components/HomeClient.tsx', 'utf8') +
+    readFileSync('src/components/game/FriendSlot.tsx', 'utf8');
   const projection = readFileSync('src/lib/canaryHomeDisplay.ts', 'utf8');
   assert.match(home, /deriveCanaryHomeInvites\(payload, requestWallet\)/);
   assert.match(home, /displayedSlotInvites\.get\(1\)/);
@@ -63,17 +64,22 @@ test('canary home projection produces display-only 2/5 and 5/5 records', async (
 });
 
 test('Home invitation wallets use the same compact 0xXXX…XXX format as Network and never wrap', async () => {
-  const home = readFileSync('src/components/HomeClient.tsx', 'utf8');
+  const home = readFileSync('src/components/HomeClient.tsx', 'utf8') +
+    readFileSync('src/components/game/FriendSlot.tsx', 'utf8');
   const { nodeWallet } = await import('../src/lib/networkAppViewHelpers.ts');
   assert.equal(nodeWallet('0xabcdef0000000000000000000000000000000123'), '0xABC…123');
   assert.match(home, /const shortInvitee = invite\.inviteeAddress\s*\? nodeWallet\(invite\.inviteeAddress\)/);
   assert.match(home, /className="inviteeWalletLabel"/);
-  assert.match(home, /\.slotTop \.inviteeWalletLabel \{[^}]*white-space:nowrap;/);
+  assert.match(
+    readFileSync('src/app/game-home.css', 'utf8'),
+    /\.gh \.slotTop small \{[^}]*white-space: nowrap;/,
+  );
   assert.match(home, /title=\{invite\.inviteeAddress\}/);
 });
 
 test('canary UI has no extra test or public-network badges, while public explorer stays unchanged', () => {
-  const home = readFileSync('src/components/HomeClient.tsx', 'utf8');
+  const home = readFileSync('src/components/HomeClient.tsx', 'utf8') +
+    readFileSync('src/components/game/FriendSlot.tsx', 'utf8');
   const network = readFileSync('src/components/AppNetwork.tsx', 'utf8');
   const networkSync = readFileSync('src/hooks/useNetworkPublishedLayoutSync.ts', 'utf8');
   const publicExplorer = readFileSync('src/components/PublicNetworkExplorer.tsx', 'utf8');
@@ -92,7 +98,8 @@ test('canary UI has no extra test or public-network badges, while public explore
 });
 
 test('2/5 owner-only visual slot gets the same x and confirmation, never a live release request', () => {
-  const home = readFileSync('src/components/HomeClient.tsx', 'utf8');
+  const home = readFileSync('src/components/HomeClient.tsx', 'utf8') +
+    readFileSync('src/components/game/FriendSlot.tsx', 'utf8');
   const projection = readFileSync('src/lib/canaryHomeDisplay.ts', 'utf8');
   assert.match(home, /canaryReleaseEnabled=\{showingCanarySlots\}/);
   assert.match(home, /canaryReleaseEnabled && invite\.code === 'CANARY_VISUAL_ONLY_1' && !allMissions/);
@@ -124,7 +131,8 @@ test('visual x release affects Home and Network only for this wallet until page 
   assert.deepEqual(view[1], slots[1]);
   assert.deepEqual(applyCanarySlotDemoRelease(another, slots), slots);
   assert.deepEqual(slots[0].inviteeWallet, '0xca11ab1e0000000000000000000000000000000a');
-  const home = readFileSync('src/components/HomeClient.tsx', 'utf8');
+  const home = readFileSync('src/components/HomeClient.tsx', 'utf8') +
+    readFileSync('src/components/game/FriendSlot.tsx', 'utf8');
   const network = readFileSync('src/components/AppNetwork.tsx', 'utf8');
   assert.match(home, /!isCanarySlotDemoReleased\(requestWallet, invite\.inviteSlot as 1 \| 2\)/);
   assert.match(network, /const displaySlots = wallet \? applyCanarySlotDemoRelease\(wallet, inviteSlots\) : inviteSlots/);

@@ -24,7 +24,7 @@ export function HomeGuideInfoPortal({ locale }: { locale: Locale }) {
   const guide = GUIDE_COPY[locale];
 
   useEffect(() => {
-    const target = document.querySelector<HTMLElement>('.missionCard > .missionCopy');
+    const target = document.querySelector<HTMLElement>('.missionCard .missionCopy');
     setHost(target);
     return () => setHost(null);
   }, []);
@@ -113,60 +113,28 @@ export function HomeGuideInfoPortal({ locale }: { locale: Locale }) {
     ? createPortal(
         <>
           <style>{`
-            .missionCard {
-              overflow: hidden;
-              overflow: clip;
-            }
-            .missionCard > .cardGlow {
-              background: radial-gradient(
-                circle,
-                rgba(244,183,40,.18) 0%,
-                rgba(244,183,40,.13) 44%,
-                rgba(244,183,40,.05) 68%,
-                transparent 76%
-              );
-              filter: none;
-            }
-            .missionCard > .missionCopy {
-              box-sizing: border-box;
-              padding-right: 44px;
-            }
             .veinviteGuideInfoButton {
               position: absolute;
-              z-index: 4;
-              top: 6px;
-              right: 0;
-              width: 32px;
-              height: 32px;
-              min-height: 32px;
+              top: 50%;
+              inset-inline-end: -8px;
+              width: 44px;
+              height: 44px;
               display: grid;
               place-items: center;
+              margin-top: -22px;
               padding: 0;
-              border: 1px solid rgba(255,211,92,.2);
-              border-radius: 11px;
-              background: rgba(255,205,80,.06);
-              color: #f6ca59;
+              border: 0;
+              border-radius: 14px;
+              background: none;
+              color: var(--gx-gold-text);
               line-height: 0;
               cursor: pointer;
             }
-            .veinviteGuideInfoButton:hover,
             .veinviteGuideInfoButton:focus-visible {
-              border-color: rgba(255,211,92,.46);
-              outline: none;
-              box-shadow: 0 0 0 3px rgba(244,183,40,.08);
+              outline: 3px solid var(--gx-gold-edge);
             }
             .veinviteGuideInfoButton svg {
               display: block;
-            }
-            @media (max-width: 560px) {
-              .missionCard > .missionCopy { padding-right: 40px; }
-              .veinviteGuideInfoButton {
-                top: 4px;
-                width: 30px;
-                height: 30px;
-                min-height: 30px;
-                border-radius: 10px;
-              }
             }
           `}</style>
           <button
@@ -177,7 +145,7 @@ export function HomeGuideInfoPortal({ locale }: { locale: Locale }) {
             title={guide.title}
             onClick={openGuide}
           >
-            <InfoCircleIcon size={18} />
+            <InfoCircleIcon size={22} />
           </button>
         </>,
         host,
@@ -225,19 +193,17 @@ export function HomeGuideInfoPortal({ locale }: { locale: Locale }) {
               display: grid;
               place-items: center;
               padding: 16px;
-              background: rgba(2,3,8,.84);
-              backdrop-filter: blur(10px);
+              background: rgba(0,0,0,.7);
             }
             .veinviteGuideDialog {
               width: min(100%,600px);
               max-height: min(88svh,820px);
               box-sizing: border-box;
               padding: 0;
-              border: 1px solid rgba(255,205,80,.2);
+              border: 1px solid var(--gx-line);
               border-radius: 26px;
-              background: #11120f;
-              color: #fff;
-              box-shadow: 0 30px 90px rgba(0,0,0,.58);
+              background: var(--gx-bg);
+              color: var(--gx-ink);
             }
             .veinviteGuideDialog > .veinviteSoftFocusHeader {
               border-bottom: 0;
@@ -247,7 +213,7 @@ export function HomeGuideInfoPortal({ locale }: { locale: Locale }) {
               border: 0;
               background: transparent;
               box-shadow: none;
-              color: #fff;
+              color: var(--gx-ink);
             }
             .veinviteGuideDialog > .veinviteSoftFocusHeader .veinviteSoftFocusClose::before,
             .veinviteGuideDialog > .veinviteSoftFocusHeader .veinviteSoftFocusClose::after {

@@ -32,6 +32,7 @@ import './leaderboard-country-row-capacity.css';
 import './leaderboard-column-alignment-guard.css';
 import './leaderboard-rtl-hardening.css';
 import './game-ui.css';
+import './game-home.css';
 
 const siteUrl = 'https://veinvite.vercel.app';
 const title = 'VeInvite | Verified onboarding for VeBetterDAO';

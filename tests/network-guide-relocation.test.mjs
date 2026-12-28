@@ -71,9 +71,9 @@ test('the legacy Guide tab renders one focused hardened Network runtime while re
 });
 
 test('Home exposes the invitation guide contextually without modifying the new progress and reward-claim Home implementation', () => {
-  assert.match(guidePortal, /querySelector<HTMLElement>\('\.missionCard > \.missionCopy'\)/i);
+  assert.match(guidePortal, /querySelector<HTMLElement>\('\.missionCard \.missionCopy'\)/i);
   assert.match(guidePortal, /createPortal/i);
-  assert.match(guidePortal, /<InfoCircleIcon size=\{18\} \/>/i);
+  assert.match(guidePortal, /<InfoCircleIcon size=\{22\} \/>/i);
   assert.doesNotMatch(guidePortal, /ⓘ/i);
   assert.match(guidePortal, /\.veinviteGuideInfoButton \{\s*position: absolute;/i);
   assert.match(guidePortal, /<InviteGuideContent locale=\{locale\} \/>/i);
@@ -82,14 +82,8 @@ test('Home exposes the invitation guide contextually without modifying the new p
   assert.match(home, /PROGRESS_CLAIM_COPY/i);
   assert.match(home, /rewardQueueStatus !== 'AWAITING_CLAIM'/i);
   assert.match(home, /slotReleasedAt/i);
-  assert.match(home, /<MissionDots invite=\{invite\} \/>/i);
+  assert.match(home, /<FriendSlot/i);
   assert.doesNotMatch(home, /HomeGuideInfoPortal/i);
-});
-
-test('Home decorative glow stays clipped inside the rounded invitation card', () => {
-  assert.match(guidePortal, /\.missionCard \{[\s\S]*overflow:\s*hidden;[\s\S]*overflow:\s*clip;/i);
-  assert.match(guidePortal, /\.missionCard > \.cardGlow \{[\s\S]*radial-gradient/i);
-  assert.match(guidePortal, /\.missionCard > \.cardGlow \{[\s\S]*filter:\s*none;/i);
 });
 
 test('Leaderboard exposes public counting guidance through a contextual info control', () => {

@@ -381,7 +381,7 @@ html[lang='ur'] .screen .modalCard :is(h2, p, button) {
 
 /* globals.css still gives this class the dark text of an earlier light card, which hid the title. */
 .screen .modalCard h2 {
-  color: #f8f6ef;
+  color: var(--gx-ink);
 }
 
 html[lang='ko'] .notice {

@@ -15,6 +15,8 @@ import {
 } from './AppBottomNavigation';
 import { AppHeader } from './AppHeader';
 import { PreviewRanks } from './PreviewRanks';
+import { FriendSlot } from './game/FriendSlot';
+import { GameIcon, InviteSteps } from './game/GameUi';
 import { MyMission } from './game/MyMission';
 import { PreviewRoundPool } from './PreviewRoundPool';
 import { PublicRewardForecastCard } from './PublicRewardForecastCard';
@@ -43,10 +45,10 @@ import { NOTIFICATION_COPY } from '@/lib/i18n/notificationCopy';
 import { rewardAdjustedCopy } from '@/lib/i18n/rewardAdjustedCopy';
 import { PROGRESS_CLAIM_COPY } from '@/lib/i18n/progressClaimCopy';
 import { REFERRAL_LINK_COPY } from '@/lib/i18n/referralLinkCopy';
+import { gameCopy } from '@/lib/i18n/game/gameCopy';
 import { fill, roundRewardCopy } from '@/lib/i18n/roundRewardCopy';
 import {
   LANGUAGE_STORAGE_KEY,
-  isCjkLocale,
   isLocale,
   resolveBrowserLocale,
   type SupportedLocale,
@@ -63,9 +65,7 @@ import type { InviteRecord } from '@/lib/types';
 import {
   formatB3trWei,
   formatPositiveB3trWei,
-  canEndIncompleteReferral,
   missionFlags,
-  nextMissionLabel,
   readCachedReferralLink,
   sameWallet,
 } from '@/lib/homeClientHelpers';
@@ -976,7 +976,7 @@ export function HomeClient({ initialRewardForecast = null, showPreviewClaims = f
   }
 
   return (
-    <main className={`screen${activeTab === 'guide' ? ' networkScreen' : ''}`}>
+    <main className={`screen gh${activeTab === 'guide' ? ' networkScreen' : ''}`}>
       <AppHeader
         locale={locale}
         wallet={wallet}
@@ -993,79 +993,63 @@ export function HomeClient({ initialRewardForecast = null, showPreviewClaims = f
       {activeTab==='home'&&wallet&&<MyMission key={wallet} {...{wallet,locale}}/>}
       {activeTab === 'home' ? (
         <section className="missionCard">
-          <div className="cardGlow" />
           {showPreviewClaims && wallet && <MultilevelClaims onDemand={setDemand} key={wallet} wallet={wallet} locale={locale} />}
 
-          <div
-            className={
-              isCjkLocale(locale)
-                ? 'missionCopy cjkCopy'
-                : 'missionCopy'
-            }
-          >
-            <h1>{referral.homeTitle}</h1>
+          <div className="inviteCard">
+            <div className="missionCopy">
+              <h1>{gameCopy(locale).homeTitle}</h1>
+            </div>
+            {!wallet ? (
+              <>
+                <InviteSteps locale={locale} />
+                <button
+                  type="button"
+                  className="primaryAction"
+                  disabled={isWalletModalOpen}
+                  onClick={() => {
+                    clearFeedback();
+                    openWallet();
+                  }}
+                >
+                  {isWalletModalOpen ? t.connecting : t.connectStart}
+                </button>
+              </>
+            ) : referralLinkFailed && !referralLink ? (
+              <p className="linkErrorCard" role="status">{t.loadError}</p>
+            ) : (
+              <div className="linkActions">
+                <button
+                  type="button"
+                  className="primaryAction"
+                  disabled={!referralLinkVerified || !permanentInviteUrl}
+                  onClick={() => void shareUrl(permanentInviteUrl)}
+                >
+                  <GameIcon name="share" size={22} />{t.shareInvite}
+                </button>
+                <button
+                  type="button"
+                  className="secondaryAction"
+                  aria-label={t.copyLink}
+                  title={t.copyLink}
+                  disabled={!referralLinkVerified || !permanentInviteUrl}
+                  onClick={() => void copyUrl(permanentInviteUrl)}
+                >
+                  <GameIcon name="copy" size={22} />
+                </button>
+              </div>
+            )}
           </div>
 
           {previewV2?<PreviewRoundPool onTab={changeTab} locale={locale}/>:<PublicRewardForecastCard locale={locale} initialForecast={initialRewardForecast} />}
 
-          {!wallet ? (
-            <button
-              type="button"
-              className="primaryAction"
-              disabled={isWalletModalOpen}
-              onClick={() => {
-                clearFeedback();
-                openWallet();
-              }}
-            >
-              {isWalletModalOpen ? t.connecting : t.connectStart}
-              <span aria-hidden="true">›</span>
-            </button>
-          ) : (
+          {wallet ? (
             <>
-              {referralLinkFailed && !referralLink ? (
-                <div className="linkErrorCard" role="status">
-                  <strong>{t.loadError}</strong>
-                </div>
-              ) : (
-                <div className="permanentLinkCard">
-                  {referralLink ? (
-                    <div className="linkPreview" title={permanentInviteUrl}>
-                      {permanentInviteUrl || '—'}
-                    </div>
-                  ) : (
-                    <div
-                      className="linkPreview linkPreviewSkeleton"
-                      aria-hidden="true"
-                    />
-                  )}
-                  <div className="linkActions">
-                    <button
-                      type="button"
-                      className="primaryAction compactAction"
-                      disabled={!referralLinkVerified || !permanentInviteUrl}
-                      onClick={() => void shareUrl(permanentInviteUrl)}
-                    >
-                      {t.shareInvite}
-                    </button>
-                    <button
-                      type="button"
-                      className="secondaryAction compactAction"
-                      disabled={!referralLinkVerified || !permanentInviteUrl}
-                      onClick={() => void copyUrl(permanentInviteUrl)}
-                    >
-                      {t.copyLink}
-                    </button>
-                  </div>
-                </div>
-              )}
-
               {invitesReady ? (
                 <div className="slotsBlock">
                   <div className="slotsHeading">
                     <strong>{referral.slotsLabel}</strong>
                     {previewV2 && demand && demand.wallet===wallet && demand.count>0 &&
-                      <small style={{color:'#ffcc78'}}>{fill(roundRewardCopy(locale).waiting,demand.count)}</small>}
+                      <small>{fill(roundRewardCopy(locale).waiting,demand.count)}</small>}
                     <span>{displayedSlotInvites.size}/2</span>
                   </div>
                   <FriendSlot
@@ -1081,6 +1065,7 @@ export function HomeClient({ initialRewardForecast = null, showPreviewClaims = f
                     cancelLabel={t.cancelInvite}
                     releaseLabel={releaseCopy.confirm}
                     canaryReleaseEnabled={showingCanarySlots}
+                    locale={locale}
                     onReleaseInvite={(invite, trigger) => selectInvite(invite, trigger)}
                   />
                   <FriendSlot
@@ -1096,6 +1081,7 @@ export function HomeClient({ initialRewardForecast = null, showPreviewClaims = f
                     cancelLabel={t.cancelInvite}
                     releaseLabel={releaseCopy.confirm}
                     canaryReleaseEnabled={showingCanarySlots}
+                    locale={locale}
                     onReleaseInvite={(invite, trigger) => selectInvite(invite, trigger)}
                   />
                 </div>
@@ -1110,13 +1096,13 @@ export function HomeClient({ initialRewardForecast = null, showPreviewClaims = f
                 </div>
               )}
             </>
-          )}
+          ) : null}
 
           {outstandingRewards.length > 0 ? (
             <section className="rewardsPanel">
               <div className="rewardsHeading">
                 <div>
-                  <span className="rewardIcon">◆</span>
+                  <span className="rewardIcon"><GameIcon name="gift" size={20} /></span>
                   <div>
                     <strong>{progressCopy.rewardsTitle}</strong>
                     <small>{progressCopy.rewardsCount(outstandingRewards.length)}</small>
@@ -1264,276 +1250,12 @@ export function HomeClient({ initialRewardForecast = null, showPreviewClaims = f
       />
 
       <style jsx>{`
-        .screen { min-height:100svh; box-sizing:border-box; padding:22px 16px 118px; color:#fff; background:radial-gradient(circle at 50% 16%,rgba(244,183,40,.14),transparent 32%),#080807; }
+        .screen { min-height:100svh; box-sizing:border-box; padding:22px 16px 118px; color:var(--gx-ink); background:var(--gx-bg); }
         .screen.networkScreen { height:100svh; min-height:100svh; overflow:hidden; overscroll-behavior:none; display:flex; flex-direction:column; }
         .networkTabViewport { width:min(100%,520px); max-height:720px; min-height:0; margin:0 auto; flex:1 1 auto; display:flex; }
         .networkTabViewport :global(.networkHubShell) { width:100%; height:100%; min-height:0; display:flex; }
         .networkTabViewport :global(.networkCanvasPage) { flex:1 1 auto; min-height:0; }
-        .topActions { min-width:0; display:flex; align-items:center; gap:8px; }
-        .missionCard { position:relative; overflow:hidden; width:min(100%,520px); box-sizing:border-box; margin:0 auto; padding:24px; border:1px solid rgba(255,201,61,.28); border-radius:30px; background:linear-gradient(155deg,rgba(54,40,14,.98),rgba(16,16,14,.99) 66%); box-shadow:0 28px 80px rgba(0,0,0,.44),inset 0 1px 0 rgba(255,255,255,.08); }
-        .cardGlow { position:absolute; top:-110px; right:-90px; width:250px; height:250px; border-radius:50%; background:rgba(244,183,40,.22); filter:blur(4px); pointer-events:none; }
-        .missionCopy { position:relative; z-index:1; }
-        .missionCopy h1 { max-width:100%; margin:0; font-size:clamp(2.05rem,8vw,3.05rem); line-height:1.04; letter-spacing:-.05em; text-wrap:balance; overflow-wrap:anywhere; hyphens:auto; }
-        .missionCopy.cjkCopy h1 { font-size:clamp(2rem,7vw,2.85rem); line-height:1.1; letter-spacing:-.035em; }
-        .permanentLinkCard { position:relative; z-index:1; margin-top:18px; padding:16px; border:1px solid rgba(255,205,80,.2); border-radius:19px; background:rgba(255,205,80,.055); }
-        .linkPreview { padding:11px 12px; overflow:hidden; border:1px solid rgba(255,255,255,.08); border-radius:13px; background:rgba(3,4,5,.42); color:#b8b2c2; font-size:.68rem; font-weight:750; white-space:nowrap; text-overflow:ellipsis; direction:ltr; text-align:left; }
-        .linkPreviewSkeleton { min-height:38px; box-sizing:border-box; position:relative; overflow:hidden; }
-        .linkPreviewSkeleton::after { content:''; position:absolute; top:50%; left:12px; width:68%; height:8px; border-radius:999px; background:rgba(255,255,255,.09); transform:translateY(-50%); animation:skeletonPulse 1.5s ease-in-out infinite; }
-        .linkActions { margin-top:11px; display:grid; grid-template-columns:1fr 1fr; gap:9px; }
-        .primaryAction,.secondaryAction { position:relative; z-index:1; width:100%; min-height:56px; border-radius:18px; font:inherit; font-size:.92rem; font-weight:950; cursor:pointer; overflow-wrap:anywhere; transition:transform 90ms ease; }
-        .primaryAction:active:not(:disabled),.secondaryAction:active:not(:disabled),.claimButton:active:not(:disabled),.cancelConfirm:active:not(:disabled){transform:scale(.98)}
-        .primaryAction { margin-top:24px; border:0; display:flex; align-items:center; justify-content:center; gap:10px; padding:10px 16px; background:linear-gradient(135deg,#ffd24d,#efa718); color:#17120a; box-shadow:0 16px 35px rgba(190,126,12,.25),inset 0 1px 0 rgba(255,255,255,.22); }
-        .primaryAction span { font-size:1.55rem; line-height:1; }
-        .primaryAction:disabled { opacity:.42; cursor:not-allowed; box-shadow:none; }
-        .secondaryAction { border:1px solid rgba(255,255,255,.11); background:rgba(255,255,255,.045); color:#fff; }
-        .secondaryAction:disabled { opacity:.42; cursor:not-allowed; }
-        .compactAction { min-height:44px; margin-top:0; border-radius:13px; font-size:.75rem; box-shadow:none; }
-        .slotsBlock { position:relative; z-index:1; margin-top:16px; display:grid; gap:9px; }
-        .slotsHeading { display:flex; align-items:center; justify-content:space-between; gap:12px; color:#c7c2d0; font-size:.78rem; }
-        .slotsHeading strong { overflow-wrap:anywhere; }
-        .slotsHeading span { flex:0 0 auto; min-width:42px; padding:5px 8px; border:1px solid rgba(255,255,255,.08); border-radius:999px; color:#ffd66e; text-align:center; font-size:.66rem; font-weight:950; }
-        .slotSkeleton { min-height:68px; box-sizing:border-box; position:relative; overflow:hidden; border:1px solid rgba(255,255,255,.07); border-radius:16px; background:rgba(255,255,255,.022); }
-        .slotSkeleton::after { content:''; position:absolute; top:50%; left:14px; width:54%; height:9px; border-radius:999px; background:rgba(255,255,255,.075); transform:translateY(-50%); animation:skeletonPulse 1.5s ease-in-out infinite; }
-        .linkErrorCard { position:relative; z-index:1; min-height:58px; margin-top:18px; padding:12px 14px; display:flex; align-items:center; justify-content:center; border:1px solid rgba(255,201,61,.18); border-radius:17px; background:rgba(244,183,40,.06); color:#ffd66e; text-align:center; }
-        .rewardsPanel { position:relative; z-index:1; margin-top:18px; padding:15px; border:1px solid rgba(90,222,166,.18); border-radius:18px; background:linear-gradient(145deg,rgba(35,139,99,.12),rgba(255,255,255,.025)); }
-        .rewardsHeading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
-        .rewardsHeading > div { display:flex; align-items:center; gap:9px; }
-        .rewardsHeading > div > div { display:grid; gap:2px; }
-        .rewardsHeading strong { font-size:.84rem; }
-        .rewardsHeading small { color:#84948a; font-size:.62rem; }
-        .rewardIcon { width:33px; height:33px; display:grid; place-items:center; border-radius:11px; background:rgba(64,222,156,.13); color:#77efb9; font-size:.68rem; }
-        .rewardList { margin-top:11px; display:grid; gap:8px; }
-        .rewardItem { min-width:0; padding:12px; display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:11px; border:1px solid rgba(255,255,255,.07); border-radius:14px; background:rgba(5,8,7,.36); }
-        .rewardItem.processing { grid-template-columns:minmax(0,1fr); align-items:stretch; }
-        .rewardMeta { min-width:0; display:grid; gap:3px; }
-        .rewardMeta small { color:#777e79; font-size:.59rem; direction:ltr; overflow:hidden; text-overflow:ellipsis; }
-        .rewardMeta strong { color:#e4eee8; font-size:.75rem; overflow-wrap:anywhere; }
-        .rewardAdjustmentMeta { color:#d7b85d; font-size:.58rem; font-weight:850; line-height:1.35; overflow-wrap:anywhere; }
-        .claimButton { min-height:38px; padding:0 12px; border:0; border-radius:11px; background:linear-gradient(135deg,#ffd24d,#efa718); color:#17120a; font:inherit; font-size:.65rem; font-weight:950; cursor:pointer; white-space:nowrap; transition:transform 90ms ease; }
-        .claimButton:disabled { opacity:.55; cursor:not-allowed; }
-        .processingBadge { max-width:130px; padding:6px 8px; border:1px solid rgba(255,255,255,.08); border-radius:10px; background:rgba(255,255,255,.035); color:#9b979f; font-size:.58rem; font-weight:850; text-align:center; overflow-wrap:anywhere; }
-        .modalBackdrop { position:fixed; z-index:100; inset:0; display:grid; place-items:center; padding:20px; background:rgba(2,3,10,.78); backdrop-filter:blur(10px); }
-        .modalCard { width:min(100%,410px); max-height:calc(100dvh - 40px); overflow-y:auto; box-sizing:border-box; padding:25px; border:1px solid rgba(255,205,80,.2); border-radius:25px; background:#11120f; text-align:center; box-shadow:0 30px 90px rgba(0,0,0,.5); }
-        .warningIcon { width:50px; height:50px; margin:0 auto 15px; border-radius:17px; display:grid; place-items:center; background:rgba(255,91,111,.1); color:#ff7186; font-size:1.2rem; font-weight:950; }
-        .modalCard h2 { margin:0; font-size:1.4rem; letter-spacing:-.03em; overflow-wrap:anywhere; }
-        .modalCard p { margin:11px 0 0; color:#a39eaf; font-size:.88rem; line-height:1.55; overflow-wrap:anywhere; }
-        .cancelConfirm { min-height:44px; margin-top:16px; border:0; background:transparent; color:#ff7186; font:inherit; font-size:.8rem; font-weight:900; cursor:pointer; transition:transform 90ms ease; }
-        @media (prefers-reduced-motion: reduce) {
-          .primaryAction,.secondaryAction,.claimButton,.cancelConfirm { transition:none; }
-          .primaryAction:active:not(:disabled),.secondaryAction:active:not(:disabled),.claimButton:active:not(:disabled),.cancelConfirm:active:not(:disabled) { transform:none; }
-        }
-        @keyframes skeletonPulse { 0%,100% { opacity:.5; } 50% { opacity:1; } }
-        @media (max-width:560px) {
-          .missionCard { padding:21px 18px; border-radius:26px; }
-          .missionCopy h1 { font-size:clamp(1.9rem,10vw,2.6rem); }
-          .missionCopy.cjkCopy h1 { font-size:clamp(1.9rem,9vw,2.4rem); }
-        }
-        @media (max-width:420px) {
-          .rewardItem { grid-template-columns:1fr; }
-          .claimButton,.processingBadge { width:100%; max-width:none; box-sizing:border-box; }
-        }
-        @media (max-width:340px) {
-          .linkActions { grid-template-columns:1fr; }
-        }
       `}</style>
     </main>
   );
 }
-
-function MissionDots({ invite }: { invite: InviteRecord }) {
-  const flags = missionFlags(invite);
-  const current = flags.findIndex((done) => !done);
-
-  return (
-    <div className="missionDots" aria-label={`${flags.filter(Boolean).length}/5`}>
-      {flags.map((done, index) => (
-        <span
-          key={index}
-          className={`missionDot ${done ? 'done' : ''} ${index === current ? 'current' : ''}`}
-        />
-      ))}
-      <style jsx>{`
-        .missionDots { display:flex; align-items:center; gap:9px; }
-        .missionDot { position:relative; width:9px; height:9px; border-radius:50%; background:rgba(255,255,255,.13); }
-        .missionDot.done { background:#f4b728; box-shadow:0 0 10px rgba(244,183,40,.32); }
-        .missionDot.current { background:#f4b728; }
-        .missionDot.current::after { content:''; position:absolute; inset:-5px; border:1px solid rgba(244,183,40,.48); border-radius:50%; animation:stagePulse 1.8s ease-in-out infinite; }
-        @keyframes stagePulse { 0%,100% { transform:scale(.82); opacity:.3; } 50% { transform:scale(1.08); opacity:.9; } }
-        @media (prefers-reduced-motion: reduce) { .missionDot.current::after { animation:none; opacity:.65; } }
-      `}</style>
-    </div>
-  );
-}
-
-function FriendSlot({
-  number,
-  invite,
-  copy,
-  progressCopy,
-  onShare,
-  shareDisabled,
-  onCopyLegacy,
-  onCancelLegacy,
-  onReleaseInvite,
-  copyLabel,
-  cancelLabel,
-  releaseLabel,
-  canaryReleaseEnabled = false,
-}: {
-  number: 1 | 2;
-  invite?: InviteRecord;
-  copy: (typeof REFERRAL_LINK_COPY)[SupportedLocale];
-  progressCopy: (typeof PROGRESS_CLAIM_COPY)[SupportedLocale];
-  onShare: () => void;
-  shareDisabled: boolean;
-  onCopyLegacy: (invite: InviteRecord) => void;
-  onCancelLegacy: (
-    invite: InviteRecord,
-    trigger: HTMLButtonElement,
-  ) => void;
-  onReleaseInvite: (
-    invite: InviteRecord,
-    trigger: HTMLButtonElement,
-  ) => void;
-  copyLabel: string;
-  cancelLabel: string;
-  releaseLabel: string;
-  canaryReleaseEnabled?: boolean;
-}) {
-  const legacyWaiting =
-    Boolean(invite) &&
-    invite?.status === 'PENDING_ACCEPTANCE' &&
-    !invite.inviteeAddress;
-
-  if (!invite) {
-    return (
-      <button
-        type="button"
-        className="friendSlot available"
-        disabled={shareDisabled}
-        onClick={onShare}
-      >
-        <span className="slotNumber">{number}</span>
-        <span className="slotCopy">
-          <strong>{progressCopy.inviteFriend}</strong>
-          <small>{progressCopy.sharePermanentLink} ↗</small>
-        </span>
-        <span className="slotState" aria-hidden="true">↗</span>
-        <style jsx>{slotStyles}</style>
-      </button>
-    );
-  }
-
-  if (legacyWaiting) {
-    return (
-      <div className="friendSlot legacy">
-        <span className="slotNumber">{number}</span>
-        <div className="slotCopy">
-          <strong>{copy.slotLegacyWaiting}</strong>
-        </div>
-        <div className="legacyActions">
-          <button type="button" onClick={() => onCopyLegacy(invite)}>
-            {copyLabel}
-          </button>
-          <button
-            type="button"
-            className="danger"
-            onClick={(event) =>
-              onCancelLegacy(invite, event.currentTarget)}
-          >
-            {cancelLabel}
-          </button>
-        </div>
-        <style jsx>{slotStyles}</style>
-      </div>
-    );
-  }
-
-  const allMissions = missionFlags(invite).every(Boolean);
-  const showRelease = canEndIncompleteReferral(invite) ||
-    (canaryReleaseEnabled && invite.code === 'CANARY_VISUAL_ONLY_1' && !allMissions);
-  const finalChecking = allMissions && !invite.slotReleasedAt;
-  const shortInvitee = invite.inviteeAddress
-    ? nodeWallet(invite.inviteeAddress)
-    : '';
-  const statusText = finalChecking
-    ? progressCopy.finalCheck
-    : invite.status === 'UNDER_REVIEW'
-      ? copy.slotReview
-      : copy.slotInProgress;
-  const nextLabel = nextMissionLabel(invite);
-
-  return (
-    <div className={`friendSlot detailed ${finalChecking ? 'review' : 'progress'} ${showRelease ? 'releasable' : ''}`}>
-      <span className="slotNumber">{number}</span>
-      <div className="slotCopy detailedCopy">
-        <div className="slotTop">
-          <strong>{statusText}</strong>
-          {shortInvitee ? (
-            <small className="inviteeWalletLabel" dir="ltr" title={invite.inviteeAddress}>
-              {shortInvitee}
-            </small>
-          ) : null}
-        </div>
-        <MissionDots invite={invite} />
-        {nextLabel && !finalChecking ? (
-          <span className="stageText">{`${progressCopy.currentStep} · ${nextLabel}`}</span>
-        ) : null}
-      </div>
-      {showRelease ? (
-        <button
-          type="button"
-          className="slotReleaseButton"
-          aria-label={`${releaseLabel}: ${shortInvitee}`}
-          title={releaseLabel}
-          onClick={(event) => onReleaseInvite(invite, event.currentTarget)}
-        >
-          ×
-        </button>
-      ) : null}
-      <style jsx>{slotStyles}</style>
-    </div>
-  );
-}
-
-const slotStyles = `
-  .friendSlot { width:100%; box-sizing:border-box; min-width:0; min-height:68px; padding:12px; display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:11px; border:1px solid rgba(255,255,255,.085); border-radius:16px; background:rgba(255,255,255,.035); color:#fff; text-align:left; }
-  button.friendSlot { font:inherit; cursor:pointer; transition:transform 90ms ease; }
-  button.friendSlot:active:not(:disabled) { transform:scale(.99); }
-  button.friendSlot:disabled { opacity:.55; cursor:not-allowed; }
-  .friendSlot.available { border-style:dashed; background:rgba(255,255,255,.022); }
-  .friendSlot.review { border-color:rgba(255,205,80,.2); background:rgba(244,183,40,.055); }
-  .friendSlot.progress { border-color:rgba(91,212,162,.16); background:rgba(42,164,116,.05); }
-  .friendSlot.detailed { position:relative; align-items:start; min-height:94px; grid-template-columns:auto minmax(0,1fr); }
-  .friendSlot.detailed.review { min-height:68px; }
-  .friendSlot.detailed.releasable { padding-right:50px; }
-  .slotReleaseButton { position:absolute; top:7px; right:7px; width:38px; height:38px; display:grid; place-items:center; padding:0; border:1px solid rgba(255,255,255,.1); border-radius:12px; background:rgba(255,255,255,.045); color:#e4b6bc; font:inherit; font-size:1.25rem; line-height:1; cursor:pointer; }
-  .slotReleaseButton:hover:not(:disabled),.slotReleaseButton:focus-visible { border-color:rgba(255,123,139,.5); background:rgba(255,91,111,.1); }
-  .slotReleaseButton:focus-visible { outline:2px solid #ffd66e; outline-offset:2px; }
-  .slotNumber { width:36px; height:36px; display:grid; place-items:center; border-radius:12px; background:rgba(244,183,40,.12); color:#ffd66e; font-size:.76rem; font-weight:950; }
-  .available .slotNumber { background:rgba(255,255,255,.045); color:#8d8797; }
-  .slotCopy { min-width:0; display:grid; gap:4px; }
-  .slotCopy strong { color:#ded9e7; font-size:.74rem; line-height:1.38; overflow-wrap:anywhere; }
-  .slotCopy small { direction:ltr; color:#837e8e; font-size:.62rem; font-weight:750; overflow-wrap:anywhere; }
-  .slotTop strong { min-width:0; flex:1 1 auto; }
-  .slotTop .inviteeWalletLabel { flex:0 0 auto; white-space:nowrap; overflow-wrap:normal; }
-  .detailedCopy { gap:8px; }
-  .slotTop { min-width:0; display:flex; align-items:center; justify-content:space-between; gap:8px; }
-  .stageText { color:#8f9b91; font-size:.63rem; line-height:1.4; overflow-wrap:anywhere; }
-  .review .stageText { color:#b3a681; }
-  .slotState { width:28px; height:28px; display:grid; place-items:center; border-radius:10px; color:#ffd66e; background:rgba(244,183,40,.08); font-weight:950; }
-  .available .slotState { color:#ffd66e; }
-  .legacyActions { display:grid; gap:5px; }
-  .legacyActions button { min-height:28px; max-width:110px; padding:4px 8px; border:1px solid rgba(255,255,255,.09); border-radius:9px; background:rgba(255,255,255,.04); color:#d9d5df; font:inherit; font-size:.58rem; font-weight:850; overflow-wrap:anywhere; }
-  .legacyActions button.danger { color:#ff8292; border-color:rgba(255,113,134,.13); background:rgba(255,91,111,.045); }
-  @media (prefers-reduced-motion: reduce) {
-    button.friendSlot { transition:none; }
-    button.friendSlot:active:not(:disabled) { transform:none; }
-  }
-  @media (max-width:360px) {
-    .friendSlot.legacy { grid-template-columns:auto minmax(0,1fr); }
-    .legacyActions { grid-column:1 / -1; grid-template-columns:1fr 1fr; }
-    .legacyActions button { max-width:none; }
-    .slotTop { align-items:flex-start; flex-direction:column; gap:3px; }
-  }
-`;

@@ -11,6 +11,7 @@ export type GameCopy = {
   swapHint: string; swapGo: string;
   voteHint: string; voteGo: string;
   inviteToo: string; myMission: string; resume: string;
+  homeTitle: string; doInvite: string; doMission: string; doGet: string;
 };
 
 export type GameCopyPack = Partial<Record<SupportedLocale, GameCopy>>;

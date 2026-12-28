@@ -293,9 +293,10 @@ const rewardForecastCard = read(
 const forecastIndex = homeClient.search(
   /<PublicRewardForecastCard\s+locale=\{locale\}(?:\s+initialForecast=\{initialRewardForecast\})?\s*\/>/,
 );
-const walletBranchIndex = homeClient.indexOf('{!wallet ? (');
-if (forecastIndex < 0 || walletBranchIndex <= forecastIndex) {
-  failures.push('Reward forecast must render directly on Home before wallet connect or invite-link actions.');
+const inviteCardIndex = homeClient.indexOf('className="inviteCard"');
+const connectedOnlyIndex = homeClient.indexOf('{wallet ? (', inviteCardIndex);
+if (inviteCardIndex < 0 || forecastIndex < inviteCardIndex || connectedOnlyIndex < forecastIndex) {
+  failures.push('Reward forecast must follow the invite card on Home for everyone, connected or not.');
 }
 if (
   /createPortal|MutationObserver|leaderboardPage/.test(rewardForecastCard)

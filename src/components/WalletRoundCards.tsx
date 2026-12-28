@@ -2,6 +2,7 @@
 
 import {useEffect,useState} from 'react';
 import styles from './RoundRewards.module.css';
+import {GameIcon} from './game/GameUi';
 import {ROUND_REWARDS_CHANGED_EVENT} from '@/lib/rewards/roundRewardHistory';
 import {fetchWithin} from '@/lib/fetchWithin';
 import {rewardNetwork} from '@/lib/rewards/roundRewardNetwork';
@@ -12,6 +13,7 @@ import {REWARD_X_PROMOTION_AUTO_COPY} from '@/lib/i18n/rewardXPromotionAutoCopy'
 import {rewardReceiptShareLabel} from '@/lib/rewards/rewardReceiptShare';
 import {categories,shareCopy,type WalletRound} from '@/lib/rewards/multilevelSharePolicy';
 
+const icon={onboarding:'friend',active:'network',leader:'trophy'} as const;
 const shareStatus={QUEUED:'shareQueued',PAID:'sharePaid',RETURNED:'shareReturned',REVIEW:'shareReview'} as const;
 const returnReason={UNSHARED:'unshared',PRIVATE:'madePrivate',DELETED:'deleted',EDITED:'edited'} as const;
 
@@ -49,12 +51,15 @@ export function WalletRoundCards({rows,locale,wallet,reload,busy}:{
   }
   return <section aria-label={t.rewards} style={{overflowWrap:'anywhere'}}>
     {rows.map(row=><article key={row.round}>
-      <strong>{fill(t.round,row.round)}{rewardNetwork==='testnet'&&(locale==='ko'?' · 테스트넷':' · Testnet')}</strong>
-      <h3>{t.baseTotal} {b3trText(locale,row.base)}</h3>
+      <div className={styles.total}>
+        <span>{t.baseTotal} · {fill(t.round,row.round)}{rewardNetwork==='testnet'&&(locale==='ko'?' · 테스트넷':' · Testnet')}</span>
+        <h3>{b3trText(locale,row.base)}</h3>
+      </div>
       {categories.map(category=>{
         const part=row.breakdown.find(p=>p.category===category);
         if(!part||part.baseClaimWei==='0') return null;
         return <div key={category} className={styles.part}>
+          <GameIcon name={icon[category]} size={24}/>
           <div className={styles.line}>
             <span>{t[category]}</span><b>{b3trText(locale,part.baseClaimWei)}</b>
           </div>
@@ -64,14 +69,19 @@ export function WalletRoundCards({rows,locale,wallet,reload,busy}:{
             </div>}
         </div>;
       })}
-      {row.state==='OPEN'&&!row.closing&&<p>{t.claimBefore}</p>}
+      {row.state==='OPEN'&&!row.closing&&<p className={styles.deadline}><GameIcon name="clock" size={20}/><span>{t.claimBefore}</span></p>}
       {row.state==='OPEN'&&row.closing?
         <p role="status">{t.roundChanged}</p>:
-      row.state==='OPEN'?<button className={styles.primary} disabled={busy||loading}
+      row.state==='OPEN'?<button className={styles.primary} data-main-action disabled={busy||loading}
         onClick={()=>void submit({component:'BASE',round:row.round})}>
         {loading||sent?t.processing:t.claimAll}</button>:
-      <p role="status" className={row.state==='CONFIRMED'||row.arrived?styles.paid:undefined}>
-        {row.state==='CONFIRMED'?t.paid:row.arrived?t.arrived:t.processing}</p>}
+      <div role="status" className={styles.way}>
+        {/* Asked, on the way, in the wallet. */}
+        <span className={styles.wayDone}><GameIcon name="check" size={22}/></span>
+        <span className={row.state==='CONFIRMED'||row.arrived?styles.wayDone:styles.wayNow}><GameIcon name="gift" size={22}/></span>
+        <span className={row.state==='CONFIRMED'||row.arrived?styles.wayNow:undefined}><GameIcon name="wallet" size={22}/></span>
+        <b>{row.state==='CONFIRMED'?t.paid:row.arrived?t.arrived:t.processing}</b>
+      </div>}
       {row.state==='RESERVED'&&row.arrived&&<p>{t.arrivedNote}</p>}
       {row.state==='CONFIRMED'&&<>
         {row===connect?<p>{t.connectFirst}</p>:

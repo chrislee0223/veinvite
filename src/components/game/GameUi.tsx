@@ -21,6 +21,11 @@ const ICONS = {
   gift: <><rect x="4" y="11" width="16" height="9" rx="2" /><path d="M3 7.500h18V11H3zM12 7.500V20M12 7.500C10 3 5.500 3.500 7 7.500M12 7.500c2-4.500 6.500-4 5 0" /></>,
   copy: <><rect x="8" y="8" width="12" height="12" rx="3" /><path d="M16 8V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v6a3 3 0 0 0 3 3h1" /></>,
   clock: <><circle cx="12" cy="12" r="8.500" /><path d="M12 7v5l3.500 2" /></>,
+  share: <><path d="M12 15V4M8 7.500L12 4l4 3.500" /><path d="M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" /></>,
+  plus: <path d="M12 5v14M5 12h14" />,
+  flag: <path d="M6 21V4M6 5h11l-2.500 4L17 13H6" />,
+  network: <><circle cx="12" cy="5.500" r="2.500" /><circle cx="6" cy="17.500" r="2.500" /><circle cx="18" cy="17.500" r="2.500" /><path d="M10.900 7.800L7.100 15.200M13.100 7.800l3.800 7.400M8.500 17.500h7" /></>,
+  trophy: <><path d="M7 4h10v5a5 5 0 0 1-10 0zM12 14v4M8 20.500h8" /><path d="M7 6H4a3.500 3.500 0 0 0 3.500 4.500M17 6h3a3.500 3.500 0 0 1-3.500 4.500" /></>,
   cross: <path d="M7 7l10 10M17 7L7 17" />,
 } as const;
 
@@ -145,5 +150,17 @@ export function GameScreen({ children, locale, onLocaleChange }: {
       </header>
       {children}
     </main>
+  );
+}
+
+/** What inviting is, in three pictures, for someone who has not started. */
+export function InviteSteps({ locale }: { locale: Locale }) {
+  const copy = gameCopy(locale);
+  return (
+    <ol className="gx-three">
+      <li><span className="gx-tile"><GameIcon name="friend" /></span>{copy.doInvite}</li>
+      <li><span className="gx-tile"><GameIcon name="flag" /></span>{copy.doMission}</li>
+      <li><span className="gx-tile"><GameIcon name="gift" /></span>{copy.doGet}</li>
+    </ol>
   );
 }
