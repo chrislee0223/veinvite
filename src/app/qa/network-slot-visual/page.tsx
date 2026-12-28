@@ -32,7 +32,7 @@ export default function QaNetworkSlotVisualPage() {
         placeItems: 'center',
         padding: 16,
         boxSizing: 'border-box',
-        background: '#080807',
+        background: 'var(--gx-bg)',
         color: '#f8f6ef',
       }}
     >

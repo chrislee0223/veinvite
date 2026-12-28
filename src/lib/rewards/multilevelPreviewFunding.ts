@@ -9,6 +9,7 @@ import {loadCanonicalRewardTransactionEvidence} from './transactionVerificationL
 import {readVeInviteRewardPoolStatus,VEINVITE_APP_ID} from './onchainPool';
 import {ledgerWorkerEnabled} from './multilevelPreviewConfig';
 import {previewV2Network} from './multilevelPreviewDemand';
+import {poolAlert} from './multilevelPoolWait';
 import {LEDGER_NODES,allocationPools,classifyPool,type FundingSignal} from './multilevelPoolEvidence';
 
 const signatures={
@@ -25,8 +26,8 @@ const messages={
   POOL_PROCESSING:'보상 풀 확인 및 정산 중',
   POOL_READ_FAILED:'보상 풀 조회 실패 · 자동 재확인 중',
   POOL_REVIEW:'입금 또는 정산 기록 불일치 · 추가 이체 전 점검 필요',
-  POOL_DELAY_5M:'보상 풀 이체 후 5분 이상 지연 · 정산 상태 확인 필요',
-  POOL_URGENT_10M:'보상 풀 이체 후 10분 이상 지연 · 긴급 점검 필요',
+  POOL_DELAY_5M:'보상 풀 이체 후 5분 경과 · 확정 대기 중',
+  POOL_URGENT_10M:'보상 풀 이체 후 10분 경과 · 확정 대기 중',
   POOL_READY:'이번 라운드 보상 풀 확정',
 } as const;
 
@@ -96,12 +97,13 @@ export async function advancePreviewFunding(){
   if(finishError||!state?.phase) throw Error('POOL_CHECK_FAILED');
   const code=state.notice as keyof typeof messages;
   if(code&&Object.hasOwn(messages,code)){
-    const log=['POOL_READY','POOL_PROCESSING','POOL_ALLOCATION_PENDING'].includes(code)?console.info:console.warn;
+    const log=['POOL_READY','POOL_PROCESSING','POOL_ALLOCATION_PENDING','POOL_DELAY_5M','POOL_URGENT_10M'].includes(code)?console.info:console.warn;
     log('VeInvite preview funding',job.round,code,messages[code]);
-    if(['POOL_TRANSFER_REQUIRED','POOL_REVIEW','POOL_DELAY_5M','POOL_URGENT_10M'].includes(code)) {
-      const {notifyOperator}=await import('@/lib/monitoring/operatorAlert');
-      await notifyOperator([code]);
-    }
+  }
+  const alert=poolAlert(code,String(state.phase),result.at,Date.now());
+  if(alert){
+    const {notifyOperator}=await import('@/lib/monitoring/operatorAlert');
+    await notifyOperator([alert]);
   }
   return {phase:String(state.phase),round:job.round,closes:state.closes,level:state.level??0,notice:code??null};
 }

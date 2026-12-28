@@ -167,13 +167,13 @@ export function QaNetworkI18nStateHarness({
       </section>
 
       <style jsx>{`
-        .qaNetworkPage{min-height:100dvh;box-sizing:border-box;padding:14px;background:#080807;color:#f8f6ef;font-family:system-ui,sans-serif}
+        .qaNetworkPage{min-height:100dvh;box-sizing:border-box;padding:14px;background:var(--gx-bg);color:#f8f6ef;font-family:system-ui,sans-serif}
         .qaNetworkCard{width:min(100%,520px);height:min(620px,calc(100dvh - 28px));min-height:520px;margin:0 auto;display:flex;flex-direction:column;overflow:hidden;border:1px solid rgba(255,255,255,.06);border-radius:18px;background:#090907}
         .qaNetworkHeader{min-height:44px;padding-inline:10px 7px;display:flex;align-items:center;gap:8px;border-bottom:1px solid rgba(255,255,255,.05)}
         .qaNetworkHeader>strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#d8d3ca;font-size:.68rem}
         .qaToolbar{margin-inline-start:auto;display:flex;gap:3px}
         .qaToolbar button{width:28px;height:29px;padding:0;border:1px solid rgba(255,205,80,.13);border-radius:8px;background:rgba(18,18,15,.92);color:#bbb5aa}
-        .qaStage{position:relative;flex:1;min-height:0;overflow:hidden;background:radial-gradient(ellipse at 50% 50%,rgba(244,183,40,.036),transparent 36%),#080807}
+        .qaStage{position:relative;flex:1;min-height:0;overflow:hidden;background:radial-gradient(ellipse at 50% 50%,rgba(244,183,40,.036),transparent 36%),var(--gx-bg)}
         .qaNode{position:absolute;width:52px;height:52px;display:grid;place-items:center;border:1px solid rgba(210,174,65,.38);border-radius:50%;background:#0d0d0b;color:#c79f36;transform:translate(-50%,-50%)}
         .qaNode>span{font-size:.62rem;font-weight:900}
         .qaNode>small{position:absolute;top:calc(100% + 6px);left:50%;width:92px;transform:translateX(-50%);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;color:#b28c32;font-size:.48rem;font-weight:850}

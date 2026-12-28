@@ -142,8 +142,8 @@ for (const locale of ['ko','en']) {
     await expect(page.getByText(ko?'새로 들어온 유저를 빼고':'leaves out users who joined')).toBeVisible();
     await page.getByRole('button',{name:ko?'전체 기간':'All time'}).click();
     await expect(page.locator('tbody')).toContainText('9.00');
-    // Total first, one unit note, and nothing earned shown as a dash.
-    await expect(page.locator('th').nth(2)).toHaveText(ko?'총보상':'Total');
+    // Total first with its unit, and nothing earned shown as a dash.
+    await expect(page.locator('th').nth(2)).toHaveText(ko?'총보상 (B3TR)':'Total (B3TR)');
     await expect(page.locator('tbody td').nth(4)).toHaveText('–');
     // The edge hint shows only while more amounts are hidden to the side.
     const frame=page.locator('div:has(> div > table)');

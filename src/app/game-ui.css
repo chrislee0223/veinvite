@@ -11,6 +11,8 @@
   --gx-sub: #b4b4b4;
   --gx-dim: #9c9c9c;
   --gx-line: #3a3a3a;
+  /* The only fill besides gold: marks the viewer's own row and empty picture places. */
+  --gx-soft: #282828;
   --gx-edge: #777;
   --gx-gold: #fcc101;
   --gx-gold-text: #fcc101;
@@ -25,6 +27,7 @@
   --gx-sub: #555;
   --gx-dim: #707070;
   --gx-line: #d6d6d6;
+  --gx-soft: #f2f2f2;
   --gx-edge: #8a8a8a;
   --gx-gold-text: #806000;
   --gx-gold-edge: #a87f00;

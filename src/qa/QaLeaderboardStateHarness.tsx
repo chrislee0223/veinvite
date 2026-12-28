@@ -228,7 +228,7 @@ export function QaLeaderboardStateHarness({
         minHeight: '100dvh',
         boxSizing: 'border-box',
         padding: '22px 18px 118px',
-        background: '#080807',
+        background: 'var(--gx-bg)',
         color: '#fff',
       }}
     >

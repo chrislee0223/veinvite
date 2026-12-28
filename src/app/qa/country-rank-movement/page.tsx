@@ -25,7 +25,7 @@ export default async function QaCountryRankMovementPage({ searchParams }: PagePr
         minHeight: '100dvh',
         padding: '24px 16px 100px',
         color: '#fff',
-        background: '#080807',
+        background: 'var(--gx-bg)',
       }}
     >
       <div style={{ width: 'min(100%, 520px)', marginInline: 'auto' }}>

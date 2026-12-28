@@ -9,6 +9,7 @@ import {fill,roundRewardCopy} from '@/lib/i18n/roundRewardCopy';
 import {LEADERBOARD_COPY} from '@/lib/i18n/leaderboardCopy';
 import {COUNTRY_LEADERBOARD_COPY} from '@/lib/i18n/countryLeaderboardCopy';
 import {CountryFlag} from './CountryFlag';
+import {InfoCircleIcon} from './InfoCircleIcon';
 import {NetworkWalletIdentity} from './NetworkWalletIdentity';
 import {usePreviewPanel} from './usePreviewPanel';
 import podium from './PodiumRank.module.css';
@@ -26,11 +27,12 @@ function countryName(code:string,locale:SupportedLocale){
 export function PreviewRanks({locale,wallet}:{locale:SupportedLocale;wallet?:string|null}){
   const t=roundRewardCopy(locale);
   // Short names keep the first two amounts whole on a phone.
-  const rewards={total:t.colTotal,onboarding:t.colOnboarding,activity:t.colActive,leader:t.colLeader};
+  const rewards={total:t.colTotal+' (B3TR)',onboarding:t.colOnboarding,activity:t.colActive,leader:t.colLeader};
   const [country,setCountry]=useState(false);
   const [all,setAll]=useState(false);
   const [sort,setSort]=useState('total');
   const [page,setPage]=useState(0);
+  const [about,setAbout]=useState(false);
   const data=usePreviewPanel<{rows:Row[];round:number}>('panel=ranks&country='+Number(country)+'&all='+Number(all)+'&sort='+sort+'&page='+page)?.data;
   const change=(metric:string)=>{setSort(metric);setPage(0);};
   const paid=all&&!country;
@@ -58,7 +60,7 @@ export function PreviewRanks({locale,wallet}:{locale:SupportedLocale;wallet?:str
     </div>
     {!data?<p className={styles.state} role="status">{data===null?t.ranksWait:'…'}</p>:
       !rows.length?<p className={styles.state}>{t.noResults}</p>:
-      <div className={styles.frame} data-more={hidden||undefined}><div className={styles.scroll} ref={table} onScroll={measure}><table><thead><tr>
+      <div className={styles.frame} data-more={hidden||undefined}><div className={styles.scroll} ref={table} onScroll={measure}><table data-paid={paid||undefined}><thead><tr>
         <th>{LEADERBOARD_COPY[locale].rank}</th><th>{country?COUNTRY_LEADERBOARD_COPY[locale].country:LEADERBOARD_COPY[locale].wallet}</th>
         {paid&&amounts.map(k=>head(k,rewards[k]))}
         {head('invited',country?t.colNewUsers:t.colInvited)}
@@ -77,10 +79,13 @@ export function PreviewRanks({locale,wallet}:{locale:SupportedLocale;wallet?:str
       <button type="button" disabled={!page} onClick={()=>setPage(page-1)}>{t.previous}</button>
       <button type="button" disabled={!more} onClick={()=>setPage(page+1)}>{t.next}</button></div>}
     {rows.length>0&&!country&&<div className={styles.notes}>
-      <p>{paid?t.paidNote:
-        t.roundNote}</p>
-      {paid&&rows.some(r=>r.pending)&&<p>{t.provisionalNote}</p>}
-      {rows.some(r=>r.trophy)&&<p>{t.trophyNote}</p>}
+      <div>
+        {!paid&&<p>{t.roundNote}</p>}
+        {paid&&rows.some(r=>r.pending)&&<p>{t.provisionalNote}</p>}
+        {rows.some(r=>r.trophy)&&<p>🏆 {t.trophy}</p>}
+        {paid&&about&&<p role="note">{t.paidNote}</p>}
+      </div>
+      {paid&&<button type="button" aria-label={t.colTotal} aria-expanded={about} onClick={()=>setAbout(!about)}><InfoCircleIcon/></button>}
     </div>}
   </section>;
 }

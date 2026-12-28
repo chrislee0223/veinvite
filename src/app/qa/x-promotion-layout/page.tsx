@@ -21,7 +21,7 @@ export default async function QaXPromotionLayoutPage({
         minHeight: '100dvh',
         boxSizing: 'border-box',
         padding: '10px',
-        background: '#080807',
+        background: 'var(--gx-bg)',
         color: '#fff',
       }}
     >

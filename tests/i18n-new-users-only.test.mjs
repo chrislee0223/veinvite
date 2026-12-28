@@ -34,5 +34,5 @@ test('the first five-level round explains in all 29 languages why it shows no am
   const copy = await source('src/lib/i18n/firstRoundCopy.ts');
   assert.equal(new Set([...copy.matchAll(/^ {2}'?([a-z-]+)'?: '[^']{15,}',$/gmu)].map(([, locale]) => locale)).size, 29);
   assert.match(await source('src/components/PreviewRewardPanels.tsx'), /data\.sharedBefore\?<div className=\{styles\.mine\}><span>\{firstRoundCopy\(locale\)\}/u);
-  assert.match(await source('src/components/PreviewRoundPool.tsx'), /pool\?\.sharedBefore\) return [\s\S]*firstRoundCopy\(locale\)/u);
+  assert.match(await source('src/components/PreviewRoundPool.tsx'), /current\?\.sharedBefore\) return [\s\S]*firstRoundCopy\(locale\)/u);
 });
