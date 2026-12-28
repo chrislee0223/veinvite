@@ -277,11 +277,7 @@ html[dir='rtl'] .productionNetworkCanaryV45 .v42GroupRow.v63VerifiedTransfer::af
  * locales instead of pressing against the bottom navigation edge. */
 html[data-locale-typography='arabic'] .bottomNavigation button,
 html[data-locale-typography='indic'] .bottomNavigation button {
-  padding-block: 7px !important;
-}
-
-html[lang='ur'] .bottomNavigation button {
-  padding-block: 8px !important;
+  padding-block: 6px 4px !important;
 }
 
 /* Very narrow phones need breathing room around translated modal/card copy. */

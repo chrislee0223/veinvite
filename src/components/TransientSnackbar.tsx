@@ -194,7 +194,7 @@ export function TransientSnackbar({
           position: fixed;
           z-index: 92;
           left: 50%;
-          bottom: calc(92px + env(safe-area-inset-bottom));
+          bottom: calc(62px + env(safe-area-inset-bottom));
           width: min(calc(100vw - 28px), 520px);
           min-height: 54px;
           box-sizing: border-box;

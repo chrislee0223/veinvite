@@ -61,15 +61,9 @@ test('bottom navigation alignment uses equal columns with a flexible label track
   assert.match(source, /\.navLabel \{[^}]*text-align: center; line-height: 13px; \}/);
   assert.match(source, /\.navIcon :global\(svg\) \{ display: block; width: 21px; height: 21px; \}/);
 
-  const rail = 520;
-  const border = 1 * 2;
-  const sharedInlinePadding = 6 * 2;
-  const innerWidth = rail - border - sharedInlinePadding;
-  assert.equal(innerWidth, 506);
-  assert.equal(innerWidth / 4, 126.5);
   assert.match(
     source,
-    /\.bottomNavigation > div \{[^}]*min-height: 70px[^}]*padding: 6px/,
+    /\.bottomNavigation > div \{[^}]*min-height: 50px[^}]*margin: 0 auto/,
   );
   assert.doesNotMatch(
     source,

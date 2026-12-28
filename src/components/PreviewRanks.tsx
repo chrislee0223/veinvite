@@ -52,7 +52,8 @@ export function PreviewRanks({locale,wallet}:{locale:SupportedLocale;wallet?:str
   const order=country?sort:paid?'total':'invited';
   const ranked=(metric:string)=>order===metric||undefined;
   // No medal without a result, such as a first place shared by zero invites.
-  const result=(r:Row)=>paid?r.total!=='0':r[order==='active'?'active':'invited']>0;
+  // A country keeps its medal in either order, so that both of its lists look like the inviters' one.
+  const result=(r:Row)=>paid?r.total!=='0':r.invited>0||country&&r.active>0;
   const head=(metric:string,text:string)=><th data-ranked={ranked(metric)}>{country?
     <button type="button" aria-pressed={sort===metric} onClick={()=>ask({sort:metric})}>{text}</button>:text}</th>;
   const amount=(wei:string)=>wei==='0'?'–':displayB3tr(wei);
@@ -60,10 +61,12 @@ export function PreviewRanks({locale,wallet}:{locale:SupportedLocale;wallet?:str
     <div className={styles.tabs}>{[false,true].map(c=><button type="button" key={String(c)} aria-pressed={asked.country===c}
       onClick={()=>ask({country:c,sort:c?'active':'total'})}>{c?t.countries:t.inviters}</button>)}</div>
     <div className={styles.bar}>
-      <span>{all?t.allResults:data?<>{fill(t.round,data.round)} <small>{t.inProgress}</small></>:''}</span>
+      <span className={styles.what}>{all?t.allResults:data?<>{fill(t.round,data.round)} <small>{t.inProgress}</small></>:''}
+        {paid&&rows.length>0&&<button type="button" aria-label={t.colTotal} aria-expanded={about} onClick={()=>setAbout(!about)}><InfoCircleIcon/></button>}</span>
       <div className={styles.period}>{[false,true].map(a=><button type="button" key={String(a)} aria-pressed={asked.all===a}
         onClick={()=>ask({all:a,sort:asked.country?'active':'total'})}>{a?t.allTime:t.thisRound}</button>)}</div>
     </div>
+    {paid&&about&&rows.length>0&&<p className={styles.about} role="note">{t.paidNote}</p>}
     {data===null?<p className={styles.state} role="status">{t.ranksWait}</p>:
       !data?<div className={styles.waiting} aria-hidden="true">{[0,1,2,3,4].map(i=><i key={i}/>)}</div>:
       !rows.length?<p className={styles.state}>{t.noResults}</p>:
@@ -86,14 +89,10 @@ export function PreviewRanks({locale,wallet}:{locale:SupportedLocale;wallet?:str
     {(page>0||more)&&<div className={styles.pager}>
       <button type="button" disabled={!page} onClick={()=>ask({sort,page:page-1})}>{t.previous}</button>
       <button type="button" disabled={!more} onClick={()=>ask({sort,page:page+1})}>{t.next}</button></div>}
-    {rows.length>0&&!country&&<div className={styles.notes}>
-      <div>
+    {rows.length>0&&!country&&(!paid||rows.some(r=>r.pending||r.trophy))&&<div className={styles.notes}>
         {!paid&&<p>{t.roundNote}</p>}
         {paid&&rows.some(r=>r.pending)&&<p>{t.provisionalNote}</p>}
         {rows.some(r=>r.trophy)&&<p>🏆 {t.trophy}</p>}
-        {paid&&about&&<p role="note">{t.paidNote}</p>}
-      </div>
-      {paid&&<button type="button" aria-label={t.colTotal} aria-expanded={about} onClick={()=>setAbout(!about)}><InfoCircleIcon/></button>}
     </div>}
   </section>;
 }

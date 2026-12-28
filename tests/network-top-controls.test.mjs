@@ -82,7 +82,7 @@ test('Network keeps the compact mobile-first card without viewport-specific head
   assert.match(source, /networkIdentity\{[^}]*display:flex/);
   assert.match(source, /summaryTotal\{[^}]*display:flex/);
   assert.match(source, /networkSearchRow\{[^}]*position:absolute[^}]*top:44px/);
-  assert.match(home, /\.screen \{[^}]*padding:22px 16px 118px[^}]*background:var\(--gx-bg\)/);
+  assert.match(home, /\.screen \{[^}]*padding:22px 16px 72px[^}]*background:var\(--gx-bg\)/);
   assert.match(home, /\.screen\.networkScreen \{[^}]*height:100svh[^}]*display:flex[^}]*flex-direction:column/);
   assert.doesNotMatch(home, /\.screen\.networkScreen \{[^}]*width:/);
   assert.doesNotMatch(home, /\.screen\.networkScreen \{[^}]*margin:/);

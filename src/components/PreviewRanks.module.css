@@ -30,7 +30,7 @@
 .board tr[data-me] td { background: var(--gx-soft); }
 .board tr[data-me] td:first-child { box-shadow: inset 3px 0 0 var(--gx-gold-edge); }
 :global([dir=rtl]) .board tr[data-me] td:first-child { box-shadow: inset -3px 0 0 var(--gx-gold-edge); }
-.who { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; width: 74px; color: var(--gx-ink); font-weight: 800; text-decoration: none; }
+.who { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; width: 74px; margin-inline: auto; color: var(--gx-ink); font-weight: 800; text-decoration: none; }
 .who :global(.identity) { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; }
 .who :global(.avatarSlot) { flex-shrink: 0; overflow: hidden; border-radius: 50%; }
 .who :global(.identityLabel) { overflow: hidden; text-overflow: ellipsis; color: var(--gx-ink); font-weight: 800; }
@@ -61,11 +61,14 @@
 .pager { display: flex; justify-content: space-between; padding: 10px 18px 0; }
 .board .pager button { min-height: 44px; padding: 0 16px; border-radius: 12px; background: transparent; color: var(--gx-gold-text); font-size: .74rem; font-weight: 850; }
 .board .pager button:disabled { opacity: .4; }
-.notes { display: flex; align-items: flex-start; justify-content: space-between; margin-top: 4px; padding: 12px 18px 0; border-top: 1px solid var(--gx-line); }
+.notes { margin-top: 4px; padding: 12px 18px 0; border-top: 1px solid var(--gx-line); }
 .notes p, .state { margin: 0 0 4px; color: var(--gx-dim); font-size: .68rem; line-height: 1.55; }
-/* A full touch size without making the row taller. */
-.board .notes button { flex-shrink: 0; width: 44px; height: 44px; margin-block: -12px -10px; margin-inline: 8px -12px; padding: 0; display: grid; place-items: center; color: var(--gx-dim); }
-.board .notes button[aria-expanded=true] { color: var(--gx-gold-text); }
+/* A full touch size without making the bar taller or pushing the title. */
+.what { display: flex; align-items: center; min-width: 0; }
+.what small { margin-inline-start: 5px; }
+.board .what button { flex-shrink: 0; width: 44px; height: 44px; margin: -12px -10px; margin-inline-start: -6px; padding: 0; display: grid; place-items: center; color: var(--gx-dim); }
+.board .what button[aria-expanded=true] { color: var(--gx-gold-text); }
+.about { margin: 0; padding: 4px 18px 8px; color: var(--gx-sub); font-size: .68rem; line-height: 1.55; }
 .frame > .scroll { transition: opacity .15s ease .15s; }
 .frame[aria-busy] > .scroll { opacity: .5; }
 /* The same rows, still empty, so that nothing jumps when the names arrive. */

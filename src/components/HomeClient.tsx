@@ -1250,7 +1250,7 @@ export function HomeClient({ initialRewardForecast = null, showPreviewClaims = f
       />
 
       <style jsx>{`
-        .screen { min-height:100svh; box-sizing:border-box; padding:22px 16px 118px; color:var(--gx-ink); background:var(--gx-bg); }
+        .screen { min-height:100svh; box-sizing:border-box; padding:22px 16px 72px; color:var(--gx-ink); background:var(--gx-bg); }
         .screen.networkScreen { height:100svh; min-height:100svh; overflow:hidden; overscroll-behavior:none; display:flex; flex-direction:column; }
         .networkTabViewport { width:min(100%,520px); max-height:720px; min-height:0; margin:0 auto; flex:1 1 auto; display:flex; }
         .networkTabViewport :global(.networkHubShell) { width:100%; height:100%; min-height:0; display:flex; }

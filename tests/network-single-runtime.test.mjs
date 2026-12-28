@@ -123,7 +123,7 @@ test('node profile remains non-blocking and desktop keeps the mobile-width Netwo
   assert.match(networkSource, /\.profileCard\.hasParentReturn\{bottom:52px\}/);
   assert.doesNotMatch(homeSource, /@media \(min-width:561px\)/);
   assert.doesNotMatch(networkSource, /@media\(max-width:560px\)/);
-  assert.match(homeSource, /\.screen \{[^}]*padding:22px 16px 118px[^}]*background:var\(--gx-bg\)/);
+  assert.match(homeSource, /\.screen \{[^}]*padding:22px 16px 72px[^}]*background:var\(--gx-bg\)/);
   assert.match(homeSource, /\.screen\.networkScreen \{[^}]*height:100svh[^}]*display:flex[^}]*flex-direction:column/);
   assert.match(homeSource, /\.networkTabViewport \{[^}]*width:min\(100%,520px\)[^}]*max-height:720px[^}]*margin:0 auto[^}]*flex:1 1 auto[^}]*display:flex/);
   assert.doesNotMatch(homeSource, /\.screen\.networkScreen \{[^}]*width:/);
@@ -132,9 +132,9 @@ test('node profile remains non-blocking and desktop keeps the mobile-width Netwo
   assert.doesNotMatch(homeSource, /\.networkScreen \.topBar/);
   assert.doesNotMatch(homeSource, /\.networkScreen \.topActions/);
   assert.doesNotMatch(homeSource, /\.networkScreen \.accountChip/);
-  assert.match(bottomNavigationSource, /\.bottomNavigation \{[^}]*padding: 0 12px calc\(10px \+ env\(safe-area-inset-bottom\)\)/);
-  assert.match(bottomNavigationSource, /\.bottomNavigation > div \{[^}]*min-height: 70px[^}]*padding: 6px[^}]*border-radius: 23px/);
-  assert.match(bottomNavigationSource, /button \{[^}]*min-height: 56px[^}]*padding: 6px 3px[^}]*grid-template-rows: 21px auto/);
+  assert.match(bottomNavigationSource, /\.bottomNavigation \{[^}]*padding: 0 6px max\(0px,calc\(env\(safe-area-inset-bottom\) - 10px\)\)/);
+  assert.match(bottomNavigationSource, /\.bottomNavigation > div \{[^}]*min-height: 50px[^}]*margin: 0 auto/);
+  assert.match(bottomNavigationSource, /button \{[^}]*min-height: 50px[^}]*padding: 6px 2px 3px[^}]*grid-template-rows: 21px auto/);
   assert.doesNotMatch(bottomNavigationSource, /\.bottomNavigation\[data-veinvite-active-tab='guide'\]/);
   assert.match(networkHubSource, /\.networkHubState\{[^}]*padding:27px 18px 25px/);
   assert.doesNotMatch(networkHubSource, /@media\(max-width:560px\)/);

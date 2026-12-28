@@ -69,7 +69,7 @@ for (const locale of RISKY_LOCALES) {
       for (const label of geometry.labels) {
         expect(label.labelTop).toBeGreaterThanOrEqual(label.iconBottom + 1);
         expect(label.labelBottom).toBeLessThanOrEqual(label.buttonBottom + 1);
-        expect(label.buttonHeight).toBeGreaterThanOrEqual(56);
+        expect(label.buttonHeight).toBeGreaterThanOrEqual(48);
       }
 
       if (width >= 561 && width <= 640) {
