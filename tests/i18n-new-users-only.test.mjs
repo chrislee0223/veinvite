@@ -33,6 +33,9 @@ test('the consent card says in all 29 languages why wallets are asked again', as
 test('the first five-level round explains in all 29 languages why it shows no amounts', async () => {
   const copy = await source('src/lib/i18n/firstRoundCopy.ts');
   assert.equal(new Set([...copy.matchAll(/^ {2}'?([a-z-]+)'?: '[^']{15,}',$/gmu)].map(([, locale]) => locale)).size, 29);
-  assert.match(await source('src/components/PreviewRewardPanels.tsx'), /data\.sharedBefore\?<div className=\{styles\.mine\}><span>\{firstRoundCopy\(locale\)\}/u);
+  // Home explains the first round once. Network leaves the estimate out and does not repeat the text.
+  const network = await source('src/components/PreviewRewardPanels.tsx');
+  assert.match(network, /self&&!data\.sharedBefore&&<div className=\{styles\.mine\}>/u);
+  assert.doesNotMatch(network, /firstRoundCopy/u);
   assert.match(await source('src/components/PreviewRoundPool.tsx'), /current\?\.sharedBefore\) return [\s\S]*firstRoundCopy\(locale\)/u);
 });
