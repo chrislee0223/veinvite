@@ -22,6 +22,7 @@ import {
   type Locale,
   type SupportedLocale,
 } from '@/lib/i18n/locales';
+import { roundRewardCopy } from '@/lib/i18n/roundRewardCopy';
 import type {
   InviteNotificationKindV2,
   InviteNotificationPayloadV2,
@@ -286,7 +287,10 @@ function statusText(
     case 'REWARD_READY':
       return {
         title: v2.rewardReadyTitle,
-        body: v2.rewardReadyBody,
+        // Without an amount the reward is settled when the round ends.
+        body: notification.rewardAmountWei
+          ? v2.rewardReadyBody
+          : roundRewardCopy(locale).guideBody,
         hint: null,
       };
     case 'REWARD_PAID':

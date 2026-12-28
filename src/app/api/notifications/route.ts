@@ -40,7 +40,8 @@ const invitationColumns = `
   eligibility_check_id,
   activation_network,
   ineligibility_check_id,
-  ineligible_at
+  ineligible_at,
+  slot_released_at
 ` as const;
 
 type InvitationRow = InviteNotificationSource & {

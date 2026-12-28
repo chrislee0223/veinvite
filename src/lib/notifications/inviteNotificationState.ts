@@ -33,6 +33,8 @@ export type InviteNotificationSource = {
   reward_status: string;
   ineligibility_check_id: string | number | null;
   ineligible_at: string | null;
+  sybil_status?: string | null;
+  slot_released_at?: string | null;
 };
 
 export type PaidRewardEvidence = {

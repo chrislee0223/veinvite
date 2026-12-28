@@ -31,17 +31,21 @@ const active = (overrides={}) => ({
   ...overrides,
 });
 
-test('onboarding requires rewarded dApps in R and vote in R+1, not same round',()=>{
+test('onboarding takes rewarded dApps from R until R+1 ends and a vote in R+1 only',()=>{
   const ok=checkMissionEvidence(onboard());
   assert.equal(ok.eligible,true);
   assert.deepEqual(ok.countedAppIds,[app(1),app(2),app(3)]);
   assert.equal(checkMissionEvidence(onboard({
     member:{...onboard().member,votes:[voted(99,129,150)]},
   })).eligible,false);
-  assert.equal(checkMissionEvidence(onboard({
-    member:{...onboard().member,
-      rewardedDapps:[rewarded(1,130,220),rewarded(2,130,240),rewarded(3,130,260)]},
-  })).eligible,false);
+  // The third dApp may come in the vote round, even after the vote. It then completes the mission.
+  const late=(third)=>checkMissionEvidence(onboard({
+    member:{...onboard().member,rewardedDapps:[rewarded(1),rewarded(2),third]},
+  }));
+  assert.equal(late(rewarded(3,130,240)).completionBlock,250);
+  assert.equal(late(rewarded(3,130,260)).completionBlock,260);
+  assert.equal(late(rewarded(3,130,300)).eligible,false);
+  assert.equal(late(rewarded(3,129,260)).eligible,false);
 });
 
 test('repeated reward from same dApp does not satisfy three distinct dApps',()=>{

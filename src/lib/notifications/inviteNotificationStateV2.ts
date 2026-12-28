@@ -179,6 +179,31 @@ export function deriveUnreadInviteNotificationV2({
     };
   }
 
+  // A five-level mission never becomes ELIGIBLE: its reward is settled with
+  // the whole round. The friend's slot opens at completion, so tell the inviter
+  // now. There is no amount yet, and the notice must not invite to claim.
+  if (
+    allMissionsObserved &&
+    invitation.status === 'COMPLETED' &&
+    invitation.reward_status === 'PENDING' &&
+    invitation.sybil_status === 'CLEAR' &&
+    Boolean(invitation.slot_released_at) &&
+    validTimestamp(invitation.vote_completed_at) &&
+    readState.rewardReadyAcknowledgedAt === null
+  ) {
+    return {
+      inviteCode: invitation.invite_code,
+      kind: 'REWARD_READY',
+      stage: INVITE_NOTIFICATION_STAGE.allMissionsCompleted,
+      eventAt: invitation.vote_completed_at,
+      rewardAmountWei: null,
+      dappProgress: 3,
+      collapsedProgress:
+        readState.highestStage < INVITE_NOTIFICATION_STAGE.vot3Converted ||
+        readState.dappProgressAcknowledged < 3,
+    };
+  }
+
   // Once all missions are visible on-chain, wait for the final verification /
   // reservation notice above. Do not replay older dApp/VOT3 milestones while
   // the referral is in the short final-check window.
