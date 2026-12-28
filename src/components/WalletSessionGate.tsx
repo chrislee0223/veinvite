@@ -288,12 +288,12 @@ function WalletSessionSurface({
         <div
           aria-hidden="true"
           style={{
-            width: '48px',
-            height: '48px',
+            width: '56px',
+            height: '56px',
             margin: '0 auto 2px',
             display: 'grid',
             placeItems: 'center',
-            borderRadius: '16px',
+            borderRadius: '50%',
             border: '2px solid currentColor',
             color: walletMismatch
               ? 'var(--gx-gold-text)'
@@ -508,12 +508,12 @@ function WalletRestrictionSurface({
         <div
           aria-hidden="true"
           style={{
-            width: '48px',
-            height: '48px',
+            width: '56px',
+            height: '56px',
             margin: '0 auto 2px',
             display: 'grid',
             placeItems: 'center',
-            borderRadius: '16px',
+            borderRadius: '50%',
             background: 'transparent',
             color: 'var(--gx-bad)',
             fontSize: '1.35rem',

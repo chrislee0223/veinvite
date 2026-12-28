@@ -704,7 +704,8 @@ export function AppSettings({
         .languageSymbol :global(svg),.languageOptionSymbol :global(svg),.languageSymbol :global(img),.languageOptionSymbol :global(img) { width:100%; height:100%; display:block; object-fit:contain; }
         .languagePickerCopy { min-width:0; margin-inline-start:auto; display:flex; align-items:center; gap:8px; }
         .languagePickerCopy strong { font-size:.94rem; overflow-wrap:anywhere; unicode-bidi:isolate; }
-        .languageChevron { width:14px; color:var(--gx-sub); font-size:1.45rem; line-height:1; text-align:center; }
+        .languageChevron { width:14px; font-weight:700; color:var(--gx-sub); font-size:1.45rem; line-height:1; text-align:center; }
+        :global([dir='rtl']) .languageChevron { transform:scaleX(-1); }
         .legalCard :global(a) { min-height:48px; display:flex; align-items:center; justify-content:space-between; gap:12px; border-top:1px solid var(--gx-line); color:var(--gx-ink); font-size:.94rem; font-weight:700; text-decoration:none; }
         .legalCard { padding-bottom:8px; }
         .legalCard h2 { margin-bottom:6px; }

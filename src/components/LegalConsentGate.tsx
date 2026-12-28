@@ -269,12 +269,12 @@ export function LegalConsentSurface({
         <div
           aria-hidden="true"
           style={{
-            width: '48px',
-            height: '48px',
+            width: '56px',
+            height: '56px',
             margin: '0 auto 2px',
             display: 'grid',
             placeItems: 'center',
-            borderRadius: '16px',
+            borderRadius: '50%',
             border: '2px solid currentColor',
             color: failed
               ? 'var(--gx-bad)'
