@@ -143,7 +143,7 @@ export function createPracticeServer(situation: PracticeSituation, locale: strin
         appsCompleted: 2, vot3Converted: false, voteCompleted: false}]});
       case '/api/invites/mine': return json({mission: null});
       case '/api/referral-links': return json({referralLink: {key: 'abcdefghijklmnop', createdAt: '2026-12-01T00:00:00Z', slotsAvailable: 2}});
-      case '/api/network/slots': return json({slots: []});
+      case '/api/network/slots': return json({slots: [1, 2].map(slot => ({slot, state: 'AVAILABLE', inviteeWallet: null, completedSteps: 0, totalSteps: 5}))});
       case '/api/network': return json({rootWallet: PRACTICE_WALLET, focusWallet: PRACTICE_WALLET, focusDepth: 0, invitedBy: null,
         breadcrumb: [PRACTICE_WALLET], summary: {network: 15, direct: 3, qualified: 12, depth: 3},
         children: [2, 3, 4].map(digit => ({wallet: friend(digit), status: digit === 4 ? 'IN_PROGRESS' : 'REWARDED',

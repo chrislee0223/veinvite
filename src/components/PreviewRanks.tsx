@@ -1,6 +1,6 @@
 'use client';
 
-import {useCallback,useEffect,useRef,useState} from 'react';
+import {Fragment,useEffect,useState} from 'react';
 import {getVeChainExplorerAddressUrl} from '@/lib/vechainExplorer';
 import {displayB3tr} from '@/lib/rewards/multilevelSharePolicy';
 import {rewardNetwork} from '@/lib/rewards/roundRewardNetwork';
@@ -18,7 +18,6 @@ import styles from './PreviewRanks.module.css';
 
 type Row={rank:number;id:string;active:number;invited:number;trophy:boolean;pending?:boolean;
   total:string;onboarding:string;activity:string;leader:string};
-const amounts=['total','onboarding','activity','leader'] as const;
 
 function countryName(code:string,locale:SupportedLocale){
   if(!/^[A-Z]{2}$/.test(code)||code==='ZZ') return roundRewardCopy(locale).unknown;
@@ -31,8 +30,9 @@ type Shown={view:View;data:Ranks};
 
 export function PreviewRanks({locale,wallet}:{locale:SupportedLocale;wallet?:string|null}){
   const t=roundRewardCopy(locale);
-  // Short names keep the first two amounts whole on a phone.
-  const rewards={total:t.colTotal+' (B3TR)',onboarding:t.colOnboarding,activity:t.colActive,leader:t.colLeader};
+  // The all-time table shows one amount. Where it came from opens under the row that is pressed.
+  const parts={onboarding:t.colOnboarding,activity:t.colActive,leader:t.colLeader};
+  const [open,setOpen]=useState('');
   // What was asked for. The table keeps the last answer, with its own columns, until the next one is here.
   const [asked,setAsked]=useState<View>({country:false,all:false,sort:'total',page:0});
   const [held,setHeld]=useState<Shown|null>(null);
@@ -48,18 +48,14 @@ export function PreviewRanks({locale,wallet}:{locale:SupportedLocale;wallet?:str
   const paid=all&&!country;
   const rows=data?.rows.slice(0,25)??[];
   const more=(data?.rows.length??0)>25;
-  // Fade the edge only while more columns are waiting there.
-  const table=useRef<HTMLDivElement>(null);
-  const [hidden,setHidden]=useState(false);
-  const measure=useCallback(()=>{const el=table.current;
-    setHidden(!!el&&el.scrollWidth-el.clientWidth-Math.abs(el.scrollLeft)>4);},[]);
-  useEffect(()=>{measure();addEventListener('resize',measure);return ()=>removeEventListener('resize',measure);},[measure,data,paid]);
-  // This round's inviters are always ranked by successful invites. Every other view follows the chosen column.
-  const ranked=(metric:string)=>all||country?sort===metric:metric==='invited';
-  // No medal colour without a result, such as a first place shared by zero invites.
-  const result=(r:Row)=>country?r[sort==='invited'?'invited':'active']>0:all?r[sort as typeof amounts[number]]!=='0':r.invited>0;
-  const head=(metric:string,text:string)=><th key={metric} data-ranked={ranked(metric)||undefined}>{paid&&metric in rewards||country?
+  // Inviters are ranked by successful invites this round and by reward for all time. Only countries can be reordered.
+  const order=country?sort:paid?'total':'invited';
+  const ranked=(metric:string)=>order===metric||undefined;
+  // No medal without a result, such as a first place shared by zero invites.
+  const result=(r:Row)=>paid?r.total!=='0':r[order==='active'?'active':'invited']>0;
+  const head=(metric:string,text:string)=><th data-ranked={ranked(metric)}>{country?
     <button type="button" aria-pressed={sort===metric} onClick={()=>ask({sort:metric})}>{text}</button>:text}</th>;
+  const amount=(wei:string)=>wei==='0'?'–':displayB3tr(wei);
   return <section className={styles.board} data-tab-content aria-label={t.board}>
     <div className={styles.tabs}>{[false,true].map(c=><button type="button" key={String(c)} aria-pressed={asked.country===c}
       onClick={()=>ask({country:c,sort:c?'active':'total'})}>{c?t.countries:t.inviters}</button>)}</div>
@@ -71,21 +67,22 @@ export function PreviewRanks({locale,wallet}:{locale:SupportedLocale;wallet?:str
     {data===null?<p className={styles.state} role="status">{t.ranksWait}</p>:
       !data?<div className={styles.waiting} aria-hidden="true">{[0,1,2,3,4].map(i=><i key={i}/>)}</div>:
       !rows.length?<p className={styles.state}>{t.noResults}</p>:
-      <div className={styles.frame} aria-busy={!answer||undefined} data-more={hidden||undefined}><div className={styles.scroll} ref={table} onScroll={measure}><table data-paid={paid||undefined}><thead><tr>
+      <div className={styles.frame} aria-busy={!answer||undefined}><div className={styles.scroll}><table data-paid={paid||undefined}><thead><tr>
         <th>{LEADERBOARD_COPY[locale].rank}</th><th><span className={styles.name}>{country?COUNTRY_LEADERBOARD_COPY[locale].country:LEADERBOARD_COPY[locale].wallet}</span></th>
-        {paid&&amounts.map(k=>head(k,rewards[k]))}
+        {paid&&head('total',t.colTotal+' (B3TR)')}
         {head('invited',country?t.colNewUsers:t.colInvited)}
         {head('active',t.colActiveUsers)}
-      </tr></thead><tbody>{rows.map(r=><tr key={r.id}
-        data-me={!country&&r.id.toLowerCase()===wallet?.toLowerCase()||undefined}>
+      </tr></thead><tbody>{rows.map(r=><Fragment key={r.id}><tr data-me={!country&&r.id.toLowerCase()===wallet?.toLowerCase()||undefined} data-open={paid&&open===r.id||undefined}
+        onClick={paid?e=>{if(!(e.target as Element).closest('a')) setOpen(open===r.id?'':r.id);}:undefined}>
         <td><b className={podium.rank+' '+podium.laurel} data-rank={r.rank<=3&&result(r)?r.rank:undefined}>{r.rank}</b></td>
         <td>{country?<span className={styles.who}><CountryFlag countryCode={r.id}/><span className={styles.country}>{countryName(r.id,locale)}</span></span>:
           <a className={styles.who} href={getVeChainExplorerAddressUrl(r.id,rewardNetwork)} target="_blank" rel="noreferrer" title={r.id}>
             <NetworkWalletIdentity address={r.id} size={24}/>{r.trophy&&<span role="img" aria-label={t.trophy}>🏆</span>}</a>}</td>
-        {paid&&amounts.map(k=><td key={k} data-ranked={ranked(k)||undefined}>{r[k]==='0'?'–':displayB3tr(r[k])}
-          {k==='total'&&r.pending&&<small>{t.provisional}</small>}</td>)}
-        <td data-ranked={ranked('invited')||undefined}>{r.invited}</td><td data-ranked={ranked('active')||undefined}>{r.active}</td>
-      </tr>)}</tbody></table></div></div>}
+        {paid&&<td data-ranked><button type="button" aria-expanded={open===r.id}>{amount(r.total)}</button>
+          {r.pending&&<small>{t.provisional}</small>}</td>}
+        <td data-ranked={ranked('invited')}>{r.invited}</td><td data-ranked={ranked('active')}>{r.active}</td>
+      </tr>{paid&&open===r.id&&<tr className={styles.parts}><td colSpan={5}><dl>{(Object.keys(parts) as (keyof typeof parts)[]).map(k=>
+        <div key={k}><dt>{parts[k]}</dt><dd>{amount(r[k])}{r[k]!=='0'&&<small> B3TR</small>}</dd></div>)}</dl></td></tr>}</Fragment>)}</tbody></table></div></div>}
     {(page>0||more)&&<div className={styles.pager}>
       <button type="button" disabled={!page} onClick={()=>ask({sort,page:page-1})}>{t.previous}</button>
       <button type="button" disabled={!more} onClick={()=>ask({sort,page:page+1})}>{t.next}</button></div>}

@@ -52,6 +52,8 @@ type StoredHeaderMetrics = {
 };
 
 const MEMORY_TTL_MS = 120_000;
+// How long the last known network may open the screen while it re-reads it.
+const LAST_KNOWN_TTL_MS = 30 * 60_000;
 const HEADER_SESSION_TTL_MS = 15_000;
 const HEADER_STORAGE_KEY = 'veinvite_network_header_metrics_v2';
 const memory = new Map<string, CacheEntry>();
@@ -182,11 +184,19 @@ export function getCachedNetworkRoot(wallet: string | null): NetworkRootSnapshot
   const key = walletKey(wallet);
   const entry = memory.get(key);
   if (!entry) return null;
-  if (Date.now() - entry.savedAt > MEMORY_TTL_MS) {
-    memory.delete(key);
-    return null;
-  }
+  if (Date.now() - entry.savedAt > MEMORY_TTL_MS) return null;
   return entry.data;
+}
+
+/** For the first paint only: the caller must always re-read the network. */
+export function getLastKnownNetworkRoot(wallet: string | null): NetworkRootSnapshot | null {
+  const entry = wallet ? memory.get(walletKey(wallet)) : null;
+  return entry && Date.now() - entry.savedAt <= LAST_KNOWN_TTL_MS ? entry.data : null;
+}
+
+/** The read already on its way for this wallet, if any; never starts one. */
+export async function joinNetworkRootRead(wallet: string): Promise<NetworkRootSnapshot | null> {
+  return await inFlight.get(walletKey(wallet))?.catch(() => null) ?? null;
 }
 
 export function rememberNetworkRoot(wallet: string, data: NetworkRootSnapshot): void {

@@ -66,9 +66,13 @@ for(const scenario of ['reward-panels-v2','pool-states-v2','multilevel-claims'])
       await expect(page.locator('button[aria-pressed]').nth(3),locale).toHaveAttribute('aria-pressed','true');
       // The explanation stays closed until someone asks for it.
       await expect(page.getByRole('note')).toHaveCount(0);
-      await expect(page.locator('section button[aria-expanded]'),locale).toBeVisible({timeout:15_000});
-      await page.locator('section button[aria-expanded]').click();
+      const info=page.locator('section button[aria-expanded]:has(svg)');
+      await expect(info,locale).toBeVisible({timeout:15_000});
+      await info.click();
       await expect(page.getByRole('note')).toBeVisible();
+      // A row opens to show where its amount came from.
+      await page.locator('td button[aria-expanded]').first().click();
+      await expect(page.locator('td dl dt')).toHaveCount(3);
     } else if(scenario==='pool-states-v2') await expect(page.locator('details')).toHaveCount(3);
     else await expect(page.locator('#round-rewards article')).toHaveCount(3);
     await page.locator('details').evaluateAll(all=>all.forEach(item=>{item.removeAttribute('name');(item as HTMLDetailsElement).open=true;}));
