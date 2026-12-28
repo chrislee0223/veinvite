@@ -1,0 +1,154 @@
+/* One look for every popup, close button, main button and entrance. The screens keep their own
+   content; sizes, corners, place and motion are decided here. Colours come from game-ui.css. */
+:root {
+  --ui-in: 200ms cubic-bezier(.2, .8, .2, 1);
+  --ui-out: 140ms ease-in;
+}
+
+/* Popups: the same corners, and on a phone the same place near the thumb. */
+:root body :is(.modalCard, .confirmationModal, .languageModal, .walletDialog, .veinviteGuideDialog, .veinviteImpactInfoDialog, .notificationHistoryPanel, .notificationCard):is([role], .languageModal) {
+  border: 1px solid var(--gx-line);
+  border-radius: 26px;
+}
+@media (max-width: 767px) {
+  :root body :is(.modalBackdrop, .confirmationBackdrop, .languageModalBackdrop, .veinviteGuideBackdrop, .veinviteImpactInfoBackdrop, .notificationBackdrop):is([role], [class]) {
+    align-items: end;
+    justify-items: center;
+    padding: 10px 10px max(10px, env(safe-area-inset-bottom));
+  }
+  :root body :is(.modalCard, .confirmationModal, .walletDialog):is([role]) { width: 100%; padding: 26px 20px 20px; }
+  :root body .languageModal[role] { width: 100%; padding: 16px 16px 12px; }
+  :root body .gx-sheet[role] { width: min(calc(100% - 20px), 520px); margin-bottom: max(10px, env(safe-area-inset-bottom)); padding-bottom: 20px; border: 1px solid var(--gx-line); border-radius: 26px; }
+}
+
+/* Close and back buttons: one box, one cross. */
+:root body :is(.languageClose, .veinviteLegalSheetClose, .veinviteSoftFocusClose, .notificationHistoryClose, .notificationBackButton, .closeButton):is(button)[class][class] {
+  position: relative;
+  flex: 0 0 44px !important;
+  width: 44px !important;
+  height: 44px !important;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--gx-line);
+  border-radius: 14px !important;
+  background: transparent;
+  color: var(--gx-ink);
+  line-height: 0;
+}
+:root body :is(.veinviteSoftFocusClose, .notificationHistoryClose):is(button) > * { display: none; }
+:root body :is(.veinviteSoftFocusClose, .notificationHistoryClose, .languageClose, .closeButton):is(button) { font-size: 0; }
+:root body :is(.veinviteSoftFocusClose, .notificationHistoryClose, .languageClose, .closeButton):is(button)[class][class][class]::before,
+:root body :is(.veinviteSoftFocusClose, .notificationHistoryClose, .languageClose, .closeButton):is(button)[class][class][class]::after {
+  content: '' !important;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: block !important;
+  width: 16px;
+  height: 2px;
+  border-radius: 999px;
+  background: currentColor;
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+:root body :is(.veinviteSoftFocusClose, .notificationHistoryClose, .languageClose, .closeButton):is(button)[class][class][class]::after { transform: translate(-50%, -50%) rotate(-45deg); }
+:root body .veinviteSoftFocusHeader:is(div) { position: absolute; z-index: 1; top: 12px; inset-inline-end: 12px; min-height: 0; padding: 0; }
+:root body .veinviteSoftFocusHeader:is(div) button { background: var(--gx-bg); }
+:root body .veinviteSoftFocusHeader + .veinviteSoftFocusScroll:is(div) { padding-top: 20px; }
+:root body .veinviteSoftFocusHeader + .veinviteSoftFocusScroll h2 { display: grid; min-height: 28px; align-content: center; margin-inline: 0; padding-inline: 2px 48px; font-size: 20px; text-align: start; }
+/* A shared rule for translated buttons takes the fixed height away. */
+:root body .veinviteGuideInfoButton { height: 44px !important; }
+
+:root body .notificationCard .closeButton:is(button) { position: absolute; top: 12px; inset-inline-end: 12px; }
+
+/* Notification title row: "mark all" sits beside the title where it fits, else right below it. */
+:root body .notificationHistoryPanel .notificationHistoryHeader:has(.notificationHistoryMarkAll) {
+  position: relative;
+  display: flex !important;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 8px !important;
+  min-height: 68px !important;
+  padding-inline-end: 64px !important;
+}
+:root body .notificationHistoryPanel .notificationHistoryHeader:has(.notificationHistoryMarkAll) .notificationHistoryHeading { flex: 0 1 auto; width: auto !important; min-height: 44px; }
+:root body .notificationHistoryPanel .notificationHistoryHeader .notificationHistoryMarkAll { min-height: 44px !important; padding-inline: 0 !important; text-align: start !important; }
+:root body .notificationHistoryPanel .notificationHistoryHeader:has(.notificationHistoryMarkAll) .notificationHistoryClose { position: absolute; top: 12px; inset-inline-end: 12px; }
+
+:root body .notificationHistoryPanel[role] .notificationHistoryHeading > span { padding-inline: 0 !important; }
+:root body .notificationHistoryPanel[role] .notificationHistoryScroll { max-height: none !important; }
+
+/* A few notes make a short window; many of them scroll inside it. */
+@media (max-width: 767px) {
+  :root body .notificationHistoryPanel[role] { position: fixed; top: auto; inset-inline: 10px; bottom: max(10px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; box-sizing: border-box; width: auto; height: auto; min-height: min(380px, 60dvh); max-height: calc(74dvh - env(safe-area-inset-bottom)); overflow: hidden; background: var(--gx-bg); }
+  :root body .notificationHistoryPanel[role] .notificationHistoryBodyFrame { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+  :root body .notificationHistoryPanel[role] .notificationHistoryScroll { flex: 1 1 auto; height: auto; min-height: 0; overflow-y: auto; }
+}
+
+/* The list is as wide as the field above it. */
+:root body .languageOptionList:is(div) { padding-inline: 0; scrollbar-width: none; }
+
+/* Main buttons across the width, and the quiet button that goes with them. */
+:root body :is(.primarySettingAction, .secondarySettingAction, .confirmationCancel, .confirmationConfirm, .claimButton, .cancelConfirm, .uiMainButton):is(button) {
+  min-height: 58px;
+  padding: 10px 16px;
+  border-radius: 18px;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+:root body .modalCard .cancelConfirm:is(button) { width: 100%; min-height: 58px; margin-top: 10px; border: 1px solid var(--gx-edge); }
+
+/* Two side by side only where both names fit; otherwise one below the other. */
+:root body .walletActions:is(div) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); }
+:root body .walletActions:is(div) button { padding-inline: 8px; font-size: clamp(15px, 4.2vw, 17px); }
+:root body .themeSetting:is(section) button { font-size: clamp(12.5px, 3.8vw, 15px); overflow-wrap: normal; }
+
+/* Small buttons inside a card. */
+:root body :is(.legacyActions button, .notificationHistoryRetry, .notificationHistoryMore, .rewardShareButton, .rewardConfirmButton, .promotionRetry, .publicState .retry, .uiSmallButton) {
+  min-height: 44px;
+  border-radius: 14px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+/* Small windows over the network map: the cross is big enough for a thumb. */
+:root body :is(.profileClose, .searchClose, .branchError button) { width: 40px; height: 40px; flex-basis: 40px; font-size: 20px; line-height: 1; }
+:root body .branchError[class] { padding: 4px 4px 4px 14px; border-radius: 14px; font-size: 13px; }
+:root body .backButton:is(button) { width: 44px; height: 44px; border-radius: 14px; }
+
+/* Tools over the network map, and names that stay readable while the map is small. */
+:root body .networkUtilityRow[class] { min-height: 46px; padding: 5px 8px; }
+:root body .networkUtilityRow :is(.searchToggle, .viewControls button, .viewControls .youControl[class][class], .layoutControls button) { width: clamp(28px, 8.8vw, 36px) !important; min-width: 0 !important; max-width: none !important; height: 36px !important; border-radius: 11px; }
+:root body .networkUtilityRow button svg { width: 16px; height: 16px; }
+:root body .networkUtilityRow .viewControls button { font-size: 15px; }
+:root body .networkUtilityRow :is(.summaryTotal span) { font-size: 12px; }
+:root body .networkUtilityRow :is(.summaryTotal strong) { font-size: 13px; }
+:root body .nodeMeta[class] { width: max-content; }
+:root body .nodeMeta[class] :is(strong, .nodeNetworkMetric, .nodeProgressStatus) { max-width: none; font-weight: 700; font-size: var(--network-label-size, 7.4px) !important; }
+:root body [data-label-above] .nodeMeta[class] { top: auto; bottom: calc(100% + 6px); }
+:root body .nodeMeta[class] svg { width: 1em; height: 1em; }
+
+/* The short note above the navigation lines up with the cards. */
+:root body .transientSnackbar[class] { width: min(calc(100vw - 32px), 520px); border-radius: 18px; }
+:root body .feedbackClose:is(button) { width: 44px; height: 44px; border-radius: 14px; }
+
+/* Entrances and exits share one speed and one path. */
+@keyframes ui-shade-in { from { opacity: 0; } }
+@keyframes ui-shade-out { to { opacity: 0; } }
+@keyframes ui-popup-in { from { opacity: 0; transform: translate3d(0, 14px, 0); } }
+@keyframes ui-popup-out { to { opacity: 0; transform: translate3d(0, 14px, 0); } }
+@media (prefers-reduced-motion: no-preference) {
+  :root body .veinviteSoftFocusBackdrop[data-open] { transition: opacity var(--ui-out); }
+  :root body .veinviteSoftFocusBackdrop[data-open='true'] { transition: opacity var(--ui-in); }
+  :root body .veinviteSoftFocusBackdrop[data-open] .veinviteSoftFocusPanel { transform: translate3d(0, 14px, 0); transition: opacity var(--ui-out), transform var(--ui-out); }
+  :root body .veinviteSoftFocusBackdrop[data-open='true'] .veinviteSoftFocusPanel { transform: none; transition: opacity var(--ui-in), transform var(--ui-in); }
+  :root body :is(.languageModalBackdrop, .notificationHistoryBackdrop, .gx-back):is([class]) { animation: ui-shade-in var(--ui-in) both; }
+  :root body :is(.languageModal, .notificationHistoryPanel, .gx-sheet)[role] { animation: ui-popup-in var(--ui-in) both; }
+  :root body :is(.languageModalBackdrop.closing, .notificationHistoryBackdrop.isClosing) { animation: ui-shade-out var(--ui-out) both; }
+  :root body :is(.languageModal.closing, .notificationHistoryPanel.isClosing)[role] { animation: ui-popup-out var(--ui-out) both; }
+
+  /* Every button answers a press the same way. */
+  :root body :is(.primaryAction, .secondaryAction, .claimButton, .cancelConfirm, .primarySettingAction, .secondarySettingAction, .confirmationCancel, .confirmationConfirm, .languageClose, .veinviteLegalSheetClose, .veinviteSoftFocusClose, .notificationHistoryClose, .notificationBackButton, .closeButton, .notificationHistoryRetry, .notificationHistoryMore, .rewardShareButton, .rewardConfirmButton, .feedbackClose, .uiMainButton, .uiSmallButton, .legacyActions button) { transition: transform 90ms ease; }
+  :root body :is(.primaryAction, .secondaryAction, .claimButton, .cancelConfirm, .primarySettingAction, .secondarySettingAction, .confirmationCancel, .confirmationConfirm, .languageClose, .veinviteLegalSheetClose, .veinviteSoftFocusClose, .notificationHistoryClose, .notificationBackButton, .closeButton, .notificationHistoryRetry, .notificationHistoryMore, .rewardShareButton, .rewardConfirmButton, .feedbackClose, .uiMainButton, .uiSmallButton, .legacyActions button):active:not(:disabled) { transform: scale(.98); }
+}

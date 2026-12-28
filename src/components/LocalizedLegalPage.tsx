@@ -188,7 +188,7 @@ export function LocalizedLegalPage({
           box-sizing:border-box;
           margin:0 auto;
           padding:34px 22px 72px;
-          color:#f8f6ef;
+          color:var(--gx-ink);
         }
         .legalBackTop {
           min-height:44px;
@@ -196,32 +196,32 @@ export function LocalizedLegalPage({
           display:inline-flex;
           align-items:center;
           gap:8px;
-          border:1px solid rgba(255,255,255,.09);
+          border:1px solid var(--gx-line);
           border-radius:13px;
-          background:rgba(255,255,255,.035);
-          color:#d9d4c8;
+          background:transparent;
+          color:var(--gx-ink);
           font:inherit;
           font-size:.8rem;
           font-weight:850;
           cursor:pointer;
         }
         .legalBackTop:hover,.legalBackTop:focus-visible {
-          border-color:rgba(244,183,40,.42);
-          color:#f4c85a;
+          border-color:var(--gx-gold-edge);
+          color:var(--gx-gold-text);
           outline:none;
-          box-shadow:0 0 0 3px rgba(244,183,40,.08);
+          box-shadow:none;
         }
         .legalBackTop span {
-          color:#f4c85a;
+          color:var(--gx-gold-text);
           font-size:1rem;
         }
         .legalHeader {
           margin-top:24px;
           padding-bottom:22px;
-          border-bottom:1px solid rgba(255,255,255,.09);
+          border-bottom:1px solid var(--gx-line);
         }
         .legalHeader > span {
-          color:#f4b728;
+          color:var(--gx-gold-text);
           font-size:.72rem;
           font-weight:950;
           letter-spacing:.12em;
@@ -236,12 +236,12 @@ export function LocalizedLegalPage({
         }
         .legalHeader p {
           margin:10px 0 0;
-          color:#8f8a80;
+          color:var(--gx-dim);
           font-size:.78rem;
         }
         .legalIntro {
           margin:26px 0 0;
-          color:#d4d0c7;
+          color:var(--gx-ink);
           font-size:.98rem;
           line-height:1.8;
           text-wrap:pretty;
@@ -256,14 +256,14 @@ export function LocalizedLegalPage({
         }
         .legalSections h2 {
           margin:0;
-          color:#f4c85a;
+          color:var(--gx-gold-text);
           font-size:1.02rem;
           line-height:1.4;
           text-wrap:balance;
         }
         .legalSections p {
           margin:9px 0 0;
-          color:#b7b2a8;
+          color:var(--gx-sub);
           font-size:.91rem;
           line-height:1.82;
           text-wrap:pretty;
@@ -277,18 +277,18 @@ export function LocalizedLegalPage({
           display:inline-flex;
           align-items:center;
           gap:8px;
-          border:1px solid rgba(244,183,40,.22);
+          border:1px solid var(--gx-line);
           border-radius:13px;
-          background:rgba(244,183,40,.07);
-          color:#f4c85a;
+          background:transparent;
+          color:var(--gx-gold-text);
           font-size:.81rem;
           font-weight:850;
           text-decoration:none;
         }
         .legalBack:hover,.legalBack:focus-visible {
-          border-color:rgba(244,183,40,.5);
+          border-color:var(--gx-gold-edge);
           outline:none;
-          box-shadow:0 0 0 3px rgba(244,183,40,.08);
+          box-shadow:none;
         }
         @media (max-width:560px) {
           .legalPage {

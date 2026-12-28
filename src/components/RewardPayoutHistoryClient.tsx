@@ -141,22 +141,22 @@ function errorMessage(body: unknown, status: number) {
 function stageTone(stage: string) {
   if (stage === 'ATTENTION_REQUIRED') {
     return {
-      border: 'rgba(255,120,120,.38)',
-      background: 'rgba(255,95,95,.08)',
-      text: '#ffb5b5',
+      border: 'var(--gx-bad)',
+      background: 'transparent',
+      text: 'var(--gx-bad)',
     };
   }
   if (stage === 'IDLE' || stage === 'SETTLED') {
     return {
-      border: 'rgba(124,235,177,.3)',
-      background: 'rgba(92,220,155,.07)',
-      text: '#a9f2cc',
+      border: 'var(--gx-line)',
+      background: 'transparent',
+      text: 'var(--gx-gold-text)',
     };
   }
   return {
-    border: 'rgba(247,201,40,.32)',
-    background: 'rgba(247,201,40,.07)',
-    text: '#f7d86b',
+    border: 'var(--gx-line)',
+    background: 'transparent',
+    text: 'var(--gx-gold-text)',
   };
 }
 
@@ -218,10 +218,10 @@ export function RewardPayoutHistoryClient() {
         margin: '24px auto',
         padding: '20px',
         boxSizing: 'border-box',
-        border: '1px solid rgba(255,255,255,.12)',
+        border: '1px solid var(--gx-line)',
         borderRadius: '20px',
-        background: 'rgba(255,255,255,.035)',
-        color: '#fff',
+        background: 'transparent',
+        color: 'var(--gx-ink)',
       }}
     >
       <div
@@ -236,7 +236,7 @@ export function RewardPayoutHistoryClient() {
         <div>
           <div
             style={{
-              color: '#f7c928',
+              color: 'var(--gx-gold-text)',
               fontSize: '12px',
               fontWeight: 900,
               letterSpacing: '.06em',
@@ -250,7 +250,7 @@ export function RewardPayoutHistoryClient() {
           <p
             style={{
               margin: 0,
-              color: 'rgba(255,255,255,.63)',
+              color: 'var(--gx-sub)',
               fontSize: '13px',
               lineHeight: 1.5,
             }}
@@ -268,10 +268,10 @@ export function RewardPayoutHistoryClient() {
           style={{
             minHeight: '40px',
             padding: '0 14px',
-            border: '1px solid rgba(255,255,255,.14)',
+            border: '1px solid var(--gx-line)',
             borderRadius: '12px',
-            background: 'rgba(255,255,255,.055)',
-            color: '#fff',
+            background: 'transparent',
+            color: 'var(--gx-ink)',
             fontWeight: 800,
             cursor: loading ? 'wait' : 'pointer',
           }}
@@ -286,10 +286,10 @@ export function RewardPayoutHistoryClient() {
           style={{
             marginTop: '16px',
             padding: '12px 14px',
-            border: '1px solid rgba(255,120,120,.28)',
+            border: '1px solid var(--gx-line)',
             borderRadius: '12px',
-            background: 'rgba(255,90,90,.07)',
-            color: '#ffb8b8',
+            background: 'transparent',
+            color: 'var(--gx-bad)',
             fontSize: '13px',
             overflowWrap: 'anywhere',
           }}
@@ -320,11 +320,11 @@ export function RewardPayoutHistoryClient() {
               <strong style={{ color: tone.text }}>
                 {data.pipeline.stage}
               </strong>
-              <span style={{ color: 'rgba(255,255,255,.52)', fontSize: '12px' }}>
+              <span style={{ color: 'var(--gx-dim)', fontSize: '12px' }}>
                 Queue {data.pipeline.queuedCount}
               </span>
               {data.pipeline.veBetterRoundId ? (
-                <span style={{ color: 'rgba(255,255,255,.52)', fontSize: '12px' }}>
+                <span style={{ color: 'var(--gx-dim)', fontSize: '12px' }}>
                   VeBetter #{data.pipeline.veBetterRoundId}
                 </span>
               ) : null}
@@ -332,7 +332,7 @@ export function RewardPayoutHistoryClient() {
             <p
               style={{
                 margin: '8px 0 0',
-                color: 'rgba(255,255,255,.78)',
+                color: 'var(--gx-sub)',
                 fontSize: '13px',
                 lineHeight: 1.55,
               }}
@@ -343,7 +343,7 @@ export function RewardPayoutHistoryClient() {
               <p
                 style={{
                   margin: '8px 0 0',
-                  color: '#ffb8b8',
+                  color: 'var(--gx-bad)',
                   fontSize: '12px',
                   overflowWrap: 'anywhere',
                 }}
@@ -362,7 +362,7 @@ export function RewardPayoutHistoryClient() {
                 style={{
                   display: 'inline-block',
                   marginTop: '9px',
-                  color: '#f7d86b',
+                  color: 'var(--gx-gold-text)',
                   fontSize: '12px',
                   fontWeight: 800,
                 }}
@@ -391,12 +391,12 @@ export function RewardPayoutHistoryClient() {
                 key={String(label)}
                 style={{
                   padding: '12px',
-                  border: '1px solid rgba(255,255,255,.08)',
+                  border: '1px solid var(--gx-line)',
                   borderRadius: '13px',
-                  background: 'rgba(255,255,255,.025)',
+                  background: 'transparent',
                 }}
               >
-                <div style={{ color: 'rgba(255,255,255,.52)', fontSize: '11px' }}>
+                <div style={{ color: 'var(--gx-dim)', fontSize: '11px' }}>
                   {label}
                 </div>
                 <strong style={{ display: 'block', marginTop: '4px', fontSize: '19px' }}>
@@ -414,9 +414,9 @@ export function RewardPayoutHistoryClient() {
               <div
                 style={{
                   padding: '14px',
-                  border: '1px dashed rgba(255,255,255,.14)',
+                  border: '1px dashed var(--gx-line)',
                   borderRadius: '13px',
-                  color: 'rgba(255,255,255,.55)',
+                  color: 'var(--gx-dim)',
                   fontSize: '13px',
                 }}
               >
@@ -429,9 +429,9 @@ export function RewardPayoutHistoryClient() {
                     key={payout.payoutId}
                     style={{
                       padding: '13px',
-                      border: '1px solid rgba(255,255,255,.09)',
+                      border: '1px solid var(--gx-line)',
                       borderRadius: '14px',
-                      background: 'rgba(0,0,0,.12)',
+                      background: 'transparent',
                     }}
                   >
                     <div
@@ -447,7 +447,7 @@ export function RewardPayoutHistoryClient() {
                         <div
                           style={{
                             marginTop: '4px',
-                            color: 'rgba(255,255,255,.55)',
+                            color: 'var(--gx-dim)',
                             fontSize: '11px',
                           }}
                         >
@@ -462,10 +462,10 @@ export function RewardPayoutHistoryClient() {
                           style={{
                             color:
                               payout.status === 'PAID'
-                                ? '#a9f2cc'
+                                ? 'var(--gx-gold-text)'
                                 : payout.errorMessage
-                                  ? '#ffb5b5'
-                                  : '#f7d86b',
+                                  ? 'var(--gx-bad)'
+                                  : 'var(--gx-gold-text)',
                             fontSize: '12px',
                           }}
                         >
@@ -476,7 +476,7 @@ export function RewardPayoutHistoryClient() {
                         <div
                           style={{
                             marginTop: '4px',
-                            color: 'rgba(255,255,255,.45)',
+                            color: 'var(--gx-dim)',
                             fontSize: '10px',
                           }}
                         >
@@ -491,7 +491,7 @@ export function RewardPayoutHistoryClient() {
                         gap: '12px',
                         marginTop: '9px',
                         flexWrap: 'wrap',
-                        color: 'rgba(255,255,255,.55)',
+                        color: 'var(--gx-dim)',
                         fontSize: '11px',
                       }}
                     >
@@ -517,7 +517,7 @@ export function RewardPayoutHistoryClient() {
                         style={{
                           display: 'inline-block',
                           marginTop: '8px',
-                          color: '#f7d86b',
+                          color: 'var(--gx-gold-text)',
                           fontSize: '11px',
                           fontWeight: 800,
                         }}
@@ -532,8 +532,8 @@ export function RewardPayoutHistoryClient() {
                           marginTop: '8px',
                           padding: '9px 10px',
                           borderRadius: '10px',
-                          background: 'rgba(255,85,85,.06)',
-                          color: '#ffb8b8',
+                          background: 'transparent',
+                          color: 'var(--gx-bad)',
                           fontSize: '11px',
                           lineHeight: 1.45,
                           overflowWrap: 'anywhere',
@@ -553,7 +553,7 @@ export function RewardPayoutHistoryClient() {
               <summary
                 style={{
                   cursor: 'pointer',
-                  color: '#ffb8b8',
+                  color: 'var(--gx-bad)',
                   fontSize: '13px',
                   fontWeight: 850,
                 }}
@@ -566,18 +566,18 @@ export function RewardPayoutHistoryClient() {
                     key={failure.eventId}
                     style={{
                       padding: '10px',
-                      border: '1px solid rgba(255,110,110,.15)',
+                      border: '1px solid var(--gx-line)',
                       borderRadius: '11px',
-                      color: 'rgba(255,255,255,.7)',
+                      color: 'var(--gx-sub)',
                       fontSize: '11px',
                       lineHeight: 1.45,
                     }}
                   >
-                    <strong style={{ color: '#ffb8b8' }}>
+                    <strong style={{ color: 'var(--gx-bad)' }}>
                       {failure.inviteCode} · {failure.toStatus}
                     </strong>
                     <div>{failure.errorMessage}</div>
-                    <div style={{ marginTop: '4px', color: 'rgba(255,255,255,.4)' }}>
+                    <div style={{ marginTop: '4px', color: 'var(--gx-dim)' }}>
                       {formatTime(failure.recordedAt)} · attempt {failure.attemptCount}
                     </div>
                   </div>
@@ -589,7 +589,7 @@ export function RewardPayoutHistoryClient() {
           <div
             style={{
               marginTop: '13px',
-              color: 'rgba(255,255,255,.38)',
+              color: 'var(--gx-dim)',
               fontSize: '10px',
             }}
           >

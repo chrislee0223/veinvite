@@ -10,7 +10,7 @@
 }
 
 .notificationBackdrop {
-  background: rgba(2, 2, 2, .80) !important;
+  background: var(--gx-bg) !important;
 }
 
 /* Long translations (especially Indic and Arabic-family scripts) must never

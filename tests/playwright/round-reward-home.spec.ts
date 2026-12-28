@@ -69,7 +69,7 @@ for(const locale of ['ko','en']) for(const width of [320,390]) {
     const claim=page.getByRole('button',{name:ko?'한 번에 수령':'Claim all'});
     await expect(claim).toBeInViewport();
     // The button must look like one: styles of the home card do not reach it by themselves.
-    expect(await claim.evaluate(el=>getComputedStyle(el).backgroundImage)).toContain('gradient');
+    expect(await claim.evaluate(el=>getComputedStyle(el).backgroundColor)).toBe('rgb(252, 193, 1)');
     expect((await claim.boundingBox())!.height).toBeGreaterThanOrEqual(48);
     await claim.click();
     await expect(page.locator('#round-rewards')).toContainText(ko?'지급 처리 중':'Payment processing');

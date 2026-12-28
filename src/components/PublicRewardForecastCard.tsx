@@ -760,15 +760,15 @@ export function PublicRewardForecastCard({
           box-sizing:border-box;
           margin-top:17px;
           padding:14px 15px;
-          border:1px solid rgba(255,205,80,.22);
+          border:1px solid var(--gx-line);
           border-radius:18px;
-          background:radial-gradient(circle at 92% 8%,rgba(244,183,40,.13),transparent 40%),rgba(244,183,40,.052);
-          box-shadow:inset 0 1px 0 rgba(255,255,255,.035);
+          background:transparent;
+          box-shadow:none;
         }
         .estimateEyebrow {
           display:block;
           max-width:100%;
-          color:#f8bc2e;
+          color:var(--gx-gold-text);
           font-size:clamp(.57rem,2.5vw,.64rem);
           font-weight:950;
           line-height:1.4;
@@ -790,7 +790,7 @@ export function PublicRewardForecastCard({
         .estimateAmount strong {
           display:block;
           max-width:100%;
-          color:#ffd45f;
+          color:var(--gx-gold-text);
           font-size:clamp(1.34rem,6.5vw,1.72rem);
           line-height:1.12;
           font-variant-numeric:tabular-nums;
@@ -801,7 +801,7 @@ export function PublicRewardForecastCard({
         }
         .estimateEligibility {
           margin:7px 0 0;
-          color:#d5d0c5;
+          color:var(--gx-ink);
           font-size:.71rem;
           font-weight:760;
           line-height:1.48;
@@ -813,7 +813,7 @@ export function PublicRewardForecastCard({
         .estimateDisclaimer {
           min-height:1.55em;
           margin:5px 0 0;
-          color:#8f8a80;
+          color:var(--gx-dim);
           font-size:.65rem;
           line-height:1.55;
           overflow-wrap:normal;
@@ -822,7 +822,7 @@ export function PublicRewardForecastCard({
           text-wrap:pretty;
         }
         .estimatePending {
-          color:#a49e91;
+          color:var(--gx-sub);
         }
         @media (max-width:420px) {
           .homeRewardEstimateCard {

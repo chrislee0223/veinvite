@@ -309,6 +309,7 @@ function claimResponse(fixture: LegacyFixture): Response | Promise<Response> {
 function createQaFetch(
   fixture: LegacyFixture,
   originalFetch: typeof window.fetch,
+  activitySteps: number,
 ): typeof window.fetch {
   return async (input, init) => {
     const rawUrl =
@@ -331,6 +332,10 @@ function createQaFetch(
       return initialResponse(fixture);
     }
 
+    if (url.pathname === '/api/invites/mine/activity') {
+      return jsonResponse({ activity: { done: activitySteps, required: 4, rounds: 4, met: activitySteps >= 4 } });
+    }
+
     return jsonResponse({ error: 'QA legacy invite harness blocked an unmocked application API request.' }, 503);
   };
 }
@@ -351,17 +356,24 @@ export function QaLegacyInviteStateHarness({
     const previousLocale = window.localStorage.getItem(LANGUAGE_STORAGE_KEY);
     const previousDocumentLanguage = document.documentElement.lang;
 
-    window.fetch = createQaFetch(fixture, originalFetch);
+    window.fetch = createQaFetch(fixture, originalFetch, stateId === 'LEG-VOT3-DONE' ? 3 : 4);
     document.documentElement.lang = locale;
     if (fixture.savedLanguage) {
       window.localStorage.setItem(LANGUAGE_STORAGE_KEY, locale);
     } else {
       window.localStorage.removeItem(LANGUAGE_STORAGE_KEY);
+      // The language question is only asked when the phone's own language is
+      // one VeInvite does not have.
+      Object.defineProperty(window.navigator, 'languages', {
+        configurable: true,
+        value: ['tlh'],
+      });
     }
     setInstalled(true);
 
     return () => {
       window.fetch = originalFetch;
+      Reflect.deleteProperty(window.navigator, 'languages');
       document.documentElement.lang = previousDocumentLanguage;
       if (previousLocale === null) {
         window.localStorage.removeItem(LANGUAGE_STORAGE_KEY);
@@ -369,7 +381,7 @@ export function QaLegacyInviteStateHarness({
         window.localStorage.setItem(LANGUAGE_STORAGE_KEY, previousLocale);
       }
     };
-  }, [fixture, locale]);
+  }, [fixture, locale, stateId]);
 
   useEffect(() => {
     if (!installed || !fixture.autoAction) return;
@@ -380,8 +392,8 @@ export function QaLegacyInviteStateHarness({
 
     const attempt = () => {
       if (cancelled) return;
-      const selector = fixture.autoAction === 'open-wallet' ? '.startButton' : '.walletLink';
-      const button = rootRef.current?.querySelector<HTMLButtonElement>(selector);
+      // One start button: it opens the wallet step, or checks a connected wallet.
+      const button = rootRef.current?.querySelector<HTMLButtonElement>('button.gx-btn');
       if (button && !button.disabled) {
         button.click();
         return;

@@ -322,8 +322,8 @@ export default async function RewardProofPage({
     <main
       style={{
         minHeight: '100dvh',
-        background: '#fffaf0',
-        color: '#111111',
+        background: 'var(--gx-bg)',
+        color: 'var(--gx-ink)',
         padding: '32px 18px',
       }}
     >
@@ -332,11 +332,11 @@ export default async function RewardProofPage({
           width: '100%',
           maxWidth: 680,
           margin: '0 auto',
-          background: '#ffffff',
-          border: '1px solid #eadfca',
+          background: 'var(--gx-bg)',
+          border: '1px solid var(--gx-line)',
           borderRadius: 24,
           padding: 24,
-          boxShadow: '0 12px 36px rgba(17,17,17,0.06)',
+          boxShadow: 'none',
         }}
       >
         <div
@@ -346,7 +346,7 @@ export default async function RewardProofPage({
             gap: 8,
             padding: '7px 11px',
             borderRadius: 999,
-            background: finalized ? '#eefbf2' : '#fff5dc',
+            background: 'transparent',
             fontWeight: 800,
             fontSize: 13,
           }}
@@ -366,7 +366,7 @@ export default async function RewardProofPage({
         <p
           style={{
             margin: 0,
-            color: '#625d54',
+            color: 'var(--gx-sub)',
             lineHeight: 1.6,
           }}
         >
@@ -380,16 +380,16 @@ export default async function RewardProofPage({
             gap: '14px 18px',
             margin: '26px 0 0',
             paddingTop: 22,
-            borderTop: '1px solid #eee5d7',
+            borderTop: '1px solid var(--gx-line)',
             fontSize: 14,
           }}
         >
-          <dt style={{ color: '#766f64' }}>Proof ID</dt>
+          <dt style={{ color: 'var(--gx-sub)' }}>Proof ID</dt>
           <dd style={{ margin: 0, overflowWrap: 'anywhere' }}>
             {publicProofId}
           </dd>
 
-          <dt style={{ color: '#766f64' }}>Referrer / reward recipient</dt>
+          <dt style={{ color: 'var(--gx-sub)' }}>Referrer / reward recipient</dt>
           <dd style={{ margin: 0, overflowWrap: 'anywhere' }}>
             <a
               href={getVeChainExplorerAddressUrl(
@@ -398,13 +398,13 @@ export default async function RewardProofPage({
               )}
               target="_blank"
               rel="noreferrer"
-              style={{ color: '#8a5900' }}
+              style={{ color: 'var(--gx-gold-text)' }}
             >
               {shortenHex(recipientWallet)}
             </a>
           </dd>
 
-          <dt style={{ color: '#766f64' }}>Referee wallet</dt>
+          <dt style={{ color: 'var(--gx-sub)' }}>Referee wallet</dt>
           <dd style={{ margin: 0, overflowWrap: 'anywhere' }}>
             <a
               href={getVeChainExplorerAddressUrl(
@@ -413,33 +413,33 @@ export default async function RewardProofPage({
               )}
               target="_blank"
               rel="noreferrer"
-              style={{ color: '#8a5900' }}
+              style={{ color: 'var(--gx-gold-text)' }}
             >
               {inviteeWallet}
             </a>
           </dd>
 
-          <dt style={{ color: '#766f64' }}>Referral requirements</dt>
+          <dt style={{ color: 'var(--gx-sub)' }}>Referral requirements</dt>
           <dd style={{ margin: 0 }}>
             {requirementsComplete ? 'Completed ✓' : 'Evidence incomplete'}
           </dd>
 
-          <dt style={{ color: '#766f64' }}>Network</dt>
+          <dt style={{ color: 'var(--gx-sub)' }}>Network</dt>
           <dd style={{ margin: 0 }}>{network}</dd>
 
-          <dt style={{ color: '#766f64' }}>Status</dt>
+          <dt style={{ color: 'var(--gx-sub)' }}>Status</dt>
           <dd style={{ margin: 0 }}>
             {finalized ? 'Finalized / paid' : String(payout.status)}
           </dd>
 
-          <dt style={{ color: '#766f64' }}>Paid at</dt>
+          <dt style={{ color: 'var(--gx-sub)' }}>Paid at</dt>
           <dd style={{ margin: 0 }}>
             {formatDate(receipt?.paid_at ?? payout.paid_at)}
           </dd>
 
           {txId ? (
             <>
-              <dt style={{ color: '#766f64' }}>Reward transaction</dt>
+              <dt style={{ color: 'var(--gx-sub)' }}>Reward transaction</dt>
               <dd style={{ margin: 0, overflowWrap: 'anywhere' }}>
                 <a
                   href={getVeChainExplorerTransactionUrl(
@@ -448,7 +448,7 @@ export default async function RewardProofPage({
                   )}
                   target="_blank"
                   rel="noreferrer"
-                  style={{ color: '#8a5900' }}
+                  style={{ color: 'var(--gx-gold-text)' }}
                 >
                   {shortenHex(String(txId))}
                 </a>
@@ -461,7 +461,7 @@ export default async function RewardProofPage({
           style={{
             marginTop: 26,
             paddingTop: 22,
-            borderTop: '1px solid #eee5d7',
+            borderTop: '1px solid var(--gx-line)',
           }}
         >
           <h2 style={{ margin: '0 0 14px', fontSize: 19 }}>
@@ -476,7 +476,7 @@ export default async function RewardProofPage({
                 <div
                   key={`${appId}-${String(event.id)}`}
                   style={{
-                    border: '1px solid #eee5d7',
+                    border: '1px solid var(--gx-line)',
                     borderRadius: 14,
                     padding: '12px 14px',
                   }}
@@ -487,7 +487,7 @@ export default async function RewardProofPage({
                   <div
                     style={{
                       marginTop: 4,
-                      color: '#766f64',
+                      color: 'var(--gx-sub)',
                       fontSize: 12,
                       overflowWrap: 'anywhere',
                     }}
@@ -505,7 +505,7 @@ export default async function RewardProofPage({
                       style={{
                         display: 'inline-block',
                         marginTop: 7,
-                        color: '#8a5900',
+                        color: 'var(--gx-gold-text)',
                         fontSize: 13,
                       }}
                     >
@@ -522,7 +522,7 @@ export default async function RewardProofPage({
           style={{
             marginTop: 26,
             paddingTop: 22,
-            borderTop: '1px solid #eee5d7',
+            borderTop: '1px solid var(--gx-line)',
           }}
         >
           <h2 style={{ margin: '0 0 14px', fontSize: 19 }}>
@@ -531,7 +531,7 @@ export default async function RewardProofPage({
           {voteEvent?.tx_id ? (
             <div
               style={{
-                border: '1px solid #eee5d7',
+                border: '1px solid var(--gx-line)',
                 borderRadius: 14,
                 padding: '12px 14px',
               }}
@@ -547,7 +547,7 @@ export default async function RewardProofPage({
               <div
                 style={{
                   marginTop: 4,
-                  color: '#766f64',
+                  color: 'var(--gx-sub)',
                   fontSize: 12,
                 }}
               >
@@ -566,7 +566,7 @@ export default async function RewardProofPage({
                 style={{
                   display: 'inline-block',
                   marginTop: 7,
-                  color: '#8a5900',
+                  color: 'var(--gx-gold-text)',
                   fontSize: 13,
                 }}
               >
@@ -574,7 +574,7 @@ export default async function RewardProofPage({
               </a>
             </div>
           ) : (
-            <div style={{ color: '#766f64', fontSize: 14 }}>
+            <div style={{ color: 'var(--gx-sub)', fontSize: 14 }}>
               Voting evidence unavailable.
             </div>
           )}
@@ -584,8 +584,8 @@ export default async function RewardProofPage({
           style={{
             margin: '24px 0 0',
             paddingTop: 18,
-            borderTop: '1px solid #eee5d7',
-            color: '#766f64',
+            borderTop: '1px solid var(--gx-line)',
+            color: 'var(--gx-sub)',
             fontSize: 12,
             lineHeight: 1.6,
           }}

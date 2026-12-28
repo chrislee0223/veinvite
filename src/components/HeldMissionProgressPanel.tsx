@@ -139,10 +139,10 @@ export function HeldMissionProgressPanel({
         display: 'grid',
         gap: '12px',
         textAlign: 'start',
-        border: '1px solid rgba(255,255,255,0.14)',
+        border: '1px solid var(--gx-line)',
         borderRadius: '16px',
         padding: '14px',
-        background: 'rgba(255,255,255,0.035)',
+        background: 'transparent',
       }}
     >
       <strong style={{ fontSize: '0.93rem' }}>{copy.title}</strong>
@@ -182,10 +182,10 @@ export function HeldMissionProgressPanel({
         disabled={state.status === 'loading'}
         onClick={() => setRequestVersion((value) => value + 1)}
         style={{
-          border: '1px solid rgba(255,255,255,0.2)',
+          border: '1px solid var(--gx-line)',
           borderRadius: '12px',
           minHeight: '40px',
-          background: 'rgba(255,255,255,0.05)',
+          background: 'transparent',
           color: 'inherit',
           cursor: state.status === 'loading' ? 'wait' : 'pointer',
           font: 'inherit',

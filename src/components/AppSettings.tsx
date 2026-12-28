@@ -10,6 +10,7 @@ import {
 import Link from 'next/link';
 
 import { LanguageFlag } from './LanguageFlag';
+import { ThemeSetting } from './ThemeSetting';
 import {
   SOFT_FOCUS_MOTION_CSS,
   softFocusCloseDelay,
@@ -441,12 +442,10 @@ export function AppSettings({
         {wallet ? (
           <>
             <code>{nodeWallet(wallet)}</code>
-            <p>{t.walletNote}</p>
-            <p>{t.switchNote}</p>
             <div className="walletActions">
               <button
                 type="button"
-                className="primarySettingAction"
+                className="secondarySettingAction"
                 disabled={isWalletActionPending}
                 onClick={(event) =>
                   openWalletConfirmation('switch', event.currentTarget)
@@ -483,8 +482,8 @@ export function AppSettings({
         )}
       </section>
 
+      <ThemeSetting locale={locale} />
       <section className="settingsCard languageCard">
-        <h2>{t.languageTitle}</h2>
         <button
           ref={languageTriggerRef}
           type="button"
@@ -494,10 +493,10 @@ export function AppSettings({
           aria-controls="settings-language-dialog"
           onClick={openLanguagePicker}
         >
-          <span className="languageSymbol" aria-hidden="true"><LanguageFlag locale={currentLanguage.locale} /></span>
+          <span className="languagePickerTitle">{t.languageTitle}</span>
           <span className="languagePickerCopy">
+            <span className="languageSymbol" aria-hidden="true"><LanguageFlag locale={currentLanguage.locale} /></span>
             <strong dir={currentLanguage.direction}>{currentLanguage.nativeName}</strong>
-            <small>{t.languageNote}</small>
           </span>
           <span className="languageChevron" aria-hidden="true">›</span>
         </button>
@@ -680,73 +679,76 @@ export function AppSettings({
 
       <style jsx>{`
         .settingsPage { width:min(100%,560px); margin:0 auto; padding-bottom:12px; }
-        header > span { color:#f8bc2e; font-size:.7rem; font-weight:950; letter-spacing:.12em; }
+        header > span { color:var(--gx-gold-text); font-size:.7rem; font-weight:950; letter-spacing:.12em; }
         h1 { margin:8px 0 0; font-size:clamp(2rem,8vw,2.75rem); line-height:1.05; letter-spacing:-.05em; overflow-wrap:anywhere; }
-        .settingsCard { box-sizing:border-box; margin-top:18px; padding:19px; border:1px solid rgba(255,205,80,.14); border-radius:21px; background:rgba(255,255,255,.035); }
+        .settingsCard { box-sizing:border-box; margin-top:14px; padding:20px 18px; border:1px solid var(--gx-line); border-radius:26px; background:transparent; }
         .cardHeading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
-        h2 { margin:0; font-size:1rem; letter-spacing:-.02em; }
-        p { margin:9px 0 0; color:#8f8b83; font-size:.76rem; line-height:1.55; overflow-wrap:anywhere; }
-        code { display:block; margin-top:14px; padding:12px 13px; border-radius:13px; background:#11120f; color:#f4ca5a; font-size:.78rem; overflow-wrap:anywhere; }
-        .connectedBadge { min-height:25px; padding:0 9px; display:inline-flex; align-items:center; gap:6px; border:1px solid rgba(69,218,151,.18); border-radius:999px; color:#71e9ae; font-size:.65rem; font-weight:900; }
-        .connectedBadge i { width:6px; height:6px; border-radius:50%; background:#5ae6a5; }
-        .walletActions { margin-top:15px; display:grid; gap:9px; }
-        .primarySettingAction,.secondarySettingAction { width:100%; min-height:46px; border-radius:14px; font:inherit; font-size:.78rem; font-weight:900; cursor:pointer; transition:transform 90ms ease; }
+        h2 { margin:0; font-size:1.13rem; letter-spacing:-.02em; }
+        p { margin:9px 0 0; color:var(--gx-sub); font-size:.88rem; line-height:1.5; overflow-wrap:anywhere; text-wrap:balance; }
+        code { display:block; margin-top:8px; color:var(--gx-sub); font:inherit; font-size:.94rem; overflow-wrap:anywhere; }
+        .connectedBadge { min-height:28px; padding:0 11px; display:inline-flex; align-items:center; gap:6px; border:1px solid var(--gx-line); border-radius:999px; color:var(--gx-gold-text); font-size:.78rem; font-weight:800; }
+        .connectedBadge i { width:6px; height:6px; border-radius:50%; background:var(--gx-gold); }
+        .walletActions { margin-top:14px; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+        .primarySettingAction,.secondarySettingAction { width:100%; min-height:52px; padding:8px 10px; border-radius:16px; font:inherit; font-size:.92rem; font-weight:800; line-height:1.25; overflow-wrap:anywhere; cursor:pointer; transition:transform 90ms ease; }
         .primarySettingAction:active:not(:disabled),.secondarySettingAction:active:not(:disabled),.confirmationCancel:active:not(:disabled),.confirmationConfirm:active:not(:disabled){transform:scale(.98)}
-        .primarySettingAction { margin-top:15px; border:0; background:linear-gradient(135deg,#ffd24d,#efa718); color:#17120a; }
+        .primarySettingAction { margin-top:15px; border:0; background:var(--gx-gold); color:var(--gx-on-gold); }
         .walletActions .primarySettingAction { margin-top:0; }
-        .secondarySettingAction { border:1px solid rgba(255,255,255,.1); background:rgba(255,255,255,.04); color:#ddd9cf; }
+        .secondarySettingAction { border:1px solid var(--gx-edge); background:transparent; color:var(--gx-ink); }
         button:disabled { opacity:.48; cursor:not-allowed; }
-        .languageCard { padding-bottom:16px; }
-        .languagePickerTrigger { width:100%; min-height:66px; margin-top:13px; padding:10px 12px; display:grid; grid-template-columns:34px minmax(0,1fr) 24px; align-items:center; gap:11px; border:1px solid rgba(255,255,255,.09); border-radius:15px; background:rgba(255,255,255,.035); color:#f5f2e9; font:inherit; cursor:pointer; text-align:left; }
-        .languagePickerTrigger:hover { border-color:rgba(255,205,80,.3); background:rgba(255,201,61,.055); }
-        .languagePickerTrigger:focus-visible { outline:2px solid rgba(255,205,80,.75); outline-offset:2px; }
-        .languageSymbol,.languageOptionSymbol { display:grid; place-items:center; overflow:hidden; border-radius:7px; background:transparent; box-shadow:0 0 0 1px rgba(255,255,255,.14); }
-        .languageSymbol { width:34px; height:23px; }
+        .languageCard { padding:0; }
+        .languagePickerTrigger { width:100%; min-height:64px; padding:10px 18px; display:flex; align-items:center; justify-content:space-between; gap:10px; border:0; border-radius:25px; background:transparent; color:var(--gx-ink); font:inherit; cursor:pointer; text-align:start; }
+        .languagePickerTitle { font-size:1.13rem; font-weight:800; letter-spacing:-.02em; }
+        .languagePickerTrigger:hover { border-color:var(--gx-line); background:transparent; }
+        .languagePickerTrigger:focus-visible { outline:2px solid var(--gx-gold-edge); outline-offset:2px; }
+        .languageSymbol,.languageOptionSymbol { display:grid; place-items:center; overflow:hidden; border-radius:7px; background:transparent; box-shadow:none; }
+        .languageSymbol { width:27px; height:18px; }
         .languageOptionSymbol { width:32px; height:22px; }
         .languageSymbol :global(svg),.languageOptionSymbol :global(svg),.languageSymbol :global(img),.languageOptionSymbol :global(img) { width:100%; height:100%; display:block; object-fit:contain; }
-        .languagePickerCopy { min-width:0; display:grid; gap:3px; text-align:left; }
-        .languagePickerCopy strong { font-size:.82rem; overflow-wrap:anywhere; unicode-bidi:isolate; }
-        .languagePickerCopy small { color:#8e897f; font-size:.67rem; line-height:1.35; overflow-wrap:anywhere; }
-        .languageChevron { color:#a49f94; font-size:1.45rem; line-height:1; text-align:center; }
-        .legalCard :global(a) { min-height:48px; display:flex; align-items:center; justify-content:space-between; gap:12px; border-top:1px solid rgba(255,255,255,.06); color:#e7e3d8; font-size:.78rem; font-weight:800; text-decoration:none; }
-        .legalCard h2 { margin-bottom:8px; }
-        .confirmationBackdrop,.languageModalBackdrop { position:fixed; z-index:1450; inset:0; box-sizing:border-box; display:grid; place-items:center; padding:20px; background:rgba(0,0,0,.72); backdrop-filter:blur(8px); }
+        .languagePickerCopy { min-width:0; margin-inline-start:auto; display:flex; align-items:center; gap:8px; }
+        .languagePickerCopy strong { font-size:.94rem; overflow-wrap:anywhere; unicode-bidi:isolate; }
+        .languageChevron { width:14px; font-weight:700; color:var(--gx-sub); font-size:1.45rem; line-height:1; text-align:center; }
+        :global([dir='rtl']) .languageChevron { transform:scaleX(-1); }
+        .legalCard :global(a) { min-height:48px; display:flex; align-items:center; justify-content:space-between; gap:12px; border-top:1px solid var(--gx-line); color:var(--gx-ink); font-size:.94rem; font-weight:700; text-decoration:none; }
+        .legalCard { padding-bottom:8px; }
+        .legalCard h2 { margin-bottom:6px; }
+        .legalCard :global(h2 + a) { border-top:0; }
+        .confirmationBackdrop,.languageModalBackdrop { position:fixed; z-index:1450; inset:0; box-sizing:border-box; display:grid; place-items:center; padding:20px; background:rgba(0, 0, 0, .7); backdrop-filter:blur(8px); }
         .languageModalBackdrop { animation:languageBackdropIn 180ms ease-out both; }
         .languageModalBackdrop.closing { animation:languageBackdropOut 140ms ease-in both; }
-        .confirmationModal { width:min(100%,410px); box-sizing:border-box; padding:22px; border:1px solid rgba(255,205,80,.24); border-radius:24px; background:linear-gradient(155deg,#241b0d,#11110f 56%); box-shadow:0 30px 90px rgba(0,0,0,.58),inset 0 1px 0 rgba(255,255,255,.06); text-align:center; }
-        .confirmationIcon { width:42px; height:42px; margin:0 auto 13px; display:grid; place-items:center; border:1px solid rgba(255,205,80,.25); border-radius:13px; background:rgba(244,183,40,.09); color:#f4bd35; font-size:1.1rem; font-weight:900; }
-        .confirmationModal h2 { font-size:1.05rem; }
-        .confirmationModal p { max-width:330px; margin:9px auto 0; color:#969188; }
+        .confirmationModal { width:min(100%,410px); box-sizing:border-box; padding:24px 20px 18px; border:1px solid var(--gx-line); border-radius:26px; background:var(--gx-bg); text-align:center; }
+        .confirmationIcon { width:56px; height:56px; margin:0 auto 14px; display:grid; place-items:center; border:2px solid var(--gx-gold-edge); border-radius:50%; color:var(--gx-gold-text); font-size:1.4rem; font-weight:900; }
+        .confirmationModal h2 { font-size:1.25rem; text-wrap:balance; }
+        .confirmationModal p { max-width:330px; margin:10px auto 0; color:var(--gx-sub); font-size:.92rem; }
         .confirmationActions { margin-top:18px; display:grid; grid-template-columns:1fr 1.25fr; gap:9px; }
-        .confirmationCancel,.confirmationConfirm { min-height:46px; border-radius:14px; font:inherit; font-size:.75rem; font-weight:900; cursor:pointer; transition:transform 90ms ease; }
-        .confirmationCancel { border:1px solid rgba(255,255,255,.1); background:rgba(255,255,255,.04); color:#d8d4ca; }
-        .confirmationConfirm { border:0; background:linear-gradient(135deg,#ffd24d,#efa718); color:#17120a; }
-        .confirmationConfirm.disconnectConfirm { border:1px solid rgba(255,170,120,.28); background:rgba(255,130,80,.11); color:#ffc19a; }
-        .confirmationCancel:focus-visible,.confirmationConfirm:focus-visible { outline:2px solid rgba(255,205,80,.75); outline-offset:2px; }
-        .languageModal { --language-modal-offset:8px; width:min(100%,430px); max-height:min(78dvh,680px); min-height:0; box-sizing:border-box; padding:20px; display:flex; flex-direction:column; overflow:hidden; border:1px solid rgba(255,205,80,.24); border-radius:24px; background:linear-gradient(155deg,#241b0d,#11110f 56%); box-shadow:0 30px 90px rgba(0,0,0,.58),inset 0 1px 0 rgba(255,255,255,.06); animation:languageModalIn 180ms cubic-bezier(.2,.8,.2,1) both; }
+        .confirmationCancel,.confirmationConfirm { min-height:52px; padding:8px 10px; border-radius:16px; font:inherit; font-size:.94rem; font-weight:800; line-height:1.25; cursor:pointer; transition:transform 90ms ease; }
+        .confirmationCancel { border:1px solid var(--gx-edge); background:transparent; color:var(--gx-ink); }
+        .confirmationConfirm { border:0; background:var(--gx-gold); color:var(--gx-on-gold); }
+        .confirmationConfirm.disconnectConfirm { border:1px solid var(--gx-line); background:transparent; color:var(--gx-bad); }
+        .confirmationCancel:focus-visible,.confirmationConfirm:focus-visible { outline:2px solid var(--gx-gold-edge); outline-offset:2px; }
+        .languageModal { --language-modal-offset:8px; width:min(100%,430px); max-height:min(78dvh,680px); min-height:0; box-sizing:border-box; padding:20px; display:flex; flex-direction:column; overflow:hidden; border:1px solid var(--gx-line); border-radius:26px; background:var(--gx-bg); animation:languageModalIn 180ms cubic-bezier(.2,.8,.2,1) both; }
         .languageModal.closing { animation:languageModalOut 140ms ease-in both; }
         .languageModalHeader { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; }
         .languageModalHeader > div { min-width:0; }
         .languageModalHeader p { margin-top:6px; }
-        .languageClose { flex:0 0 auto; width:36px; height:36px; display:grid; place-items:center; border:1px solid rgba(255,255,255,.1); border-radius:11px; background:rgba(255,255,255,.04); color:#d9d4ca; font:inherit; font-size:1.2rem; cursor:pointer; }
-        .languageClose:focus-visible,.languageOption:focus-visible,.languageSearch:focus-within { outline:2px solid rgba(255,205,80,.75); outline-offset:2px; }
-        .selectedLanguageBlock { margin-top:16px; padding-bottom:9px; border-bottom:1px solid rgba(255,255,255,.07); }
-        .languageSearch { min-height:46px; margin-top:9px; padding:0 11px; display:grid; grid-template-columns:20px minmax(0,1fr); align-items:center; gap:8px; border:1px solid rgba(255,255,255,.13); border-radius:13px; background:rgba(0,0,0,.19); color:#aaa59b; }
+        .languageClose { flex:0 0 auto; width:36px; height:36px; display:grid; place-items:center; border:1px solid var(--gx-line); border-radius:11px; background:transparent; color:var(--gx-ink); font:inherit; font-size:1.2rem; cursor:pointer; }
+        .languageClose:focus-visible,.languageOption:focus-visible,.languageSearch:focus-within { outline:2px solid var(--gx-gold-edge); outline-offset:2px; }
+        .selectedLanguageBlock { margin-top:16px; padding-bottom:9px; border-bottom:1px solid var(--gx-line); }
+        .languageSearch { min-height:46px; margin-top:9px; padding:0 11px; display:grid; grid-template-columns:20px minmax(0,1fr); align-items:center; gap:8px; border:1px solid var(--gx-line); border-radius:13px; background:transparent; color:var(--gx-sub); }
         .languageSearch > span { text-align:center; font-size:1.02rem; line-height:1; }
-        .languageSearch input { width:100%; min-width:0; border:0; outline:0; background:transparent; color:#f0ece3; font:inherit; font-size:1rem; line-height:1.25; }
-        .languageSearch input::placeholder { color:#98938a; opacity:1; }
+        .languageSearch input { width:100%; min-width:0; border:0; outline:0; background:transparent; color:var(--gx-ink); font:inherit; font-size:1rem; line-height:1.25; }
+        .languageSearch input::placeholder { color:var(--gx-dim); opacity:1; }
         .languageSearch input::-webkit-search-cancel-button { opacity:.72; }
         .languageOptionList { min-height:0; margin-top:9px; display:grid; gap:7px; overflow:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; padding:0 3px 3px 0; scrollbar-width:thin; }
-        .languageOption { width:100%; min-height:52px; padding:7px 10px; display:grid; grid-template-columns:32px minmax(0,1fr) 26px; align-items:center; gap:10px; border:1px solid rgba(255,255,255,.09); border-radius:14px; background:rgba(255,255,255,.035); color:#c7c2b9; font:inherit; text-align:left; cursor:pointer; }
-        .languageOption:hover { border-color:rgba(255,205,80,.28); }
-        .languageOption.selected { border-color:rgba(255,205,80,.52); background:rgba(255,201,61,.11); color:#ffd45f; }
+        .languageOption { width:100%; min-height:52px; padding:7px 10px; display:grid; grid-template-columns:32px minmax(0,1fr) 26px; align-items:center; gap:10px; border:1px solid var(--gx-line); border-radius:14px; background:transparent; color:var(--gx-sub); font:inherit; text-align:left; cursor:pointer; }
+        .languageOption:hover { border-color:var(--gx-line); }
+        .languageOption.selected { border-color:var(--gx-gold-edge); background:transparent; color:var(--gx-gold-text); }
         .languageOptionCopy { min-width:0; display:grid; gap:2px; text-align:left; }
-        .languageOptionCopy strong { min-width:0; font-size:.8rem; line-height:1.25; overflow-wrap:anywhere; unicode-bidi:isolate; }
-        .languageOptionCopy small { color:#918c82; font-size:.65rem; line-height:1.25; overflow-wrap:anywhere; unicode-bidi:isolate; }
-        .languageOption.selected .languageOptionCopy small { color:#b89546; }
-        .languageCheck { width:24px; height:24px; display:grid; place-items:center; border-radius:50%; color:#17120a; font-size:.72rem; font-weight:950; }
-        .languageOption.selected .languageCheck { background:#f4b728; }
-        .languageNoResults { min-height:76px; display:grid; place-items:center; padding:16px; color:#aaa59b; font-size:.78rem; line-height:1.45; text-align:center; }
+        .languageOptionCopy strong { min-width:0; font-size:.94rem; line-height:1.25; overflow-wrap:anywhere; unicode-bidi:isolate; }
+        .languageOptionCopy small { color:var(--gx-dim); font-size:.78rem; line-height:1.25; overflow-wrap:anywhere; unicode-bidi:isolate; }
+        .languageOption.selected .languageOptionCopy small { color:var(--gx-gold-text); }
+        .languageCheck { width:24px; height:24px; display:grid; place-items:center; border-radius:50%; color:var(--gx-on-gold); font-size:.72rem; font-weight:950; }
+        .languageOption.selected .languageCheck { background:var(--gx-gold); }
+        .languageNoResults { min-height:76px; display:grid; place-items:center; padding:16px; color:var(--gx-sub); font-size:.78rem; line-height:1.45; text-align:center; }
         @keyframes languageBackdropIn { from { opacity:0; } to { opacity:1; } }
         @keyframes languageBackdropOut { from { opacity:1; } to { opacity:0; } }
         @keyframes languageModalIn { from { opacity:0; transform:translateY(var(--language-modal-offset)); } to { opacity:1; transform:translateY(0); } }

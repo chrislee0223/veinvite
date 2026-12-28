@@ -6,7 +6,6 @@ import {
   useEffect,
   useRef,
   useState,
-  type CSSProperties,
   type ReactNode,
 } from 'react';
 import { newUsersOnlyHelp } from '@/lib/i18n/newUsersOnlyCopy';
@@ -18,12 +17,14 @@ import {
 } from '@vechain/vechain-kit';
 
 import { Brand } from './Brand';
+import { GameIcon, GameScreen } from './game/GameUi';
+import { MissionScreen } from './game/MissionScreen';
+import { WalletStep } from './game/WalletStep';
 import { InviteLandingV2 } from './InviteLandingV2';
 import { LanguageSelectV2 } from './LanguageSelectV2';
 import { useActiveWallet } from './WalletControl';
 import { INVITEE_COPY } from '@/lib/i18n/inviteeCopy';
 import {
-  LANGUAGE_OPTIONS,
   LANGUAGE_STORAGE_KEY,
   isLocale,
   localeFromLanguageTag,
@@ -33,12 +34,11 @@ import {
 import {
   reportProductAnalyticsEvent,
   type ProductAnalyticsFailureCode,
-  type ProductAnalyticsMissionKey,
 } from '@/lib/productAnalytics';
 import type { InviteRecord } from '@/lib/types';
 import { requestInviteWalletSessionRecovery, shortInviteWalletAddress, withoutFinalStop } from '@/lib/inviteClientRecovery';
 
-type Step = 'landing' | 'wallet' | 'checking' | 'success' | 'missions' | 'error' | 'review';
+type Step = 'landing' | 'wallet' | 'checking' | 'missions' | 'error' | 'review';
 type EntryClass = 'new_user' | 'returning_user';
 type ErrorCode = 'invalidLink' | 'used' | 'eligibility' | 'existing' | 'selfReferral' | 'other' | 'complete';
 type ProgressReadMode = 'read' | 'sync';
@@ -174,12 +174,10 @@ export function InviteeClient({ code }: { code: string }) {
   const [progress, setProgress] = useState<InviteProgress>(DEFAULT_PROGRESS);
   const [step, setStep] = useState<Step>('landing');
   const [errorCode, setErrorCode] = useState<ErrorCode>('invalidLink');
-  const [entryClass, setEntryClass] = useState<EntryClass>('new_user');
   const [demoOutcome, setDemoOutcome] = useState<'success' | 'existing' | 'other' | 'review'>('success');
   const [locale, setLocale] = useState<Locale>('en');
   const [languageReady, setLanguageReady] = useState(false);
   const [showLanguageSetup, setShowLanguageSetup] = useState(true);
-  const [claimedThisSession, setClaimedThisSession] = useState(false);
   const [initialInviteResolved, setInitialInviteResolved] = useState(false);
   const [initialReadFailed, setInitialReadFailed] = useState(false);
   const walletRef = useRef<string | null>(wallet);
@@ -232,7 +230,11 @@ export function InviteeClient({ code }: { code: string }) {
     const initialLocale = queryLocale ?? savedLocale ?? browserLocale;
 
     setLocale(initialLocale);
-    setShowLanguageSetup(!savedLocale && !queryLocale);
+    // The language control is on every screen, so only ask when nothing tells
+    // which language the friend reads.
+    setShowLanguageSetup(
+      !savedLocale && !queryLocale && !window.navigator.languages.some(localeFromLanguageTag),
+    );
     document.documentElement.lang = initialLocale;
     setLanguageReady(true);
   }, []);
@@ -308,9 +310,8 @@ export function InviteeClient({ code }: { code: string }) {
       return;
     }
 
-    if (claimedThisSession) return;
     if (invite.status === 'ACTIVATING' || invite.status === 'COMPLETED') setStep('missions');
-  }, [claimedThisSession, invite, step, wallet]);
+  }, [invite, step, wallet]);
 
   useEffect(() => {
     const shouldPollMissions =
@@ -528,11 +529,9 @@ export function InviteeClient({ code }: { code: string }) {
       flowKey: 'legacy_invite',
       entryClass: data.entryClass,
     });
-    setClaimedThisSession(true);
-    setEntryClass(data.entryClass);
     setInvite(data.invite);
     setProgress(DEFAULT_PROGRESS);
-    setStep('success');
+    setStep('missions');
   };
 
   const completeMissions = async () => {
@@ -577,9 +576,9 @@ export function InviteeClient({ code }: { code: string }) {
   if (step === 'error') {
     return (
       <Centered key={step} locale={locale} onLocaleChange={saveLocale}>
-        <div className="errorIcon">×</div>
+        <div className="gx-badge plain"><GameIcon name="cross" size={48} /></div>
         <h1>{withoutFinalStop(t.errors[errorCode])}</h1>
-        <p className="muted">
+        <p>
           {errorCode === 'invalidLink' || errorCode === 'used'
             ? t.requestNewLink
             : errorCode === 'existing'
@@ -593,13 +592,13 @@ export function InviteeClient({ code }: { code: string }) {
         {initialReadFailed && errorCode === 'eligibility' && (
           <button
             type="button"
-            className="secondaryButton"
+            className="gx-btn"
             onClick={() => window.location.reload()}
           >
-            ↻ {t.tryAgain}
+            {t.tryAgain}
           </button>
         )}
-        <Link className="secondaryButton linkButton" href="/">{t.home}</Link>
+        <Link className="gx-btn quiet" href="/">{t.home}</Link>
       </Centered>
     );
   }
@@ -607,9 +606,9 @@ export function InviteeClient({ code }: { code: string }) {
   if (step === 'review') {
     return (
       <Centered key={step} locale={locale} onLocaleChange={saveLocale}>
-        <div className="reviewIcon">◷</div>
+        <div className="gx-badge"><GameIcon name="clock" size={52} /></div>
         <h1>{t.reviewTitle}</h1>
-        <p className="muted">{t.reviewDescription}</p>
+        <p>{t.reviewDescription}</p>
       </Centered>
     );
   }
@@ -617,49 +616,24 @@ export function InviteeClient({ code }: { code: string }) {
   if (step === 'checking') {
     return (
       <Centered key={step} locale={locale} onLocaleChange={saveLocale}>
-        <div className="spinnerLarge" />
+        <div className="gx-spin" />
         <h1>{t.checkingTitle}</h1>
-        <p className="muted">{t.checkingDescription}</p>
-        <div className="checkList">
-          <span>○ {t.checkingLink}</span>
-          <span>○ {t.checkingHistory}</span>
-          <span>○ {t.checkingOtherInvite}</span>
-        </div>
       </Centered>
     );
   }
 
   if (step === 'wallet') {
     return (
-      <Centered key={step} locale={locale} onLocaleChange={saveLocale}>
-        <div className="walletVisual" />
-        <h1>{t.connectWalletTitle}</h1>
-        <p className="muted">{t.connectWalletDescription}</p>
-        {wallet ? (
-          <div className="notice successNotice">{t.walletConnected}: {shortInviteWalletAddress(wallet)}</div>
-        ) : null}
-        <button type="button" className="primaryButton" onClick={() => { if (wallet) void claim(); else openWallet(); }}>
-          {wallet ? t.checkEligibility : t.connectWallet}
-        </button>
-      </Centered>
-    );
-  }
-
-  if (step === 'success') {
-    const isReturning = entryClass === 'returning_user';
-    return (
-      <Centered key={step} locale={locale} onLocaleChange={saveLocale}>
-        <div className="successCircle">{isReturning ? '↻' : '✓'}</div>
-        <h1>{isReturning ? t.returningSuccessTitle : t.newSuccessTitle}</h1>
-        <p className="muted">{isReturning ? t.returningSuccessDescription : t.newSuccessDescription}</p>
-        <div className="missionSummary">
-          <span>✓ {t.walletMission}</span>
-          <span>2. {t.appMission}</span>
-          <span>3. {t.conversionMission}</span>
-          <span>4. {t.voteMission}</span>
-        </div>
-        <button type="button" className="primaryButton" onClick={() => setStep('missions')}>{t.viewMissions}</button>
-      </Centered>
+      <GameScreen key={step} locale={locale} onLocaleChange={saveLocale}>
+        <WalletStep
+          locale={locale}
+          wallet={wallet ? shortInviteWalletAddress(wallet) : null}
+          connectLabel={t.connectWallet}
+          checkLabel={t.checkEligibility}
+          onConnect={openWallet}
+          onCheck={() => void claim()}
+        />
+      </GameScreen>
     );
   }
 
@@ -674,52 +648,36 @@ export function InviteeClient({ code }: { code: string }) {
     const completed = appsDone && conversionDone && voteDone;
     const legacyIncomplete =
       invite?.status === 'COMPLETED' && !completed;
-    const appProgressStatus =
-      `${appsCompleted}/${progress.appsRequired}${appsDone ? ' ✓' : ''}`;
 
     return (
-      <main key={step} className="appShell inviteStepMotion">
-        <header className="appHeader">
-          <Brand />
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <span className="chip">{t.invitedFriend}</span>
-            <LanguageSwitcher locale={locale} onChange={saveLocale} inline />
-          </div>
-        </header>
-
-        <section className="panel missionPanel">
-          <span className="eyebrow">{t.myMissions}</span>
-          <h1>{completed ? t.allMissionsComplete : t.oneThingToDo}</h1>
-          <MissionCard state="done" title={t.walletMission} description={t.walletMissionDescription} status={t.complete} />
-          <MissionCard
-            state={appsDone ? 'done' : 'current'}
-            title={t.appMission}
-            description={t.appMissionDescription}
-            status={appProgressStatus}
-            statusDirection="ltr"
-            actionHref={appsDone ? undefined : VEBETTER_APPS_URL}
-            analyticsMissionKey="vebetter_apps"
-          />
-          <MissionCard state={conversionDone ? 'done' : conversionUnlocked ? 'current' : 'locked'} title={t.conversionMission} description={t.conversionMissionDescription} status={conversionDone ? t.complete : conversionUnlocked ? t.ready : t.locked} actionHref={!conversionDone && conversionUnlocked ? VEBETTER_CONVERSION_URL : undefined} />
-          <MissionCard
-            state={voteDone ? 'done' : voteUnlocked ? 'current' : 'locked'}
-            title={t.voteMission}
-            description={t.voteMissionDescription}
-            status={voteDone ? t.complete : voteUnlocked ? t.ready : t.locked}
-            actionHref={!voteDone && voteUnlocked ? VEBETTER_ALLOCATION_VOTING_URL : undefined}
-            analyticsMissionKey="governance_vote"
-          />
-          {!completed && demoMode ? (
-            <button type="button" className="secondaryButton" onClick={() => void completeMissions()}>{t.demoComplete}</button>
-          ) : legacyIncomplete ? (
-            <div className="notice">{t.errors.complete}</div>
-          ) : !completed ? (
-            <div className="notice">{t.autoProgress}</div>
-          ) : (
-            <div className="notice successNotice">{t.activationConfirmed}</div>
-          )}
-        </section>
-      </main>
+      <GameScreen key={step} locale={locale} onLocaleChange={saveLocale}>
+        <MissionScreen
+          locale={locale}
+          wallet={demoMode ? null : wallet ?? null}
+          appsCompleted={appsCompleted}
+          appsRequired={progress.appsRequired}
+          conversionDone={conversionDone}
+          voteDone={voteDone}
+          links={{
+            apps: appsDone ? undefined : VEBETTER_APPS_URL,
+            conversion: !conversionDone && conversionUnlocked ? VEBETTER_CONVERSION_URL : undefined,
+            vote: !voteDone && voteUnlocked ? VEBETTER_ALLOCATION_VOTING_URL : undefined,
+            moreApps: VEBETTER_APPS_URL,
+          }}
+          onOpen={(missionKey) => {
+            reportProductAnalyticsEvent({
+              eventName: 'mission_action_opened',
+              missionKey,
+              flowKey: 'legacy_invite',
+            });
+          }}
+        />
+        {!completed && demoMode ? (
+          <button type="button" className="gx-btn quiet" onClick={() => void completeMissions()}>{t.demoComplete}</button>
+        ) : legacyIncomplete ? (
+          <p className="gx-extra">{t.errors.complete}</p>
+        ) : null}
+      </GameScreen>
     );
   }
 
@@ -730,134 +688,10 @@ export function InviteeClient({ code }: { code: string }) {
       demoMode={demoMode}
       demoOutcome={demoOutcome}
       onLocaleChange={saveLocale}
-      onBeginnerStart={() => setStep('wallet')}
-      onExistingWallet={() => { if (wallet) void claim(); else setStep('wallet'); }}
+      onStart={() => { if (wallet) void claim(); else setStep('wallet'); }}
       onDemoOutcomeChange={setDemoOutcome}
     />
   );
-}
-
-function MissionCard({
-  state,
-  title,
-  description,
-  status,
-  statusDirection,
-  actionHref,
-  analyticsMissionKey,
-}: {
-  state: 'done' | 'current' | 'locked';
-  title: string;
-  description: string;
-  status: string;
-  statusDirection?: 'ltr' | 'rtl';
-  actionHref?: string;
-  analyticsMissionKey?: ProductAnalyticsMissionKey;
-}) {
-  return (
-    <div className={`mission ${state}`}>
-      <span>{state === 'done' ? '✓' : state === 'current' ? '◎' : '◇'}</span>
-      <div><b>{title}</b><p>{description}</p></div>
-      <MissionStatus
-        state={state}
-        status={status}
-        direction={statusDirection}
-        href={actionHref}
-        label={actionHref ? `${title}: ${status}` : undefined}
-        analyticsMissionKey={analyticsMissionKey}
-      />
-    </div>
-  );
-}
-
-function MissionStatus({
-  state,
-  status,
-  direction,
-  href,
-  label,
-  analyticsMissionKey,
-}: {
-  state: 'done' | 'current' | 'locked';
-  status: string;
-  direction?: 'ltr' | 'rtl';
-  href?: string;
-  label?: string;
-  analyticsMissionKey?: ProductAnalyticsMissionKey;
-}) {
-  const style = missionStatusStyle(state, Boolean(href));
-
-  if (href) {
-    return (
-      <a
-        href={href}
-        aria-label={label}
-        dir={direction}
-        style={style}
-        onClick={() => {
-          if (!analyticsMissionKey) return;
-          reportProductAnalyticsEvent({
-            eventName: 'mission_action_opened',
-            missionKey: analyticsMissionKey,
-            flowKey: 'legacy_invite',
-          });
-        }}
-      >
-        <span>{status}</span>
-        <span aria-hidden="true">↗</span>
-      </a>
-    );
-  }
-
-  return (
-    <em dir={direction} style={style}>{status}</em>
-  );
-}
-
-function missionStatusStyle(
-  state: 'done' | 'current' | 'locked',
-  actionable: boolean,
-): CSSProperties {
-  const palette = state === 'done'
-    ? {
-        color: '#78e5ac',
-        borderColor: 'rgba(54,207,130,.24)',
-        background: 'rgba(54,207,130,.08)',
-      }
-    : state === 'locked'
-      ? {
-          color: '#aaa69d',
-          borderColor: 'rgba(255,255,255,.10)',
-          background: 'rgba(255,255,255,.035)',
-        }
-      : {
-          color: '#ffd66e',
-          borderColor: 'rgba(244,183,40,.25)',
-          background: 'rgba(244,183,40,.08)',
-        };
-
-  return {
-    minWidth: '72px',
-    minHeight: '40px',
-    padding: '7px 10px',
-    borderRadius: '999px',
-    border: `1px solid ${palette.borderColor}`,
-    background: palette.background,
-    color: palette.color,
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: '4px',
-    flex: '0 0 auto',
-    whiteSpace: 'nowrap',
-    fontSize: '10px',
-    fontStyle: 'normal',
-    fontWeight: 800,
-    lineHeight: 1,
-    textDecoration: 'none',
-    cursor: actionable ? 'pointer' : 'default',
-    unicodeBidi: 'isolate',
-  };
 }
 
 function InviteStartupSurface() {
@@ -869,8 +703,7 @@ function InviteStartupSurface() {
         minHeight: '100dvh',
         display: 'grid',
         placeItems: 'center',
-        background:
-          'radial-gradient(circle at 50% 38%, rgba(244,183,40,0.10), transparent 32%), #080807',
+        background: 'var(--gx-bg)',
       }}
     >
       <Brand compact />
@@ -888,49 +721,8 @@ function Centered({
   onLocaleChange: (locale: Locale) => void;
 }) {
   return (
-    <main className="centeredFlow inviteStepMotion">
-      <LanguageSwitcher locale={locale} onChange={onLocaleChange} />
-      <Brand compact />
-      {children}
-    </main>
+    <GameScreen locale={locale} onLocaleChange={onLocaleChange}>
+      <section className="gx-card">{children}</section>
+    </GameScreen>
   );
 }
-
-function LanguageSwitcher({
-  locale,
-  onChange,
-  inline = false,
-}: {
-  locale: Locale;
-  onChange: (locale: Locale) => void;
-  inline?: boolean;
-}) {
-  return (
-    <label
-      style={inline ? {
-        display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '8px 10px',
-        border: '1px solid rgba(255,255,255,0.14)', borderRadius: '12px',
-        background: 'rgba(255,255,255,0.06)', color: '#f8f7ff', zIndex: 20,
-      } : {
-        position: 'fixed', top: '18px', right: '18px', display: 'inline-flex',
-        alignItems: 'center', gap: '6px', padding: '8px 10px',
-        border: '1px solid rgba(255,255,255,0.14)', borderRadius: '12px',
-        background: 'rgba(17,20,33,0.92)', color: '#f8f7ff', zIndex: 20,
-      }}
-    >
-      <span aria-hidden="true">🌐</span>
-      <select
-        className="languageSelect"
-        aria-label={INVITEE_COPY[locale].languageChanged}
-        value={locale}
-        onChange={(event) => onChange(event.target.value as Locale)}
-        style={{ border: 0, outline: 0, maxWidth: inline ? '120px' : '150px', background: 'transparent', color: 'inherit', font: 'inherit', cursor: 'pointer' }}
-      >
-        {LANGUAGE_OPTIONS.map((option) => (
-          <option key={option.locale} value={option.locale} style={{ color: '#111421' }}>{option.nativeName}</option>
-        ))}
-      </select>
-    </label>
-  );
-}
-

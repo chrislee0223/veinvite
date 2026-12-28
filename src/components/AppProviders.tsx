@@ -61,8 +61,8 @@ const theme = extendTheme({
   styles: {
     global: {
       body: {
-        bg: '#080807',
-        color: '#f8f6ef',
+        bg: 'var(--gx-bg)',
+        color: 'var(--gx-ink)',
       },
     },
   },

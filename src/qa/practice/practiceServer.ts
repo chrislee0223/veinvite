@@ -141,6 +141,7 @@ export function createPracticeServer(situation: PracticeSituation, locale: strin
         code: 'PRACTICE01', inviterAddress: PRACTICE_WALLET, inviteeAddress: friend(3), status: 'ACTIVATING', inviteSlot: 1,
         createdAt: later(-30 * HOUR), updatedAt: later(-HOUR), rewardEligibility: 'NONE', sybilStatus: 'CLEAR',
         appsCompleted: 2, vot3Converted: false, voteCompleted: false}]});
+      case '/api/invites/mine': return json({mission: null});
       case '/api/referral-links': return json({referralLink: {key: 'abcdefghijklmnop', createdAt: '2026-12-01T00:00:00Z', slotsAvailable: 2}});
       case '/api/network/slots': return json({slots: []});
       case '/api/network': return json({rootWallet: PRACTICE_WALLET, focusWallet: PRACTICE_WALLET, focusDepth: 0, invitedBy: null,

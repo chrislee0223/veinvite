@@ -60,20 +60,20 @@ export function QaSettingsStateHarness({
       if (!root) return;
 
       if (action === 'switch-confirm') {
-        const button = root.querySelector<HTMLButtonElement>('.primarySettingAction');
+        const button = root.querySelector<HTMLButtonElement>('.walletActions button:first-child');
         if (button && !button.disabled) {
           button.click();
           return;
         }
       } else if (action === 'disconnect-confirm') {
-        const button = root.querySelector<HTMLButtonElement>('.secondarySettingAction');
+        const button = root.querySelector<HTMLButtonElement>('.walletActions button:last-child');
         if (button && !button.disabled) {
           button.click();
           return;
         }
       } else if (action === 'action-error') {
         if (stage === 0) {
-          const button = root.querySelector<HTMLButtonElement>('.primarySettingAction');
+          const button = root.querySelector<HTMLButtonElement>('.walletActions button:first-child');
           if (button && !button.disabled) {
             button.click();
             stage = 1;
@@ -128,8 +128,8 @@ export function QaSettingsStateHarness({
         minHeight: '100dvh',
         boxSizing: 'border-box',
         padding: '22px 18px 118px',
-        background: '#080807',
-        color: '#fff',
+        background: 'var(--gx-bg)',
+        color: 'var(--gx-ink)',
       }}
     >
       <AppSettings

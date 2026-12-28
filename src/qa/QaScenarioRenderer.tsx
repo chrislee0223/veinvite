@@ -67,11 +67,8 @@ export function QaScenarioRenderer({
         document.documentElement.lang = nextLocale;
         emit('change-locale', `locale → ${nextLocale}`);
       }}
-      onBeginnerStart={() => {
+      onStart={() => {
         emit('beginner-start', '시작하기 액션 발생 · 실제 네트워크 요청은 차단됨');
-      }}
-      onExistingWallet={() => {
-        emit('existing-wallet', '기존 지갑 액션 발생 · 실제 지갑 연결은 실행하지 않음');
       }}
       onDemoOutcomeChange={(outcome) => {
         setDemoOutcome(outcome);

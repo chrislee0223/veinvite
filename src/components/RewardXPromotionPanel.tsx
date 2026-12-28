@@ -316,9 +316,9 @@ export function RewardXPromotionPanel({
           {copy.retry}
         </button>
         <style jsx>{`
-          .promotionStatus{min-width:0;margin-top:14px;padding:12px;border:1px solid rgba(255,205,80,.12);border-radius:12px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;color:#9f998f;font-size:.62rem;overflow-wrap:break-word}
+          .promotionStatus{min-width:0;margin-top:14px;padding:12px;border:1px solid var(--gx-line);border-radius:12px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;color:var(--gx-dim);font-size:.62rem;overflow-wrap:break-word}
           .promotionStatus>span{min-width:0;flex:1 1 150px;overflow-wrap:anywhere}
-          .promotionRetry{max-width:100%;min-height:34px;padding:7px 10px;border:1px solid rgba(255,255,255,.12);border-radius:10px;background:rgba(255,255,255,.04);color:#ddd5c7;font:inherit;font-size:.61rem;font-weight:850;line-height:1.35;white-space:normal;overflow-wrap:anywhere;text-align:center;cursor:pointer}
+          .promotionRetry{max-width:100%;min-height:34px;padding:7px 10px;border:1px solid var(--gx-line);border-radius:10px;background:transparent;color:var(--gx-ink);font:inherit;font-size:.61rem;font-weight:850;line-height:1.35;white-space:normal;overflow-wrap:anywhere;text-align:center;cursor:pointer}
         `}</style>
       </div>
     );
@@ -340,7 +340,7 @@ export function RewardXPromotionPanel({
         <div className="promotionPreparing" lang={locale} dir={direction}>
           {copy.preparingBody}
           <style jsx>{`
-            .promotionPreparing{min-width:0;margin-top:14px;padding:11px 12px;border:1px solid rgba(255,205,80,.12);border-radius:12px;background:rgba(255,205,80,.03);color:#a9a196;font-size:.62rem;line-height:1.55;overflow-wrap:break-word}
+            .promotionPreparing{min-width:0;margin-top:14px;padding:11px 12px;border:1px solid var(--gx-line);border-radius:12px;background:transparent;color:var(--gx-sub);font-size:.62rem;line-height:1.55;overflow-wrap:break-word}
           `}</style>
         </div>
       );
@@ -364,8 +364,8 @@ export function RewardXPromotionPanel({
       >
         {rewardReceiptShareLabel(locale)}
         <style jsx>{`
-          .genericShare{width:100%;min-width:0;min-height:44px;margin-top:14px;padding:10px 14px;border:1px solid rgba(255,255,255,.16);border-radius:12px;background:#f7f7f5;color:#0b0b0a;font:inherit;font-size:.75rem;font-weight:950;line-height:1.35;white-space:normal;overflow-wrap:anywhere;text-align:center;cursor:pointer}
-          .genericShare:focus-visible{outline:2px solid rgba(255,208,74,.8);outline-offset:2px}
+          .genericShare{width:100%;min-width:0;min-height:44px;margin-top:14px;padding:10px 14px;border:1px solid var(--gx-line);border-radius:12px;background:var(--gx-ink);color:var(--gx-on-gold);font:inherit;font-size:.75rem;font-weight:950;line-height:1.35;white-space:normal;overflow-wrap:anywhere;text-align:center;cursor:pointer}
+          .genericShare:focus-visible{outline:2px solid var(--gx-gold-edge);outline-offset:2px}
         `}</style>
       </button>
     );
@@ -449,17 +449,17 @@ export function RewardXPromotionPanel({
       ) : null}
 
       <style jsx>{`
-        .promotionPanel{min-width:0;margin-top:14px;padding:13px;border:1px solid rgba(255,205,80,.18);border-radius:14px;background:rgba(255,205,80,.035)}
+        .promotionPanel{min-width:0;margin-top:14px;padding:13px;border:1px solid var(--gx-line);border-radius:14px;background:transparent}
         .promotionHeading{min-width:0;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:8px 12px}
-        .promotionHeading strong{min-width:0;color:#f3e6bd;font-size:.7rem;line-height:1.4;overflow-wrap:anywhere;text-wrap:balance}
-        .promotionHeading span{min-width:0;color:#ffd04a;font-size:.68rem;font-weight:950;font-variant-numeric:tabular-nums;white-space:nowrap;unicode-bidi:isolate}
-        .promotionPanel p{min-width:0;margin:8px 0 0;color:#9f998f;font-size:.62rem;line-height:1.55;overflow-wrap:break-word;text-wrap:pretty}
-        .promotionShare{width:100%;min-width:0;min-height:44px;margin-top:12px;padding:10px 14px;border:1px solid rgba(255,255,255,.16);border-radius:12px;background:#f7f7f5;color:#0b0b0a;font:inherit;font-size:.72rem;font-weight:950;line-height:1.35;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:3px 6px;white-space:normal;text-align:center;overflow-wrap:anywhere}
+        .promotionHeading strong{min-width:0;color:var(--gx-gold-text);font-size:.7rem;line-height:1.4;overflow-wrap:anywhere;text-wrap:balance}
+        .promotionHeading span{min-width:0;color:var(--gx-gold-text);font-size:.68rem;font-weight:950;font-variant-numeric:tabular-nums;white-space:nowrap;unicode-bidi:isolate}
+        .promotionPanel p{min-width:0;margin:8px 0 0;color:var(--gx-dim);font-size:.62rem;line-height:1.55;overflow-wrap:break-word;text-wrap:pretty}
+        .promotionShare{width:100%;min-width:0;min-height:44px;margin-top:12px;padding:10px 14px;border:1px solid var(--gx-line);border-radius:12px;background:var(--gx-ink);color:var(--gx-on-gold);font:inherit;font-size:.72rem;font-weight:950;line-height:1.35;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:3px 6px;white-space:normal;text-align:center;overflow-wrap:anywhere}
         .promotionShare b{font:inherit;font-weight:950;white-space:nowrap;unicode-bidi:isolate}
-        .promotionConnect{width:100%;min-width:0;min-height:42px;margin-top:10px;padding:9px 12px;border:1px solid rgba(255,205,80,.35);border-radius:11px;background:rgba(244,183,40,.10);color:#f1cf65;font:inherit;font-size:.7rem;font-weight:900;line-height:1.35;white-space:normal;overflow-wrap:anywhere;text-align:center;cursor:pointer}
-        .promotionConnectState{margin-top:10px;color:#a6d5a5!important;overflow-wrap:break-word}
-        .promotionConnect:focus-visible{outline:2px solid rgba(255,208,74,.8);outline-offset:2px}
-        .promotionShare:focus-visible{outline:2px solid rgba(255,208,74,.8);outline-offset:2px}
+        .promotionConnect{width:100%;min-width:0;min-height:42px;margin-top:10px;padding:9px 12px;border:1px solid var(--gx-gold-edge);border-radius:11px;background:transparent;color:var(--gx-gold-text);font:inherit;font-size:.7rem;font-weight:900;line-height:1.35;white-space:normal;overflow-wrap:anywhere;text-align:center;cursor:pointer}
+        .promotionConnectState{margin-top:10px;color:var(--gx-gold-text)!important;overflow-wrap:break-word}
+        .promotionConnect:focus-visible{outline:2px solid var(--gx-gold-edge);outline-offset:2px}
+        .promotionShare:focus-visible{outline:2px solid var(--gx-gold-edge);outline-offset:2px}
         @media(max-width:430px){.promotionHeading{grid-template-columns:1fr}}
       `}</style>
     </section>

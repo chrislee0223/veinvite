@@ -200,10 +200,10 @@ export function RestrictedApprovedRewardClaims({
         padding: '14px',
         boxSizing: 'border-box',
         border:
-          '1px solid rgba(255,210,77,0.2)',
+          '1px solid var(--gx-line)',
         borderRadius: '16px',
         background:
-          'rgba(255,210,77,0.06)',
+          'transparent',
         textAlign: 'start',
       }}
     >
@@ -277,7 +277,7 @@ export function RestrictedApprovedRewardClaims({
               padding: '12px',
               borderRadius: '13px',
               background:
-                'rgba(255,255,255,0.045)',
+                'transparent',
             }}
           >
             <div
@@ -305,7 +305,7 @@ export function RestrictedApprovedRewardClaims({
               {promotionAmount ? (
                 <span
                   style={{
-                    color: '#8fd8ff',
+                    color: 'var(--gx-ink)',
                     fontSize: '0.68rem',
                     fontWeight: 800,
                   }}
@@ -339,8 +339,8 @@ export function RestrictedApprovedRewardClaims({
                   border: 0,
                   borderRadius: '11px',
                   background:
-                    'linear-gradient(135deg, #ffd24d, #efa718)',
-                  color: '#17120a',
+                    'var(--gx-gold)',
+                  color: 'var(--gx-on-gold)',
                   cursor: claimPendingCode
                     ? 'wait'
                     : 'pointer',
@@ -386,7 +386,7 @@ export function RestrictedApprovedRewardClaims({
             justifyContent: 'space-between',
             gap: '10px',
             fontSize: '0.74rem',
-            color: '#ffb0bc',
+            color: 'var(--gx-bad)',
           }}
         >
           <span>{error}</span>
@@ -398,12 +398,12 @@ export function RestrictedApprovedRewardClaims({
             style={{
               flex: '0 0 auto',
               border:
-                '1px solid rgba(255,255,255,0.16)',
+                '1px solid var(--gx-line)',
               borderRadius: '9px',
               padding: '7px 10px',
               background:
-                'rgba(255,255,255,0.04)',
-              color: '#ffffff',
+                'transparent',
+              color: 'var(--gx-ink)',
               cursor: 'pointer',
               font: 'inherit',
               fontSize: '0.7rem',

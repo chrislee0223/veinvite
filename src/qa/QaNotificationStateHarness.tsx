@@ -523,7 +523,7 @@ function QaNotificationStage({
         boxSizing: 'border-box',
         padding: '24px',
         background:
-          'radial-gradient(circle at 82% 8%, rgba(244,183,40,0.10), transparent 26%), #080807',
+          'var(--gx-bg)',
         color: '#fff',
       }}
     >

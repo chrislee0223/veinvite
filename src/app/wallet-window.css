@@ -1,0 +1,36 @@
+/* The wallet window comes from VeChain Kit. Only its look is set here, through the kit's stable
+   Chakra class names. Its buttons, texts and login steps stay the kit's own. */
+.chakra-modal__content[role=dialog] {
+  min-height: 0;
+  border: 1px solid var(--gx-line);
+  background: var(--gx-bg);
+}
+.chakra-modal__content[role=dialog] .chakra-modal__header { padding: 22px 64px; line-height: 24px; }
+.chakra-modal__content[role=dialog] .chakra-modal__header ~ .chakra-modal__close-btn,
+.chakra-modal__content[role=dialog] .chakra-button:is([aria-label=FAQ], [aria-label=Back], [aria-label=back]) {
+  top: 12px;
+  margin: 0;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--gx-line);
+  border-radius: 14px;
+  background: transparent;
+  color: var(--gx-ink);
+}
+.chakra-modal__content[role=dialog] .chakra-modal__header ~ .chakra-modal__close-btn { right: 12px; }
+.chakra-modal__content[role=dialog] .chakra-button:is([aria-label=FAQ], [aria-label=Back], [aria-label=back]) { left: 12px; }
+.chakra-modal__content[role=dialog] .chakra-modal__body { padding: 8px 20px 20px; }
+/* On a phone the kit pins the window to the bottom edge with square corners and a gap on both sides. */
+@media (max-width: 767px) {
+  .chakra-modal__content[role=dialog] {
+    margin-bottom: max(10px, env(safe-area-inset-bottom));
+    border-radius: 26px !important;
+  }
+}
+/* The kit has no right-to-left language and falls back to English there. */
+[dir=rtl] .chakra-modal__content[role=dialog] { direction: ltr; }

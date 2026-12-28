@@ -199,7 +199,7 @@ test(
     assert.match(legacyInvite, /invite_accept_succeeded/);
     assert.match(legacyInvite, /invite_accept_failed/);
     assert.match(legacyInvite, /mission_action_opened/);
-    assert.match(legacyInvite, /missionKey: analyticsMissionKey/);
+    assert.match(legacyInvite, /onOpen=\{\(missionKey\) => \{[\s\S]*?missionKey,\s*flowKey: 'legacy_invite'/);
     assert.match(legacyInvite, /flowKey: 'legacy_invite'/);
 
     assert.match(homeClient, /invite_link_copied/);

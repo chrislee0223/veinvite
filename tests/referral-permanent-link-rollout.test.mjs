@@ -153,11 +153,10 @@ test('home keeps referral rules in the guide and removes redundant card chrome w
   assert.doesNotMatch(home, /\{referral\.linkHelp\}/i);
   assert.doesNotMatch(home, /className="linkMark"/i);
   assert.doesNotMatch(home, />∞</i);
-  assert.match(home, /\.missionCopy \{ position:relative; z-index:1; \}/i);
-  assert.match(home, /\.permanentLinkCard \{[^}]*margin-top:18px/i);
-  assert.match(home, /\.linkPreview \{ padding:11px 12px/i);
-  assert.doesNotMatch(home, /\.missionCopy \{[^}]*margin-top/i);
-  assert.doesNotMatch(home, /\.linkPreview \{[^}]*margin-top/i);
+  // The link itself is not text to read: one button sends it, one copies it.
+  assert.doesNotMatch(home, /className="linkPreview/i);
+  assert.match(home, /onClick=\{\(\) => void shareUrl\(permanentInviteUrl\)\}/i);
+  assert.match(home, /aria-label=\{t\.copyLink\}[\s\S]*?onClick=\{\(\) => void copyUrl\(permanentInviteUrl\)\}/i);
 });
 
 test('home preserves invitation and reward history when permanent-link ensure has a transient failure', () => {

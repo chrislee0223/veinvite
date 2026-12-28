@@ -233,7 +233,7 @@ export function LegalDocumentSheet({
             max(12px, env(safe-area-inset-right))
             max(12px, env(safe-area-inset-bottom))
             max(12px, env(safe-area-inset-left));
-          background: rgba(3, 4, 3, .86);
+          background: var(--gx-bg);
           backdrop-filter: blur(10px);
           overscroll-behavior: none;
         }
@@ -242,13 +242,12 @@ export function LegalDocumentSheet({
           height: min(92dvh, 900px);
           max-height: 100%;
           box-sizing: border-box;
-          border: 1px solid rgba(255, 205, 80, .18);
+          border: 1px solid var(--gx-line);
           border-radius: 28px;
           background:
-            radial-gradient(circle at 50% 0%, rgba(244, 183, 40, .075), transparent 28%),
-            #10110f;
-          color: #f8f6ef;
-          box-shadow: 0 34px 110px rgba(0, 0, 0, .62);
+            var(--gx-bg);
+          color: var(--gx-ink);
+          box-shadow: none;
         }
         .veinviteLegalSheetHeader {
           flex: 0 0 auto;
@@ -259,14 +258,14 @@ export function LegalDocumentSheet({
           justify-content: space-between;
           gap: 12px;
           padding: 10px 14px;
-          border-bottom: 1px solid rgba(255, 255, 255, .065);
-          background: rgba(16, 17, 15, .94);
+          border-bottom: 1px solid var(--gx-line);
+          background: var(--gx-bg);
         }
         .veinviteLegalSheetHeader h1 {
           min-width: 0;
           flex: 1 1 auto;
           margin: 0;
-          color: #f5f1e8;
+          color: var(--gx-ink);
           font-size: .92rem;
           line-height: 1.3;
           font-weight: 900;
@@ -280,10 +279,10 @@ export function LegalDocumentSheet({
           padding: 0;
           display: grid;
           place-items: center;
-          border: 1px solid rgba(255, 255, 255, .09);
+          border: 1px solid var(--gx-line);
           border-radius: 12px;
-          background: rgba(255, 255, 255, .035);
-          color: #ded9cf;
+          background: transparent;
+          color: var(--gx-ink);
           font: inherit;
           line-height: 1;
           cursor: pointer;
@@ -316,10 +315,10 @@ export function LegalDocumentSheet({
         }
         .veinviteLegalSheetClose:hover,
         .veinviteLegalSheetClose:focus-visible {
-          border-color: rgba(244, 183, 40, .42);
-          color: #f4c85a;
+          border-color: var(--gx-gold-edge);
+          color: var(--gx-gold-text);
           outline: none;
-          box-shadow: 0 0 0 3px rgba(244, 183, 40, .08);
+          box-shadow: none;
         }
         .veinviteLegalSheetScroll {
           padding-bottom: env(safe-area-inset-bottom);
@@ -337,22 +336,22 @@ export function LegalDocumentSheet({
           justify-content: space-between;
           gap: 16px;
           padding-bottom: 20px;
-          border-bottom: 1px solid rgba(255, 255, 255, .075);
+          border-bottom: 1px solid var(--gx-line);
         }
         .veinviteLegalSheetMeta > span {
-          color: #f4b728;
+          color: var(--gx-gold-text);
           font-size: .7rem;
           font-weight: 950;
           letter-spacing: .11em;
         }
         .veinviteLegalSheetMeta > small {
-          color: #8f8a80;
+          color: var(--gx-dim);
           font-size: .72rem;
           text-align: end;
         }
         .veinviteLegalSheetIntro {
           margin: 24px 0 0;
-          color: #d4d0c7;
+          color: var(--gx-ink);
           font-size: .96rem;
           line-height: 1.8;
           text-wrap: pretty;
@@ -368,7 +367,7 @@ export function LegalDocumentSheet({
         }
         .veinviteLegalSheetSections h2 {
           margin: 0;
-          color: #f4c85a;
+          color: var(--gx-gold-text);
           font-size: 1rem;
           line-height: 1.45;
           text-wrap: balance;
@@ -376,7 +375,7 @@ export function LegalDocumentSheet({
         }
         .veinviteLegalSheetSections p {
           margin: 9px 0 0;
-          color: #b7b2a8;
+          color: var(--gx-sub);
           font-size: .9rem;
           line-height: 1.82;
           text-wrap: pretty;

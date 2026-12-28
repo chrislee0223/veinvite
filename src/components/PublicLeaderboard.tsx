@@ -90,7 +90,7 @@ export function PublicLeaderboard({
           width:100%;
         }
         .leaderboardHub .walletAvatar {
-          background:rgba(255,205,80,.055) !important;
+          background:transparent !important;
         }
         .leaderboardHub .rankingTabs {
           position:relative;
@@ -103,8 +103,8 @@ export function PublicLeaderboard({
           width:36%;
           height:2px;
           border-radius:999px;
-          background:#f4b728;
-          box-shadow:0 0 9px rgba(244,183,40,.16);
+          background:var(--gx-gold);
+          box-shadow:none;
           pointer-events:none;
         }
         .leaderboardHub .rankingTabs button::after {

@@ -5,6 +5,7 @@ import {
   useEffect,
   useMemo,
   useState,
+  useSyncExternalStore,
 } from 'react';
 import dynamic from 'next/dynamic';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -16,6 +17,7 @@ import {
   resolveBrowserLocale,
   type Locale,
 } from '@/lib/i18n/locales';
+import { isLightTheme, subscribeTheme } from '@/lib/theme';
 
 const VeChainKitProvider = dynamic(
   () =>
@@ -219,9 +221,11 @@ export function VeChainProvider({
   );
 
   const theme = useMemo(
-    () => ({ accent: '#f4b728' }),
+    () => ({ accent: '#fcc101' }),
     [],
   );
+  // The wallet window follows the app; this also keeps the page in step with the phone.
+  const light = useSyncExternalStore(subscribeTheme, isLightTheme, () => false);
 
   /* Google/email embedded-wallet login remains intentionally disabled until
      smart-account owner verification is implemented and tested end-to-end. */
@@ -232,7 +236,7 @@ export function VeChainProvider({
         language={initialLanguage as never}
         dappKit={dappKit as never}
         loginMethods={loginMethods as never}
-        darkMode
+        darkMode={!light}
         network={network}
         theme={theme}
       >

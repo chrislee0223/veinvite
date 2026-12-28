@@ -624,35 +624,35 @@ export function InviteNotificationSurfaceV2({
 
       <style jsx>{`
         .notificationRoot { display:flex; align-items:center; }
-        .bellButton { position:relative; width:40px; height:40px; flex:0 0 40px; display:grid; place-items:center; padding:0; border:1px solid rgba(255,255,255,.1); border-radius:13px; background:#141625; color:#b6b2bf; cursor:pointer; }
-        .bellButton.unread { border-color:rgba(255,205,80,.36); color:#ffd04a; box-shadow:0 0 0 3px rgba(244,183,40,.05); }
-        .unreadBadge { position:absolute; top:-7px; inset-inline-end:-7px; min-width:19px; height:19px; box-sizing:border-box; padding:0 5px; display:grid; place-items:center; border:2px solid #080807; border-radius:999px; background:#f4b728; color:#17120a; font-size:.6rem; font-weight:950; line-height:1; }
-        .notificationBackdrop { position:fixed; z-index:140; inset:0; display:flex; align-items:flex-end; justify-content:center; padding:20px; background:rgba(2,2,2,.72); backdrop-filter:blur(9px); }
+        .bellButton { position:relative; width:40px; height:40px; flex:0 0 40px; display:grid; place-items:center; padding:0; border:1px solid var(--gx-line); border-radius:13px; background:var(--gx-bg); color:var(--gx-sub); cursor:pointer; }
+        .bellButton.unread { border-color:var(--gx-gold-edge); color:var(--gx-gold-text); box-shadow:none; }
+        .unreadBadge { position:absolute; top:-7px; inset-inline-end:-7px; min-width:19px; height:19px; box-sizing:border-box; padding:0 5px; display:grid; place-items:center; border:2px solid var(--gx-line); border-radius:999px; background:var(--gx-gold); color:var(--gx-on-gold); font-size:.6rem; font-weight:950; line-height:1; }
+        .notificationBackdrop { position:fixed; z-index:140; inset:0; display:flex; align-items:flex-end; justify-content:center; padding:20px; background:rgba(0, 0, 0, .7); backdrop-filter:blur(9px); }
         .notificationBackdrop.rewardMode { align-items:center; }
-        .notificationCard { position:relative; width:min(100%,520px); max-height:calc(100dvh - 40px); overflow-y:auto; box-sizing:border-box; padding:28px 24px 24px; display:grid; justify-items:center; gap:17px; border:1px solid rgba(255,205,80,.24); border-radius:28px; background:linear-gradient(155deg,#211b10,#11110f 66%); color:#fff; text-align:center; box-shadow:0 32px 90px rgba(0,0,0,.58),inset 0 1px 0 rgba(255,255,255,.07); }
-        .rewardCard { width:min(100%,430px); border-color:rgba(255,205,80,.4); background:radial-gradient(circle at 50% 16%,rgba(244,183,40,.18),transparent 36%),linear-gradient(155deg,#211a0c,#10100e 70%); }
-        .closeButton { position:absolute; top:13px; inset-inline-end:15px; width:34px; height:34px; display:grid; place-items:center; padding:0; border:0; background:transparent; color:#77736f; font:inherit; font-size:1.65rem; cursor:pointer; }
-        .stageIcon { width:62px; height:62px; display:grid; place-items:center; border-radius:20px; background:rgba(244,183,40,.15); color:#ffd04a; font-size:1.3rem; font-weight:950; }
-        .stageIcon.positive { background:rgba(67,211,140,.14); color:#68e0a5; }
-        .stageIcon.review { background:rgba(244,183,40,.15); color:#ffd04a; }
-        .stageIcon.restricted { background:rgba(255,105,125,.14); color:#ff7c8d; }
+        .notificationCard { position:relative; width:min(100%,520px); max-height:calc(100dvh - 40px); overflow-y:auto; box-sizing:border-box; padding:28px 24px 24px; display:grid; justify-items:center; gap:17px; border:1px solid var(--gx-line); border-radius:28px; background:var(--gx-bg); color:var(--gx-ink); text-align:center; box-shadow:none; }
+        .rewardCard { width:min(100%,430px); border-color:var(--gx-gold-edge); background:var(--gx-bg); }
+        .closeButton { position:absolute; top:13px; inset-inline-end:15px; width:34px; height:34px; display:grid; place-items:center; padding:0; border:0; background:transparent; color:var(--gx-dim); font:inherit; font-size:1.65rem; cursor:pointer; }
+        .stageIcon { width:62px; height:62px; display:grid; place-items:center; border-radius:20px; background:transparent; color:var(--gx-gold-text); font-size:1.3rem; font-weight:950; }
+        .stageIcon.positive { background:transparent; color:var(--gx-gold-text); }
+        .stageIcon.review { background:transparent; color:var(--gx-gold-text); }
+        .stageIcon.restricted { background:transparent; color:var(--gx-bad); }
         .stageIcon :global(.stageIconGraphic) { position:relative; width:32px; height:32px; display:grid; place-items:center; }
         .stageIcon :global(.stageIconGraphic svg) { width:32px; height:32px; }
         .stageIcon :global(.stageIconStack svg) { width:29px; height:29px; }
-        .stageIcon :global(.stageIconCount) { position:absolute; inset-inline-end:-8px; bottom:-6px; min-width:20px; height:20px; box-sizing:border-box; padding:0 4px; display:grid; place-items:center; border:2px solid #2c2517; border-radius:999px; background:#ffd04a; color:#17120a; font-size:.58rem; font-weight:950; line-height:1; }
+        .stageIcon :global(.stageIconCount) { position:absolute; inset-inline-end:-8px; bottom:-6px; min-width:20px; height:20px; box-sizing:border-box; padding:0 4px; display:grid; place-items:center; border:2px solid var(--gx-line); border-radius:999px; background:var(--gx-gold); color:var(--gx-on-gold); font-size:.58rem; font-weight:950; line-height:1; }
         .stageIcon :global(.stageIconProgress) { display:flex; align-items:baseline; color:currentColor; font-size:1.28rem; font-variant-numeric:tabular-nums; letter-spacing:-.04em; }
         .stageIcon :global(.stageIconProgress small) { font-size:.7rem; letter-spacing:-.02em; }
         .notificationCopy { min-width:0; width:100%; }
         .notificationCopy h2 { margin:0; font-size:1.25rem; line-height:1.25; letter-spacing:-.025em; overflow-wrap:anywhere; }
-        .notificationCopy p { margin:9px auto 0; max-width:400px; color:#b5b0ba; font-size:.88rem; font-weight:650; line-height:1.55; overflow-wrap:anywhere; }
-        .notificationCopy .notificationHint { margin-top:5px; color:#ffd04a; font-size:.8rem; font-weight:900; }
-        .rewardAmount { display:block; margin-top:12px; color:#ffd04a; font-size:clamp(1.75rem,8vw,2.35rem); line-height:1.05; letter-spacing:-.03em; }
+        .notificationCopy p { margin:9px auto 0; max-width:400px; color:var(--gx-sub); font-size:.88rem; font-weight:650; line-height:1.55; overflow-wrap:anywhere; }
+        .notificationCopy .notificationHint { margin-top:5px; color:var(--gx-gold-text); font-size:.8rem; font-weight:900; }
+        .rewardAmount { display:block; margin-top:12px; color:var(--gx-gold-text); font-size:clamp(1.75rem,8vw,2.35rem); line-height:1.05; letter-spacing:-.03em; }
         .summaryList { width:100%; display:grid; gap:8px; }
-        .summaryRow { min-width:0; padding:12px 13px; display:flex; align-items:center; justify-content:space-between; gap:12px; border:1px solid rgba(255,255,255,.075); border-radius:14px; background:rgba(255,255,255,.035); text-align:start; }
-        .summaryRow span { color:#8e8992; font-size:.65rem; font-weight:800; direction:ltr; }
-        .summaryRow strong { color:#e8e3dd; font-size:.72rem; line-height:1.35; text-align:end; overflow-wrap:anywhere; }
-        .notificationError { margin:0; color:#ff7c8d; font-size:.75rem; line-height:1.4; }
-        .confirmButton { width:100%; min-height:52px; border:0; border-radius:16px; background:linear-gradient(135deg,#ffd24d,#efa718); color:#17120a; font:inherit; font-size:.9rem; font-weight:950; cursor:pointer; box-shadow:0 14px 32px rgba(190,126,12,.2),inset 0 1px 0 rgba(255,255,255,.22); }
+        .summaryRow { min-width:0; padding:12px 13px; display:flex; align-items:center; justify-content:space-between; gap:12px; border:1px solid var(--gx-line); border-radius:14px; background:transparent; text-align:start; }
+        .summaryRow span { color:var(--gx-dim); font-size:.65rem; font-weight:800; direction:ltr; }
+        .summaryRow strong { color:var(--gx-ink); font-size:.72rem; line-height:1.35; text-align:end; overflow-wrap:anywhere; }
+        .notificationError { margin:0; color:var(--gx-bad); font-size:.75rem; line-height:1.4; }
+        .confirmButton { width:100%; min-height:52px; border:0; border-radius:16px; background:var(--gx-gold); color:var(--gx-on-gold); font:inherit; font-size:.9rem; font-weight:950; cursor:pointer; box-shadow:none; }
         .closeButton:disabled,.confirmButton:disabled { opacity:.5; cursor:not-allowed; }
         @media (max-width:560px) {
           .bellButton { width:34px; height:34px; flex-basis:34px; border-radius:11px; }

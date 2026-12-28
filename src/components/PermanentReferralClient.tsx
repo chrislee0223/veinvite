@@ -16,13 +16,14 @@ import {
 } from '@vechain/vechain-kit';
 
 import { Brand } from './Brand';
+import { GameIcon, GameScreen, StepMap } from './game/GameUi';
+import { WalletStep } from './game/WalletStep';
 import { InviteLandingV2 } from './InviteLandingV2';
 import { LanguageSelectV2 } from './LanguageSelectV2';
 import { useActiveWallet } from './WalletControl';
 import { INVITEE_COPY } from '@/lib/i18n/inviteeCopy';
 import { REFERRAL_LINK_COPY } from '@/lib/i18n/referralLinkCopy';
 import {
-  LANGUAGE_OPTIONS,
   LANGUAGE_STORAGE_KEY,
   isLocale,
   localeFromLanguageTag,
@@ -268,7 +269,11 @@ export function PermanentReferralClient({
     const initialLocale = queryLocale ?? savedLocale ?? browserLocale;
 
     setLocale(initialLocale);
-    setShowLanguageSetup(!savedLocale && !queryLocale);
+    // The language control is on every screen, so only ask when nothing tells
+    // which language the friend reads.
+    setShowLanguageSetup(
+      !savedLocale && !queryLocale && !window.navigator.languages.some(localeFromLanguageTag),
+    );
     document.documentElement.lang = initialLocale;
     setLanguageReady(true);
   }, [qaPreview?.locale, qaPreview?.state]);
@@ -523,6 +528,14 @@ export function PermanentReferralClient({
     window.location.assign(url.toString());
   };
 
+  // The missions follow on their own; the button is only the fallback.
+  useEffect(() => {
+    if (step !== 'success') return;
+    const timer = window.setTimeout(continueToMissions, 1_600);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step, claimedInviteCode]);
+
   if (!languageReady) {
     return <ReferralStartupSurface />;
   }
@@ -544,9 +557,8 @@ export function PermanentReferralClient({
   if (step === 'loading') {
     return (
       <Centered key={step} locale={locale} onLocaleChange={saveLocale}>
-        <div className="spinnerLarge" />
+        <div className="gx-spin" />
         <h1>{t.checkingTitle}</h1>
-        <p className="muted">{t.checkingDescription}</p>
       </Centered>
     );
   }
@@ -581,19 +593,21 @@ export function PermanentReferralClient({
 
     return (
       <Centered key={step} locale={locale} onLocaleChange={saveLocale}>
-        <div className="errorIcon">×</div>
+        <div className="gx-badge plain">
+          <GameIcon name={errorCode === 'full' ? 'clock' : errorCode === 'existing' ? 'friend' : 'cross'} size={48} />
+        </div>
         <h1>{withoutFinalStop(title)}</h1>
-        {description ? <p className="muted">{description}</p> : null}
+        {description ? <p>{description}</p> : null}
         {errorCode === 'full' || errorCode === 'eligibility' || errorCode === 'invalidLink' || errorCode === 'linkCheck' ? (
           <button
             type="button"
-            className="secondaryButton"
+            className="gx-btn"
             onClick={() => void validateLink()}
           >
             {referral.retry}
           </button>
         ) : null}
-        <Link className="secondaryButton linkButton" href="/">{t.home}</Link>
+        <Link className="gx-btn quiet" href="/">{t.home}</Link>
       </Centered>
     );
   }
@@ -601,40 +615,24 @@ export function PermanentReferralClient({
   if (step === 'checking') {
     return (
       <Centered key={step} locale={locale} onLocaleChange={saveLocale}>
-        <div className="spinnerLarge" />
+        <div className="gx-spin" />
         <h1>{t.checkingTitle}</h1>
-        <p className="muted">{t.checkingDescription}</p>
-        <div className="checkList">
-          <span>○ {t.checkingLink}</span>
-          <span>○ {t.checkingHistory}</span>
-          <span>○ {t.checkingOtherInvite}</span>
-        </div>
       </Centered>
     );
   }
 
   if (step === 'wallet') {
     return (
-      <Centered key={step} locale={locale} onLocaleChange={saveLocale}>
-        <div className="walletVisual" />
-        <h1>{t.connectWalletTitle}</h1>
-        <p className="muted">{t.connectWalletDescription}</p>
-        {wallet ? (
-          <div className="notice successNotice">
-            {t.walletConnected}: {shortInviteWalletAddress(wallet)}
-          </div>
-        ) : null}
-        <button
-          type="button"
-          className="primaryButton"
-          onClick={() => {
-            if (wallet) void claim();
-            else openWallet();
-          }}
-        >
-          {wallet ? t.checkEligibility : t.connectWallet}
-        </button>
-      </Centered>
+      <GameScreen key={step} locale={locale} onLocaleChange={saveLocale}>
+        <WalletStep
+          locale={locale}
+          wallet={wallet ? shortInviteWalletAddress(wallet) : null}
+          connectLabel={t.connectWallet}
+          checkLabel={t.checkEligibility}
+          onConnect={openWallet}
+          onCheck={() => void claim()}
+        />
+      </GameScreen>
     );
   }
 
@@ -642,22 +640,12 @@ export function PermanentReferralClient({
     const returning = entryClass === 'returning_user';
     return (
       <Centered key={step} locale={locale} onLocaleChange={saveLocale}>
-        <div className="successCircle">{returning ? '↻' : '✓'}</div>
+        <div className="gx-badge gx-pop"><GameIcon name="check" size={58} weight={2.6} /></div>
         <h1>{returning ? t.returningSuccessTitle : t.newSuccessTitle}</h1>
-        <p className="muted">
-          {returning
-            ? t.returningSuccessDescription
-            : t.newSuccessDescription}
-        </p>
-        <div className="missionSummary">
-          <span>✓ {t.walletMission}</span>
-          <span>2. {t.appMission}</span>
-          <span>3. {t.conversionMission}</span>
-          <span>4. {t.voteMission}</span>
-        </div>
+        <StepMap states={['done', 'now', 'later', 'later']} locale={locale} />
         <button
           type="button"
-          className="primaryButton"
+          className="gx-btn"
           onClick={continueToMissions}
         >
           {t.viewMissions}
@@ -673,11 +661,7 @@ export function PermanentReferralClient({
       demoMode={false}
       demoOutcome="success"
       onLocaleChange={saveLocale}
-      onBeginnerStart={() => setStep('wallet')}
-      onExistingWallet={() => {
-        if (wallet) void claim();
-        else setStep('wallet');
-      }}
+      onStart={() => { if (wallet) void claim(); else setStep('wallet'); }}
       onDemoOutcomeChange={() => undefined}
     />
   );
@@ -692,8 +676,7 @@ function ReferralStartupSurface() {
         minHeight: '100dvh',
         display: 'grid',
         placeItems: 'center',
-        background:
-          'radial-gradient(circle at 50% 38%, rgba(244,183,40,0.10), transparent 32%), #080807',
+        background: 'var(--gx-bg)',
       }}
     >
       <Brand compact />
@@ -711,66 +694,8 @@ function Centered({
   onLocaleChange: (locale: SupportedLocale) => void;
 }) {
   return (
-    <main className="centeredFlow inviteStepMotion">
-      <LanguageSwitcher locale={locale} onChange={onLocaleChange} />
-      <Brand compact />
-      {children}
-    </main>
+    <GameScreen locale={locale} onLocaleChange={onLocaleChange}>
+      <section className="gx-card">{children}</section>
+    </GameScreen>
   );
 }
-
-function LanguageSwitcher({
-  locale,
-  onChange,
-}: {
-  locale: SupportedLocale;
-  onChange: (locale: SupportedLocale) => void;
-}) {
-  return (
-    <label
-      style={{
-        position: 'fixed',
-        top: '18px',
-        right: '18px',
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: '6px',
-        padding: '8px 10px',
-        border: '1px solid rgba(255,255,255,0.14)',
-        borderRadius: '12px',
-        background: 'rgba(17,20,33,0.92)',
-        color: '#f8f7ff',
-        zIndex: 20,
-      }}
-    >
-      <span aria-hidden="true">🌐</span>
-      <select
-        className="languageSelect"
-        aria-label={INVITEE_COPY[locale].languageChanged}
-        value={locale}
-        onChange={(event) =>
-          onChange(event.target.value as SupportedLocale)}
-        style={{
-          border: 0,
-          outline: 0,
-          maxWidth: '150px',
-          background: 'transparent',
-          color: 'inherit',
-          font: 'inherit',
-          cursor: 'pointer',
-        }}
-      >
-        {LANGUAGE_OPTIONS.map((option) => (
-          <option
-            key={option.locale}
-            value={option.locale}
-            style={{ color: '#111421' }}
-          >
-            {option.nativeName}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
-

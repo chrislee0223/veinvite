@@ -33,11 +33,10 @@ export function AppNetworkComingSoon({ locale }: { locale: Locale }) {
           align-items:center;
           justify-content:center;
           box-sizing:border-box;
-          border:1px solid rgba(255,205,80,.14);
+          border:1px solid var(--gx-line);
           border-radius:28px;
           background:
-            radial-gradient(circle at 50% 25%,rgba(244,183,40,.12),transparent 34%),
-            rgba(255,255,255,.028);
+            transparent;
           text-align:center;
         }
         .networkVisual {
@@ -51,12 +50,12 @@ export function AppNetworkComingSoon({ locale }: { locale: Locale }) {
           z-index:2;
           width:24px;
           height:24px;
-          border:2px solid rgba(255,211,92,.72);
+          border:2px solid var(--gx-gold-edge);
           border-radius:50%;
-          background:#15130e;
-          box-shadow:0 0 20px rgba(244,183,40,.12);
+          background:var(--gx-bg);
+          box-shadow:none;
         }
-        .node.root { top:0; left:50%; transform:translateX(-50%); background:#f4b728; border-color:#ffd86f; }
+        .node.root { top:0; left:50%; transform:translateX(-50%); background:var(--gx-gold); border-color:var(--gx-gold-edge); }
         .node.left { left:14px; bottom:0; }
         .node.right { right:14px; bottom:0; }
         .line {
@@ -65,17 +64,17 @@ export function AppNetworkComingSoon({ locale }: { locale: Locale }) {
           top:23px;
           width:64px;
           height:2px;
-          background:linear-gradient(90deg,rgba(244,183,40,.68),rgba(244,183,40,.16));
+          background:var(--gx-line);
           transform-origin:0 50%;
         }
         .leftLine { left:61px; transform:rotate(136deg); }
         .rightLine { left:65px; transform:rotate(44deg); }
         .status {
           padding:6px 10px;
-          border:1px solid rgba(255,205,80,.18);
+          border:1px solid var(--gx-line);
           border-radius:999px;
-          background:rgba(244,183,40,.07);
-          color:#f5c857;
+          background:transparent;
+          color:var(--gx-gold-text);
           font-size:.62rem;
           font-weight:950;
           letter-spacing:.08em;
@@ -83,7 +82,7 @@ export function AppNetworkComingSoon({ locale }: { locale: Locale }) {
         h1 {
           max-width:430px;
           margin:16px 0 0;
-          color:#f8f4ea;
+          color:var(--gx-ink);
           font-size:clamp(1.7rem,7vw,2.35rem);
           line-height:1.08;
           letter-spacing:-.045em;
@@ -93,7 +92,7 @@ export function AppNetworkComingSoon({ locale }: { locale: Locale }) {
         p {
           max-width:430px;
           margin:14px 0 0;
-          color:#938f87;
+          color:var(--gx-dim);
           font-size:.82rem;
           line-height:1.65;
           overflow-wrap:anywhere;

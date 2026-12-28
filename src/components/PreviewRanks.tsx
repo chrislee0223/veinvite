@@ -72,14 +72,14 @@ export function PreviewRanks({locale,wallet}:{locale:SupportedLocale;wallet?:str
       !data?<div className={styles.waiting} aria-hidden="true">{[0,1,2,3,4].map(i=><i key={i}/>)}</div>:
       !rows.length?<p className={styles.state}>{t.noResults}</p>:
       <div className={styles.frame} aria-busy={!answer||undefined} data-more={hidden||undefined}><div className={styles.scroll} ref={table} onScroll={measure}><table data-paid={paid||undefined}><thead><tr>
-        <th>{LEADERBOARD_COPY[locale].rank}</th><th>{country?COUNTRY_LEADERBOARD_COPY[locale].country:LEADERBOARD_COPY[locale].wallet}</th>
+        <th>{LEADERBOARD_COPY[locale].rank}</th><th><span className={styles.name}>{country?COUNTRY_LEADERBOARD_COPY[locale].country:LEADERBOARD_COPY[locale].wallet}</span></th>
         {paid&&amounts.map(k=>head(k,rewards[k]))}
         {head('invited',country?t.colNewUsers:t.colInvited)}
         {head('active',t.colActiveUsers)}
       </tr></thead><tbody>{rows.map(r=><tr key={r.id}
         data-me={!country&&r.id.toLowerCase()===wallet?.toLowerCase()||undefined}>
-        <td><b className={podium.rank+(country?'':' '+podium.laurel)} data-rank={r.rank<=3&&result(r)?r.rank:undefined}>{r.rank}</b></td>
-        <td>{country?<span className={styles.who}><CountryFlag countryCode={r.id}/>{countryName(r.id,locale)}</span>:
+        <td><b className={podium.rank+' '+podium.laurel} data-rank={r.rank<=3&&result(r)?r.rank:undefined}>{r.rank}</b></td>
+        <td>{country?<span className={styles.who}><CountryFlag countryCode={r.id}/><span className={styles.country}>{countryName(r.id,locale)}</span></span>:
           <a className={styles.who} href={getVeChainExplorerAddressUrl(r.id,rewardNetwork)} target="_blank" rel="noreferrer" title={r.id}>
             <NetworkWalletIdentity address={r.id} size={24}/>{r.trophy&&<span role="img" aria-label={t.trophy}>🏆</span>}</a>}</td>
         {paid&&amounts.map(k=><td key={k} data-ranked={ranked(k)||undefined}>{r[k]==='0'?'–':displayB3tr(r[k])}

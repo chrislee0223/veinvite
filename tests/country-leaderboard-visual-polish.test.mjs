@@ -100,6 +100,6 @@ test('top three country ranks receive restrained medal emphasis', () => {
 });
 
 test('total arrivals remain the strongest numeric emphasis', () => {
-  assert.match(layoutCss, /\.countryReturning \{[\s\S]*color: #aaa49a;/);
-  assert.match(layoutCss, /\.countryTotal \{[\s\S]*color: #ffd35c;[\s\S]*font-weight: 900;/);
+  assert.match(layoutCss, /\.countryReturning \{[\s\S]*color: var\(--gx-sub\);/);
+  assert.match(layoutCss, /\.countryTotal \{[\s\S]*color: var\(--gx-gold-text\);[\s\S]*font-weight: 900;/);
 });

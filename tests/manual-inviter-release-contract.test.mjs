@@ -11,7 +11,8 @@ const guard = readFileSync(
   'utf8',
 );
 const route = readFileSync('src/app/api/invites/[code]/release/route.ts', 'utf8');
-const home = readFileSync('src/components/HomeClient.tsx', 'utf8');
+const home = readFileSync('src/components/HomeClient.tsx', 'utf8') +
+  readFileSync('src/components/game/FriendSlot.tsx', 'utf8');
 const helpers = readFileSync('src/lib/homeClientHelpers.ts', 'utf8');
 const i18n = readFileSync('src/lib/i18n/manualReleaseCopy.ts', 'utf8');
 
