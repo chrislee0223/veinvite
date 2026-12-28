@@ -53,29 +53,27 @@ const problems=(page:Page,locale:string)=>page.evaluate(language=>{
   return found;
 },locale);
 
-for(const scenario of ['reward-panels-v2','pool-states-v2','multilevel-claims']) {
-  test('round reward wording fits a small phone in every language / '+scenario,async({page})=>{
-    test.setTimeout(120_000);
+// One test per language: all 29 in one test can outlast its time limit on a busy machine.
+for(const scenario of ['reward-panels-v2','pool-states-v2','multilevel-claims']) for(const locale of SUPPORTED_LOCALES) {
+  test('round reward wording fits a small phone / '+scenario+' / '+locale,async({page})=>{
     await page.setViewportSize({width:320,height:720});
     await answer(page);
-    for(const locale of SUPPORTED_LOCALES) {
-      await page.goto('/qa/render?scenario='+scenario+'&locale='+locale);
-      if(scenario==='reward-panels-v2') {
-        await expect(page.locator('table')).toBeVisible();
-        await expect(page.locator('dl')).toBeVisible();
-        await page.locator('button[aria-pressed]').nth(3).click();
-        await expect(page.locator('button[aria-pressed]').nth(3),locale).toHaveAttribute('aria-pressed','true');
-        // The explanation stays closed until someone asks for it.
-        await expect(page.getByRole('note')).toHaveCount(0);
-        await expect(page.locator('section button[aria-expanded]'),locale).toBeVisible({timeout:15_000});
-        await page.locator('section button[aria-expanded]').click();
-        await expect(page.getByRole('note')).toBeVisible();
-      } else if(scenario==='pool-states-v2') await expect(page.locator('details')).toHaveCount(3);
-      else await expect(page.locator('#round-rewards article')).toHaveCount(3);
-      await page.locator('details').evaluateAll(all=>all.forEach(item=>{item.removeAttribute('name');(item as HTMLDetailsElement).open=true;}));
-      // This bare page sets neither the language nor the wrapper that the shared text rules look for.
-      await page.evaluate(value=>{document.body.classList.add('appShell');document.documentElement.lang=value;document.documentElement.dir=/^(ar|arz|ur)$/.test(value)?'rtl':'ltr';},locale);
-      expect(await problems(page,locale),locale).toEqual([]);
-    }
+    await page.goto('/qa/render?scenario='+scenario+'&locale='+locale);
+    if(scenario==='reward-panels-v2') {
+      await expect(page.locator('table')).toBeVisible();
+      await expect(page.locator('dl')).toBeVisible();
+      await page.locator('button[aria-pressed]').nth(3).click();
+      await expect(page.locator('button[aria-pressed]').nth(3),locale).toHaveAttribute('aria-pressed','true');
+      // The explanation stays closed until someone asks for it.
+      await expect(page.getByRole('note')).toHaveCount(0);
+      await expect(page.locator('section button[aria-expanded]'),locale).toBeVisible({timeout:15_000});
+      await page.locator('section button[aria-expanded]').click();
+      await expect(page.getByRole('note')).toBeVisible();
+    } else if(scenario==='pool-states-v2') await expect(page.locator('details')).toHaveCount(3);
+    else await expect(page.locator('#round-rewards article')).toHaveCount(3);
+    await page.locator('details').evaluateAll(all=>all.forEach(item=>{item.removeAttribute('name');(item as HTMLDetailsElement).open=true;}));
+    // This bare page sets neither the language nor the wrapper that the shared text rules look for.
+    await page.evaluate(value=>{document.body.classList.add('appShell');document.documentElement.lang=value;document.documentElement.dir=/^(ar|arz|ur)$/.test(value)?'rtl':'ltr';},locale);
+    expect(await problems(page,locale),locale).toEqual([]);
   });
 }
