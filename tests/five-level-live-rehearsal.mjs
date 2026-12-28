@@ -28,7 +28,9 @@ ALTER TABLE public.reward_x_promotion_post_submissions ADD COLUMN submission_sta
 ALTER TABLE public.reward_queue_entries ADD COLUMN reserved_amount_wei numeric(78,0),ADD COLUMN reservation_basis jsonb;
 ALTER TABLE public.reward_payouts ADD COLUMN round_id bigint,ALTER COLUMN amount_wei TYPE numeric(78,0) USING amount_wei::numeric;
 CREATE TABLE public.reward_rounds(id bigint,network text,app_id text);
-ALTER TABLE public.reward_recovery_settlements ADD COLUMN network text,ADD COLUMN state text;
+ALTER TABLE public.reward_recovery_settlements ADD COLUMN network text,ADD COLUMN state text,ADD COLUMN settlement_kind text;
+CREATE OR REPLACE FUNCTION public.get_lifetime_recognized_referral_ranking_v3_internal(p_network text,p_round bigint)
+ RETURNS TABLE(wallet_address text,total_reward_wei numeric) LANGUAGE sql STABLE AS 'SELECT NULL::text,0::numeric WHERE false';
 CREATE TABLE public.reward_x_promotion_obligations(network text,invite_code text);
 CREATE TABLE public.reward_x_promotion_split_exemptions(queue_entry_id bigint,network text);
 ALTER TABLE reward_admission_bridge.holds ADD COLUMN app_id text,ADD COLUMN amount_wei numeric(78,0);
@@ -103,6 +105,15 @@ assert.ok(calls.size > 40);
 const callable = new Set(run("SELECT proname FROM pg_proc WHERE pronamespace='public'::regnamespace AND proname LIKE 'multilevel%' AND has_function_privilege('service_role',oid,'EXECUTE');").split('\n'));
 assert.deepEqual([...calls].filter(name => !callable.has(name)), []);
 console.log(`Verified all ${calls.size} ledger calls of the application exist in the live ledger`);
+
+// The live database refuses a DELETE or UPDATE without a condition on the connection of the application.
+const bodies = JSON.parse(run(`SELECT json_agg(json_build_object('name',p.proname,'body',p.prosrc)) FROM pg_proc p
+ WHERE p.pronamespace='veinvite_five_level'::regnamespace OR (p.pronamespace='public'::regnamespace AND p.proname LIKE 'multilevel%');`));
+const unguarded = bodies.filter(({body}) => body.replace(/--[^\n]*/g, '').split(';').some(part =>
+  /\b(DELETE\s+FROM|UPDATE\s+[\w.]+(\s+(AS\s+)?\w+)?\s+SET)\b/i.test(part) && !/\bWHERE\b/i.test(part)));
+assert.ok(bodies.length > 80);
+assert.deepEqual(unguarded.map(f => f.name), []);
+console.log('Verified no ledger function deletes or updates without a condition');
 
 // While off, the existing system is unchanged.
 run("SELECT public.qa_mission('ABCDEF2',100,false),public.qa_mission('ABCDEF3',200,false),public.qa_mission('ABCDEF4',300,false);");

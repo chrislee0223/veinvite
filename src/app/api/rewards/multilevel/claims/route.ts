@@ -7,6 +7,7 @@ import { supabaseAdmin } from '@/lib/supabaseServer';
 import { groupedClaims, previewClaimNetwork } from '@/lib/rewards/multilevelPreviewConfig';
 import { checkPreviewXPost, linkedReferralKey } from '@/lib/rewards/multilevelPreviewX';
 import { xOAuthConfig } from '@/lib/rewards/rewardXPromotionOAuth';
+import { shownPoolState } from '@/lib/rewards/multilevelPoolWait';
 import { requireWalletSession, WalletAuthenticationError } from '@/lib/walletAuthServer';
 
 function reply(status:number, result:string) {
@@ -20,7 +21,7 @@ export async function GET(request:NextRequest) {
     if(previewV2Network() && request.nextUrl.searchParams.get('panel')==='pool') {
       const {data,error}=await supabaseAdmin.rpc('multilevel_preview_pool_v2',{p_network:network});
       if(error||!data) return reply(503,'UNAVAILABLE');
-      return NextResponse.json(data,{headers:{'Cache-Control':'no-store'}});
+      return NextResponse.json({...data,state:shownPoolState(data.state,data.closes,Date.now())},{headers:{'Cache-Control':'no-store'}});
     }
     const query=request.nextUrl.searchParams;
     if(previewV2Network() && query.get('panel')==='ranks') {
@@ -44,7 +45,8 @@ export async function GET(request:NextRequest) {
       ]);
       if(error||!data) return reply(503,'UNAVAILABLE');
       const sharedBefore=pool?.data?.sharedBefore===true&&pool.data.round===data.round;
-      return NextResponse.json({...data,sharedBefore},{headers:{'Cache-Control':'private, no-store'}});
+      return NextResponse.json({...data,sharedBefore,
+        poolState:shownPoolState(data.poolState,data.closes,Date.now())},{headers:{'Cache-Control':'private, no-store'}});
     }
     if(previewV2Network() && query.get('panel')==='notice') {
       const {data,error}=await supabaseAdmin.rpc('multilevel_preview_notice_v2',{

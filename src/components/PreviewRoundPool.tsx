@@ -17,7 +17,8 @@ export function PreviewRoundPool({locale,fixture,onTab}:{locale:SupportedLocale;
   const state=response?.retry&&current?.state!=='DELAYED'?'RETRY':current?.state;
   const why={onboarding:t.whyOnboarding,active:t.whyActive,leader:t.whyLeader};
   const title=<span className={styles.eyebrow}>{t.pool}{current?' · '+fill(t.round,current.round):''}</span>;
-  if(pool?.sharedBefore) return <section aria-label={t.pool} className={styles.pool}>
+  // Its new-reward pool is never shown, so nobody has to wait for the check either.
+  if(current?.sharedBefore) return <section aria-label={t.pool} className={styles.pool}>
     {title}<p role="status" aria-live="polite">{firstRoundCopy(locale)}</p>
   </section>;
   return <section aria-label={t.pool} className={styles.pool}>
