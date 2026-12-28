@@ -424,7 +424,7 @@ test('Network first paint is immediate, warmed, and never swaps to a blocking lo
   assert.match(networkRouteSource, /p_round_start_at:\s*null/);
   assert.match(networkRouteSource, /p_round_end_at:\s*null/);
   assert.doesNotMatch(networkSource, /options\.fast|params\.set\('fast'/);
-  assert.match(networkSource, /getCachedNetworkRoot\(wallet\)/);
+  assert.match(networkSource, /getLastKnownNetworkRoot\(wallet\)/);
   assert.match(networkSource, /provisionalNetworkData\(wallet\)/);
   assert.match(networkSource, /rememberNetworkRoot\(requestWallet, payload\)/);
   assert.match(networkSource, /await fetchNetwork\(requestWallet,[\s\S]*signal: controller\.signal/);
@@ -486,7 +486,7 @@ test('two invite slots are current capacity, not a lifetime two-branch limit', (
   assert.match(networkSlotsRouteSource, /state: row\.status === 'PENDING_ACCEPTANCE' \? 'PENDING' as const : 'IN_PROGRESS' as const/);
   assert.match(networkSlotsRouteSource, /completedSteps/);
   assert.match(networkSource, /\/api\/network\/slots\?wallet=/);
-  assert.match(networkSource, /getCachedNetworkInviteSlots\(wallet\)/);
+  assert.match(networkSource, /getLastKnownNetworkInviteSlots\(wallet\)/);
   assert.match(networkSource, /rememberNetworkInviteSlots\(wallet, slots\)/);
   assert.match(networkSlotCacheSource, /STORAGE_KEY = 'veinvite_network_invite_slots_v1'/);
   assert.match(networkSlotCacheSource, /window\.sessionStorage/);
@@ -498,7 +498,7 @@ test('two invite slots are current capacity, not a lifetime two-branch limit', (
 test('invite slot state retries transient failures and refreshes when the app resumes', () => {
   assert.match(networkSource, /SLOT_RETRY_DELAY_MS\s*=\s*650/);
   assert.match(networkSource, /SLOT_REFRESH_MIN_INTERVAL_MS\s*=\s*1_500/);
-  assert.match(networkSource, /SLOT_REQUEST_TIMEOUT_MS\s*=\s*2_000/);
+  assert.match(networkSource, /SLOT_REQUEST_TIMEOUT_MS\s*=\s*5_000/);
   assert.match(networkSource, /const fetchSlotResponse = async/);
   assert.match(networkSource, /signal: requestController\.signal/);
   assert.match(networkSource, /slots\.length === 2 \? slots : null/);
@@ -570,10 +570,10 @@ test('single runtime keeps the approved radial Network visual and deliberate mot
   assert.doesNotMatch(networkSource, /background-size:auto,28px 28px,28px 28px/);
 });
 
-test('Network hides the world until root topology and both invite slots form one complete scene', () => {
+test('Network shows YOU at once and the rest when root topology and both invite slots form one complete scene', () => {
   assert.match(networkSource, /const rootSceneReady = rootTopologyReady && inviteSlotsReady/);
   assert.match(networkSource, /rootSceneReady \? 'sceneReady' : 'scenePending'/);
-  assert.match(networkSource, /\.worldContent\.scenePending\{opacity:0;pointer-events:none\}/);
+  assert.match(networkSource, /\.worldContent\.scenePending\{pointer-events:none\}\.worldContent\.scenePending>:not\(\.focusNode\)\{opacity:0\}/);
   assert.match(networkSource, /\.worldContent\.sceneReady\{opacity:1;transition:opacity 120ms ease-out\}/);
   assert.match(networkSource, /setInviteSlots\(cachedInviteSlots \?\? \[\]\)/);
 });
@@ -631,7 +631,7 @@ test('sparse root entry keeps YOU centered and uses a scene zoom-out instead of 
       '.sparseRootIntro.introActive .worldContent.sceneReady{animation:networkSparseRootIntro ${FIT_TRANSITION_MS}ms ${INTRO_HOLD_MS}ms cubic-bezier(.18,.82,.2,1) both}',
     ),
   );
-  assert.match(networkSource, /@keyframes networkSparseRootIntro\{0%\{scale:1\.14\}100%\{scale:1\}\}/);
+  assert.match(networkSource, /@keyframes networkSparseRootIntro\{0%,100%\{scale:1\}40%\{scale:1\.04\}\}/);
   assert.match(
     networkSource,
     /\.sparseRootIntro\.introActive \.focusNode::before\{animation:none;opacity:\.46;transform:scale\(\.96\)\}/,
