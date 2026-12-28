@@ -1,5 +1,6 @@
 'use client';
 
+import { SybilCaseList } from '@/components/SybilCaseList';
 import {
   useCallback,
   useEffect,
@@ -847,6 +848,8 @@ export default function SybilReviewPage() {
                 추가 증거 없이 자동 BLACK/CLEAR하지 마세요.
               </div>
             ) : null}
+
+            <SybilCaseList refreshKey={overview} onOpen={(code) => void loadDetail(code)} />
 
             <div className="grid">
               <section className="panel">

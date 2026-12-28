@@ -53,7 +53,7 @@ test('pipeline applies behavior restriction only after normal HOLD decision', ()
   assert.ok(policyIndex >= 0);
   assert.ok(recordIndex > policyIndex);
   assert.ok(behaviorIndex > recordIndex);
-  assert.match(pipeline, /policy\.state === 'HOLD'[\s\S]*findBehaviorPatternHub/u);
+  assert.match(pipeline, /automaticHold = evaluateSybilV2Policy[^;]*\.state === 'HOLD';[\s\S]*automaticHold\s*\? await findBehaviorPatternHub/u);
   assert.match(pipeline, /AUTO_BEHAVIOR_PATTERN_RESTRICTION/u);
 });
 

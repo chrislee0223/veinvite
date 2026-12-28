@@ -27,6 +27,8 @@ import {
   strictSequentialClientSwitchGapSeconds,
 } from '@/lib/sybil/v2/securityClientTiming';
 import { confirmedSiblingImmediateSwitch } from '@/lib/sybil/v2/preservedSiblingSwitch';
+import { approvedWatchDue, loadFamilySignals, recordApprovedWatch } from '@/lib/sybil/v2/familyMoney';
+import { routineRecheckMs } from '@/lib/sybil/v2/familyMoneyRules';
 import { siblingSecuritySignals, distinctSiblingSecuritySignals } from '@/lib/sybil/v2/sameInviterSiblingSignals';
 import {
   loadRapidRewardConsolidationSignals,
@@ -3410,7 +3412,15 @@ export async function assessSybilV2Referral(
       throw new Error('Operator-cleared Sybil v2 assessment has an invalid revision.');
     }
 
-    const hasNewEvidence =
+    // Read the latest transfers first. The operator has not seen those yet.
+    const latest = await loadFamilySignals(
+      invitation, await loadFinalizedBlock().catch(() => null),
+      await loadKnownProtocolDestinations(invitation.activation_network),
+    );
+    if (latest.ready && invitation.activation_network === 'mainnet' && invitation.vote_completed) {
+      await recordApprovedWatch(invitation, Date.now());
+    }
+    const hasNewEvidence = latest.signals.length > 0 ||
       await hasNewEvidenceForCurrentAssessment(normalizedCode) ||
       (invitation.activation_network === 'mainnet' && invitation.vote_completed &&
         !['PAID', 'FORFEITED'].includes(invitation.reward_status) &&
@@ -3559,49 +3569,56 @@ export async function assessSybilV2Referral(
   const { funding, fundingRequired } = await assessMissionFunding(
     invitation, mission.retry?.completionBlock ?? null, protocolDestinations, completedChecks, signals,
   );
+  let family: Awaited<ReturnType<typeof loadFamilySignals>> = { ready: false, signals: [] };
+  try {
+    family = await loadFamilySignals(invitation, finalizedBlock, protocolDestinations);
+  } catch (error) {
+    // Missing data is retryable. It neither clears nor accuses anyone.
+    console.error('Sybil family transfer check pending', normalizedCode, safeError(error));
+  }
   const activeRestriction = await hasActiveRestriction(invitation);
   const decisionChecksComplete = DECISION_CHECKS.every((check) =>
     completedChecks.includes(check),
-  ) && (!fundingRequired || funding !== null || !completedChecks.includes('CHAIN_FINALITY'));
+  ) && family.ready && (!fundingRequired || funding !== null || !completedChecks.includes('CHAIN_FINALITY'));
 
   // A verdict can precede finality. A clearance cannot.
-  const policy = evaluateSybilV2Policy({
-    signals,
-    requiredChecksComplete: decisionChecksComplete,
-    analysisFailed,
-    activeRestriction,
-  });
+  const policyInput = {
+    requiredChecksComplete: decisionChecksComplete, analysisFailed, activeRestriction,
+  };
+  const policy = evaluateSybilV2Policy({ ...policyInput, signals: [...signals, ...family.signals] });
+  // Family transfers only ask for a review. Automatic restrictions need a HOLD without them.
+  const automaticHold = evaluateSybilV2Policy({ ...policyInput, signals }).state === 'HOLD';
 
   const confirmedClusterHub =
-    policy.state === 'HOLD'
+    automaticHold
       ? await findConfirmedClusterHubMatch(
           invitation,
           signals,
         )
       : null;
   const behaviorPatternHub =
-    policy.state === 'HOLD'
+    automaticHold
       ? await findBehaviorPatternHub(invitation)
       : null;
   const funderReturnLoopHub =
-    policy.state === 'HOLD'
+    automaticHold
       ? await findFunderReturnLoopHub(invitation)
       : null;
   const restrictedSiblingReentry =
-    policy.state === 'HOLD' &&
+    automaticHold &&
     hasHighSignal(
       signals,
       'SECURITY_CLIENT_RESTRICTED_SIBLING_REENTRY',
     );
   const securityClientInviterImmediateSwitch =
-    policy.state === 'HOLD' &&
+    automaticHold &&
     hasHighSignal(signals, 'SECURITY_CLIENT_INVITER_IMMEDIATE_SWITCH');
   // A synchronized reward pattern is not enough to auto-restrict by itself.
   // It only opens the server-side sibling-pattern verifier, which additionally
   // requires the same inviter, one shared security client, an immediate wallet
   // switch near both activations, and the same synchronized-reward dApp.
   const securityClientSiblingSyncRewardCandidate =
-    policy.state === 'HOLD' &&
+    automaticHold &&
     hasHighSignal(
       signals,
       'HISTORICAL_SYNCHRONIZED_REWARD_CLUSTER',
@@ -3638,8 +3655,8 @@ export async function assessSybilV2Referral(
     behaviorPatternEnforcementVersion:
       SYBIL_V2_BEHAVIOR_ENFORCEMENT_VERSION,
     ...(fundingRequired ? { finalizedFunding: funding } : {}),
-    signalCount: signals.length,
-    signalCodes: unique(signals.map((signal) => signal.code)),
+    signalCount: signals.length + family.signals.length,
+    signalCodes: unique([...signals, ...family.signals].map((signal) => signal.code)),
     evidenceFamilies: policy.evidenceFamilies,
     strongEvidenceFamilies: policy.strongEvidenceFamilies,
     evidenceDomains: policy.evidenceDomains,
@@ -3782,7 +3799,7 @@ export async function assessSybilV2Referral(
 
   if (
     revision !== null &&
-    policy.state === 'HOLD' &&
+    automaticHold &&
     vePassport
       .automaticRestrictionCandidate
   ) {
@@ -3837,7 +3854,7 @@ export async function assessSybilV2Referral(
 
   if (
     revision !== null &&
-    policy.state === 'HOLD' &&
+    automaticHold &&
     restrictedSiblingReentry
   ) {
     const automatic =
@@ -3865,7 +3882,7 @@ export async function assessSybilV2Referral(
 
   if (
     revision !== null &&
-    policy.state === 'HOLD' &&
+    automaticHold &&
     securityClientInviterImmediateSwitch
   ) {
     const automatic = await applySecurityClientInviterRestriction({
@@ -3891,7 +3908,7 @@ export async function assessSybilV2Referral(
 
   if (
     revision !== null &&
-    policy.state === 'HOLD' &&
+    automaticHold &&
     securityClientSiblingSyncRewardCandidate
   ) {
     const reviewedPattern =
@@ -3920,7 +3937,7 @@ export async function assessSybilV2Referral(
 
   if (
     revision !== null &&
-    policy.state === 'HOLD' &&
+    automaticHold &&
     confirmedClusterHub
   ) {
     const automatic =
@@ -3978,7 +3995,7 @@ export async function assessSybilV2Referral(
 
   if (
     revision !== null &&
-    policy.state === 'HOLD' &&
+    automaticHold &&
     funderReturnLoopHub
   ) {
     const automatic =
@@ -4034,7 +4051,7 @@ export async function assessSybilV2Referral(
 
   if (
     revision !== null &&
-    policy.state === 'HOLD' &&
+    automaticHold &&
     behaviorPatternHub
   ) {
     const automatic =
@@ -4513,7 +4530,7 @@ export async function runSybilV2AssessmentBatch(
         operatorClearWithNewEvidence =
           await hasNewEvidenceForCurrentAssessment(
             inviteCode,
-          );
+          ) || await approvedWatchDue(invitation, Date.now());
 
         if (
           !operatorClearWithNewEvidence &&
@@ -4604,6 +4621,9 @@ export async function runSybilV2AssessmentBatch(
         !completedChecks.includes(
           'VEPASSPORT',
         );
+      const routineRecheck = routineRecheckMs(
+        invitation.vote_completed_at, Date.now(), assessment?.state ?? null,
+      );
       const vePassportRetryDue =
         assessment?.source ===
           'SYSTEM' &&
@@ -4621,9 +4641,10 @@ export async function runSybilV2AssessmentBatch(
             !Number.isNaN(
               vePassportCheckedAt,
             ) &&
+            routineRecheck !== null &&
             Date.now() -
                 vePassportCheckedAt >=
-              VEPASSPORT_RECHECK_INTERVAL_MS
+              routineRecheck
           )
         );
 
