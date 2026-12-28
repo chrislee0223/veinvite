@@ -35,9 +35,10 @@ export default async function QaRenderPage({ searchParams }: QaRenderPageProps) 
       <PreviewRanks locale={locale}/>
     </main>;
   }
-  if(process.env.VEINVITE_QA_STUDIO==='true' && params.scenario==='first-round-pool-v2') {
+  if(process.env.VEINVITE_QA_STUDIO==='true' && params.scenario==='pool-states-v2') {
     return <main style={{width:'100%',maxWidth:480,padding:12,boxSizing:'border-box',background:'#081521',color:'white'}}>
       <PreviewRoundPool locale={locale} fixture={{round:131,state:'READY',sharedBefore:true,pool:'0',successes:0,closes:'2030-01-01'}}/>
+      <PreviewRoundPool locale={locale} fixture={{round:132,state:'CHECKING',pool:null,expected:'123456780000000000000000',successes:1200,closes:'2030-01-01'}}/>
     </main>;
   }
   if (process.env.VEINVITE_QA_STUDIO==='true' && params.scenario==='terms-v2') {

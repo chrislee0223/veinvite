@@ -53,7 +53,7 @@ const problems=(page:Page,locale:string)=>page.evaluate(language=>{
   return found;
 },locale);
 
-for(const scenario of ['reward-panels-v2','multilevel-claims']) {
+for(const scenario of ['reward-panels-v2','pool-states-v2','multilevel-claims']) {
   test('round reward wording fits a small phone in every language / '+scenario,async({page})=>{
     test.setTimeout(120_000);
     await page.setViewportSize({width:320,height:720});
@@ -68,7 +68,8 @@ for(const scenario of ['reward-panels-v2','multilevel-claims']) {
         await expect(page.getByRole('note')).toHaveCount(0);
         await page.locator('section button[aria-expanded]').click();
         await expect(page.getByRole('note')).toBeVisible();
-      } else await expect(page.locator('#round-rewards article')).toHaveCount(3);
+      } else if(scenario==='pool-states-v2') await expect(page.locator('details')).toHaveCount(3);
+      else await expect(page.locator('#round-rewards article')).toHaveCount(3);
       await page.locator('details').evaluateAll(all=>all.forEach(item=>{item.removeAttribute('name');(item as HTMLDetailsElement).open=true;}));
       // This bare page sets neither the language nor the wrapper that the shared text rules look for.
       await page.evaluate(value=>{document.body.classList.add('appShell');document.documentElement.lang=value;document.documentElement.dir=/^(ar|arz|ur)$/.test(value)?'rtl':'ltr';},locale);

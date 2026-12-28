@@ -81,7 +81,8 @@ export function classifyPool(s:Scope,claims:Evidence[],moves:Evidence[]):Funding
   const final=(x:Evidence)=>x.receipt.blockNumber<=x.receipt.finalizedHeadNumber;
   const verified=(x:Evidence,amount:bigint):FundingSignal=>{
     const at=new Date(x.receipt.blockTimestamp*1000).toISOString();
-    if(!final(x)||!final(allocation)) return {phase:'CONFIRMING',at};
+    // The amount is only for showing what to expect. The ledger books nothing before finality.
+    if(!final(x)||!final(allocation)) return {phase:'CONFIRMING',at,amount:String(amount),balance:s.balance};
     if(BigInt(s.balance)<amount) return {phase:'REVIEW',at};
     return {phase:'VERIFIED',at,reference:x.receipt.txId+':'+x.index,amount:String(amount),balance:s.balance};
   };

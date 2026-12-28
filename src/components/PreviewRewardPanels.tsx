@@ -20,7 +20,7 @@ export function PreviewNetworkStats({wallet,root,locale}:{wallet:string;root:str
   const total=count('total'),active=count('active'),blocked=count('blocked'),eligible=count('eligible');
   const percentage=eligible?Math.round(1000*active/eligible)/10+'%':'—';
   const self=wallet.toLowerCase()===root.toLowerCase()&&data.qualified!==null;
-  const known=!data.sharedBefore&&data.poolState==='READY'&&data.levels.length>0&&data.levels.every(l=>
+  const known=!data.sharedBefore&&data.levels.length>0&&data.levels.every(l=>
     typeof l.estimate==='string'&&/^(0|[1-9]\d{0,77})$/.test(l.estimate));
   const estimate=known?data.levels.reduce((a,l)=>a+BigInt(basePart(l.estimate!)),0n):null;
   const counts=[[t.total,total],[t.eligible,total-blocked],[t.activeUsers,active],

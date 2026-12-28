@@ -3,7 +3,7 @@ import type { RoundRewardCopy } from './types.ts';
 export const ar: RoundRewardCopy = {
   onboarding: 'مكافآت الدعوات الجديدة', active: 'مكافآت نشاط الأصدقاء', leader: 'مكافآت المتصدّر',
   round: 'الجولة {round}', level: 'المستوى {n}', thisRound: 'هذه الجولة', allTime: 'الكل', inProgress: 'جارية',
-  pool: 'صندوق مكافآت الجولة', poolChecking: 'جارٍ التحقق من الصندوق', poolRetry: 'جارٍ إعادة التحقق من الصندوق', poolDelayed: 'تأخّر تأكيد الصندوق',
+  pool: 'صندوق مكافآت الجولة', poolChecking: 'جارٍ التحقق من الصندوق', poolRetry: 'جارٍ إعادة التحقق من الصندوق', poolDelayed: 'تأخّر تأكيد الصندوق', expected: 'تقديري',
   whyOnboarding: 'تحصل على مكافأة عندما يُكمل صديق دعوته مهمته الأولى.',
   whyActive: 'تحصل على مكافأة عندما تستخدم أنت والأصدقاء المرتبطون بالدعوات VeBetter وتصوّتون.',
   whyLeader: 'تحصل على مكافأة إذا حققت أكبر عدد من الدعوات المباشرة الناجحة بين الداعين الذين استخدموا VeBetter وصوّتوا في هذه الجولة.',
@@ -46,7 +46,7 @@ export const ar: RoundRewardCopy = {
 export const arz: RoundRewardCopy = {
   onboarding: 'مكافآت الدعوات الجديدة', active: 'مكافآت نشاط الأصحاب', leader: 'مكافآت المتصدّر',
   round: 'الجولة {round}', level: 'المستوى {n}', thisRound: 'الجولة دي', allTime: 'الكل', inProgress: 'شغّالة',
-  pool: 'صندوق مكافآت الجولة', poolChecking: 'بنراجع الصندوق', poolRetry: 'بنراجع الصندوق تاني', poolDelayed: 'تأكيد الصندوق متأخر',
+  pool: 'صندوق مكافآت الجولة', poolChecking: 'بنراجع الصندوق', poolRetry: 'بنراجع الصندوق تاني', poolDelayed: 'تأكيد الصندوق متأخر', expected: 'تقديري',
   whyOnboarding: 'بتكسب لما صاحبك اللي دعوته يخلّص أول مهمة.',
   whyActive: 'بتكسب لما إنت وأصحابك المرتبطين بالدعوات تستخدموا VeBetter وتصوّتوا.',
   whyLeader: 'بتكسب لو عندك أكتر دعوات مباشرة ناجحة بين اللي استخدموا VeBetter وصوّتوا في الجولة دي.',
@@ -89,7 +89,7 @@ export const arz: RoundRewardCopy = {
 export const ur: RoundRewardCopy = {
   onboarding: 'نئی دعوت کے انعامات', active: 'دوستوں کی سرگرمی کے انعامات', leader: 'لیڈر کے انعامات',
   round: 'راؤنڈ {round}', level: 'لیول {n}', thisRound: 'یہ راؤنڈ', allTime: 'کل مدت', inProgress: 'جاری',
-  pool: 'راؤنڈ کا انعامی فنڈ', poolChecking: 'انعامی فنڈ چیک ہو رہا ہے', poolRetry: 'انعامی فنڈ دوبارہ چیک ہو رہا ہے', poolDelayed: 'انعامی فنڈ کی تصدیق میں تاخیر ہے',
+  pool: 'راؤنڈ کا انعامی فنڈ', poolChecking: 'انعامی فنڈ چیک ہو رہا ہے', poolRetry: 'انعامی فنڈ دوبارہ چیک ہو رہا ہے', poolDelayed: 'انعامی فنڈ کی تصدیق میں تاخیر ہے', expected: 'متوقع',
   whyOnboarding: 'جب آپ کا مدعو دوست پہلا مشن مکمل کرے تو آپ کو انعام ملتا ہے۔',
   whyActive: 'جب آپ اور دعوت سے جڑے دوست VeBetter استعمال کریں اور ووٹ دیں تو آپ کو انعام ملتا ہے۔',
   whyLeader: 'اس راؤنڈ میں VeBetter استعمال کرنے اور ووٹ دینے والوں میں سب سے زیادہ کامیاب براہِ راست دعوتوں پر انعام ملتا ہے۔',

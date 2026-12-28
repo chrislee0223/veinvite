@@ -3,7 +3,7 @@ import type { RoundRewardCopy } from './types.ts';
 export const hi: RoundRewardCopy = {
   onboarding: 'नए आमंत्रण इनाम', active: 'दोस्तों की गतिविधि के इनाम', leader: 'लीडर इनाम',
   round: 'राउंड {round}', level: 'लेवल {n}', thisRound: 'यह राउंड', allTime: 'अब तक', inProgress: 'जारी',
-  pool: 'राउंड का इनाम पूल', poolChecking: 'इनाम पूल जाँचा जा रहा है', poolRetry: 'इनाम पूल फिर जाँचा जा रहा है', poolDelayed: 'इनाम पूल की पुष्टि में देरी',
+  pool: 'राउंड का इनाम पूल', poolChecking: 'इनाम पूल जाँचा जा रहा है', poolRetry: 'इनाम पूल फिर जाँचा जा रहा है', poolDelayed: 'इनाम पूल की पुष्टि में देरी', expected: 'अनुमानित',
   whyOnboarding: 'जब आपका आमंत्रित दोस्त पहला मिशन पूरा करता है, तब आपको इनाम मिलता है।',
   whyActive: 'जब आप और आमंत्रण से जुड़े दोस्त VeBetter इस्तेमाल करके वोट करते हैं, तब आपको इनाम मिलता है।',
   whyLeader: 'इस राउंड में VeBetter इस्तेमाल करके वोट करने वालों में सबसे ज़्यादा सफल सीधे आमंत्रण पर इनाम मिलता है।',
@@ -46,7 +46,7 @@ export const hi: RoundRewardCopy = {
 export const mr: RoundRewardCopy = {
   onboarding: 'नवीन आमंत्रण रिवॉर्ड', active: 'मित्रांच्या सहभागाचे रिवॉर्ड', leader: 'लीडर रिवॉर्ड',
   round: 'राउंड {round}', level: 'लेव्हल {n}', thisRound: 'हा राउंड', allTime: 'एकूण काळ', inProgress: 'सुरू आहे',
-  pool: 'राउंडचा रिवॉर्ड पूल', poolChecking: 'रिवॉर्ड पूल तपासत आहोत', poolRetry: 'रिवॉर्ड पूल पुन्हा तपासत आहोत', poolDelayed: 'रिवॉर्ड पूलच्या पुष्टीला उशीर',
+  pool: 'राउंडचा रिवॉर्ड पूल', poolChecking: 'रिवॉर्ड पूल तपासत आहोत', poolRetry: 'रिवॉर्ड पूल पुन्हा तपासत आहोत', poolDelayed: 'रिवॉर्ड पूलच्या पुष्टीला उशीर', expected: 'अंदाजे',
   whyOnboarding: 'आमंत्रित मित्राने पहिले मिशन पूर्ण केल्यावर तुम्हाला रिवॉर्ड मिळतो.',
   whyActive: 'तुम्ही आणि आमंत्रणाने जोडलेले मित्र VeBetter वापरून मत देता तेव्हा रिवॉर्ड मिळतो.',
   whyLeader: 'या राउंडमध्ये VeBetter वापरून मत देणाऱ्यांमध्ये सर्वाधिक यशस्वी थेट आमंत्रणे असल्यास रिवॉर्ड मिळतो.',
