@@ -131,7 +131,9 @@ for (const [path, forbiddenPatterns] of Object.entries(pickerFiles)) {
 }
 
 const inviteLanding = read('src/components/InviteLandingV2.tsx');
-if (!/<select\s+className="languageSelect"/.test(inviteLanding)) {
+const gameUi = read('src/components/game/GameUi.tsx');
+const sharedLanguageControl = /<select\s+className="languageSelect"/.test(gameUi);
+if (!sharedLanguageControl || !/<GameScreen\b/.test(inviteLanding)) {
   failures.push('Invite landing language control is not enhanced with app flags.');
 }
 
@@ -147,7 +149,7 @@ if (/Just three simple steps|세 단계만 완료하면 돼요|只需完成三�
 }
 
 const inviteeClient = read('src/components/InviteeClient.tsx');
-if (!/className="languageSelect"/.test(inviteeClient)) {
+if (!sharedLanguageControl || !/<GameScreen\b/.test(inviteeClient)) {
   failures.push('Invitee language control is not enhanced with app flags.');
 }
 if (!/class InviteRequestError extends Error/.test(inviteeClient)) {

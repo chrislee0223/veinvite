@@ -6,6 +6,10 @@ const invitee = await readFile(
   new URL('../src/components/InviteeClient.tsx', import.meta.url),
   'utf8',
 );
+const missionScreen = await readFile(
+  new URL('../src/components/game/MissionScreen.tsx', import.meta.url),
+  'utf8',
+);
 const providers = await readFile(
   new URL('../src/lib/i18n/runtimePatches.ts', import.meta.url),
   'utf8',
@@ -26,21 +30,16 @@ test('dApp progress opens the official VeBetterDAO apps page only while incomple
   );
   assert.match(
     invitee,
-    /actionHref=\{appsDone \? undefined : VEBETTER_APPS_URL\}/,
+    /apps: appsDone \? undefined : VEBETTER_APPS_URL,/,
   );
-  assert.match(
-    invitee,
-    /\$\{appsCompleted\}\/\$\{progress\.appsRequired\}\$\{appsDone \? ' ✓' : ''\}/,
-  );
+  assert.match(missionScreen, /aria-label=\{`\$\{appsCompleted\}\/\$\{appsRequired\}`\}/);
   assert.doesNotMatch(invitee, /target=["']_blank["']/);
 });
 
-test('mission status badges share one sizing rule and isolate numeric direction', () => {
-  assert.match(invitee, /minWidth: '72px'/);
-  assert.match(invitee, /minHeight: '40px'/);
-  assert.match(invitee, /borderRadius: '999px'/);
-  assert.match(invitee, /statusDirection="ltr"/);
-  assert.match(invitee, /unicodeBidi: 'isolate'/);
+test('one task is shown at a time, on the same four-step map everywhere', () => {
+  assert.match(missionScreen, /!appsDone \? 'apps' : !conversionDone \? 'swap' : !voteDone \? 'vote' : null/);
+  assert.match(missionScreen, /<StepMap states=\{states\} locale=\{locale\} \/>/);
+  assert.match(missionScreen, /\{copy\.choose\}/);
   assert.match(visualPolish, /\.missionPanel \.mission > a,/);
   assert.match(visualPolish, /min-height: 44px !important/);
 });

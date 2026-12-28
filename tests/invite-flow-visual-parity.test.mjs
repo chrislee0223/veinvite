@@ -11,6 +11,8 @@ const [
   pickerSource,
   scopedSource,
   finalCopySource,
+  gameUiSource,
+  gameCssSource,
 ] = await Promise.all([
   readFile('src/components/InviteLandingV2.tsx', 'utf8'),
   readFile('src/components/LanguageSelectV2.tsx', 'utf8'),
@@ -20,33 +22,21 @@ const [
   readFile('src/components/HeaderLanguagePickerPortal.tsx', 'utf8'),
   readFile('src/components/RouteScopedInviteEnhancements.tsx', 'utf8'),
   readFile('src/lib/i18n/inviteLandingFinalPolish.ts', 'utf8'),
+  readFile('src/components/game/GameUi.tsx', 'utf8'),
+  readFile('src/app/game-ui.css', 'utf8'),
 ]);
 
-test('invite landing uses the Home shell and removes nonessential decoration', () => {
-  assert.match(landingSource, /<Brand \/>/u);
-  assert.doesNotMatch(landingSource, /<Brand compact \/>/u);
-  assert.match(landingSource, /\.topBar \{ width:min\(100%,520px\)/u);
-  assert.match(landingSource, /\.gameCard \{[\s\S]*width:min\(100%,520px\)/u);
-  assert.match(landingSource, /\.reassurance \{ width:min\(100%,520px\)/u);
-  assert.doesNotMatch(landingSource, /className="inviteBadge"/u);
-  assert.doesNotMatch(landingSource, /className="rewardVisual"/u);
-  assert.doesNotMatch(landingSource, /className="rewardLabel"/u);
-  assert.doesNotMatch(landingSource, /className="meta"/u);
-  assert.doesNotMatch(landingSource, /\.inviteBadge\s*\{/u);
-  assert.doesNotMatch(landingSource, /\.rewardVisual\s*\{/u);
-  assert.doesNotMatch(landingSource, /\.meta\s*\{/u);
+test('invite landing uses the shared game shell and stays short', () => {
+  assert.match(landingSource, /<GameScreen locale=\{locale\}/u);
+  assert.match(landingSource, /<StepMap states=\{\['now', 'later', 'later', 'later'\]\}/u);
+  assert.equal((landingSource.match(/className="gx-btn"/gu) ?? []).length, 1);
+  assert.doesNotMatch(landingSource, /<style jsx>/u);
+  assert.match(gameUiSource, /<Brand \/>/u);
+  assert.match(gameCssSource, /\.gx > \* \{ width: min\(100%, 520px\)/u);
 });
 
-test('invite landing language control keeps width and adds vertical breathing room', () => {
-  assert.match(landingSource, /\.language \{ width:155px;/u);
-  assert.match(
-    landingSource,
-    /\.language select \{ width:155px;[\s\S]*min-height:48px;[\s\S]*padding:7px 34px 7px 12px/u,
-  );
-  assert.match(
-    landingSource,
-    /@media \(max-width:560px\)[\s\S]*\.language \{ width:155px;[\s\S]*\.language select \{ width:155px; min-height:48px;/u,
-  );
+test('invite language control stays a full-size touch target', () => {
+  assert.match(gameCssSource, /\.gx-top :is\(\.headerLanguageTrigger, select\.languageSelect\) \{ min-height: 44px;/u);
 });
 
 test('first-time language setup stays on the same 520px visual frame', () => {

@@ -1,0 +1,166 @@
+'use client';
+
+import Link from 'next/link';
+import { useEffect, useState } from 'react';
+
+import { GameIcon, HowTo, StepMap, type StepState } from './GameUi';
+import { gameCopy } from '@/lib/i18n/game/gameCopy';
+import { INVITEE_COPY } from '@/lib/i18n/inviteeCopy';
+import type { Locale } from '@/lib/i18n/locales';
+import type { ProductAnalyticsMissionKey } from '@/lib/productAnalytics';
+
+const HOW_TO_SEEN_KEY = 'veinvite-app-how-to-seen';
+
+export type MissionLinks = {
+  apps?: string;
+  conversion?: string;
+  vote?: string;
+};
+
+/**
+ * One task at a time. The caller decides which steps are finished and which
+ * official page each open step leads to; a step without a link is not open.
+ */
+export function MissionScreen({
+  locale,
+  appsCompleted,
+  appsRequired,
+  conversionDone,
+  voteDone,
+  links,
+  onOpen,
+}: {
+  locale: Locale;
+  appsCompleted: number;
+  appsRequired: number;
+  conversionDone: boolean;
+  voteDone: boolean;
+  links: MissionLinks;
+  onOpen: (mission: ProductAnalyticsMissionKey) => void;
+}) {
+  const t = INVITEE_COPY[locale];
+  const copy = gameCopy(locale);
+  const [howTo, setHowTo] = useState(false);
+  const appsDone = appsCompleted >= appsRequired;
+  const current = !appsDone ? 'apps' : !conversionDone ? 'swap' : !voteDone ? 'vote' : null;
+
+  const state = (step: 'apps' | 'swap' | 'vote', done: boolean, open: boolean): StepState =>
+    done ? 'done' : step === current ? 'now' : open ? 'open' : 'later';
+  const states = [
+    'done',
+    state('apps', appsDone, true),
+    state('swap', conversionDone, Boolean(links.conversion)),
+    state('vote', voteDone, Boolean(links.vote)),
+  ] as const;
+
+  useEffect(() => {
+    if (!howTo) return;
+    const close = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setHowTo(false);
+    };
+    window.addEventListener('keydown', close);
+    return () => window.removeEventListener('keydown', close);
+  }, [howTo]);
+
+  if (!current) {
+    return (
+      <section className="gx-card">
+        <div className="gx-badge gx-pop"><GameIcon name="check" size={62} weight={2.6} /></div>
+        <h1>{t.allMissionsComplete}</h1>
+        <StepMap states={states} locale={locale} />
+        <Link className="gx-btn" href="/">{copy.inviteToo}</Link>
+      </section>
+    );
+  }
+
+  const openApps = (event: React.MouseEvent) => {
+    let seen = true;
+    try {
+      seen = window.localStorage.getItem(HOW_TO_SEEN_KEY) === '1';
+      window.localStorage.setItem(HOW_TO_SEEN_KEY, '1');
+    } catch {
+      // Without storage the steps would come back on every tap, so skip them.
+    }
+    if (!seen && appsCompleted === 0 && !howTo) {
+      event.preventDefault();
+      setHowTo(true);
+      return;
+    }
+    onOpen('vebetter_apps');
+  };
+
+  const appsLink = (
+    <a className="gx-btn" href={links.apps} onClick={openApps}>
+      <GameIcon name="apps" size={22} />{copy.pick}
+    </a>
+  );
+  const extraConversion = current === 'apps' && !conversionDone && links.conversion;
+  const extraVote = current === 'apps' && conversionDone && !voteDone && links.vote;
+
+  return (
+    <>
+      <StepMap states={states} locale={locale} />
+      {current === 'apps' ? (
+        <section className="gx-card">
+          <h1>{t.appMission}</h1>
+          <div className="gx-count" role="img" aria-label={`${appsCompleted}/${appsRequired}`}>
+            {Array.from({ length: appsRequired }, (_, index) => (
+              <i key={index} className={index < appsCompleted ? 'on' : undefined}>
+                {index < appsCompleted ? <GameIcon name="check" size={24} weight={3} /> : index + 1}
+              </i>
+            ))}
+          </div>
+          <p>{copy.choose}</p>
+          {appsLink}
+        </section>
+      ) : current === 'swap' ? (
+        <section className="gx-card">
+          <div className="gx-swap" aria-hidden="true">
+            <b>B3TR</b><GameIcon name="swap" size={34} /><b>VOT3</b>
+          </div>
+          <h1>{t.conversionMission}</h1>
+          <p>{copy.swapHint}</p>
+          <a className="gx-btn" href={links.conversion}>{copy.swapGo}</a>
+        </section>
+      ) : (
+        <section className="gx-card">
+          <div className="gx-badge"><GameIcon name="vote" size={52} /></div>
+          <h1>{t.voteMission}</h1>
+          <p>{copy.voteHint}</p>
+          <a className="gx-btn" href={links.vote} onClick={() => onOpen('governance_vote')}>
+            {copy.voteGo}
+          </a>
+        </section>
+      )}
+      {extraConversion ? (
+        <a className="gx-extra" href={links.conversion}>
+          <GameIcon name="swap" /><span>{t.conversionMission}</span>
+        </a>
+      ) : extraVote ? (
+        <a className="gx-extra" href={links.vote} onClick={() => onOpen('governance_vote')}>
+          <GameIcon name="vote" /><span>{t.voteMission}</span>
+        </a>
+      ) : null}
+      {howTo ? (
+        <div
+          className="gx-back"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) setHowTo(false);
+          }}
+        >
+          <div className="gx-sheet" role="dialog" aria-modal="true" aria-labelledby="gx-how-to">
+            <h2 id="gx-how-to">{copy.how}</h2>
+            <HowTo
+              steps={[
+                ['apps', copy.stepPick],
+                ['gift', copy.stepEarn],
+                ['check', copy.stepBack],
+              ]}
+            />
+            {appsLink}
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
+}

@@ -6,6 +6,10 @@ const source = readFileSync(
   new URL('../src/components/InviteeClient.tsx', import.meta.url),
   'utf8',
 );
+const missionScreen = readFileSync(
+  new URL('../src/components/game/MissionScreen.tsx', import.meta.url),
+  'utf8',
+);
 
 test('any-positive VOT3 policy is reflected in invitee demo progress', () => {
   assert.match(
@@ -25,29 +29,27 @@ test('unlocked allocation vote mission links to the official VeBetterDAO page', 
   );
   assert.match(
     source,
-    /actionHref=\{!voteDone && voteUnlocked \? VEBETTER_ALLOCATION_VOTING_URL : undefined\}/,
+    /vote: !voteDone && voteUnlocked \? VEBETTER_ALLOCATION_VOTING_URL : undefined,/,
   );
 
   const voteUnlockedIndex = source.indexOf(
     'const voteUnlocked = conversionDone || voteDone;',
   );
   const actionIndex = source.indexOf(
-    'actionHref={!voteDone && voteUnlocked ? VEBETTER_ALLOCATION_VOTING_URL : undefined}',
+    'vote: !voteDone && voteUnlocked ? VEBETTER_ALLOCATION_VOTING_URL : undefined,',
   );
 
   assert.ok(voteUnlockedIndex >= 0);
   assert.ok(actionIndex > voteUnlockedIndex);
 });
 
-test('allocation vote action uses the same mission status link pattern as the dApp action', () => {
+test('allocation vote action uses the same button as the dApp action', () => {
   assert.match(
     source,
-    /actionHref=\{appsDone \? undefined : VEBETTER_APPS_URL\}/,
+    /apps: appsDone \? undefined : VEBETTER_APPS_URL,/,
   );
-  assert.match(
-    source,
-    /if \(href\) \{[\s\S]*?<a[\s\S]*?href=\{href\}[\s\S]*?<span aria-hidden="true">↗<\/span>/,
-  );
+  assert.match(missionScreen, /<a className="gx-btn" href=\{links\.apps\}/);
+  assert.match(missionScreen, /<a className="gx-btn" href=\{links\.vote\}/);
 });
 
 test('transient first mission read can retry on the same invite without repeating claim', () => {

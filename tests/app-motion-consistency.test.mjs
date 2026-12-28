@@ -8,6 +8,7 @@ const snackbar = readFileSync('src/components/TransientSnackbar.tsx', 'utf8');
 const network = readFileSync('src/components/AppNetwork.tsx', 'utf8');
 const invitee = readFileSync('src/components/InviteeClient.tsx', 'utf8');
 const permanent = readFileSync('src/components/PermanentReferralClient.tsx', 'utf8');
+const gameUi = readFileSync('src/components/game/GameUi.tsx', 'utf8');
 const globals = readFileSync('src/app/globals.css', 'utf8');
 
 test('home cancel dialog keeps mounted content through shared enter and exit motion', () => {
@@ -44,8 +45,9 @@ test('primary actions use restrained press feedback and disable transforms for r
 
 test('invite onboarding steps use the shared short entrance motion', () => {
   assert.match(globals, /inviteStepIn 150ms/);
-  assert.match(invitee, /function Centered\([\s\S]*?<main className="centeredFlow inviteStepMotion">/);
-  assert.match(permanent, /function Centered\([\s\S]*?<main className="centeredFlow inviteStepMotion">/);
+  assert.match(gameUi, /<main className="gx inviteStepMotion">/);
+  assert.match(invitee, /function Centered\([\s\S]*?<GameScreen /);
+  assert.match(permanent, /function Centered\([\s\S]*?<GameScreen /);
   assert.match(invitee, /key=\{step\}/);
   assert.match(permanent, /key=\{step\}/);
 });

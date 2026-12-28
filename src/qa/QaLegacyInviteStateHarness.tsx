@@ -357,11 +357,18 @@ export function QaLegacyInviteStateHarness({
       window.localStorage.setItem(LANGUAGE_STORAGE_KEY, locale);
     } else {
       window.localStorage.removeItem(LANGUAGE_STORAGE_KEY);
+      // The language question is only asked when the phone's own language is
+      // one VeInvite does not have.
+      Object.defineProperty(window.navigator, 'languages', {
+        configurable: true,
+        value: ['tlh'],
+      });
     }
     setInstalled(true);
 
     return () => {
       window.fetch = originalFetch;
+      Reflect.deleteProperty(window.navigator, 'languages');
       document.documentElement.lang = previousDocumentLanguage;
       if (previousLocale === null) {
         window.localStorage.removeItem(LANGUAGE_STORAGE_KEY);
@@ -380,8 +387,8 @@ export function QaLegacyInviteStateHarness({
 
     const attempt = () => {
       if (cancelled) return;
-      const selector = fixture.autoAction === 'open-wallet' ? '.startButton' : '.walletLink';
-      const button = rootRef.current?.querySelector<HTMLButtonElement>(selector);
+      // One start button: it opens the wallet step, or checks a connected wallet.
+      const button = rootRef.current?.querySelector<HTMLButtonElement>('button.gx-btn');
       if (button && !button.disabled) {
         button.click();
         return;

@@ -20,8 +20,7 @@ export function QaInviteLandingStateHarness({
         demoMode={false}
         demoOutcome="success"
         onLocaleChange={() => {}}
-        onBeginnerStart={() => {}}
-        onExistingWallet={() => {}}
+        onStart={() => {}}
         onDemoOutcomeChange={() => {}}
       />
     </div>

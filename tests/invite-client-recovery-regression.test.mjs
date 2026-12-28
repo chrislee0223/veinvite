@@ -17,7 +17,7 @@ test('both invite routes recover expired wallet sessions before parsing claim re
 });
 test('permanent referral success presents the existing mission sequence', () => {
   const source = read('src/components/PermanentReferralClient.tsx');
-  assert.match(source, /className="missionSummary"[\s\S]*?t\.walletMission[\s\S]*?t\.appMission[\s\S]*?t\.conversionMission[\s\S]*?t\.voteMission[\s\S]*?onClick=\{continueToMissions\}/);
+  assert.match(source, /step === 'success'[\s\S]*?<StepMap states=\{\['done', 'now', 'later', 'later'\]\}[\s\S]*?onClick=\{continueToMissions\}/);
 });
 test('wallet rejection code is restricted to the signing stage', () => {
   const source = read('src/hooks/useWalletAuthentication.ts');
