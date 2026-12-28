@@ -505,6 +505,18 @@ for(const suffix of ['preview_v2','fixture_test'])
 execFileSync('psql',localArgs,{input:staged('20261226_multilevel_arrived_preview_v2'),stdio:['pipe','inherit','inherit']});
 // Everything the running round showed before still holds, and an arrived payment shows on the claim card.
 execFileSync('psql',localArgs,{input:staged('20261225_multilevel_live_results_fixture_test'),stdio:['pipe','inherit','inherit']});
+// Invites from before the first five-level round stay in the rankings.
+execFileSync('psql',localArgs,{stdio:['pipe','inherit','inherit'],input:`CREATE TABLE IF NOT EXISTS public.reward_recovery_settlements(
+ network text,invite_code text,settlement_kind text);
+CREATE OR REPLACE FUNCTION public.get_lifetime_recognized_referral_ranking_v3_internal(p_network text,p_round bigint)
+ RETURNS TABLE(wallet_address text,total_reward_wei numeric) LANGUAGE sql STABLE AS 'SELECT NULL::text,0::numeric WHERE false';`});
+for(const name of ['20261228_multilevel_existing_members_preview_v2','20261228_multilevel_existing_members_fixture_test',
+  '20261225_multilevel_place_fill_fixture_test',
+  // The amount seen before finality is only an addition: funding and round changes work as before.
+  '20261229_multilevel_early_pool_preview_v2'])
+  execFileSync('psql',localArgs,{input:staged(name),stdio:['pipe','inherit','inherit']});
+execFileSync('psql',[...walletArgs,'-v','emptyround='+JSON.stringify(nextEmpty)],{
+  input:walletSetup+viewsFile('fixture_test'),stdio:['pipe','inherit','inherit']});
 // The settled projection is unchanged where no five-level round has started.
 execFileSync('psql',walletArgs,{input:projectionTest,stdio:['pipe','inherit','inherit']});
 console.log('Verified provisional results of a running round and payments awaiting finality');

@@ -142,8 +142,8 @@ for (const locale of ['ko','en']) {
     await expect(page.getByText(ko?'새로 들어온 유저를 빼고':'leaves out users who joined')).toBeVisible();
     await page.getByRole('button',{name:ko?'전체 기간':'All time'}).click();
     await expect(page.locator('tbody')).toContainText('9.00');
-    // Total first, one unit note, and nothing earned shown as a dash.
-    await expect(page.locator('th').nth(2)).toHaveText(ko?'총보상':'Total');
+    // Total first with its unit, and nothing earned shown as a dash.
+    await expect(page.locator('th').nth(2)).toHaveText(ko?'총보상 (B3TR)':'Total (B3TR)');
     await expect(page.locator('tbody td').nth(4)).toHaveText('–');
     // The edge hint shows only while more amounts are hidden to the side.
     const frame=page.locator('div:has(> div > table)');
@@ -244,9 +244,10 @@ for(const locale of ['ko','en']){
       if(phase==='FAIL') return route.fulfill({status:503,body:'offline'});
       const closes=round===129?'2026-12-21T00:02:00Z':'2026-12-28T00:00:00Z';
       const amount=(n:number)=>phase==='READY'?wei(round===129?n:0):null;
-      await route.fulfill({json:stats?{round,closes,poolState:phase,qualified:true,
-        levels:[{depth:1,total:1,active:1,eligible:1,blocked:0,estimate:amount(2310)}]}:
-        {round,closes,state:phase,successes:1,pool:amount(11000)}});
+      const expected=phase==='EXPECTED';
+      await route.fulfill({json:stats?{round,closes,poolState:expected?'CHECKING':phase,qualified:true,
+        levels:[{depth:1,total:1,active:1,eligible:1,blocked:0,estimate:expected?wei(2100):amount(2310)}]}:
+        {round,closes,state:expected?'CHECKING':phase,successes:1,pool:amount(11000),expected:expected?wei(10000):null}});
     });
     await page.goto('/qa/render?scenario=pool-watch-v2&locale='+locale);
     const pool=page.getByRole('region',{name:ko?'이번 라운드 보상 풀':'Round reward pool'});
@@ -263,7 +264,13 @@ for(const locale of ['ko','en']){
     for(const panel of [pool,stats]) await expect(panel).toContainText(retry);
     phase='DELAYED';await page.clock.fastForward(16000);
     for(const panel of [pool,stats]) await expect(panel).toContainText(delayed);
+    // The transfer is seen, but the chain still confirms it.
+    phase='EXPECTED';await page.clock.fastForward(16000);
+    await expect(pool.getByRole('status')).toHaveText('10000.00 B3TR'+(ko?'예상':'Estimated'));
+    await expect(pool).toContainText('6000.00 B3TR');
+    await expect(stats).toContainText('1890.00 B3TR');
     phase='READY';await page.clock.fastForward(16000);
+    await expect(pool.getByRole('status')).toHaveText('11000.00 B3TR');
     for(const amount of [11000,6600,3300,1100]) await expect(pool).toContainText(amount+'.00 B3TR');
     await expect(stats).toContainText('2079.00 B3TR');
     round=130;phase='CHECKING';await page.clock.fastForward(121000);
