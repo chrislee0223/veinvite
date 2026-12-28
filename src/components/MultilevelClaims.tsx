@@ -18,8 +18,14 @@ type Claim = {
   connectUrl:string|null;
 };
 // The last answer for a wallet, so that coming back to the home tab does not start from an empty place.
-// The buttons stay locked until the ledger has been read again.
-let kept:{wallet:string;rounds:WalletRound[]}|null=null;
+// The buttons stay locked until the ledger has been read again, and an answer older than the usual five minutes
+// between two reads is not shown.
+const KEEP_MS=300000;
+let kept:{wallet:string;rounds:WalletRound[];at:number}|null=null;
+function lastRounds(wallet:string) {
+  const age=kept?Date.now()-kept.at:-1;
+  return kept?.wallet===wallet&&age>=0&&age<KEEP_MS?kept.rounds:undefined;
+}
 const endpoint='/api/rewards/multilevel/claims';
 
 function b3tr(wei:string) {
@@ -42,7 +48,7 @@ export function MultilevelClaims({wallet,locale,onDemand}:{wallet:string;locale:
   const t=roundRewardCopy(locale);
   // The older per-reward list below exists for testing only and stays in two languages.
   const korean=locale==='ko';
-  const [rounds,setRounds]=useState<WalletRound[]|undefined>(()=>kept?.wallet===wallet?kept.rounds:undefined);
+  const [rounds,setRounds]=useState<WalletRound[]|undefined>(()=>lastRounds(wallet));
   const [rows,setRows]=useState<Claim[]>([]);
   const [after,setAfter]=useState<string|null>(null);
   const [busy,setBusy]=useState(true);
@@ -93,7 +99,7 @@ export function MultilevelClaims({wallet,locale,onDemand}:{wallet:string;locale:
           else if(page.rounds.some(row=>row.state==='OPEN')) setEnded(null);
         }
         shown.current=page.rounds;
-        kept=page.rounds?{wallet,rounds:page.rounds}:null;
+        kept=page.rounds?{wallet,rounds:page.rounds,at:Date.now()}:null;
         setRounds(page.rounds); setRows(page.rows); setAfter(page.after); setFailed(false);
         unread=false;
         pending=!!page.rounds?.some(row=>row.state==='RESERVED'||
@@ -104,6 +110,7 @@ export function MultilevelClaims({wallet,locale,onDemand}:{wallet:string;locale:
         if(!stopped()&&!shown.current) unread=true;
         if(!stopped() && (!background||error instanceof Error&&error.message==='SESSION_REQUIRED')) {
           pending=false;
+          kept=null;
           signedOut=error instanceof Error&&error.message==='SESSION_REQUIRED';
           setFailed(true);
         }

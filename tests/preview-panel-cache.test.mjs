@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import { keptPanel, ranksQuery, readPanel, statsQuery, warmPanel } from '../src/lib/rewards/previewPanelCache.ts';
@@ -40,4 +41,13 @@ test('a failed or malformed answer is not kept', async () => {
 
 test('two wallets never share an answer', () => {
   assert.notEqual(statsQuery('0x1', '0x1'), statsQuery('0x2', '0x2'));
+});
+
+test('a claim answer is kept for its own wallet only, for five minutes, and never after sign-out', () => {
+  const claims = readFileSync('src/components/MultilevelClaims.tsx', 'utf8');
+  assert.match(claims, /const KEEP_MS=300000;/u);
+  assert.match(claims, /return kept\?\.wallet===wallet&&age>=0&&age<KEEP_MS\?kept\.rounds:undefined;/u);
+  assert.match(claims, /pending=false;\n\s+kept=null;\n\s+signedOut=/u);
+  // The buttons start locked, whatever is on the screen.
+  assert.match(claims, /const \[busy,setBusy\]=useState\(true\);/u);
 });
