@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
 import { GameIcon, HowTo, StepMap, missionStates } from './GameUi';
+import { VoteActivity, isActivityShort, useVoteActivity } from './VoteActivity';
 import { gameCopy } from '@/lib/i18n/game/gameCopy';
 import { INVITEE_COPY } from '@/lib/i18n/inviteeCopy';
 import type { Locale } from '@/lib/i18n/locales';
@@ -15,6 +16,8 @@ export type MissionLinks = {
   apps?: string;
   conversion?: string;
   vote?: string;
+  /** The app list, for a friend whose activity is still too low to vote. */
+  moreApps?: string;
 };
 
 /**
@@ -23,6 +26,7 @@ export type MissionLinks = {
  */
 export function MissionScreen({
   locale,
+  wallet,
   appsCompleted,
   appsRequired,
   conversionDone,
@@ -31,6 +35,7 @@ export function MissionScreen({
   onOpen,
 }: {
   locale: Locale;
+  wallet: string | null;
   appsCompleted: number;
   appsRequired: number;
   conversionDone: boolean;
@@ -43,6 +48,9 @@ export function MissionScreen({
   const [howTo, setHowTo] = useState(false);
   const appsDone = appsCompleted >= appsRequired;
   const current = !appsDone ? 'apps' : !conversionDone ? 'swap' : !voteDone ? 'vote' : null;
+
+  const activity = useVoteActivity(wallet, current === 'vote');
+  const needsActivity = isActivityShort(activity) && Boolean(links.moreApps);
 
   const states = missionStates({
     appsDone,
@@ -126,9 +134,16 @@ export function MissionScreen({
           <div className="gx-badge"><GameIcon name="vote" size={52} /></div>
           <h1>{t.voteMission}</h1>
           <p>{copy.voteHint}</p>
-          <a className="gx-btn" href={links.vote} onClick={() => onOpen('governance_vote')}>
+          <VoteActivity state={activity} locale={locale} />
+          <a className={needsActivity ? 'gx-btn quiet' : 'gx-btn'} href={links.vote} onClick={() => onOpen('governance_vote')}>
             {copy.voteGo}
           </a>
+          {/* Below the vote button, so that nothing moves under a thumb when the number arrives. */}
+          {needsActivity ? (
+            <a className="gx-btn" href={links.moreApps} onClick={() => onOpen('vebetter_apps')}>
+              <GameIcon name="apps" size={22} />{copy.pick}
+            </a>
+          ) : null}
         </section>
       )}
       {extraConversion ? (

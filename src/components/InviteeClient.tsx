@@ -653,6 +653,7 @@ export function InviteeClient({ code }: { code: string }) {
       <GameScreen key={step} locale={locale} onLocaleChange={saveLocale}>
         <MissionScreen
           locale={locale}
+          wallet={demoMode ? null : wallet ?? null}
           appsCompleted={appsCompleted}
           appsRequired={progress.appsRequired}
           conversionDone={conversionDone}
@@ -661,6 +662,7 @@ export function InviteeClient({ code }: { code: string }) {
             apps: appsDone ? undefined : VEBETTER_APPS_URL,
             conversion: !conversionDone && conversionUnlocked ? VEBETTER_CONVERSION_URL : undefined,
             vote: !voteDone && voteUnlocked ? VEBETTER_ALLOCATION_VOTING_URL : undefined,
+            moreApps: VEBETTER_APPS_URL,
           }}
           onOpen={(missionKey) => {
             reportProductAnalyticsEvent({

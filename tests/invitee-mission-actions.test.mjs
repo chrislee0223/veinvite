@@ -49,7 +49,7 @@ test('allocation vote action uses the same button as the dApp action', () => {
     /apps: appsDone \? undefined : VEBETTER_APPS_URL,/,
   );
   assert.match(missionScreen, /<a className="gx-btn" href=\{links\.apps\}/);
-  assert.match(missionScreen, /<a className="gx-btn" href=\{links\.vote\}/);
+  assert.match(missionScreen, /<a className=\{needsActivity \? 'gx-btn quiet' : 'gx-btn'\} href=\{links\.vote\}/);
 });
 
 test('transient first mission read can retry on the same invite without repeating claim', () => {

@@ -80,6 +80,16 @@
 
 .gx-count { display: flex; justify-content: center; gap: 12px; margin: 18px 0 4px; }
 .gx-count i { display: grid; place-items: center; width: 46px; height: 46px; border: 1px solid var(--gx-line); border-radius: 50%; color: var(--gx-dim); font-size: 17px; font-style: normal; font-weight: 800; }
+.gx-activity { min-height: 64px; margin-top: 18px; padding: 14px 16px 16px; border: 1px solid var(--gx-line); border-radius: 18px; text-align: start; animation: gx-fade .2s ease-out; }
+.gx-activity strong { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 15px; font-weight: 800; }
+.gx-activity :is(b, svg) { color: var(--gx-gold-text); }
+.gx-activity > div { display: flex; gap: 6px; margin-top: 11px; }
+.gx-activity i { flex: 1 1 0; height: 8px; border-radius: 4px; background: var(--gx-line); }
+.gx-activity i.on { background: var(--gx-gold); }
+.gx-card .gx-activity p { margin: 13px 0 0; color: var(--gx-ink); font-size: 14px; line-height: 1.45; text-align: start; }
+.gx-activity small { display: block; margin-top: 3px; color: var(--gx-sub); font-size: 13px; }
+.gx-activity + .gx-btn { margin-top: 16px; }
+.gx-activity ~ .gx-btn + .gx-btn { margin-top: 10px; }
 .gx-count i.on { border: 2px solid var(--gx-gold-edge); color: var(--gx-gold-text); }
 
 .gx-swap { display: flex; align-items: center; justify-content: center; gap: 16px; margin: 4px 0 18px; }

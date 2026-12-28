@@ -38,7 +38,7 @@ export const SCREEN_GROUPS: readonly (readonly [string, readonly (readonly [stri
   ]],
   ['친구 미션', [
     ['LEG-MISSION-0-3', '시작 전'], ['LEG-MISSION-1-3', 'dApp 1개 완료'], ['LEG-MISSION-2-3', 'dApp 2개 완료'],
-    ['LEG-VOTE-READY', '투표만 남음'], ['LEG-ALL-MISSIONS-DONE', '모두 완료'],
+    ['LEG-VOT3-DONE', '투표 전, 활동이 하나 모자람'], ['LEG-VOTE-READY', '투표만 남음'], ['LEG-ALL-MISSIONS-DONE', '모두 완료'],
   ]],
   ['홈', [
     ['HOME-NO-WALLET', '지갑 연결 전'], ['HOME-SLOTS-FULL', '초대 자리 2개가 모두 찼을 때'],
