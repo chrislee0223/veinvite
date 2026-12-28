@@ -2,6 +2,7 @@
 
 import {useEffect, useState} from 'react';
 import {LANGUAGE_STORAGE_KEY, type SupportedLocale} from '@/lib/i18n/locales';
+import {PreviewV2Provider} from '@/components/PreviewV2';
 import {QaRoundRewardHome} from '@/qa/QaRoundRewardHome';
 import {createPracticeServer} from './practiceServer';
 import type {PracticeSituation} from './situations';
@@ -38,5 +39,11 @@ export function PracticeHome({situation, locale}: {situation: PracticeSituation;
       document.removeEventListener('click', keepInside, true);
     };
   }, [situation, locale]);
-  return ready ? <QaRoundRewardHome /> : null;
+  useEffect(() => {
+    if (!ready) return;
+    // The live app says this once its home is up; it starts reading the other tabs ahead.
+    document.documentElement.dataset.veinviteAppReady = 'true';
+    window.dispatchEvent(new Event('veinvite-app-ready'));
+  }, [ready]);
+  return ready ? <PreviewV2Provider enabled><QaRoundRewardHome /></PreviewV2Provider> : null;
 }
