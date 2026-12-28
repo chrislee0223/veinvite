@@ -70,7 +70,7 @@ test('mission screen keeps the approved shared header geometry and compact picke
   assert.match(visualPolish, /padding-top: 5px !important/);
   assert.match(visualPolish, /padding-bottom: 5px !important/);
   assert.match(visualPolish, /opacity: \.62 !important/);
-  assert.match(visualPolish, /color: #b8b4aa !important/);
+  assert.match(visualPolish, /color: var\(--gx-(?:sub|dim)\) !important/);
   assert.match(visualPolish, /font-weight: 600 !important/);
 });
 

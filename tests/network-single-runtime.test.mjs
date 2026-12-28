@@ -119,7 +119,7 @@ test('node profile remains non-blocking and desktop keeps the mobile-width Netwo
   assert.doesNotMatch(profileSource, /fetch\(/);
   assert.doesNotMatch(profileSource, /useVechainDomain\(/);
   assert.match(networkSource, /if \(!interactive && selectedWallet\) \{\s*setSelectedWallet\(null\);\s*\}/);
-  assert.match(networkSource, /\.personNode\.selected \.nodeCircle\{[^}]*0 0 34px/);
+  assert.match(networkSource, /\.personNode\.selected \.nodeCircle\{[^}]*box-shadow:0 0 0 2px/);
   assert.match(networkSource, /\.profileCard\.hasParentReturn\{bottom:52px\}/);
   assert.doesNotMatch(homeSource, /@media \(min-width:561px\)/);
   assert.doesNotMatch(networkSource, /@media\(max-width:560px\)/);

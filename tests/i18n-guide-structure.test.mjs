@@ -87,11 +87,11 @@ test('Home and Leaderboard info dialogs share the same shell metrics', () => {
 
 test('Leaderboard info content is grouped in the same rounded guidance card language', () => {
   assert.match(leaderboardInfoSource, /<section className="veinviteImpactInfoCard">/u);
-  assert.match(leaderboardInfoSource, /\.veinviteImpactInfoCard\s*\{[\s\S]*border: 1px solid rgba\(255,205,80,\.14\)/u);
+  assert.match(leaderboardInfoSource, /\.veinviteImpactInfoCard\s*\{[\s\S]*border: 1px solid var\(--gx-line\)/u);
   assert.match(leaderboardInfoSource, /border-radius: 22px/u);
-  assert.match(leaderboardInfoSource, /radial-gradient\(circle at 90% 0,rgba\(255,194,41,\.1\),transparent 34%\)/u);
+  assert.doesNotMatch(leaderboardInfoSource, /gradient\(/u);
   assert.match(leaderboardInfoSource, /font-size: 1\.08rem;/u);
-  assert.match(leaderboardInfoSource, /border-top: 1px solid rgba\(255,255,255,\.06\);/u);
+  assert.match(leaderboardInfoSource, /border-top: 1px solid var\(--gx-line\);/u);
 });
 
 test('Guide hardening runs only after expanded locales are registered', () => {

@@ -1,4 +1,4 @@
-.board { --card: #12110f; box-sizing: border-box; width: min(100%,520px); margin: 0 auto; padding: 6px 0 14px; overflow: hidden; border: 1px solid var(--gx-line); border-radius: 21px; background: var(--card); color: var(--gx-ink); }
+.board { --card: var(--gx-bg); box-sizing: border-box; width: min(100%,520px); margin: 0 auto; padding: 6px 0 14px; overflow: hidden; border: 1px solid var(--gx-line); border-radius: 26px; background: var(--card); color: var(--gx-ink); }
 .board button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 /* The same underlined tabs as the current leaderboard. */
 .tabs { display: grid; grid-template-columns: 1fr 1fr; padding-inline: 14px; border-bottom: 1px solid var(--gx-line); }

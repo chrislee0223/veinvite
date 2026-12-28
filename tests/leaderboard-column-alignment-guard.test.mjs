@@ -224,7 +224,7 @@ test('country phone typography follows inviter responsive values', () => {
 test('total arrivals use emphasis without a larger numeric font', () => {
   assert.match(
     country,
-    /\.countryTotal \{\s*color: #ffd35c;\s*font-size: \.72rem;\s*font-weight: 900;/,
+    /\.countryTotal \{\s*color: var\(--gx-gold-text\);\s*font-size: \.72rem;\s*font-weight: 900;/,
   );
 });
 

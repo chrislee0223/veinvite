@@ -54,7 +54,7 @@ test('event time stays top-right and natural wrapping prevents stranded final wo
 });
 
 test('very narrow cards keep time in the top row without letting it dominate the title', () => {
-  assert.match(polish, /@media \(max-width:\s*350px\)[\s\S]*"title time"[\s\S]*\.notificationHistoryTime[\s\S]*font-size:\s*0\.54rem\s*!important/u);
+  assert.match(polish, /@media \(max-width:\s*350px\)[\s\S]*"title time"[\s\S]*\.notificationHistoryTime[\s\S]*font-size:\s*0\.72rem\s*!important/u);
 });
 
 test('paid notifications keep receipt acknowledgement semantics while making the action explicit', () => {

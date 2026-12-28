@@ -1,13 +1,13 @@
 /* Keep Settings navigation affordances visually consistent without changing
  * the legal-link hit targets or their real /privacy and /terms destinations. */
 .settingsPage .legalCard a {
-  padding-inline-end: 12px;
+  padding-inline-end: 0;
 }
 
 .settingsPage .legalCard a > span[aria-hidden='true'] {
-  width: 24px;
+  width: 14px;
   height: 24px;
-  flex: 0 0 24px;
+  flex: 0 0 14px;
   display: grid;
   place-items: center;
   color: var(--gx-sub);

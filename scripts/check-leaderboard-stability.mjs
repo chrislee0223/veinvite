@@ -162,7 +162,7 @@ if (/rankValue::before,[\s\S]*rankValue::after[\s\S]*(?:url\(|-webkit-mask:url)/
   failures.push('Top 3 laurels must remain CSS-drawn and must not depend on image or mask assets.');
 }
 
-if (!/\.leaderboardPage \.rankRow\.current,[\s\S]*background:linear-gradient\([\s\S]*border:0\s*!important[\s\S]*outline:0\s*!important[\s\S]*box-shadow:none\s*!important/.test(layoutPolish)) {
+if (!/\.leaderboardPage \.rankRow\.current,[\s\S]*background:var\(--gx-soft\)\s*!important[\s\S]*border:0\s*!important[\s\S]*outline:0\s*!important[\s\S]*box-shadow:none\s*!important/.test(layoutPolish)) {
   failures.push('Connected ranked wallet must retain fill-only highlighting with no border or shadow.');
 }
 
@@ -175,7 +175,7 @@ if (!/\.leaderboardPage \.walletCell\s*\{[\s\S]*gap:9px\s*!important[\s\S]*overf
 if (!/\.leaderboardPage \.walletAvatar\s*\{[\s\S]*flex:0 0 22px\s*!important[\s\S]*background:transparent\s*!important[\s\S]*box-shadow:none\s*!important/.test(layoutPolish)) {
   failures.push('Resolved wallet avatars must not have a VeInvite-colored layer behind them.');
 }
-if (!/\.leaderboardPage \.walletAvatar:empty\s*\{[\s\S]*background:rgba\(255,205,80,\.055\)\s*!important/.test(layoutPolish)) {
+if (!/\.leaderboardPage \.walletAvatar:empty\s*\{[\s\S]*background:var\(--gx-soft\)\s*!important/.test(layoutPolish)) {
   failures.push('Empty avatar hosts must reserve a neutral loading circle.');
 }
 if (/\.leaderboardPage \.walletAvatar:empty\s*\{[\s\S]*radial-gradient\((?:circle|ellipse) at 50% (?:35%|82%),#eec04c/.test(layoutPolish)) {

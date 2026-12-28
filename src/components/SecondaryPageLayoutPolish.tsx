@@ -22,7 +22,7 @@ export function SecondaryPageLayoutPolish() {
       .guidePage > .eligibilityCard,
       .leaderboardPage > .rankingCard,
       .settingsPage > .settingsCard:not(:first-of-type) {
-        margin-top:18px !important;
+        margin-top:14px !important;
       }
 
       .leaderboardPage .rankingTopline {
@@ -261,7 +261,7 @@ export function SecondaryPageLayoutPolish() {
 
       .leaderboardPage .walletAvatar:empty {
         border:1px solid var(--gx-line) !important;
-        background:transparent !important;
+        background:var(--gx-soft) !important;
         box-shadow:none !important;
       }
 
@@ -327,7 +327,7 @@ export function SecondaryPageLayoutPolish() {
       .leaderboardPage .rankRow.current:hover,
       .leaderboardPage .rankRow.current:focus,
       .leaderboardPage .rankRow.current:focus-visible {
-        background:var(--gx-line) !important;
+        background:var(--gx-soft) !important;
         border:0 !important;
         outline:0 !important;
         box-shadow:none !important;

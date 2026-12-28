@@ -113,9 +113,9 @@ test('in-app legal header follows the shared title-left close-right pattern', ()
 
 test('settings legal chevrons match the language affordance and mirror for RTL', () => {
   assert.match(layout, /import '\.\/legal-ui-consistency\.css'/);
-  assert.match(legalConsistency, /padding-inline-end: 12px/);
-  assert.match(legalConsistency, /width: 24px/);
-  assert.match(legalConsistency, /color: #a49f94/);
+  assert.match(legalConsistency, /padding-inline-end: 0/);
+  assert.match(legalConsistency, /width: 14px/);
+  assert.match(legalConsistency, /color: var\(--gx-sub\)/);
   assert.match(legalConsistency, /font-size: 1\.45rem/);
   assert.match(
     legalConsistency,

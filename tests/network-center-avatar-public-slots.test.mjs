@@ -30,7 +30,7 @@ test('center ring geometry stays 56px avatar, 60px inner ring, and 74px animated
   );
   assert.match(
     network,
-    /\.focusNode::after\{[^}]*inset:0[^}]*background:radial-gradient[^}]*scale:var\(--network-center-scale,1\)/,
+    /\.focusNode::after\{[^}]*inset:0[^}]*background:var\(--gx-bg\)[^}]*scale:var\(--network-center-scale,1\)/,
   );
   assert.match(
     network,
@@ -39,7 +39,7 @@ test('center ring geometry stays 56px avatar, 60px inner ring, and 74px animated
 
   assert.match(
     explorer,
-    /\.publicNode\.root\{[^}]*width:74px[^}]*height:74px[^}]*background:radial-gradient/,
+    /\.publicNode\.root\{[^}]*width:74px[^}]*height:74px[^}]*background:var\(--gx-bg\)/,
   );
   assert.match(
     explorer,
@@ -60,8 +60,8 @@ test('friend Network focus bloom keeps root geometry stable while preserving nav
   const bloomKeyframes = explorer.match(/@keyframes publicNodeBloom\{([^}]|\}(?!@keyframes))*\}/)?.[0] ?? '';
   assert.ok(bloomKeyframes, 'publicNodeBloom keyframes must exist');
   assert.doesNotMatch(bloomKeyframes, /transform:|scale\(/);
-  assert.match(bloomKeyframes, /55%\{box-shadow:0 0 42px rgba\(244,183,40,\.22\)\}/);
-  assert.match(bloomKeyframes, /100%\{box-shadow:0 0 22px rgba\(244,183,40,\.025\)\}/);
+  assert.match(bloomKeyframes, /55%\{box-shadow:0 0 0 3px var\(--gx-gold-edge\)\}/);
+  assert.match(bloomKeyframes, /100%\{box-shadow:0 0 0 0 var\(--gx-gold-edge\)\}/);
   assert.match(explorer, /bloom\(root\)/);
   assert.match(explorer, /bloom\(payload\.focusWallet\)/);
   assert.match(explorer, /bloom\(target\)/);

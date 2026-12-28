@@ -39,7 +39,7 @@ test('leaderboard reserves avatar geometry until verified profile resolution, th
   );
   assert.match(
     layoutPolish,
-    /\.leaderboardPage \.walletAvatar:empty \{[\s\S]*?background:rgba\(255,205,80,\.055\) !important;/,
+    /\.leaderboardPage \.walletAvatar:empty \{[\s\S]*?background:var\(--gx-soft\) !important;/,
   );
 });
 

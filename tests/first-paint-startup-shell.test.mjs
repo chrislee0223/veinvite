@@ -45,7 +45,7 @@ test('the first paint and hydrated startup use one continuous VeInvite shield', 
   assert.match(shield, /<Brand compact \/>/);
   assert.match(
     shield,
-    /radial-gradient\(circle at 50% 38%, rgba\(244, 183, 40, 0\.1\), transparent 32%\), #080807/,
+    /background:\s*'var\(--gx-bg\)'/,
   );
   assert.equal(shield.includes('veinvite-ssr-startup'), false);
 

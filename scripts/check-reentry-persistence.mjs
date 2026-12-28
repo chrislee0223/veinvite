@@ -197,7 +197,7 @@ if (
   startupGraceMs <= Math.max(...retryBackoffs) + 300 ||
   startupGraceMs > 6_000 ||
   !/setState\(\{ status: 'error' \}\)/.test(hydrationShield) ||
-  !/circle at 50% 38%/.test(hydrationShield)
+  !/var\(--gx-bg\)/.test(hydrationShield)
 ) {
   failures.push('The branded startup surface must remain bounded and switch to explicit recovery instead of force-releasing an incomplete Home.');
 }
