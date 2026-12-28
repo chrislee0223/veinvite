@@ -10,17 +10,12 @@
 .period { display: flex; flex-shrink: 0; padding: 3px; border-radius: 999px; background: transparent; }
 .board .period button { min-height: 32px; padding: 0 12px; border-radius: 999px; color: var(--gx-sub); font-size: .68rem; font-weight: 850; }
 .board .period button[aria-pressed=true] { background: var(--gx-gold); color: var(--gx-on-gold); }
-.frame { position: relative; }
-.frame::after { content: '›'; position: absolute; inset-block: 0; inset-inline-end: 0; z-index: 2; width: 34px; box-sizing: border-box; padding: 9px 8px 0 0; background: linear-gradient(90deg,transparent,var(--card) 40%); color: var(--gx-gold-text); font-size: 1rem; font-weight: 900; line-height: 1.2; text-align: right; opacity: 0; pointer-events: none; transition: opacity .15s; }
-:global([dir=rtl]) .frame::after { padding: 9px 0 0 8px; background: linear-gradient(270deg,transparent,var(--card) 40%); text-align: left; }
-.frame[data-more]::after { opacity: 1; }
 .scroll { overflow-x: auto; overscroll-behavior-x: contain; }
 .board table { width: 100%; border-collapse: separate; border-spacing: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .board :is(th,td) { padding: 0 8px; background: var(--card); text-align: center; }
 .board :is(th,td):last-child { padding-inline-end: 14px; }
-.board th { height: 38px; color: var(--gx-dim); font-size: .64rem; font-weight: 850; }
-/* Room for the arrow beside the longest title. */
-.board table[data-paid] :is(th,td):nth-child(3) { padding-inline: 14px; }
+/* A long title takes a second line before the table has to scroll. */
+.board th { height: 38px; line-height: 1.2; white-space: normal; word-break: keep-all; color: var(--gx-dim); font-size: .64rem; font-weight: 850; }
 /* The arrow takes no width, so the title stays centred over its numbers. */
 .board th button { position: relative; min-height: 38px; padding: 0; }
 .board th button::after { content: '↓'; position: absolute; inset-inline-start: calc(100% + 2px); opacity: .3; }
@@ -40,11 +35,24 @@
 .who :global(.avatarSlot) { flex-shrink: 0; overflow: hidden; border-radius: 50%; }
 .who :global(.identityLabel) { overflow: hidden; text-overflow: ellipsis; color: var(--gx-ink); font-weight: 800; }
 .who > [role=img] { position: absolute; inset-inline-start: calc(50% + 3px); top: 11px; font-size: .72rem; line-height: 1; }
-/* One form for all four tables: the picture or flag sits above the name in the same narrow place. */
-.board table[data-paid] :is(th,td):nth-child(2) { width: 78px; min-width: 78px; max-width: 78px; }
-/* Two numbers share the width with the name, so that they do not drift apart. */
-.board table:not([data-paid]) :is(th,td):nth-child(n+3) { width: 27%; }
-.name { display: block; width: 74px; overflow: hidden; text-align: center; text-overflow: ellipsis; }
+/* One form for every table: the picture or flag sits above the name in the same narrow place. */
+/* The numbers share the width with the name, so that they do not drift apart. */
+.board :is(th,td):nth-child(n+3) { width: 27%; }
+.board table[data-paid] :is(th,td):nth-child(n+3) { width: 19%; }
+.board table[data-paid] :is(th,td):nth-child(3) { width: 26%; }
+/* A row that opens says so with the same small arrow as Home and Network. */
+.board table[data-paid] tr { cursor: pointer; }
+.board td button { min-height: 44px; padding: 0 6px; }
+.board table[data-paid] :is(th,td):nth-child(5) { position: relative; width: 23%; padding-inline: 2px 22px; }
+.board table[data-paid] td:nth-child(5)::after { content: ''; position: absolute; inset-inline-end: 12px; top: calc(50% - 4px); width: 6px; height: 6px; border: solid var(--gx-gold-text); border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); }
+.board table[data-paid] tr[data-open] td:nth-child(5)::after { transform: translateY(2px) rotate(225deg); }
+.board .parts td { position: static; width: auto; height: auto; padding: 0 14px 12px; border-top: 0; cursor: default; }
+.parts dl { display: flex; margin: 0; padding: 10px 4px; border-radius: 14px; background: var(--gx-soft); }
+.parts dl > div { flex: 1; min-width: 0; white-space: normal; }
+.parts dt { color: var(--gx-sub); font-size: .62rem; }
+.parts dd { margin: 2px 0 0; color: var(--gx-ink); font-size: .76rem; font-weight: 900; }
+.board .parts small { display: inline; color: var(--gx-sub); }
+.name { display: block; width: 74px; overflow-wrap: anywhere; text-align: center; }
 .who :global(.identityLabel), .country { max-width: 74px; font-size: .62rem; letter-spacing: -.2px; line-height: 1.2; }
 .country { display: -webkit-box; overflow: hidden; overflow-wrap: anywhere; white-space: normal; text-align: center; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 .board .who :global(.countryFlag) { flex: 0 0 19px; }
@@ -69,7 +77,7 @@
 @media (max-width: 370px) {
  .board .period button { padding: 0 9px; }
  .board :is(th,td):nth-child(n+3) { padding-inline: 5px; }
- /* A long title takes a second line before the table has to scroll. */
- .board table:not([data-paid]) th { white-space: normal; line-height: 1.2; }
- .frame::after { width: 30px; padding-inline-end: 8px; }
+ .board table[data-paid] :is(th,td):nth-child(n+3) { padding-inline: 2px; }
+ .board table[data-paid] :is(th,td):nth-child(5) { padding-inline: 2px 18px; }
+ .board table[data-paid] th { font-size: .56rem; }
 }
