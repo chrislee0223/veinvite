@@ -60,6 +60,7 @@ for (const locale of RISKY_LOCALES) {
             && Math.max(ar.right, ur.right) <= hr.right + 1,
           navWithinViewport: nr.left >= -1 && nr.right <= innerWidth + 1,
           labels,
+          trackHeight: r(track).height,
         };
       });
 
@@ -69,8 +70,9 @@ for (const locale of RISKY_LOCALES) {
       for (const label of geometry.labels) {
         expect(label.labelTop).toBeGreaterThanOrEqual(label.iconBottom + 1);
         expect(label.labelBottom).toBeLessThanOrEqual(label.buttonBottom + 1);
-        expect(label.buttonHeight).toBeGreaterThanOrEqual(48);
+        expect(label.buttonHeight).toBeGreaterThanOrEqual(42);
       }
+      expect(geometry.trackHeight).toBeGreaterThanOrEqual(52);
 
       if (width >= 561 && width <= 640) {
         expect(geometry.actionDirection).toBe('row');

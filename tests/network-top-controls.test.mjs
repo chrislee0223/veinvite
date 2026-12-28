@@ -23,8 +23,10 @@ test('Network keeps only a compact total metric in the utility row and floats se
   assert.match(utilitySlice, /editLayoutButton/);
   assert.match(utilitySlice, /groupsButton/);
   assert.match(utilitySlice, /viewControls/);
-  assert.match(utilitySlice, /zoomByButton\(1\)/);
-  assert.match(utilitySlice, /zoomByButton\(-1\)/);
+  // Two tools only, the same on phone and computer: wheel, pinch and keys zoom.
+  assert.match(utilitySlice, /className="fitButton" onClick=\{showOverview\}[^>]*><OverviewGlyph \/>/);
+  assert.doesNotMatch(utilitySlice, /zoomBy|youControl|beginLayoutEdit/);
+  assert.match(source, /onKeyDown=\{[\s\S]{0,260}zoomByKey\(1\)[\s\S]{0,80}zoomByKey\(-1\)/);
   assert.doesNotMatch(utilitySlice, /className="searchField"/);
 
   const searchSlice = source.slice(searchRow, stage);
@@ -40,12 +42,11 @@ test('Network keeps only a compact total metric in the utility row and floats se
   assert.match(source, /\.compactControls\{[^}]*display:flex/);
   assert.match(source, /\.layoutControls>button,\.groupMenuAnchor>button\{width:28px/);
   assert.match(source, /\.viewControls\{display:flex;align-items:center/);
-  assert.match(source, /className=\{\`editLayoutButton\$\{editingLayout \? ' active' : ''\}\`\}/);
+  assert.match(source, /\{editingLayout \? \(\s*<button type="button" className="editLayoutButton active" onClick=\{finishLayoutEdit\}/);
   assert.match(source, /className=\{\`groupsButton\$\{groupsOpen \|\| groupDraft \? ' active' : ''\}\`\}/);
-  assert.match(source, /<LayoutControlGlyph done=\{editingLayout\} \/>/);
+  assert.match(source, /<LayoutControlGlyph done \/>/);
   assert.match(source, /<GroupsControlGlyph \/>/);
   assert.doesNotMatch(source, /'✦'|'◉'/);
-  assert.match(source, /className="youControl"/);
 });
 
 test('Network canvas fills the remaining tab height inside the shared mobile-first shell', () => {
@@ -82,7 +83,7 @@ test('Network keeps the compact mobile-first card without viewport-specific head
   assert.match(source, /networkIdentity\{[^}]*display:flex/);
   assert.match(source, /summaryTotal\{[^}]*display:flex/);
   assert.match(source, /networkSearchRow\{[^}]*position:absolute[^}]*top:44px/);
-  assert.match(home, /\.screen \{[^}]*padding:22px 16px 72px[^}]*background:var\(--gx-bg\)/);
+  assert.match(home, /\.screen \{[^}]*padding:22px 16px calc\(76px \+ var\(--gx-nav-gap\)\)[^}]*background:var\(--gx-bg\)/);
   assert.match(home, /\.screen\.networkScreen \{[^}]*height:100svh[^}]*display:flex[^}]*flex-direction:column/);
   assert.doesNotMatch(home, /\.screen\.networkScreen \{[^}]*width:/);
   assert.doesNotMatch(home, /\.screen\.networkScreen \{[^}]*margin:/);
@@ -120,8 +121,7 @@ test('group list and group builder share the same persistent Groups toolbar anch
 
 
 test('layout edit keeps the same compact toolbar instead of spawning reset/new/cancel/save buttons', () => {
-  assert.match(source, /onClick=\{editingLayout \? finishLayoutEdit : beginLayoutEdit\}/);
-  assert.match(source, /editingLayout \? w\.done : w\.editLayout/);
+  assert.match(source, /onClick=\{finishLayoutEdit\} aria-label=\{w\.done\}/);
   assert.match(source, /disabled=\{editingLayout\}/);
   assert.doesNotMatch(source, /className="resetLayoutButton"/);
   assert.doesNotMatch(source, /className="newGroupButton"/);

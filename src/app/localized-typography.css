@@ -282,7 +282,7 @@ html[data-locale-typography='indic'] :where(
 
 .bottomNavigation button,
 .labScreen .previewNavigation button {
-  min-height: 50px !important;
+  min-height: 42px !important;
 }
 
 /* The two leaderboard mode labels are also navigation, not disposable table

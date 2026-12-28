@@ -58,12 +58,12 @@ test('bottom navigation alignment uses equal columns with a flexible label track
   assert.match(source, /className="navIcon"/);
   assert.match(source, /className="navLabel"/);
   assert.match(source, /\.navIcon \{ width: 21px; height: 21px; display: block; line-height: 0; \}/);
-  assert.match(source, /\.navLabel \{[^}]*text-align: center; line-height: 13px; \}/);
+  assert.match(source, /\.navLabel \{[^}]*text-align: center; line-height: 12px; \}/);
   assert.match(source, /\.navIcon :global\(svg\) \{ display: block; width: 21px; height: 21px; \}/);
 
   assert.match(
     source,
-    /\.bottomNavigation > div \{[^}]*min-height: 50px[^}]*margin: 0 auto/,
+    /\.bottomNavigation > div \{[^}]*min-height: 52px[^}]*margin: 0 auto/,
   );
   assert.doesNotMatch(
     source,
@@ -80,7 +80,7 @@ test('tab, indicator and button motion respect reduced-motion preferences', () =
   assert.ok(reducedMotionMatches.length >= 2);
   assert.match(source, /window\.matchMedia\?\.\('\(prefers-reduced-motion: reduce\)'\)\.matches/);
   assert.match(source, /transition: color 180ms ease, transform 90ms ease;/);
-  assert.match(source, /button:active \{ transform: scale\(\.98\); \}/);
+  assert.match(source, /button:active \{ transform: scale\(\.94\); \}/);
   assert.match(source, /\.activeIndicator \{ transition: none !important; \}/);
   assert.match(source, /button \{ transition: none; \}/);
   assert.match(source, /button:active \{ transform: none; \}/);

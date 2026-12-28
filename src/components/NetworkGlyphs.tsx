@@ -14,6 +14,16 @@ export function LayoutControlGlyph({ done = false }: { done?: boolean }) {
   );
 }
 
+/** The whole network with its owner in the middle. */
+export function OverviewGlyph() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 7V4.2A1.2 1.2 0 0 1 4.2 3H7M13 3h2.8A1.2 1.2 0 0 1 17 4.2V7M17 13v2.8a1.2 1.2 0 0 1-1.2 1.2H13M7 17H4.2A1.2 1.2 0 0 1 3 15.8V13" />
+      <circle cx="10" cy="10" r="2.3" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
 export function GroupsControlGlyph({ size = 15 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">

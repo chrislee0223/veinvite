@@ -227,9 +227,9 @@ if (!/padding-left\s*:\s*16px\s*!important/.test(finalUi) || !/padding-right\s*:
   failures.push('Reviewed 16px mobile horizontal gutter is missing.');
 }
 if (
-  !/main\.screen\s*>\s*\.topBar,[\s\S]*main\.screen\s*>\s*\.missionCard,[\s\S]*main\.screen\s*>\s*\.guidePage,[\s\S]*main\.screen\s*>\s*\.leaderboardPage,[\s\S]*main\.screen\s*>\s*\.settingsPage,[\s\S]*bottomNavigation\s*>\s*div\s*\{[\s\S]*width\s*:\s*min\(100%,520px\)\s*!important/.test(finalUi)
+  !/main\.screen\s*>\s*\.topBar,[\s\S]*main\.screen\s*>\s*\.missionCard,[\s\S]*main\.screen\s*>\s*\.guidePage,[\s\S]*main\.screen\s*>\s*\.leaderboardPage,[\s\S]*main\.screen\s*>\s*\.settingsPage,[\s\S]*\.publicCanvasPage\s*\{[^}]*width\s*:\s*min\(100%,520px\)\s*!important/.test(finalUi)
 ) {
-  failures.push('Home, header, Guide, Leaderboard, Settings, and bottom navigation must share the same reviewed 520px desktop rail.');
+  failures.push('Home, header, Guide, Leaderboard, and Settings must share the same reviewed 520px desktop rail.');
 }
 if (/width\s*:\s*min\(100%,560px\)\s*!important/.test(finalUi)) {
   failures.push('A retired 560px main-app width override returned and can make tabs jump horizontally on desktop.');

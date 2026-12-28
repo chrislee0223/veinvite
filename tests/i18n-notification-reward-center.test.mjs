@@ -139,7 +139,7 @@ test('actual payout uses the common bottom snackbar without colliding with other
   assert.match(snackbar, /feedback\.onShare && feedback\.shareLabel/);
   assert.match(snackbar, /className="rewardShareButton"/);
   assert.match(snackbar, /className="rewardConfirmButton"/);
-  assert.match(snackbar, /bottom: calc\(62px \+ env\(safe-area-inset-bottom\)\)/);
+  assert.match(snackbar, /bottom: calc\(62px \+ var\(--gx-nav-gap\)\)/);
 });
 
 test('partial reward offsets explain the reduced net amount without another bell event', () => {

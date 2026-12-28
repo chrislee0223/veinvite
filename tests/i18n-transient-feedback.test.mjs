@@ -39,7 +39,7 @@ test('success feedback auto-dismisses but errors remain until an explicit action
 
 test('snackbar never changes document flow and stays clear of bottom navigation', () => {
   assert.match(snackbar, /position:\s*fixed/);
-  assert.match(snackbar, /bottom:\s*calc\(62px \+ env\(safe-area-inset-bottom\)\)/);
+  assert.match(snackbar, /bottom:\s*calc\(62px \+ var\(--gx-nav-gap\)\)/);
   assert.match(snackbar, /width:\s*min\(calc\(100vw - 28px\), 520px\)/);
   assert.match(snackbar, /z-index:\s*92/);
   assert.match(snackbar, /width:\s*44px/);

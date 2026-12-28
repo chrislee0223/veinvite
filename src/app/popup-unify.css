@@ -119,13 +119,22 @@
 
 /* Tools over the network map, and names that stay readable while the map is small. */
 :root body .networkUtilityRow[class] { min-height: 46px; padding: 5px 8px; }
-:root body .networkUtilityRow :is(.searchToggle, .viewControls button, .viewControls .youControl[class][class], .layoutControls button) { width: clamp(28px, 8.8vw, 36px) !important; min-width: 0 !important; max-width: none !important; height: 36px !important; border-radius: 11px; }
-:root body .networkUtilityRow button svg { width: 16px; height: 16px; }
-:root body .networkUtilityRow .viewControls button { font-size: 15px; }
+:root body .networkUtilityRow :is(.searchToggle, .viewControls button, .publicControls button, .layoutControls > button, .groupMenuAnchor > button) { width: 40px !important; min-width: 0 !important; max-width: none !important; height: 40px !important; border-radius: 12px; }
+:root body :is(.groupsPanelHead, .groupBuilderHead, .groupManageHead)[class][class] > button[class] { width: 40px; height: 40px; font-size: 20px; }
+:root body .groupManageHead:is(div) { grid-template-columns: 40px minmax(0, 1fr) 40px; }
+:root body :is(.createGroupButton, .createFirstGroup, .groupManageUngroup):is(button) { min-height: 44px; border-radius: 12px; font-size: 14px; }
+:root body :is(.networkSearchRow, .publicSearchBar):is(div) { top: 54px; }
+:root body .networkUtilityRow button svg { width: 18px; height: 18px; }
+:root body .networkUtilityRow :is(.compactControls, .viewControls, .layoutControls) { gap: 6px; }
 :root body .networkUtilityRow :is(.summaryTotal span) { font-size: 12px; }
 :root body .networkUtilityRow :is(.summaryTotal strong) { font-size: 13px; }
 :root body .nodeMeta[class] { width: max-content; }
 :root body .nodeMeta[class] :is(strong, .nodeNetworkMetric, .nodeProgressStatus) { max-width: none; font-weight: 700; font-size: var(--network-label-size, 7.4px) !important; }
+:root body .publicNode.publicNode > :is(strong, small)[class] { width: max-content; max-width: none; overflow: visible; font-weight: 700; font-size: var(--network-label-size, 7.4px); line-height: 1.3; }
+:root body .publicNode > small[class] { top: calc(100% + 7px + var(--network-label-size, 7.4px) * 1.35); }
+:root body .publicNode[data-label-above][class] > strong[class] { top: auto; bottom: calc(100% + 6px + var(--network-label-size, 7.4px) * 1.35); }
+:root body .publicNode[data-label-above][class] > small[class] { top: auto; bottom: calc(100% + 5px); }
+:root body .publicNode > small[class] svg { width: 1em; height: 1em; }
 :root body [data-label-above] .nodeMeta[class] { top: auto; bottom: calc(100% + 6px); }
 :root body .nodeMeta[class] svg { width: 1em; height: 1em; }
 

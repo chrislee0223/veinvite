@@ -493,18 +493,24 @@ export function AppBottomNavigation({
         </div>
 
         <style jsx>{`
-          .bottomNavigation { position: fixed; z-index: 90; right: 0; bottom: 0; left: 0; padding: 0 6px max(0px,calc(env(safe-area-inset-bottom) - 10px)); border-top: 1px solid var(--gx-line); background: var(--gx-bg); }
-          .bottomNavigation > div { position: relative; width: min(100%,520px); min-height: 50px; margin: 0 auto; display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); isolation: isolate; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
-          .activeIndicator { position: absolute; z-index: 0; top: 0; left: 0; opacity: 0; pointer-events: none; }
-          .activeIndicator::before { content: ''; position: absolute; top: -1px; left: calc(50% - 16px); width: 32px; height: 2px; border-radius: 2px; background: var(--gx-gold-edge); }
+          /* A see-through capsule that floats over the page; only the capsule takes taps. */
+          .bottomNavigation { position: fixed; z-index: 90; right: 0; bottom: var(--gx-nav-gap); left: 0; padding: 0 16px; pointer-events: none; }
+          .bottomNavigation > div { position: relative; width: 100%; max-width: 368px; min-height: 52px; margin: 0 auto; padding: 4px; box-sizing: border-box; display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); isolation: isolate; border: 1px solid var(--gx-nav-rim); border-radius: 28px; background: var(--gx-nav-solid); box-shadow: 0 6px 24px rgb(0 0 0 / .22); pointer-events: auto; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+          @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+            .bottomNavigation > div { background: var(--gx-nav-glass); -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6); }
+          }
+          .activeIndicator { position: absolute; z-index: 0; top: 0; left: 0; border-radius: 24px; background: var(--gx-nav-mark); opacity: 0; pointer-events: none; }
           .activeIndicator[data-ready='true'] { opacity: 1; }
-          button { position: relative; z-index: 1; width: 100%; min-width: 0; min-height: 50px; padding: 6px 2px 3px; display: grid; grid-template-columns: minmax(0,1fr); grid-template-rows: 21px auto; justify-items: center; align-content: center; row-gap: 2px; border: 0; border-radius: 12px; background: transparent; color: var(--gx-dim); font: inherit; font-size: 11px; font-weight: 700; cursor: pointer; transition: color 180ms ease, transform 90ms ease; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
-          button:active { transform: scale(.98); }
+          button { position: relative; z-index: 1; width: 100%; min-width: 0; min-height: 42px; padding: 3px 2px 2px; display: grid; grid-template-columns: minmax(0,1fr); grid-template-rows: 21px auto; justify-items: center; align-content: center; row-gap: 1px; border: 0; border-radius: 24px; background: transparent; color: var(--gx-ink); font: inherit; font-size: 10.5px; font-weight: 700; cursor: pointer; transition: color 180ms ease, transform 90ms ease; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+          /* The whole height of the capsule can be tapped. */
+          button::after { content: ''; position: absolute; inset: -5px 0; }
+          button:active { transform: scale(.94); }
           .navIcon { width: 21px; height: 21px; display: block; line-height: 0; }
-          .navLabel { width: 100%; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; line-height: 13px; }
+          .navLabel { width: 100%; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; line-height: 12px; }
           button.visualActive { color: var(--gx-gold-text); }
           .navIcon :global(svg) { display: block; width: 21px; height: 21px; }
-          @media (max-width: 360px) { button { font-size: 10px; } }
+          @media (max-width: 360px) { .bottomNavigation { padding: 0 10px; } button { font-size: 9.5px; } }
+          @media (prefers-reduced-transparency: reduce) { .bottomNavigation > div { background: var(--gx-nav-solid); -webkit-backdrop-filter: none; backdrop-filter: none; } }
           @media (prefers-reduced-motion: reduce) {
             .activeIndicator { transition: none !important; }
             button { transition: none; }
