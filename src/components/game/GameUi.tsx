@@ -51,6 +51,24 @@ export function GameIcon({ name, size = 26, weight = 2 }: {
 export type StepState = 'done' | 'now' | 'open' | 'later';
 export type StepStates = readonly [StepState, StepState, StepState, StepState];
 
+/** Where a friend stands: the first unfinished step is the one to do now. */
+export function missionStates({ appsDone, conversionDone, voteDone, conversionOpen, voteOpen }: {
+  appsDone: boolean;
+  conversionDone: boolean;
+  voteDone: boolean;
+  conversionOpen: boolean;
+  voteOpen: boolean;
+}): StepStates {
+  const swapNow = appsDone && !conversionDone;
+  const voteNow = appsDone && conversionDone && !voteDone;
+  return [
+    'done',
+    appsDone ? 'done' : 'now',
+    conversionDone ? 'done' : swapNow ? 'now' : conversionOpen ? 'open' : 'later',
+    voteDone ? 'done' : voteNow ? 'now' : voteOpen ? 'open' : 'later',
+  ];
+}
+
 /** The four mission steps. Done, now and later differ by shape, not only by colour. */
 export function StepMap({ states, locale }: { states: StepStates; locale: Locale }) {
   const copy = gameCopy(locale);

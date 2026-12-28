@@ -307,6 +307,16 @@ function createQaFetch(
       return jsonResponse({ invites: fixture.invites });
     }
 
+    if (url.pathname === '/api/invites/mine') {
+      // ?mission=1 shows Home for a friend whose own mission is unfinished.
+      const active = new URLSearchParams(window.location.search).get('mission') === '1';
+      return jsonResponse({
+        mission: active
+          ? { code: 'QAMISSN', appsCompleted: 1, conversionDone: false, voteDone: false }
+          : null,
+      });
+    }
+
     if (url.pathname === '/api/referral-links') {
       if (fixture.holdHomeLoad) {
         return pendingResponse();

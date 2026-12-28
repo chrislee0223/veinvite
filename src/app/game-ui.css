@@ -43,11 +43,14 @@
 .gx-card { padding: 24px 18px 18px; border: 1px solid var(--gx-line); border-radius: 26px; text-align: center; }
 .gx-card + .gx-card, .gx-extra { margin-top: 14px; }
 .gx-card > p { margin-top: 8px; }
+.gx-mine { width: min(100%, 520px); margin: 0 auto 14px; color: var(--gx-ink); }
+.gx-mine h2 { margin: 0; font-size: 20px; line-height: 1.32; }
 
 .gx-btn { display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%; min-height: 58px; margin-top: 20px; padding: 10px 16px; border: 2px solid var(--gx-gold); border-radius: 18px; background: var(--gx-gold); color: var(--gx-on-gold); font-size: 17px; font-weight: 800; line-height: 1.25; text-align: center; text-decoration: none; cursor: pointer; transition: transform 90ms ease; }
 .gx-btn:active:not(:disabled) { transform: scale(.98); }
 .gx-btn:disabled { opacity: .5; cursor: not-allowed; }
 .gx-btn.quiet { margin-top: 10px; border: 1px solid var(--gx-edge); background: none; color: var(--gx-ink); }
+.gx-card > p + .gx-btn.quiet { margin-top: 20px; }
 .gx-btn svg { flex: none; }
 
 .gx-map { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0 auto 14px; padding: 6px 0 0; list-style: none; }
@@ -107,8 +110,8 @@
 @keyframes gx-pop { from { transform: scale(.6); opacity: 0; } }
 
 @media (max-width: 350px) {
-  .gx { padding-inline: 12px; }
-  .gx-map li { font-size: 12px; }
+  .gx-map li { font-size: 12px; letter-spacing: -.02em; }
+  .gx-card .gx-map { margin-inline: -10px; }
   .gx-tile { width: 48px; height: 48px; }
   .gx-map li + li::before { top: 23px; inset-inline-end: calc(50% + 27px); width: calc(100% - 54px); }
 }

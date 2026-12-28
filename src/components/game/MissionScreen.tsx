@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
-import { GameIcon, HowTo, StepMap, type StepState } from './GameUi';
+import { GameIcon, HowTo, StepMap, missionStates } from './GameUi';
 import { gameCopy } from '@/lib/i18n/game/gameCopy';
 import { INVITEE_COPY } from '@/lib/i18n/inviteeCopy';
 import type { Locale } from '@/lib/i18n/locales';
@@ -44,14 +44,13 @@ export function MissionScreen({
   const appsDone = appsCompleted >= appsRequired;
   const current = !appsDone ? 'apps' : !conversionDone ? 'swap' : !voteDone ? 'vote' : null;
 
-  const state = (step: 'apps' | 'swap' | 'vote', done: boolean, open: boolean): StepState =>
-    done ? 'done' : step === current ? 'now' : open ? 'open' : 'later';
-  const states = [
-    'done',
-    state('apps', appsDone, true),
-    state('swap', conversionDone, Boolean(links.conversion)),
-    state('vote', voteDone, Boolean(links.vote)),
-  ] as const;
+  const states = missionStates({
+    appsDone,
+    conversionDone,
+    voteDone,
+    conversionOpen: Boolean(links.conversion),
+    voteOpen: Boolean(links.vote),
+  });
 
   useEffect(() => {
     if (!howTo) return;

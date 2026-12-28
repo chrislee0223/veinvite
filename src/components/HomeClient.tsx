@@ -15,6 +15,7 @@ import {
 } from './AppBottomNavigation';
 import { AppHeader } from './AppHeader';
 import { PreviewRanks } from './PreviewRanks';
+import { MyMission } from './game/MyMission';
 import { PreviewRoundPool } from './PreviewRoundPool';
 import { PublicRewardForecastCard } from './PublicRewardForecastCard';
 import type { FirstPaintPublicRewardForecast } from '@/lib/rewards/publicRewardForecastFirstPaint';
@@ -989,6 +990,7 @@ export function HomeClient({ initialRewardForecast = null, showPreviewClaims = f
         }}
       />
 
+      {activeTab==='home'&&wallet&&<MyMission key={wallet} {...{wallet,locale}}/>}
       {activeTab === 'home' ? (
         <section className="missionCard">
           <div className="cardGlow" />
