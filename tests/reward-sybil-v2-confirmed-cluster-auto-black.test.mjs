@@ -164,7 +164,7 @@ test('runtime keeps the normal policy at HOLD and only then invokes confirmed-cl
 
   assert.match(
     pipeline,
-    /policy\.state === 'HOLD'[\s\S]*findConfirmedClusterHubMatch/u,
+    /automaticHold = evaluateSybilV2Policy[^;]*\.state === 'HOLD';[\s\S]*automaticHold\s*\? await findConfirmedClusterHubMatch/u,
   );
   assert.match(
     pipeline,
