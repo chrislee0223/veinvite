@@ -69,7 +69,7 @@ for(const scenario of ['reward-panels-v2','pool-states-v2','multilevel-claims'])
       await expect(page.locator('section button[aria-expanded]'),locale).toBeVisible({timeout:15_000});
       await page.locator('section button[aria-expanded]').click();
       await expect(page.getByRole('note')).toBeVisible();
-    } else if(scenario==='pool-states-v2') await expect(page.locator('details')).toHaveCount(3);
+    } else if(scenario==='pool-states-v2') await expect(page.locator('details')).toHaveCount(6);
     else await expect(page.locator('#round-rewards article')).toHaveCount(3);
     await page.locator('details').evaluateAll(all=>all.forEach(item=>{item.removeAttribute('name');(item as HTMLDetailsElement).open=true;}));
     // This bare page sets neither the language nor the wrapper that the shared text rules look for.
