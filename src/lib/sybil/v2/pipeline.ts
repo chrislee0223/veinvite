@@ -29,6 +29,7 @@ import {
 import { confirmedSiblingImmediateSwitch } from '@/lib/sybil/v2/preservedSiblingSwitch';
 import { approvedWatchDue, loadFamilySignals, recordApprovedWatch } from '@/lib/sybil/v2/familyMoney';
 import { routineRecheckMs } from '@/lib/sybil/v2/familyMoneyRules';
+import { lastCheckedAt, loadRecheckQueue, markRechecked } from '@/lib/sybil/v2/recheckQueue';
 import { loadAnalyticsExcludedWallets } from '@/lib/sybil/v2/analyticsExcludedWallets';
 import { vePassportSnapshotFingerprint } from '@/lib/sybil/v2/vePassportFingerprint';
 import { siblingSecuritySignals, distinctSiblingSecuritySignals } from '@/lib/sybil/v2/sameInviterSiblingSignals';
@@ -4369,24 +4370,11 @@ export async function runSybilV2AssessmentBatch(
   // SYSTEM assessment once, allowing retrospective protection of unpaid users.
   if (candidates.length < bounded) {
     const [
-      { data: checkpoints, error: checkpointError },
+      checkpoints,
       { data: latestHubRows, error: hubError },
       { data: latestRestrictionRows, error: restrictionError },
     ] = await Promise.all([
-      supabaseAdmin
-        .from('sybil_v2_scan_checkpoints')
-        .select('invite_code,checked_at,network,invitations!inner(status,reward_status,activation_network)')
-        .eq('network', getVeBetterNetworkConfig().network)
-        .eq('invitations.activation_network', getVeBetterNetworkConfig().network)
-        .in('invitations.status', ['ACTIVATING','UNDER_REVIEW','COMPLETED'])
-        .not('invitations.reward_status', 'in', '(PAID,FORFEITED)')
-        .eq('historical_chain_status', 'COMPLETE')
-        .eq('funding_chain_status', 'COMPLETE')
-        .order('checked_at', {
-          ascending: false,
-          nullsFirst: false,
-        })
-        .limit(Math.max(100, bounded * 8)),
+      loadRecheckQueue(100),
       supabaseAdmin
         .from('sybil_v2_confirmed_cluster_hubs')
         .select('confirmed_at')
@@ -4402,11 +4390,6 @@ export async function runSybilV2AssessmentBatch(
         .limit(1),
     ]);
 
-    if (checkpointError) {
-      throw new Error(
-        `Sybil v2 pre-vote assessment checkpoints could not be loaded: ${checkpointError.message}`,
-      );
-    }
     if (hubError) {
       throw new Error(
         `Sybil v2 confirmed-hub freshness could not be loaded: ${hubError.message}`,
@@ -4428,7 +4411,7 @@ export async function runSybilV2AssessmentBatch(
         : Number.NaN;
 
     const { currentAttempts, orderedCheckpoints } = await prioritizeMissionStageRecovery(
-      checkpoints ?? [], seen, bounded - candidates.length,
+      checkpoints, seen, bounded - candidates.length,
     );
 
     for (const checkpoint of orderedCheckpoints) {
@@ -4581,8 +4564,7 @@ export async function runSybilV2AssessmentBatch(
             !Number.isNaN(
               assessedAt,
             ) &&
-            Date.now() -
-                assessedAt >=
+            Date.now() - lastCheckedAt(assessedAt, checkpoint.checked_at) >=
               5 * 60 * 1000
           ) ||
           (
@@ -4590,8 +4572,7 @@ export async function runSybilV2AssessmentBatch(
               vePassportCheckedAt,
             ) &&
             routineRecheck !== null &&
-            Date.now() -
-                vePassportCheckedAt >=
+            Date.now() - lastCheckedAt(vePassportCheckedAt, checkpoint.checked_at) >=
               routineRecheck
           )
         );
@@ -4642,6 +4623,7 @@ export async function runSybilV2AssessmentBatch(
     } catch {
       failedOrPending += 1;
     }
+    await markRechecked(String(candidate.invite_code));
   }
 
   return {
