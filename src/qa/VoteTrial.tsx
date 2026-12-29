@@ -1,5 +1,6 @@
 'use client';
 
+import { useSendTransaction } from '@vechain/vechain-kit';
 import { useCallback, useEffect, useState } from 'react';
 
 import { useWalletLauncher } from '@/components/WalletControl';
@@ -9,10 +10,15 @@ import type { AutoVote } from '@/lib/vebetter/autoVote';
 import type { Ballot } from '@/lib/vebetter/ballot';
 
 type Facts = {
+  contract: string;
   ballot: Ballot | null;
   autoVote: AutoVote | null;
   why: { vote: string | null; autoVote: string | null };
 };
+
+/** `getUserVotingPreferences(address)` and `isUserAutoVotingEnabled(address)`: both only read. */
+const GET_PREFERENCES = '0x412caf0b';
+const IS_AUTO_VOTING = '0x802d2709';
 
 const WHY: Record<string, string> = {
   navigator: '다른 사람 대신 투표하는 내비게이터로 등록된 지갑이에요.',
@@ -20,9 +26,46 @@ const WHY: Record<string, string> = {
   activity: '최근 4라운드의 앱 활동이 모자라요.',
   voted: '이번 라운드에 이미 투표했어요.',
   auto: '자동 투표가 켜져 있어요.',
-  power: '라운드가 시작될 때 VOT3가 1개보다 적었어요.',
+  power: 'VOT3가 1개보다 적어요.',
   other: '투표 조건이 맞지 않아요.',
 };
+
+/**
+ * A real approval that changes nothing: two questions to the voting contract, sent the way the
+ * voting parts send theirs. Any wallet can approve it, whatever its activity.
+ */
+function PracticeApproval({ wallet, contract }: { wallet: string; contract: string }) {
+  const [state, setState] = useState<'idle' | 'busy' | 'done' | 'failed'>('idle');
+  const transaction = useSendTransaction({
+    signerAccountAddress: wallet,
+    onTxConfirmed: () => setState('done'),
+    onTxFailedOrCancelled: () => setState('failed'),
+  });
+  const send = async () => {
+    setState('busy');
+    const about = wallet.slice(2).toLowerCase().padStart(64, '0');
+    try {
+      transaction.resetStatus();
+      await transaction.sendTransaction([
+        { to: contract, value: '0x0', data: GET_PREFERENCES + about },
+        { to: contract, value: '0x0', data: IS_AUTO_VOTING + about },
+      ]);
+    } catch {
+      setState('failed');
+    }
+  };
+  return (
+    <section className="gx-card" style={{ marginTop: 14 }}>
+      <h1>연습 승인</h1>
+      <p style={{ wordBreak: 'keep-all' }}>투표도, 자동 투표도 바뀌지 않아요. 네트워크 수수료(VTHO)만 조금 나가요.</p>
+      <button type="button" className="gx-btn" disabled={state === 'busy'} onClick={() => void send()}>
+        {state === 'busy' ? '지갑에서 승인해 주세요' : '연습 승인하기'}
+      </button>
+      {state === 'done' ? <p role="status"><b>성공! 블록체인에 기록됐어요.</b></p> : null}
+      {state === 'failed' ? <p role="alert">승인되지 않았어요. 취소했거나 VTHO가 모자랄 수 있어요.</p> : null}
+    </section>
+  );
+}
 
 /** Tries the real voting parts with a real wallet before they are released. Korean only. */
 export function VoteTrial() {
@@ -99,6 +142,7 @@ export function VoteTrial() {
 
       {wallet && known && ready ? (
         <>
+          <PracticeApproval key={wallet} wallet={wallet} contract={known.contract} />
           <AutoVoteSetting wallet={wallet} locale="ko" />
           <section className="gx-card" style={{ marginTop: 14 }}>
             {voted && !known.ballot ? (

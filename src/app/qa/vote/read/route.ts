@@ -17,6 +17,7 @@ const WHY: Record<string, string> = {
   '0x05b27abd': 'auto',
   '0x742f62c3': 'power',
   '0x0cc9baf7': 'power',
+  '0x08c379a0': 'power',
 };
 
 /** The contract's own reason for refusing each transaction, or null when it accepts it. */
@@ -43,5 +44,6 @@ export async function GET(request: NextRequest) {
   const wallet = request.nextUrl.searchParams.get('wallet') ?? '';
   if (!/^0x[0-9a-fA-F]{40}$/.test(wallet)) return NextResponse.json({ error: 'wallet' }, { status: 400 });
   const [ballot, autoVote, why] = await Promise.all([readBallot(wallet), readAutoVote(wallet), readRefusals(wallet)]);
-  return NextResponse.json({ ballot, autoVote, why }, { headers: { 'Cache-Control': 'no-store' } });
+  const contract = getVeBetterNetworkConfig().xAllocationVotingAddress;
+  return NextResponse.json({ contract, ballot, autoVote, why }, { headers: { 'Cache-Control': 'no-store' } });
 }
