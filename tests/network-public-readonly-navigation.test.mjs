@@ -80,8 +80,7 @@ test('other-user Network stays read-only while matching My Network chrome', () =
   assert.match(publicExplorer, /const branchCount = visual\.root[\s\S]*focusData\?\.summary\.network[\s\S]*data\?\.summary\.network \?\? member\?\.network \?\? 0/);
   assert.doesNotMatch(publicExplorer, /1 \+ \(data\?\.summary\.network \?\? member\?\.network \?\? 0\)/);
   assert.match(publicExplorer, /<NetworkCountGlyph \/>/);
-  assert.match(publicExplorer, /className="profileAddress"/);
-  assert.match(publicExplorer, /getVeChainExplorerAddressUrl\(selected\)/);
+  assert.match(publicExplorer, /<NetworkFriendCard\s+address=\{selected\}/);
   assert.match(publicExplorer, /profileDirection === 'rtl' \? '›' : '‹'/);
   assert.match(publicExplorer, /className=\{\`breadcrumbs\$\{activePath\.length === 1 \? ' rootOnly' : ''\}\`\}/);
   assert.match(publicExplorer, /const breadcrumbStart = Math\.max\(0, activePath\.length - 4\)/);
@@ -206,7 +205,6 @@ test('public Network display keeps one mobile-width shell, overlay search, and s
   assert.match(publicExplorer, /loadingNetworkBadge/);
   assert.match(publicExplorer, /inlineNetworkLoading/);
   assert.doesNotMatch(publicExplorer, /<span aria-hidden="true">↗<\/span>[\s\S]*NetworkWalletLabel address=\{root\}/);
-  assert.match(publicExplorer, /aria-label="VeChain Explorer">↗<\/a>/);
   assert.doesNotMatch(publicExplorer, /e\.viewing|publicLoadingHeader/);
   assert.doesNotMatch(publicExplorer, /sessionStorage|PUBLIC_SESSION_PREFIX|readSavedState|clearSavedState/);
 });
