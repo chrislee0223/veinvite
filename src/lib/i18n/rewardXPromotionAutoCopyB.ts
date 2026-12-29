@@ -3,11 +3,11 @@ import type { RewardXPromotionAutoCopy } from './rewardXPromotionAutoCopy';
 export const REWARD_X_PROMOTION_AUTO_COPY_B = {
   hi: {
     connectX: 'X खाता कनेक्ट करें',
-    autoConnectBody: 'पहले अपना सार्वजनिक X खाता कनेक्ट करें। फिर 24 घंटे के भीतर शेयर करें। पोस्ट URL अलग से जमा करने की जरूरत नहीं है।',
+    autoConnectBody: 'पहले अपना सार्वजनिक X खाता कनेक्ट करें। फिर 24 घंटे के भीतर शेयर करें। पोस्ट URL अलग से जमा करने की ज़रूरत नहीं है।',
     autoOpenBody: '24 घंटे के भीतर X पर शेयर करें। VeInvite पोस्ट को अपने आप ढूँढेगा। उसे कम से कम 24 घंटे सार्वजनिक रखें; जाँच पूरी होने पर ही बोनस मिलेगा।',
-    autoShareFollowupBody: 'X पर पोस्ट करने के बाद URL जमा करने या कोई और पुष्टि करने की जरूरत नहीं है। पोस्ट को कम से कम 24 घंटे सार्वजनिक रखें; VeInvite उसे अपने आप जाँचकर योग्य होने पर बोनस देता है।',
+    autoShareFollowupBody: 'X पर पोस्ट करने के बाद URL जमा करने या कोई और पुष्टि करने की ज़रूरत नहीं है। पोस्ट को कम से कम 24 घंटे सार्वजनिक रखें; VeInvite उसे अपने आप जाँचकर योग्य होने पर बोनस देता है।',
     autoGraceBody: 'शेयर करने की समय-सीमा खत्म हो गई है। VeInvite समय-सीमा से पहले किए गए पोस्ट अपने आप जाँच रहा है। 24 घंटे की जाँच पूरी होने तक पोस्ट सार्वजनिक रखें।',
-    autoConnectedX: 'X खाता कनेक्ट है। सार्वजनिक पोस्ट अपने आप जाँचा जाएगा; लिंक जमा करने की जरूरत नहीं है।',
+    autoConnectedX: 'X खाता कनेक्ट है। सार्वजनिक पोस्ट अपने आप जाँचा जाएगा; लिंक जमा करने की ज़रूरत नहीं है।',
   },
   ar: {
     connectX: 'ربط حساب X',
@@ -30,7 +30,7 @@ export const REWARD_X_PROMOTION_AUTO_COPY_B = {
     autoConnectBody: 'Anslut först ditt offentliga X-konto. Dela sedan inom 24 timmar. Du behöver inte skicka in någon inläggslänk.',
     autoOpenBody: 'Dela på X inom 24 timmar. VeInvite letar efter inlägget automatiskt. Håll det offentligt i minst 24 timmar; bonusen betalas först efter verifiering.',
     autoShareFollowupBody: 'När du har publicerat på X behövs ingen länk eller extra bekräftelse. Håll inlägget offentligt i minst 24 timmar; VeInvite kontrollerar det automatiskt och betalar bonusen när villkoren är uppfyllda.',
-    autoGraceBody: 'Delningsperioden är slut. VeInvite kontrollerar automatiskt inlägg som publicerades före deadline. Håll inlägget offentligt tills 24-timmarskontrollen är klar.',
+    autoGraceBody: 'Delningsperioden är slut. VeInvite kontrollerar automatiskt inlägg som publicerades före tidsgränsen. Håll inlägget offentligt tills 24-timmarskontrollen är klar.',
     autoConnectedX: 'X-kontot är anslutet. Ditt offentliga inlägg kontrolleras automatiskt; ingen länk behöver skickas in.',
   },
   ro: {

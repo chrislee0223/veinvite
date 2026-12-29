@@ -33,7 +33,7 @@ test('cached domain suggestion navigation is abortable and survives transient My
   const action = sliceBetween(
     network,
     'const openCachedDomainSuggestion = useCallback',
-    'const beginLayoutEdit = useCallback',
+    'const finishLayoutEdit = useCallback',
   );
   assert.match(action, /searchActionControllerRef\.current\?\.abort\(\)/);
   assert.match(action, /signal: controller\.signal/);

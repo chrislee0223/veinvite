@@ -1,7 +1,7 @@
 import type { RoundRewardCopy } from './types.ts';
 
 export const sw: RoundRewardCopy = {
-  onboarding: 'Zawadi za Mialiko Mipya', active: 'Zawadi za Shughuli za Marafiki', leader: 'Zawadi za Kinara',
+  onboarding: 'Mialiko mipya', active: 'Shughuli za marafiki', leader: 'Kinara',
   round: 'Raundi {round}', level: 'Ngazi {n}', thisRound: 'Raundi hii', allTime: 'Zote', inProgress: 'Inaendelea',
   pool: 'Mfuko wa zawadi wa raundi', poolChecking: 'Tunakagua mfuko wa zawadi', poolRetry: 'Tunakagua tena mfuko wa zawadi', poolDelayed: 'Uthibitisho wa mfuko umechelewa', expected: 'Makadirio',
   whyOnboarding: 'Pata zawadi rafiki uliyemwalika akikamilisha jukumu la kwanza.',
@@ -14,17 +14,16 @@ export const sw: RoundRewardCopy = {
   rateHint: 'Kiwango hakihesabu waliojiunga katika raundi hii.', estimateHint: 'Makadirio husasishwa mara kwa mara.',
   board: 'Orodha ya nafasi', inviters: 'Waalikaji', countries: 'Nchi', allResults: 'Matokeo yote',
   colTotal: 'Jumla', colOnboarding: 'Mipya', colActive: 'Shughuli', colLeader: 'Kinara',
-  colInvited: 'Zilizofaulu', colNewUsers: 'Wapya', colActiveUsers: 'Hai',
+  colInvited: 'Iliyofaulu', colNewUsers: 'Wapya', colActiveUsers: 'Hai',
   unknown: 'Haijulikani', ranksWait: 'Tunakagua nafasi. Zitasasishwa zenyewe.', noResults: 'Bado hakuna matokeo.',
   provisional: 'Ya muda', provisionalNote: 'Ya muda: inajumuisha malipo yanayosubiri uthibitisho wa mwisho.',
   paidNote: 'Zawadi za msingi zilizolipwa tu. Zawadi za kushiriki kwenye X hazimo.',
-  roundNote: 'Kwa mpangilio wa mialiko mipya iliyofaulu. Huwa ya mwisho raundi ikithibitishwa.',
   trophy: 'Kinara wa raundi iliyopita', previous: 'Nyuma', next: 'Mbele',
   rewards: 'Zawadi za raundi', baseTotal: 'Jumla ya zawadi za msingi', xExtra: 'Zawadi ya ziada ukishiriki kwenye X',
   claimBefore: 'Dai kabla raundi hii haijaisha. Zawadi zisizodaiwa hurudi kwenye mfuko wa pamoja wa raundi ijayo.',
   roundChanged: 'Raundi imebadilika. Tunakagua hali ya dai lako.',
   claimAll: 'Dai zote', processing: 'Malipo yanashughulikiwa', paid: 'Malipo yamekamilika',
-  arrived: 'Imefika kwenye pochi yako', arrivedNote: 'Uthibitisho wa mwisho huchukua saa 1 hadi 2. Kisha zawadi ya ziada ya X hufunguka.',
+  arrived: 'Imefika kwenye wallet yako', arrivedNote: 'Uthibitisho wa mwisho huchukua saa 1 hadi 2. Kisha zawadi ya ziada ya X hufunguka.',
   connectFirst: 'Kwanza unganisha akaunti yako ya umma ya X. Kisha shiriki kila zawadi ndani ya saa 24 ili upate zaidi.',
   shareHow: 'Shiriki kila zawadi kwenye X ndani ya saa 24 baada ya kuipokea na uiache wazi kwa saa 24. Machapisho hupatikana yenyewe, inaweza kuchukua kama nusu siku.',
   keepUntil: 'Iache wazi hadi', shareBy: 'Shiriki kabla ya',
@@ -44,7 +43,7 @@ export const sw: RoundRewardCopy = {
 };
 
 export const ha: RoundRewardCopy = {
-  onboarding: 'Ladan Sabbin Gayyata', active: 'Ladan Ayyukan Abokai', leader: 'Ladan Jagora',
+  onboarding: 'Sabbin gayyata', active: 'Ayyukan abokai', leader: 'Jagora',
   round: 'Zagaye {round}', level: 'Mataki {n}', thisRound: 'Wannan zagaye', allTime: 'Duka', inProgress: 'Ana ciki',
   pool: 'Asusun ladan zagaye', poolChecking: 'Ana duba asusun lada', poolRetry: 'Ana sake duba asusun lada', poolDelayed: 'Tabbatar da asusun ya yi jinkiri', expected: 'Kiyasi',
   whyOnboarding: 'Za ka samu lada idan abokin da ka gayyata ya kammala aikin farko.',
@@ -61,7 +60,6 @@ export const ha: RoundRewardCopy = {
   unknown: 'Ba a sani ba', ranksWait: 'Ana duba matsayi. Zai sabunta da kansa.', noResults: 'Babu sakamako tukuna.',
   provisional: 'Na wucin gadi', provisionalNote: 'Na wucin gadi: ya ƙunshi biyan da ke jiran tabbaci na ƙarshe.',
   paidNote: 'Ladan asali da aka biya kawai. Ba a haɗa ladan rabawa a X ba.',
-  roundNote: 'A jere bisa sabbin gayyatar da suka yi nasara. Na ƙarshe ne bayan an tantance zagayen.',
   trophy: 'Jagoran zagayen da ya gabata', previous: 'Baya', next: 'Gaba',
   rewards: 'Ladan zagaye', baseTotal: 'Jimillar ladan asali', xExtra: 'Ƙarin lada idan ka raba a X',
   claimBefore: 'Karɓa kafin zagayen nan ya ƙare. Ladan da ba a karɓa ba zai koma asusun kowa na zagaye na gaba.',
@@ -87,7 +85,7 @@ export const ha: RoundRewardCopy = {
 };
 
 export const pcm: RoundRewardCopy = {
-  onboarding: 'New Invite Rewards', active: 'Friend Activity Rewards', leader: 'Leader Rewards',
+  onboarding: 'New Invites', active: 'Friend Activity', leader: 'Leader',
   round: 'Round {round}', level: 'Level {n}', thisRound: 'This round', allTime: 'All time', inProgress: 'Dey go on',
   pool: 'Reward pool for this round', poolChecking: 'We dey check the reward pool', poolRetry: 'We dey check the reward pool again', poolDelayed: 'Reward pool confirmation dey delay', expected: 'Estimate',
   whyOnboarding: 'You go earn when friend wey you invite finish the first mission.',
@@ -104,7 +102,6 @@ export const pcm: RoundRewardCopy = {
   unknown: 'Unknown', ranksWait: 'We dey check rankings. E go refresh by itself.', noResults: 'No result yet.',
   provisional: 'Not final', provisionalNote: 'Not final: e get payment inside wey still dey wait for final confirmation.',
   paidNote: 'Na only base rewards wey we don pay. X share rewards no dey inside.',
-  roundNote: 'We arrange am by new invites wey succeed. E go final after we verify the round.',
   trophy: 'Last round leader', previous: 'Back', next: 'Next',
   rewards: 'Round rewards', baseTotal: 'Total base rewards', xExtra: 'Extra reward if you share for X',
   claimBefore: 'Claim am before this round end. Reward wey you no claim go go back to everybody pool for next round.',

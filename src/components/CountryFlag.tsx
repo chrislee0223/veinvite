@@ -57,7 +57,6 @@ export function CountryFlag({ countryCode }: { countryCode: string }) {
           overflow:hidden;
           border-radius:4px;
           background:transparent;
-          box-shadow:0 0 0 1px rgba(255,255,255,.12);
         }
         .countryFlagImage {
           width:100%;

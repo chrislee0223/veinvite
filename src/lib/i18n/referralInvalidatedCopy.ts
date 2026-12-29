@@ -26,7 +26,7 @@ export const REFERRAL_INVALIDATED_COPY: Record<
     body: 'आपके द्वारा आमंत्रित वॉलेट को Sybil के रूप में पुष्टि की गई। यह रेफ़रल मान्य रेफ़रल संख्या, लीडरबोर्ड रिवॉर्ड और Network से हटा दिया गया है। पहले से ऑन-चेन दिए गए B3TR में बदलाव नहीं होगा।',
   },
   es: {
-    title: 'Referencia eliminada',
+    title: 'Invitación anulada',
     body: 'Una cartera invitada fue confirmada como Sybil. Esta referencia se eliminó del recuento válido, de las recompensas del ranking y de Network. El B3TR ya pagado en cadena no cambia.',
   },
   ja: {
@@ -34,7 +34,7 @@ export const REFERRAL_INVALIDATED_COPY: Record<
     body: '招待したウォレットが Sybil と確認されたため、この招待は有効招待数、ランキング報酬実績、Network から除外されました。すでにオンチェーンで支払われた B3TR は変更されません。',
   },
   it: {
-    title: 'Referral rimosso',
+    title: 'Invito annullato',
     body: 'Un wallet invitato è stato confermato come Sybil. Il referral è stato rimosso dal conteggio valido, dalle ricompense in classifica e dal Network. I B3TR già pagati on-chain non cambiano.',
   },
   tr: {
@@ -71,7 +71,7 @@ export const REFERRAL_INVALIDATED_COPY: Record<
   },
   id: {
     title: 'Referral dihapus',
-    body: 'Wallet yang Anda undang telah dikonfirmasi sebagai Sybil. Referral ini dihapus dari jumlah referral yang diakui, total reward leaderboard, dan Network. B3TR yang sudah dibayar on-chain tidak berubah.',
+    body: 'Wallet yang kamu undang telah dikonfirmasi sebagai Sybil. Referral ini dihapus dari jumlah referral yang diakui, total reward leaderboard, dan Network. B3TR yang sudah dibayar on-chain tidak berubah.',
   },
   vi: {
     title: 'Đã loại bỏ lượt giới thiệu',
@@ -82,7 +82,7 @@ export const REFERRAL_INVALIDATED_COPY: Record<
     body: '你邀請的錢包已確認為 Sybil。此邀請已從有效邀請數、排行榜獎勵統計與 Network 中移除。鏈上已發放的 B3TR 不會變更。',
   },
   sv: {
-    title: 'Referral borttagen',
+    title: 'Inbjudan borttagen',
     body: 'En inbjuden plånbok har bekräftats som Sybil. Referral-posten har tagits bort från giltiga referrals, leaderboard-belöningar och Network. B3TR som redan betalats on-chain ändras inte.',
   },
   ro: {
@@ -110,11 +110,11 @@ export const REFERRAL_INVALIDATED_COPY: Record<
     body: 'మీరు ఆహ్వానించిన ఒక వాలెట్ Sybil అని నిర్ధారించబడింది. ఈ రిఫరల్ గుర్తింపు పొందిన రిఫరల్ సంఖ్య, లీడర్‌బోర్డ్ రివార్డ్ మొత్తం మరియు Network నుండి తొలగించబడింది. ఇప్పటికే on-chain చెల్లించిన B3TR మారదు.',
   },
   sw: {
-    title: 'Rufaa imeondolewa',
+    title: 'Mwaliko umeondolewa',
     body: 'Wallet uliyoalika imethibitishwa kuwa Sybil. Rufaa hii imeondolewa kwenye idadi ya rufaa zinazotambuliwa, zawadi za leaderboard na Network. B3TR iliyolipwa tayari on-chain haitabadilika.',
   },
   ha: {
-    title: 'An cire referral',
+    title: 'An cire gayyata',
     body: 'An tabbatar da cewa wani walat da ka gayyata Sybil ne. An cire gayyatar daga ƙididdigar gayyatar da ake amincewa da ita, ladan jadawali da Network. B3TR da aka riga aka biya on-chain ba zai canza ba.',
   },
   el: {

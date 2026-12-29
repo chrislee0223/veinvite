@@ -85,7 +85,7 @@ export function createPracticeServer(situation: PracticeSituation, locale: strin
   function current() {
     if (situation === 'ending' && Date.parse(closes) <= Date.now()) rounds = rounds.filter(row => row.state !== 'OPEN');
     if (Date.now() >= paidAt) {
-      rounds = rounds.map(row => row.state === 'RESERVED' ? {...row, state: 'CONFIRMED', offers: offers()} : row);
+      rounds = rounds.map(row => row.state === 'RESERVED' ? {...row, arrived: true, offers: offers()} : row);
       paidAt = Infinity;
     }
     return rounds;
@@ -121,7 +121,7 @@ export function createPracticeServer(situation: PracticeSituation, locale: strin
     }
     if (panel === 'ranks') {
       const byCountry = url.searchParams.get('country') === '1';
-      return json({round: ROUND + 1, rows: [friend(2), friend(3), PRACTICE_WALLET, friend(4)].map((id, index) => ({
+      return json({round: ROUND + 1, totals: {joined: 8, active: 1}, rows: [friend(2), friend(3), PRACTICE_WALLET, friend(4)].map((id, index) => ({
         id: byCountry ? ['KR', 'US', 'JP', 'DE'][index] : id, rank: index + 1, invited: 4 - index, active: 35 - 8 * index,
         total: wei(12_050 - 3_000 * index), onboarding: wei(9_000 - 2_500 * index), activity: wei(2_050 - 400 * index),
         leader: wei(1_000 - 100 * index), trophy: index === 0 && !byCountry}))});
@@ -143,11 +143,11 @@ export function createPracticeServer(situation: PracticeSituation, locale: strin
         appsCompleted: 2, vot3Converted: false, voteCompleted: false}]});
       case '/api/invites/mine': return json({mission: null});
       case '/api/referral-links': return json({referralLink: {key: 'abcdefghijklmnop', createdAt: '2026-12-01T00:00:00Z', slotsAvailable: 2}});
-      case '/api/network/slots': return json({slots: []});
+      case '/api/network/slots': return json({slots: [1, 2].map(slot => ({slot, state: 'AVAILABLE', inviteeWallet: null, completedSteps: 0, totalSteps: 5}))});
       case '/api/network': return json({rootWallet: PRACTICE_WALLET, focusWallet: PRACTICE_WALLET, focusDepth: 0, invitedBy: null,
         breadcrumb: [PRACTICE_WALLET], summary: {network: 15, direct: 3, qualified: 12, depth: 3},
         children: [2, 3, 4].map(digit => ({wallet: friend(digit), status: digit === 4 ? 'IN_PROGRESS' : 'REWARDED',
-          joinedAt: '2026-12-01T00:00:00Z', network: 0, direct: 0, qualified: 1, depth: 1})),
+          joinedAt: '2026-12-01T00:00:00Z', network: 4 - digit, direct: 4 - digit, qualified: 1, depth: 1, live: digit !== 3, friendsLive: digit === 2 ? 1 : 0})),
         searchResults: [], depthLimitReached: false, publishedLayout: null, publicLayoutPublishingEnabled: false});
       default: return unavailable();
     }

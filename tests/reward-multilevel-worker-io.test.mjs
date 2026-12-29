@@ -74,7 +74,7 @@ const old={...process.env};
 Object.assign(process.env,env);
 after(()=>{hooks.deregister();globalThis.fetch=original;delete globalThis.fixture;
  for(const key of Object.keys(env)) if(key in old) process.env[key]=old[key]; else delete process.env[key]});
-const {advanceTestnetClaim,advanceTestnetTransfers}=await import('../src/lib/rewards/multilevelPreviewTransfer.ts');
+const {advanceTestnetClaim,advanceTestnetTransfers,sendClaimNow}=await import('../src/lib/rewards/multilevelPreviewTransfer.ts');
 const {advancePreviewShares}=await import('../src/lib/rewards/multilevelPreviewWorker.ts');
 const {shareCopy,categories}=await import('../src/lib/rewards/multilevelSharePolicy.ts');
 
@@ -216,7 +216,7 @@ test('B broadcasts during a stalled check for A, and C losing its lease cannot b
    assert.equal(calls.some(([name,args])=>name==='multilevel_preview_release_transfer_v2'&&args.p_key===oldItem.key),false);
    gate.resolve();
    assert.equal(await pass,'WAITING_FINALITY');
-   assert.deepEqual(calls.filter(([name])=>name==='multilevel_preview_take_transfer_v2').map(([,args])=>args.p_lane),['SEND','SEND','CHECK','CHECK']);
+   assert.deepEqual(calls.filter(([name])=>name==='multilevel_preview_take_transfer_v2').map(([,args])=>args.p_lane),['SEND','SEND','CHECK','CHECK','CHECK']);
    assert.equal(calls.filter(([name])=>name==='multilevel_preview_release_transfer_v2').length,2);
    f.lanes={SEND:[{...ready,key:'C'}],CHECK:[]};
    f.commit='STALE';
@@ -228,6 +228,53 @@ test('B broadcasts during a stalled check for A, and C losing its lease cannot b
    assert.equal(sent.length,1);
    assert.equal(await advanceTestnetTransfers(),'IDLE');
  } finally {gate.resolve();delete f.wait;delete f.lanes;delete f.commit}
+});
+test('round 132 stays at two payments a pass, later rounds and all checks are not slowed',async()=>{
+ const f=globalThis.fixture;
+ const pay=(round,n)=>({component:'BASE',round,wallet,key:'r'+round+'-'+n,created:item.created,amount:'100',outstanding:'120',state:'READY'});
+ const five=round=>[1,2,3,4,5].map(n=>pay(round,n));
+ const committed=()=>calls.filter(([name])=>name==='multilevel_preview_commit_send_v2').map(([,args])=>args.p_key);
+ f.failure='TX_NOT_FINALIZED';
+ try {
+   calls.length=sent.length=0;
+   f.lanes={SEND:five(132),CHECK:Array(6).fill(item)};
+   assert.equal(await advanceTestnetTransfers(),'WAITING_FINALITY');
+   assert.deepEqual(committed(),['r132-1','r132-2']);
+   assert.equal(sent.length,2);
+   assert.equal(f.lanes.CHECK.length,0);
+   calls.length=sent.length=0;
+   f.lanes={SEND:five(133),CHECK:[]};
+   assert.equal(await advanceTestnetTransfers(),'WAITING_FINALITY');
+   assert.deepEqual(committed().sort(),five(133).map(x=>x.key));
+   assert.equal(sent.length,5);
+   // A problem stops both slots, so the rest is not sent.
+   calls.length=sent.length=0;
+   f.lanes={SEND:five(133).map(x=>({...x,outstanding:'1001'})),CHECK:[]};
+   assert.equal(await advanceTestnetTransfers(),'POOL_UNAVAILABLE');
+   assert.equal(f.lanes.SEND.length,3);
+   assert.equal(sent.length,0);
+ } finally {delete f.lanes}
+});
+test('an accepted claim is sent at once from round 133, once, and shown one block later',async()=>{
+ const f=globalThis.fixture;
+ const ready={component:'BASE',round:133,wallet,key:'now',created:item.created,amount:'100',outstanding:'120',state:'READY'};
+ let pauses=0;
+ const pause=async()=>{pauses++};
+ try {
+   calls.length=sent.length=0;
+   f.lanes={SEND:[ready],CHECK:[item]};
+   await sendClaimNow(132,pause);
+   assert.equal(calls.length,0);
+   await sendClaimNow(133,pause);
+   assert.equal(pauses,1);
+   assert.equal(sent.length,1);
+   assert.deepEqual(f.lanes,{SEND:[],CHECK:[]});
+   await sendClaimNow(133,pause);
+   assert.deepEqual([pauses,sent.length],[1,1]);
+   f.lanes={SEND:[{...ready,outstanding:'invalid'}],CHECK:[]};
+   await sendClaimNow(133,pause);
+   assert.equal(sent.length,1);
+ } finally {delete f.lanes}
 });
 test('lost broadcast response never signs a replacement and failures stay isolated',async()=>{
  const f=globalThis.fixture;
@@ -325,6 +372,15 @@ test('grouped X binding uses one current offer and rejects expired or unrelated 
  const check=()=>previewConnectOffer(wallet,'ml:'+token);
  assert.equal((await check()).data.recipient_wallet,wallet);
  assert.equal((await previewConnectOffer(wallet,'ml:wrong')).data,null);
+ // Sharing and linking open when the coins arrive, not before and not only after finality.
+ rows[0].state='RESERVED';
+ assert.equal((await check()).data,null);
+ assert.equal((await walletRounds('testnet',wallet,true))[0].connectUrl,undefined);
+ rows[0].arrived=true;
+ assert.equal((await check()).data.recipient_wallet,wallet);
+ assert.equal((await walletRounds('testnet',wallet,true))[0].connectUrl,batch.connectUrl);
+ delete rows[0].arrived;
+ rows[0].state='CONFIRMED';
  offer.state='HOLDING';
  assert.equal((await check()).data,null);
  offer.state='OFFERED';

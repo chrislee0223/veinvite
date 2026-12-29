@@ -73,7 +73,7 @@ test('recent notification copy keeps register and plural agreement consistent', 
     "rewardReadyTitle: 'Votre ami a terminé toutes les missions !'",
     "summaryBody: 'Varios amigos avanzaron mientras no estabas. Aquí tienes sus estados verificados más recientes.'",
     "dappProgressTitle: 'Arkadaşının ilerlemesi güncellendi'",
-    "dappProgressTitle: 'Progres teman Anda diperbarui'",
+    "dappProgressTitle: 'Progres teman kamu diperbarui'",
     "summaryTitle: 'Progrese noi ale prietenilor'",
     "dappProgressBody: 'Your friend don finish another dApp wey qualify and collect the B3TR reward for am.'",
   ]) {

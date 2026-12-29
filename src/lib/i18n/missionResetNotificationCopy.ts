@@ -8,7 +8,7 @@ import type { SupportedLocale } from './locales';
 export type MissionResetNoticeCopy = { title: string; body: string };
 export const MISSION_RESET_NOTIFICATION_COPY = {
   en: { title: "Mission progress reset", body: "The mission deadline expired, so progress was reset to 0/3. Please complete the missions again." },
-  ko: { title: "미션 진행도 초기화", body: "미션 완료 기한이 만료되어 진행도가 0/3으로 초기화되었습니다. 다시 미션을 진행해 주세요." },
+  ko: { title: "미션 진행도 초기화", body: "미션 완료 기한이 지나 진행도가 0/3으로 초기화됐어요. 다시 미션을 진행해 주세요." },
   zh: { title: "任务进度已重置", body: "任务完成期限已到，进度已重置为 0/3。请重新完成任务。" },
   hi: { title: "मिशन प्रगति रीसेट", body: "मिशन पूरा करने की समय सीमा समाप्त हो गई, इसलिए प्रगति 0/3 पर रीसेट कर दी गई है। कृपया मिशन फिर से पूरा करें।" },
   es: { title: "Progreso de misiones reiniciado", body: "Venció el plazo para completar las misiones y el progreso volvió a 0/3. Completa las misiones otra vez." },
@@ -35,7 +35,7 @@ export const MISSION_RESET_NOTIFICATION_COPY = {
   sw: { title: "Maendeleo ya misheni yamewekwa upya", body: "Muda wa kukamilisha misheni umeisha, hivyo maendeleo yamerudishwa kuwa 0/3. Tafadhali kamilisha misheni tena." },
   ha: { title: "An sake saita ci gaban ayyuka", body: "Lokacin kammala ayyukan ya ƙare, don haka an mayar da ci gabanka zuwa 0/3. Ka sake kammala ayyukan." },
   el: { title: "Μηδενισμός προόδου αποστολών", body: "Η προθεσμία ολοκλήρωσης των αποστολών έληξε και η πρόοδός σου επανήλθε στο 0/3. Ολοκλήρωσε ξανά τις αποστολές." },
-  cs: { title: "Postup v misích byl resetován", body: "Lhůta pro dokončení misí vypršela a postup byl resetován na 0/3. Dokončete mise znovu." },
+  cs: { title: "Postup v misích byl resetován", body: "Lhůta pro dokončení misí vypršela a postup byl resetován na 0/3. Dokonči mise znovu." },
 } as const satisfies Record<SupportedLocale, MissionResetNoticeCopy>;
 
 export function missionResetNotificationCopy(locale: SupportedLocale): MissionResetNoticeCopy {

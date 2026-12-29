@@ -10,6 +10,8 @@ on:
       - 'src/components/WalletSessionGate.tsx'
       - 'src/hooks/useWalletAuthentication.ts'
       - 'tests/playwright/wallet-provider-runtime-smoke.spec.ts'
+      - 'next.config.mjs'
+      - 'src/lib/unusedSocialLogin.ts'
       - 'tests/wallet-auth-certificate-roundtrip.test.mjs'
       - '.github/workflows/wallet-provider-runtime-qa.yml'
 

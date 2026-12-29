@@ -90,6 +90,7 @@ export default function QaNetworkSlotVisualPage() {
           }}
         >
           <PublicNetworkInviteSlotEdges
+              elasticScope=""
             slots={SLOT_PROBE}
             centerX={180}
             rootY={128}
@@ -97,6 +98,7 @@ export default function QaNetworkSlotVisualPage() {
           />
         </svg>
         <PublicNetworkInviteSlotNodes
+            elasticScope=""
           slots={SLOT_PROBE}
           labels={{
             available: 'Available',

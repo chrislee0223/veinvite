@@ -79,8 +79,8 @@ const COPY: Record<SupportedLocale, RewardAdjustedCopy> = {
     body: '本次有效邀請獎勵已用於抵扣先前的獎勵調整，因此不會新增發放 B3TR。該次有效邀請仍會正常記錄。',
   },
   sv: {
-    title: 'Justering av värvningsbelöning',
-    body: 'Belöningen för denna giltiga värvning användes till en tidigare belöningsjustering, så ingen ny B3TR överförs. Den giltiga värvningen registreras fortfarande.',
+    title: 'Justering av inbjudningsbelöning',
+    body: 'Belöningen för denna giltiga inbjudan användes till en tidigare belöningsjustering, så ingen ny B3TR överförs. Den giltiga inbjudan registreras fortfarande.',
   },
   ro: {
     title: 'Ajustarea recompensei de recomandare',
@@ -88,7 +88,7 @@ const COPY: Record<SupportedLocale, RewardAdjustedCopy> = {
   },
   ur: {
     title: 'ریفرل انعام کی ایڈجسٹمنٹ',
-    body: 'اس درست ریفرل کا انعام پچھلی ریوارڈ ایڈجسٹمنٹ میں شامل کیا گیا ہے، اس لیے نیا B3TR منتقل نہیں ہوگا۔ درست ریفرل پھر بھی ریکارڈ رہے گا۔',
+    body: 'اس درست ریفرل کا انعام پچھلی انعام ایڈجسٹمنٹ میں شامل کیا گیا ہے، اس لیے نیا B3TR منتقل نہیں ہوگا۔ درست ریفرل پھر بھی ریکارڈ رہے گا۔',
   },
   pcm: {
     title: 'Referral reward adjustment',
@@ -107,8 +107,8 @@ const COPY: Record<SupportedLocale, RewardAdjustedCopy> = {
     body: 'ఈ చెల్లుబాటు అయ్యే రిఫరల్ రివార్డ్‌ను గత రివార్డ్ సర్దుబాటుకు వర్తింపజేశారు, కాబట్టి కొత్త B3TR బదిలీ ఉండదు. చెల్లుబాటు అయ్యే రిఫరల్ మాత్రం నమోదు అవుతుంది.',
   },
   sw: {
-    title: 'Marekebisho ya zawadi ya rufaa',
-    body: 'Zawadi ya rufaa hii halali imetumika kwenye marekebisho ya zawadi ya awali, kwa hiyo hakuna B3TR mpya itakayohamishwa. Rufaa halali bado itahesabiwa.',
+    title: 'Marekebisho ya zawadi ya mwaliko',
+    body: 'Zawadi ya mwaliko huu halali imetumika kwenye marekebisho ya zawadi ya awali, kwa hiyo hakuna B3TR mpya itakayohamishwa. Mwaliko halali bado utahesabiwa.',
   },
   ha: {
     title: 'Daidaita ladan gayyata',
@@ -119,8 +119,8 @@ const COPY: Record<SupportedLocale, RewardAdjustedCopy> = {
     body: 'Η ανταμοιβή αυτής της έγκυρης πρόσκλησης εφαρμόστηκε σε προηγούμενη προσαρμογή ανταμοιβής, οπότε δεν θα μεταφερθεί νέο B3TR. Η έγκυρη πρόσκληση εξακολουθεί να καταγράφεται.',
   },
   cs: {
-    title: 'Úprava odměny za doporučení',
-    body: 'Odměna za toto platné doporučení byla použita na dřívější úpravu odměny, takže nebude převedeno nové B3TR. Platné doporučení zůstává započítáno.',
+    title: 'Úprava odměny za pozvánku',
+    body: 'Odměna za tuto platnou pozvánku byla použita na dřívější úpravu odměny, takže nebude převedeno nové B3TR. Platná pozvánka zůstává započítána.',
   },
 };
 

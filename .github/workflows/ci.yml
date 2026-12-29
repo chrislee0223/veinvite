@@ -400,7 +400,7 @@ jobs:
           exit 1
 
       - name: Wallet auth cryptographic regression gate
-        run: node --experimental-strip-types --test tests/wallet-auth-typed-data-crypto.test.mjs tests/wallet-auth-server-certificate-contract.test.mjs
+        run: node --experimental-strip-types --test tests/wallet-auth-typed-data-crypto.test.mjs tests/wallet-auth-server-certificate-contract.test.mjs tests/first-open-speed.test.mjs tests/invite-page-early-read.test.mjs tests/stable-asset-urls.test.mjs tests/unused-login-parts.test.mjs
 
       - name: Dependency security policy regression tests
         run: node --test tests/dependency-security-gate.test.mjs

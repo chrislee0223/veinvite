@@ -119,7 +119,7 @@ export const LEGAL_CONSENT_COPY: Record<Locale, LegalConsentCopy> = {
     errorTitle: 'Impossibile verificare il consenso',
     errorDescription: 'Riprova. Dopo il salvataggio, non ti verrà chiesto di nuovo il consenso per lo stesso wallet e la stessa versione.',
     tryAgain: 'Riprova',
-    disconnectWallet: 'Disconnetti wallet',
+    disconnectWallet: 'Scollega wallet',
     disconnectingWallet: 'Disconnessione…',
   },
   tr: {
@@ -154,7 +154,7 @@ export const LEGAL_CONSENT_COPY: Record<Locale, LegalConsentCopy> = {
   },
   de: {
     checkingTitle: 'Zustimmung wird geprüft',
-    checkingDescription: 'Wir prüfen, ob dieses Wallet den aktuellen VeInvite-Bedingungen bereits zugestimmt hat.',
+    checkingDescription: 'Wir prüfen, ob diese Wallet den aktuellen VeInvite-Bedingungen bereits zugestimmt hat.',
     title: 'Bedingungen und Datenschutz',
     description: 'Um VeInvite weiter zu nutzen, lies und akzeptiere die Nutzungsbedingungen und die Datenschutzerklärung.',
     terms: 'Nutzungsbedingungen',

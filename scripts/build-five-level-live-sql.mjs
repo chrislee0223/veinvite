@@ -45,6 +45,10 @@ export const LEDGER_FILES = [
   '20261227_multilevel_leader_activity_preview_v2',
   '20261228_multilevel_existing_members_preview_v2',
   '20261229_multilevel_early_pool_preview_v2',
+  '20261230_multilevel_share_on_arrival_preview_v2',
+  '20261231_multilevel_inviter_place_preview_v2',
+  '20261231_multilevel_totals_preview_v2',
+  '20270101_multilevel_friend_activity_preview_v2',
 ];
 export const CUTOVER_FILES = [
   '20261224_multilevel_legacy_reward_cutover_v1',

@@ -9,12 +9,15 @@ import {
 } from 'react';
 
 import { Brand } from './Brand';
+import { WaitingScreen } from './WaitingScreen';
 import { PreviewV2 } from './PreviewV2';
 import {
   LEGAL_CONSENT_COPY,
 } from '@/lib/i18n/legalConsentCopy';
 import type { Locale } from '@/lib/i18n/locales';
 import { fetchWithin } from '@/lib/fetchWithin';
+import { earlyConsentIsGiven } from '@/lib/homeOwnPanels';
+import { clearScreenStill } from '@/lib/screenStill';
 import { termsChangedCopy } from '@/lib/i18n/termsChangedCopy';
 import type { InitialLegalConsentStatus } from '@/lib/legalConsent';
 import {
@@ -178,18 +181,9 @@ function hasLegacyCurrentConsent(
 
 function LegalConsentCheckingSurface() {
   return (
-    <div
-      aria-hidden="true"
-      style={{
-        minHeight: '100dvh',
-        display: 'grid',
-        placeItems: 'center',
-        background:
-          'var(--gx-bg)',
-      }}
-    >
+    <WaitingScreen>
       <Brand compact />
-    </div>
+    </WaitingScreen>
   );
 }
 
@@ -632,6 +626,11 @@ export function LegalConsentGate({
           return;
         }
 
+        if (await earlyConsentIsGiven(walletAddress)) {
+          if (active) setState('accepted');
+          return;
+        }
+
         const response = await fetchWithin(
           20000,
           '/api/legal/consent',
@@ -700,6 +699,11 @@ export function LegalConsentGate({
     reloadToken,
     walletAddress,
   ]);
+
+  // The live screen is back; an old picture must never stand in for another wallet.
+  useEffect(() => {
+    if (state === 'accepted') clearScreenStill();
+  }, [state]);
 
   const completeAcceptedTransition =
     useCallback(() => {

@@ -21,6 +21,6 @@ test('mission reset copy is concise and never implies invite/slot or new-round e
   }
   assert.equal(MISSION_RESET_NOTIFICATION_COPY.ko.title,'미션 진행도 초기화');
   assert.equal(MISSION_RESET_NOTIFICATION_COPY.ko.body,
-    '미션 완료 기한이 만료되어 진행도가 0/3으로 초기화되었습니다. 다시 미션을 진행해 주세요.');
+    '미션 완료 기한이 지나 진행도가 0/3으로 초기화됐어요. 다시 미션을 진행해 주세요.');
   assert.doesNotMatch(MISSION_RESET_NOTIFICATION_COPY.en.body,/new round|invitation expired|friend slot/i);
 });

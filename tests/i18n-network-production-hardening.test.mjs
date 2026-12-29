@@ -24,7 +24,7 @@ test('Network round growth is fully retired from the runtime and compact toolbar
   const utilityStart = network.indexOf('className="networkUtilityRow"');
   const searchStart = network.indexOf('className="networkSearchRow"', utilityStart);
   const utility = network.slice(utilityStart, searchStart);
-  assert.match(utility, /className="summaryTotal"/);
+  assert.doesNotMatch(utility, /summaryTotal/);
   assert.doesNotMatch(utility, /headerThisRound|t\.thisRound|className="growth"/);
   assert.doesNotMatch(network, /const headerThisRound|headerMetricsReady|metricsPending|selectedRound|thisRound/);
 });
@@ -40,7 +40,12 @@ test('Network runtime switch fails closed before chain and recursive graph work'
   assert.match(rollout, /enabled\s*=\s*false/i);
   assert.match(runtime, /export async function canUseNetworkSurface/i);
   assert.match(runtime, /return false/i);
-  const switchCheck = route.indexOf("if (!(await canUseNetworkSurface('my', rootWallet)))");
+  // The wallet must be proven before its request budget is touched, and the switch before any graph work.
+  const sessionCheck = route.indexOf('await requireWalletSession({ request, expectedWallet: rootWallet })');
+  const switchRead = route.indexOf("canUseNetworkSurface('my', rootWallet),");
+  const switchCheck = route.indexOf('if (!surfaceEnabled) {');
+  assert.ok(sessionCheck >= 0 && switchRead > sessionCheck && switchCheck > switchRead);
+  assert.match(route, /if \(rateLimitResponse\) return rateLimitResponse;[\s\S]*if \(!surfaceEnabled\) \{\s*return networkError\(\s*'NETWORK_DISABLED'/);
   const graphRead = route.indexOf(".rpc(\n        'read_referral_network_focus_v2'");
   assert.ok(switchCheck >= 0);
   assert.ok(graphRead > switchCheck);
@@ -92,10 +97,8 @@ test('Network canvas controls are localized for every supported locale and the g
   assert.match(network, /absoluteIndex === 0 \? c\.you : shortWallet\(item\)/i);
   assert.match(network, /<NetworkWalletIdentity[\s\S]*address=\{currentData\.focusWallet\}[\s\S]*root[\s\S]*showLabel=\{false\}/i);
   assert.doesNotMatch(network, /focusYouLabel/i);
-  assert.match(network, /className="youControl"[\s\S]*aria-label=\{c\.you\}/i);
+  assert.match(network, /className="fitButton"[^>]*[\s\S]{0,40}aria-label=\{c\.centerNetwork\}/i);
   assert.match(network, /\{c\.expandBranch\}/i);
-  assert.match(network, /aria-label=\{c\.zoomIn\}/i);
-  assert.match(network, /aria-label=\{c\.zoomOut\}/i);
   assert.doesNotMatch(network, /scaleX\(-1\)/i);
   assert.match(network, /className="groupsPanel"[^>]*dir=\{profileDirection\}/i);
   assert.match(network, /className="groupBuilder"[^>]*dir=\{profileDirection\}/i);

@@ -77,16 +77,20 @@ test('profile image is preloaded before becoming visible and transient failures 
     );
     assert.match(
       source,
-      /avatarError \|\| !avatarSuccess[\s\S]*if \(!displayUrl\) setShowFallback\(true\)/,
+      /if \(avatarError \|\| !avatarSuccess\)/,
     );
   }
+  assert.match(
+    leaderboard,
+    /avatarError \|\| !avatarSuccess[\s\S]*if \(!displayUrl\) setShowFallback\(true\)/,
+  );
 });
 
 test('confirmed profile removal clears only the verified profile cache', () => {
   for (const source of [leaderboard, networkIdentity]) {
     assert.match(
       source,
-      /if \(!profileAvatarUrl\) \{[\s\S]*clearCachedProfileAvatar\(address\)[\s\S]*setShowFallback\(true\)/,
+      /if \(!profileAvatarUrl\) \{[\s\S]*clearCachedProfileAvatar\(address\)[\s\S]*setDisplayUrl\(null\)/,
     );
   }
   assert.match(avatarCache, /export function clearCachedProfileAvatar/);
@@ -97,4 +101,9 @@ test('Network profile images use uncropped contain rendering and keep iOS image 
   assert.match(networkIdentity, /pointerEvents:\s*'none'/);
   assert.match(networkIdentity, /WebkitTouchCallout:\s*'none'/);
   assert.match(networkIdentity, /draggable=\{false\}/);
+});
+
+test('Network and the round ranking never leave the picture empty while it is looked up', () => {
+  assert.match(networkIdentity, /const visibleUrl = displayUrl \|\| fallbackUrl/);
+  assert.doesNotMatch(networkIdentity, /avatarPending|setShowFallback/);
 });

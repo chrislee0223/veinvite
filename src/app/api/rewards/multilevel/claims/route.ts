@@ -1,12 +1,15 @@
 import {previewV2Network,trackPreviewVisit} from '@/lib/rewards/multilevelPreviewDemand';
 import {walletRounds,observeWalletPost} from '@/lib/rewards/multilevelWalletApi';
+import {readCountryRanks} from '@/lib/rewards/countryRanks';
+import {communityTotals} from '@/lib/rewards/communityTotals';
 import {historyCursor} from '@/lib/rewards/roundRewardHistory';
-import { NextRequest, NextResponse } from 'next/server';
+import { after, NextRequest, NextResponse } from 'next/server';
 import { enforceRateLimits } from '@/lib/rateLimitServer';
 import { supabaseAdmin } from '@/lib/supabaseServer';
 import { groupedClaims, previewClaimNetwork } from '@/lib/rewards/multilevelPreviewConfig';
 import { checkPreviewXPost, linkedReferralKey } from '@/lib/rewards/multilevelPreviewX';
 import { xOAuthConfig } from '@/lib/rewards/rewardXPromotionOAuth';
+import { sendClaimNow } from '@/lib/rewards/multilevelPreviewTransfer';
 import { shownPoolState } from '@/lib/rewards/multilevelPoolWait';
 import { requireWalletSession, WalletAuthenticationError } from '@/lib/walletAuthServer';
 
@@ -27,12 +30,17 @@ export async function GET(request:NextRequest) {
     if(previewV2Network() && query.get('panel')==='ranks') {
       const page=Number(query.get('page')??0);
       if(!Number.isSafeInteger(page)||page<0||page>100000) return reply(400,'INVALID_PAGE');
-      const {data,error}=await supabaseAdmin.rpc('multilevel_preview_ranks_v2',{
-        p_network:network,p_country:query.get('country')==='1',p_all:query.get('all')==='1',
-        p_sort:query.get('sort')??'total',p_page:page,
+      const country=query.get('country')==='1',sort=query.get('sort')??'total';
+      const read=(at:number)=>supabaseAdmin.rpc('multilevel_preview_ranks_v2',{
+        p_network:network,p_country:country,p_all:query.get('all')==='1',p_sort:sort,p_page:at,
       });
-      if(error||!data?.round) return reply(503,'UNAVAILABLE');
-      return NextResponse.json(data,{headers:{'Cache-Control':'no-store'}});
+      const [ranks,all]=await Promise.all([
+        country?readCountryRanks(read,sort,page):read(page).then(({data,error})=>error||!data?.round?null:data),
+        supabaseAdmin.rpc('multilevel_preview_totals_v2',{p_network:network}),
+      ]);
+      if(!ranks) return reply(503,'UNAVAILABLE');
+      // The table never fails because of the totals above it. Without them they are left out.
+      return NextResponse.json({...ranks,totals:communityTotals(all.data)},{headers:{'Cache-Control':'no-store'}});
     }
     const session=await requireWalletSession({request,expectedWallet:request.nextUrl.searchParams.get('wallet') ?? undefined});
     if(previewV2Network() && query.get('panel')==='stats') {
@@ -134,6 +142,8 @@ export async function POST(request:NextRequest) {
         p_network:network,p_round_id:body.round,p_wallet:wallet,
       });
       if(round.error) return reply(503,'CLAIM_UNAVAILABLE');
+      // Pay now instead of at the next scheduled minute. The answer does not wait for it.
+      if(round.data==='RESERVED') after(()=>sendClaimNow(body.round));
       return ['RESERVED','ALREADY_RECORDED'].includes(round.data)?reply(200,round.data):reply(404,'UNAVAILABLE');
     }
     const key=body?.entitlementKey;

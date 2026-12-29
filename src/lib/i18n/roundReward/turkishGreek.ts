@@ -1,7 +1,7 @@
 import type { RoundRewardCopy } from './types.ts';
 
 export const tr: RoundRewardCopy = {
-  onboarding: 'Yeni Davet Ödülleri', active: 'Arkadaş Etkinliği Ödülleri', leader: 'Lider Ödülleri',
+  onboarding: 'Yeni davetler', active: 'Arkadaş etkinliği', leader: 'Lider',
   round: 'Tur {round}', level: 'Seviye {n}', thisRound: 'Bu tur', allTime: 'Tümü', inProgress: 'Sürüyor',
   pool: 'Turun ödül havuzu', poolChecking: 'Ödül havuzu kontrol ediliyor', poolRetry: 'Ödül havuzu yeniden kontrol ediliyor', poolDelayed: 'Ödül havuzu onayı gecikiyor', expected: 'Tahmini',
   whyOnboarding: 'Davet ettiğin arkadaşın ilk görevini tamamlayınca kazanırsın.',
@@ -18,7 +18,6 @@ export const tr: RoundRewardCopy = {
   unknown: 'Bilinmiyor', ranksWait: 'Sıralama kontrol ediliyor. Otomatik olarak yenilenecek.', noResults: 'Henüz sonuç yok.',
   provisional: 'Geçici', provisionalNote: 'Geçici: son onayı bekleyen, ödenmiş bir tutar içerir.',
   paidNote: 'Yalnızca ödenen temel ödüller. X paylaşım ödülleri dahil değildir.',
-  roundNote: 'Başarılı yeni davet sayısına göre sıralanır. Tur doğrulandıktan sonra kesinleşir.',
   trophy: 'Geçen turun lideri', previous: 'Önceki', next: 'Sonraki',
   rewards: 'Tur ödülleri', baseTotal: 'Toplam temel ödül', xExtra: 'X\'te paylaşınca ek ödül',
   claimBefore: 'Bu tur bitmeden ödülünü al. Alınmayan ödüller sonraki turun ortak havuzuna döner.',
@@ -44,7 +43,7 @@ export const tr: RoundRewardCopy = {
 };
 
 export const el: RoundRewardCopy = {
-  onboarding: 'Ανταμοιβές νέων προσκλήσεων', active: 'Ανταμοιβές δραστηριότητας φίλων', leader: 'Ανταμοιβές πρωτοπόρου',
+  onboarding: 'Νέες προσκλήσεις', active: 'Δραστηριότητα φίλων', leader: 'Πρωτοπόρος',
   round: 'Γύρος {round}', level: 'Επίπεδο {n}', thisRound: 'Αυτός ο γύρος', allTime: 'Συνολικά', inProgress: 'Σε εξέλιξη',
   pool: 'Ταμείο ανταμοιβών του γύρου', poolChecking: 'Έλεγχος ταμείου', poolRetry: 'Νέος έλεγχος ταμείου', poolDelayed: 'Η επιβεβαίωση του ταμείου καθυστερεί', expected: 'Εκτίμηση',
   whyOnboarding: 'Κερδίζεις όταν ένας προσκεκλημένος φίλος ολοκληρώνει την πρώτη αποστολή.',
@@ -61,7 +60,6 @@ export const el: RoundRewardCopy = {
   unknown: 'Άγνωστο', ranksWait: 'Γίνεται έλεγχος της κατάταξης. Θα ανανεωθεί αυτόματα.', noResults: 'Δεν υπάρχουν ακόμη αποτελέσματα.',
   provisional: 'Προσωρινό', provisionalNote: 'Προσωρινό: περιλαμβάνει πληρωμή που περιμένει την τελική επιβεβαίωση.',
   paidNote: 'Μόνο βασικές ανταμοιβές που πληρώθηκαν. Δεν περιλαμβάνονται όσες δίνονται για κοινοποίηση στο X.',
-  roundNote: 'Με σειρά επιτυχημένων νέων προσκλήσεων. Οριστικό μετά τον έλεγχο του γύρου.',
   trophy: 'Πρωτοπόρος προηγούμενου γύρου', previous: 'Πίσω', next: 'Επόμενο',
   rewards: 'Ανταμοιβές γύρου', baseTotal: 'Σύνολο βασικών ανταμοιβών', xExtra: 'Επιπλέον ανταμοιβή για κοινοποίηση στο X',
   claimBefore: 'Παράλαβέ τες πριν τελειώσει ο γύρος. Όσες δεν παραληφθούν επιστρέφουν στο κοινό ταμείο του επόμενου γύρου.',

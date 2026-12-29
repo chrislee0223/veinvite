@@ -2,7 +2,6 @@
 
 import styles from './RoundPanels.module.css';
 import type {Locale} from '@/lib/i18n/locales';
-import {firstRoundCopy} from '@/lib/i18n/firstRoundCopy';
 import {b3trText,fill,roundRewardCopy} from '@/lib/i18n/roundRewardCopy';
 
 import {usePreviewPanel,poolMessage,type PoolState} from './usePreviewPanel';
@@ -30,8 +29,8 @@ export function PreviewNetworkStats({wallet,root,locale}:{wallet:string;root:str
     <summary>
       <span className={styles.statsTitle}>{fill(t.round,data.round)+' · '+t.levels}</span>
       <dl className={styles.counts}>{counts.map(([name,value])=><div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
-      {self&&(data.sharedBefore?<div className={styles.mine}><span>{firstRoundCopy(locale)}</span></div>:<div className={styles.mine}><span>{!data.qualified?'🔒 ':''}{t.estimate}</span>
-        <b>{estimate===null?poolMessage(response?.retry?'RETRY':data.poolState,t):b3trText(locale,String(estimate))}</b></div>)}
+      {self&&!data.sharedBefore&&<div className={styles.mine}><span>{!data.qualified?'🔒 ':''}{t.estimate}</span>
+        <b>{estimate===null?poolMessage(response?.retry?'RETRY':data.poolState,t):b3trText(locale,String(estimate))}</b></div>}
     </summary>
     {data.levels.map(l=><div key={l.depth} className={styles.level}><b>{fill(t.level,l.depth)}</b>
       <span>{t.activeUsers} {l.active}/{l.total}</span>

@@ -177,7 +177,7 @@ export const VI_LOCALE_PACK: LocalePack = {
     activationConfirmed: 'Hoàn thành nhiệm vụ! Bạn đã mở một lượt mời.',
     requestNewLink: 'Hãy yêu cầu người bạn gửi một liên kết mời mới.',
     existingHelp: 'Đã phát hiện hoạt động VeBetterDAO gần đây, vì vậy ví này hiện không đủ điều kiện tham gia VeInvite. Bạn vẫn có thể sử dụng VeBetterDAO như bình thường.',
-    selfReferralHelp: 'Không được tự giới thiệu chính mình. Hãy chia sẻ lời mời với người khác.',
+    selfReferralHelp: 'Bạn không thể tự mời chính mình. Hãy chia sẻ lời mời với người khác.',
     otherHelp: 'Hãy tiếp tục nhiệm vụ từ lời mời đã được liên kết với ví này.',
     tryAgain: 'Vui lòng thử lại sau giây lát.',
     home: 'Trang chủ',

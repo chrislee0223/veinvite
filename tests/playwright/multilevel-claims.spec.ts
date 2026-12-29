@@ -68,14 +68,14 @@ for(const locale of ['ko','en']) {
         await route.fulfill({json:{result:'RESERVED'}});return;
       }
       await route.fulfill({json:{after:null,rows:[],rounds:[{round:128,base:'54000000000000000000',
-        state,arrived,breakdown,offers:state==='CONFIRMED'?offers:[]}]}});
+        state,arrived,breakdown,offers:arrived||state==='CONFIRMED'?offers:[]}]}});
     });
     await page.goto('/qa/render?scenario=multilevel-claims&locale='+locale);
     const card=page.getByRole('region',{name:ko?'라운드 보상':'Round rewards'});
     await expect(card).toContainText('54.00 B3TR');
     await expect(card.getByRole('button')).toHaveCount(1);
     await expect(card).toContainText(ko?'이번 라운드가 끝나기 전에':'Claim before this round ends');
-    await expect(card).toContainText(ko?'X에 공유하면 추가 보상 · +1.00 B3TR':'Extra reward for sharing on X · +1.00 B3TR');
+    await expect(card).toContainText(ko?'X에 공유하면 추가 보상 · +1.00 B3TR':'Extra for sharing on X · +1.00 B3TR');
     await expect(card.getByRole('link')).toHaveCount(0);
     await card.getByRole('button',{name:ko?'한 번에 수령':'Claim all'}).click();
     await expect(card).toContainText(ko?'지급 처리 중':'Payment processing');
@@ -85,7 +85,9 @@ for(const locale of ['ko','en']) {
     arrived=true;
     await expect(card).toContainText(ko?'지갑에 도착했어요':'Arrived in your wallet',{timeout:12000});
     await expect(card).not.toContainText(ko?'지급 처리 중':'Payment processing');
-    await expect(card.getByRole('link')).toHaveCount(0);
+    // Sharing is open at once. It does not wait for the final confirmation.
+    await expect(card.getByRole('link',{name:ko?'X에 공유':'Share on X'})).toHaveCount(3);
+    await expect(card).not.toContainText(ko?'최종 확인':'Final confirmation');
     arrived=false; state='CONFIRMED';
     const poll=await page.waitForRequest(r=>new URL(r.url()).searchParams.get('panel')==='payments',{timeout:12000});
     expect(poll.method()).toBe('GET');
@@ -142,14 +144,13 @@ for (const locale of ['ko','en']) {
     await expect(page.getByText(ko?'새로 들어온 유저를 빼고':'leaves out users who joined')).toBeVisible();
     await page.getByRole('button',{name:ko?'전체 기간':'All time'}).click();
     await expect(page.locator('tbody')).toContainText('9.00');
-    // Total first with its unit, and nothing earned shown as a dash.
+    // Total first with its unit, then the two counts, all in view without moving the table sideways.
     await expect(page.locator('th').nth(2)).toHaveText(ko?'총보상 (B3TR)':'Total (B3TR)');
-    await expect(page.locator('tbody td').nth(4)).toHaveText('–');
-    // The edge hint shows only while more amounts are hidden to the side.
-    const frame=page.locator('div:has(> div > table)');
-    await expect(frame).toHaveAttribute('data-more','true');
-    await page.locator('div:has(> table)').evaluate(el=>{el.scrollLeft=el.scrollWidth;});
-    await expect(frame).not.toHaveAttribute('data-more','true');
+    await expect(page.locator('th')).toHaveCount(5);
+    expect(await page.locator('div:has(> table)').evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+    // Pressing a row shows where its amount came from, and nothing earned is a dash.
+    await page.locator('td button[aria-expanded]').first().click();
+    await expect(page.locator('td dl dd')).toHaveText([/^9\.00/,'–','–']);
     await page.getByRole('button',{name:ko?'국가별':'Countries'}).click();
     await expect(page.locator('tbody')).toContainText(ko?'대한민국':'South Korea');
     await expect(page.locator('table')).not.toContainText('B3TR');

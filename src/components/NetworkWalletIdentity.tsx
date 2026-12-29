@@ -20,6 +20,12 @@ import {
   rememberLeaderboardDomain,
 } from '@/lib/leaderboardDomainCache';
 import {
+  readKnownName,
+  readKnownPicture,
+  rememberKnownName,
+  rememberKnownPicture,
+} from '@/lib/knownIdentity';
+import {
   clearCachedProfileAvatar,
   readCachedProfileAvatar,
   rememberProfileAvatar,
@@ -51,10 +57,11 @@ export const NetworkWalletIdentity = memo(function NetworkWalletIdentity({
   const hostRef = useRef<HTMLSpanElement | null>(null);
   const fallbackUrl = useMemo(() => getPicassoImage(address), [address]);
   const [shouldLoad, setShouldLoad] = useState(root);
+  // The last confirmed picture. Without one the generated picture, which needs no request, shows at once:
+  // most wallets have no picture of their own, and finding that out takes several chain calls in a row.
   const [displayUrl, setDisplayUrl] = useState<string | null>(() =>
-    readCachedProfileAvatar(address),
+    readCachedProfileAvatar(address) ?? readKnownPicture(address),
   );
-  const [showFallback, setShowFallback] = useState(false);
   const [displayDomain, setDisplayDomain] = useState<string | null | undefined>(
     () => readCachedLeaderboardDomain(address),
   );
@@ -82,7 +89,7 @@ export const NetworkWalletIdentity = memo(function NetworkWalletIdentity({
       ? displayDomain
       : shouldResolveDomain && domainSuccess
         ? queriedDomain
-        : null;
+        : readKnownName(address);
   const domain = resolvedDomain ?? '';
   const {
     data: profileAvatarUrl,
@@ -95,8 +102,7 @@ export const NetworkWalletIdentity = memo(function NetworkWalletIdentity({
   useEffect(() => {
     // Keep the last verified identity painted immediately. Prominent root
     // identities still revalidate their VeWorld domain in the background.
-    setDisplayUrl(readCachedProfileAvatar(address));
-    setShowFallback(false);
+    setDisplayUrl(readCachedProfileAvatar(address) ?? readKnownPicture(address));
     setDisplayDomain(readCachedLeaderboardDomain(address));
     setShouldLoad(root);
   }, [address, root]);
@@ -123,6 +129,7 @@ export const NetworkWalletIdentity = memo(function NetworkWalletIdentity({
       return;
     }
     rememberLeaderboardDomain(address, queriedDomain);
+    rememberKnownName(address, queriedDomain);
     setDisplayDomain(queriedDomain);
   }, [
     address,
@@ -138,10 +145,7 @@ export const NetworkWalletIdentity = memo(function NetworkWalletIdentity({
 
     if (shouldResolveDomain) {
       if (domainLoading) return;
-      if (domainError || !domainSuccess) {
-        if (!displayUrl) setShowFallback(true);
-        return;
-      }
+      if (domainError || !domainSuccess) return;
     }
 
     if (!domain) {
@@ -150,27 +154,22 @@ export const NetworkWalletIdentity = memo(function NetworkWalletIdentity({
       if (!shouldResolveDomain || domainSuccess) {
         clearCachedProfileAvatar(address);
         setDisplayUrl(null);
-        setShowFallback(true);
       }
       return;
     }
 
     if (avatarLoading) return;
-    if (avatarError || !avatarSuccess) {
-      if (!displayUrl) setShowFallback(true);
-      return;
-    }
+    if (avatarError || !avatarSuccess) return;
 
     if (!profileAvatarUrl) {
       clearCachedProfileAvatar(address);
+      rememberKnownPicture(address, null);
       setDisplayUrl(null);
-      setShowFallback(true);
       return;
     }
 
     if (profileAvatarUrl === displayUrl) {
       rememberProfileAvatar(address, profileAvatarUrl);
-      setShowFallback(false);
       return;
     }
 
@@ -181,15 +180,11 @@ export const NetworkWalletIdentity = memo(function NetworkWalletIdentity({
     image.onload = () => {
       if (!active || requestAddress !== address) return;
       rememberProfileAvatar(requestAddress, profileAvatarUrl);
+      rememberKnownPicture(requestAddress, image);
       setDisplayUrl(profileAvatarUrl);
-      setShowFallback(false);
     };
-    image.onerror = () => {
-      if (!active || requestAddress !== address) return;
-      // A failed CDN/image read must never replace a previously verified
-      // profile image. With no verified image, fail open to Picasso.
-      if (!displayUrl) setShowFallback(true);
-    };
+    // A failed CDN/image read changes nothing: the last verified picture, or
+    // the generated one, simply stays.
     image.src = profileAvatarUrl;
 
     return () => {
@@ -210,7 +205,7 @@ export const NetworkWalletIdentity = memo(function NetworkWalletIdentity({
     shouldResolveDomain,
   ]);
 
-  const visibleUrl = displayUrl || (showFallback ? fallbackUrl : null);
+  const visibleUrl = displayUrl || fallbackUrl;
   const imageClassName = displayUrl ? 'profileAvatar' : 'neutralAvatar';
 
   return (
@@ -219,41 +214,25 @@ export const NetworkWalletIdentity = memo(function NetworkWalletIdentity({
         className="avatarSlot"
         style={{ width: resolvedSize, height: resolvedSize }}
       >
-        {visibleUrl ? (
-          <img
-            className={imageClassName}
-            src={visibleUrl}
-            alt=""
-            aria-hidden="true"
-            loading={root ? 'eager' : 'lazy'}
-            decoding="async"
-            referrerPolicy="no-referrer"
-            draggable={false}
-            onDragStart={(event) => event.preventDefault()}
-            onContextMenu={(event) => event.preventDefault()}
-            onError={() => {
-              if (!displayUrl) return;
-              setDisplayUrl(null);
-              setShowFallback(true);
-            }}
-            style={{
-              ...NON_INTERACTIVE_IMAGE_STYLE,
-              width: resolvedSize,
-              height: resolvedSize,
-              objectFit: 'contain',
-            }}
-          />
-        ) : (
-          <span
-            className="neutralAvatar avatarPending"
-            aria-hidden="true"
-            style={{
-              ...NON_INTERACTIVE_IMAGE_STYLE,
-              width: resolvedSize,
-              height: resolvedSize,
-            }}
-          />
-        )}
+        <img
+          className={imageClassName}
+          src={visibleUrl}
+          alt=""
+          aria-hidden="true"
+          referrerPolicy="no-referrer"
+          draggable={false}
+          onDragStart={(event) => event.preventDefault()}
+          onContextMenu={(event) => event.preventDefault()}
+          onError={() => {
+            if (displayUrl) setDisplayUrl(null);
+          }}
+          style={{
+            ...NON_INTERACTIVE_IMAGE_STYLE,
+            width: resolvedSize,
+            height: resolvedSize,
+            objectFit: 'contain',
+          }}
+        />
       </span>
       {showLabel ? (
         <span
@@ -302,7 +281,7 @@ export const NetworkWalletLabel = memo(function NetworkWalletLabel({
       ? cachedDomain
       : domainSuccess
         ? queriedDomain
-        : null;
+        : readKnownName(address);
 
   useEffect(() => {
     setDomainState({
@@ -321,6 +300,7 @@ export const NetworkWalletLabel = memo(function NetworkWalletLabel({
       return;
     }
     rememberLeaderboardDomain(address, queriedDomain);
+    rememberKnownName(address, queriedDomain);
     setDomainState((current) =>
       current.address === address
         ? { address, domain: queriedDomain }

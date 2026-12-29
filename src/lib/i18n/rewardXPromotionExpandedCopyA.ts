@@ -5,7 +5,7 @@ export const REWARD_X_PROMOTION_EXPANDED_COPY_A = {
     title: 'X प्रमोशन बोनस',
     verifyingBody: 'हम आपकी X पोस्ट की जाँच कर रहे हैं। प्रमोशन बोनस आपके लिए सुरक्षित है।',
     retentionBody: 'पोस्ट की पुष्टि हो गई है। 24 घंटे की जाँच पूरी होने तक उसी पोस्ट को सार्वजनिक रखें।',
-    reviewBody: 'एक और समीक्षा जरूरी है। प्रमोशन बोनस आपके लिए सुरक्षित है।',
+    reviewBody: 'एक और समीक्षा ज़रूरी है। प्रमोशन बोनस आपके लिए सुरक्षित है।',
     payoutBody: 'जाँच पूरी हो गई है। प्रमोशन बोनस का भुगतान तैयार किया जा रहा है।',
     paidBody: 'आपका X प्रमोशन बोनस भुगतान कर दिया गया है।',
     expiredBody: 'X पर पोस्ट करने की 24 घंटे की समय-सीमा समाप्त हो गई है।',
@@ -46,7 +46,7 @@ export const REWARD_X_PROMOTION_EXPANDED_COPY_A = {
     paidBody: 'Din X-kampanjbonus har betalats ut.',
     expiredBody: 'Tidsfristen på 24 timmar för att publicera på X har gått ut.',
     releasedBody: 'Kampanjbonusen har återförts till belöningspoolen.',
-    preparingBody: 'Din X-kampanjmöjlighet förbereds. Kontrollera den här belöningskvittensen igen om en liten stund.',
+    preparingBody: 'Din X-kampanjmöjlighet förbereds. Kontrollera det här belöningskvittot igen om en liten stund.',
     retry: 'Försök igen',
   },
   ro: {
@@ -69,8 +69,8 @@ export const REWARD_X_PROMOTION_EXPANDED_COPY_A = {
     payoutBody: 'تصدیق مکمل ہو گئی ہے۔ پروموشن بونس کی ادائیگی تیار کی جا رہی ہے۔',
     paidBody: 'آپ کا X پروموشن بونس ادا کر دیا گیا ہے۔',
     expiredBody: 'X پر پوسٹ کرنے کی 24 گھنٹے کی مہلت ختم ہو گئی ہے۔',
-    releasedBody: 'پروموشن بونس کی رقم ریوارڈ پول میں واپس کر دی گئی ہے۔',
-    preparingBody: 'آپ کے X پروموشن کا موقع تیار کیا جا رہا ہے۔ تھوڑی دیر بعد اس ریوارڈ رسید کو دوبارہ دیکھیں۔',
+    releasedBody: 'پروموشن بونس کی رقم انعامی پول میں واپس کر دی گئی ہے۔',
+    preparingBody: 'آپ کے X پروموشن کا موقع تیار کیا جا رہا ہے۔ تھوڑی دیر بعد اس انعامی رسید کو دوبارہ دیکھیں۔',
     retry: 'دوبارہ کوشش کریں',
   },
   pcm: {

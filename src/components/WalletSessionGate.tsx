@@ -16,12 +16,14 @@ import { useWallet as useDappKitWallet } from '@vechain/dapp-kit-react';
 import { useWalletActionPending } from '@/components/WalletControl';
 import { fetchWalletSessionWithTransientRetry } from '@/lib/walletSessionReadRetry';
 import { Brand } from '@/components/Brand';
+import { WaitingScreen } from '@/components/WaitingScreen';
 import { HeldMissionProgressPanel } from '@/components/HeldMissionProgressPanel';
 import { SybilAppealForm } from '@/components/SybilAppealForm';
 import { RestrictedApprovedRewardClaims } from '@/components/RestrictedApprovedRewardClaims';
 import {
   LegalConsentGate,
 } from '@/components/LegalConsentGate';
+import { earlyAccessIsClear } from '@/lib/homeOwnPanels';
 import {
   useLiveWalletRestriction,
 } from '@/hooks/useLiveWalletRestriction';
@@ -179,18 +181,9 @@ async function readWalletRestriction(wallet: string): Promise<RestrictionKind | 
 
 function WalletSessionBrandSurface() {
   return (
-    <div
-      aria-hidden="true"
-      style={{
-        minHeight: '100dvh',
-        display: 'grid',
-        placeItems: 'center',
-        background:
-          'var(--gx-bg)',
-      }}
-    >
+    <WaitingScreen>
       <Brand compact />
-    </div>
+    </WaitingScreen>
   );
 }
 
@@ -914,7 +907,9 @@ export function WalletSessionGate({
     try {
       await ensureWalletSession(walletAddress);
       checkingParticipation = true;
-      const activeRestriction = await readWalletRestriction(walletAddress);
+      const activeRestriction = await earlyAccessIsClear(walletAddress)
+        ? null
+        : await readWalletRestriction(walletAddress);
 
       if (attemptRef.current !== attempt) {
         return;

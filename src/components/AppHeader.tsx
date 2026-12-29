@@ -185,13 +185,10 @@ export function AppHeader({
           .languageSelect{max-width:108px;height:34px;padding:0 24px 0 9px;border-radius:11px;font-size:.7rem}
           .accountChip{min-height:34px;padding:0 10px;border-radius:11px;font-size:.68rem}
         }
-        @media (max-width:360px){
-          .topBar{display:grid;grid-template-columns:1fr;gap:8px}
-          .topBar :global(.brand){justify-self:start}
-          .topActions{width:100%;align-items:stretch}
-          .utilityActions{justify-content:space-between}
-          .accountChip{justify-self:end;align-self:flex-end}
-          .languageSelect{width:96px;max-width:96px}
+        /* Wallet and buttons stay beside the logo in one row, also on the narrowest phones. */
+        @media (max-width:340px){
+          .utilityActions,.externalLinkActions{gap:4px}
+          .headerIconLink,.topBar :global(.notificationHistoryBell){width:32px;height:32px;flex-basis:32px}
         }
         @media (prefers-reduced-motion:reduce){
           .headerIconLink,.accountChip{transition:none}

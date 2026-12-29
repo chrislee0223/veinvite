@@ -123,7 +123,7 @@ test('node profile remains non-blocking and desktop keeps the mobile-width Netwo
   assert.match(networkSource, /\.profileCard\.hasParentReturn\{bottom:52px\}/);
   assert.doesNotMatch(homeSource, /@media \(min-width:561px\)/);
   assert.doesNotMatch(networkSource, /@media\(max-width:560px\)/);
-  assert.match(homeSource, /\.screen \{[^}]*padding:22px 16px 118px[^}]*background:var\(--gx-bg\)/);
+  assert.match(homeSource, /\.screen \{[^}]*padding:22px 16px calc\(76px \+ var\(--gx-nav-gap\)\)[^}]*background:var\(--gx-bg\)/);
   assert.match(homeSource, /\.screen\.networkScreen \{[^}]*height:100svh[^}]*display:flex[^}]*flex-direction:column/);
   assert.match(homeSource, /\.networkTabViewport \{[^}]*width:min\(100%,520px\)[^}]*max-height:720px[^}]*margin:0 auto[^}]*flex:1 1 auto[^}]*display:flex/);
   assert.doesNotMatch(homeSource, /\.screen\.networkScreen \{[^}]*width:/);
@@ -132,9 +132,9 @@ test('node profile remains non-blocking and desktop keeps the mobile-width Netwo
   assert.doesNotMatch(homeSource, /\.networkScreen \.topBar/);
   assert.doesNotMatch(homeSource, /\.networkScreen \.topActions/);
   assert.doesNotMatch(homeSource, /\.networkScreen \.accountChip/);
-  assert.match(bottomNavigationSource, /\.bottomNavigation \{[^}]*padding: 0 12px calc\(10px \+ env\(safe-area-inset-bottom\)\)/);
-  assert.match(bottomNavigationSource, /\.bottomNavigation > div \{[^}]*min-height: 70px[^}]*padding: 6px[^}]*border-radius: 23px/);
-  assert.match(bottomNavigationSource, /button \{[^}]*min-height: 56px[^}]*padding: 6px 3px[^}]*grid-template-rows: 21px auto/);
+  assert.match(bottomNavigationSource, /\.bottomNavigation \{[^}]*bottom: var\(--gx-nav-gap\)[^}]*padding: 0 16px/);
+  assert.match(bottomNavigationSource, /\.bottomNavigation > div \{[^}]*min-height: 52px[^}]*margin: 0 auto/);
+  assert.match(bottomNavigationSource, /button \{[^}]*min-height: 42px[^}]*padding: 0[^}]*grid-template-rows: 25px/);
   assert.doesNotMatch(bottomNavigationSource, /\.bottomNavigation\[data-veinvite-active-tab='guide'\]/);
   assert.match(networkHubSource, /\.networkHubState\{[^}]*padding:27px 18px 25px/);
   assert.doesNotMatch(networkHubSource, /@media\(max-width:560px\)/);
@@ -189,7 +189,7 @@ test('layout editing auto-saves completed actions and keeps camera state separat
   assert.match(networkSource, /const commitCurrentDraftWorkspace = useCallback/);
   assert.match(networkSource, /persistFocusWorkspace\(current\)/);
   assert.match(networkSource, /const finishLayoutEdit = useCallback/);
-  assert.match(networkSource, /onClick=\{editingLayout \? finishLayoutEdit : beginLayoutEdit\}/);
+  assert.match(networkSource, /onClick=\{finishLayoutEdit\}/);
   assert.doesNotMatch(networkSource, /const cancelLayoutEdit = useCallback/);
   assert.doesNotMatch(networkSource, /const resetLayoutEdit = useCallback/);
   assert.doesNotMatch(networkSource, /const saveLayoutEdit = useCallback/);
@@ -294,7 +294,7 @@ test('group rendering and drag start use indexed wallet lookups at larger networ
   assert.match(networkSource, /const child = childByWallet\.get\(keyWallet\(key\)\)/);
 
   const edgesStart = networkSource.indexOf('{visibleGroups.filter((group) => group.collapsed === false).flatMap');
-  const slotEdgesStart = networkSource.indexOf('{positionedInviteSlots.map((slot, index) => {', edgesStart);
+  const slotEdgesStart = networkSource.indexOf('{positionedInviteSlots.map((slot) => (', edgesStart);
   assert.ok(edgesStart >= 0 && slotEdgesStart > edgesStart);
   assert.doesNotMatch(networkSource.slice(edgesStart, slotEdgesStart), /visibleChildren\.find/);
 
@@ -328,8 +328,8 @@ test('group hubs have a distinct solid visual language from invite slots', () =>
   assert.match(networkSource, /\.groupMemberEdge\{[^}]*stroke-width:\.82\}/);
   assert.match(networkSource, /\.groupNode\{[^}]*border:1\.2px solid/);
   assert.doesNotMatch(networkSource, /\.groupNode\.expanded\{[^}]*border-style:dashed/);
-  assert.match(networkSource, /\.slotEdgePulse\{[^}]*stroke-dasharray:5 38/);
-  assert.match(networkSource, /\.slotCircle\{[^}]*border:1px dashed/);
+  assert.match(networkSource, /\.edge\.slotEdgeBase\{[^}]*stroke-dasharray:3 7/);
+  assert.match(networkSource, /\.slotCircle\{[^}]*border:1\.3px dashed/);
 });
 
 test('group hubs use a refined fixed rounded-square visual without changing interaction geometry', () => {
@@ -353,9 +353,7 @@ test('Network toolbar keeps navigation controls before edit and group controls',
   const view = controls.indexOf('<div className="viewControls">');
   const layout = controls.indexOf('<div className="layoutControls">');
   assert.ok(view >= 0 && layout > view);
-  const zoomOut = controls.indexOf('zoomByButton(-1)');
-  const zoomIn = controls.indexOf('zoomByButton(1)');
-  assert.ok(zoomOut >= 0 && zoomIn > zoomOut);
+  assert.doesNotMatch(controls, /zoomBy/);
 });
 
 test('workspace copy covers every supported locale through a typed record', () => {
@@ -377,21 +375,16 @@ test('single runtime keeps the authenticated read-only Network API contract', ()
   assert.doesNotMatch(workspaceSource, /supabase|fetch\(|\/api\//);
 });
 
-test('Network toolbar shows only the localized total count and does not expose round growth', () => {
+test('Network floating tools repeat no count and does not expose round growth', () => {
   const utilityStart = networkSource.indexOf('className="networkUtilityRow"');
   const searchStart = networkSource.indexOf('className="networkSearchRow"', utilityStart);
   const utilitySource = networkSource.slice(utilityStart, searchStart);
-  assert.match(utilitySource, /className="summaryTotal"/);
-  assert.match(utilitySource, /NETWORK_TOTAL_COPY\[locale as SupportedLocale\]/);
-  assert.match(utilitySource, /headerNetwork\.toLocaleString\(\)/);
+  assert.doesNotMatch(utilitySource, /summaryTotal/);
   assert.doesNotMatch(utilitySource, /headerThisRound|t\.thisRound|className="growth"/);
   assert.doesNotMatch(networkSource, /const headerThisRound/);
 });
 
 test('Network localized content stays bounded and RTL overlays adapt without mirroring the graph', () => {
-  assert.match(networkSource, /className="summaryTotal"/);
-  assert.match(networkSource, /NETWORK_TOTAL_COPY\[locale as SupportedLocale\]/);
-  assert.match(networkSource, /\.summaryTotal span\{[^}]*overflow:hidden[^}]*text-overflow:ellipsis/);
   assert.match(networkSource, /\.networkSearchRow\{[^}]*position:absolute[^}]*top:44px[^}]*inset-inline:6px/);
   assert.match(networkSource, /\.nodeProgressStatus\{[^}]*overflow:hidden[^}]*text-overflow:ellipsis/);
   assert.match(networkSource, /\.slotNode>strong\{[^}]*width:92px[^}]*overflow:hidden[^}]*text-overflow:ellipsis/);
@@ -424,7 +417,7 @@ test('Network first paint is immediate, warmed, and never swaps to a blocking lo
   assert.match(networkRouteSource, /p_round_start_at:\s*null/);
   assert.match(networkRouteSource, /p_round_end_at:\s*null/);
   assert.doesNotMatch(networkSource, /options\.fast|params\.set\('fast'/);
-  assert.match(networkSource, /getCachedNetworkRoot\(wallet\)/);
+  assert.match(networkSource, /getLastKnownNetworkRoot\(wallet\)/);
   assert.match(networkSource, /provisionalNetworkData\(wallet\)/);
   assert.match(networkSource, /rememberNetworkRoot\(requestWallet, payload\)/);
   assert.match(networkSource, /await fetchNetwork\(requestWallet,[\s\S]*signal: controller\.signal/);
@@ -486,7 +479,7 @@ test('two invite slots are current capacity, not a lifetime two-branch limit', (
   assert.match(networkSlotsRouteSource, /state: row\.status === 'PENDING_ACCEPTANCE' \? 'PENDING' as const : 'IN_PROGRESS' as const/);
   assert.match(networkSlotsRouteSource, /completedSteps/);
   assert.match(networkSource, /\/api\/network\/slots\?wallet=/);
-  assert.match(networkSource, /getCachedNetworkInviteSlots\(wallet\)/);
+  assert.match(networkSource, /getLastKnownNetworkInviteSlots\(wallet\)/);
   assert.match(networkSource, /rememberNetworkInviteSlots\(wallet, slots\)/);
   assert.match(networkSlotCacheSource, /STORAGE_KEY = 'veinvite_network_invite_slots_v1'/);
   assert.match(networkSlotCacheSource, /window\.sessionStorage/);
@@ -498,7 +491,7 @@ test('two invite slots are current capacity, not a lifetime two-branch limit', (
 test('invite slot state retries transient failures and refreshes when the app resumes', () => {
   assert.match(networkSource, /SLOT_RETRY_DELAY_MS\s*=\s*650/);
   assert.match(networkSource, /SLOT_REFRESH_MIN_INTERVAL_MS\s*=\s*1_500/);
-  assert.match(networkSource, /SLOT_REQUEST_TIMEOUT_MS\s*=\s*2_000/);
+  assert.match(networkSource, /SLOT_REQUEST_TIMEOUT_MS\s*=\s*5_000/);
   assert.match(networkSource, /const fetchSlotResponse = async/);
   assert.match(networkSource, /signal: requestController\.signal/);
   assert.match(networkSource, /slots\.length === 2 \? slots : null/);
@@ -550,16 +543,14 @@ test('single runtime keeps the approved radial Network visual and deliberate mot
   );
   assert.match(
     networkGeometrySource,
-    /const GOLDEN_ANGLE/,
+    /const FIRST_RING_DEGREES/,
   );
   assert.match(networkSource, /nodeCircle focusCircle/);
   assert.match(networkSource, /className="slotCircle"/);
   assert.match(networkSource, /\{u\.available\}/);
   assert.match(networkSource, /slotEdgeBase/);
-  assert.match(networkSource, /slotEdgePulse/);
-  assert.match(networkSource, /@keyframes networkSlotFlow/);
+  assert.match(networkSource, /<ElasticNetwork ready=\{rootSceneReady\} still=\{editingLayout\} scale=\{view\.scale\} \/>/);
   assert.match(networkSource, /@keyframes networkYouIntro/);
-  assert.match(networkSource, /@keyframes networkNodeBloom/);
   assert.match(networkSource, /setView\(centeredView\(stageSize, 1\)\)/);
   assert.match(networkSource, /if \(!rootTopologyReady\) return/);
   assert.match(networkSource, /if \(!inviteSlotsReady\) return/);
@@ -570,38 +561,31 @@ test('single runtime keeps the approved radial Network visual and deliberate mot
   assert.doesNotMatch(networkSource, /background-size:auto,28px 28px,28px 28px/);
 });
 
-test('Network hides the world until root topology and both invite slots form one complete scene', () => {
+test('Network shows YOU at once and the rest when root topology and both invite slots form one complete scene', () => {
   assert.match(networkSource, /const rootSceneReady = rootTopologyReady && inviteSlotsReady/);
   assert.match(networkSource, /rootSceneReady \? 'sceneReady' : 'scenePending'/);
-  assert.match(networkSource, /\.worldContent\.scenePending\{opacity:0;pointer-events:none\}/);
+  assert.match(networkSource, /\.worldContent\.scenePending\{pointer-events:none\}\.worldContent\.scenePending>:not\(\.focusNode\)\{opacity:0\}/);
   assert.match(networkSource, /\.worldContent\.sceneReady\{opacity:1;transition:opacity 120ms ease-out\}/);
   assert.match(networkSource, /setInviteSlots\(cachedInviteSlots \?\? \[\]\)/);
 });
 
 test('Network top metric is a stable total-only value with no round placeholder transition', () => {
   assert.match(networkSource, /const headerNetwork =\s*headerMetrics\?\.network \?\? visibleRootData\.summary\.network/);
-  assert.match(networkSource, /className="summaryTotal"/);
+  assert.match(networkSource, /aria-label=\{`\$\{t\.networkSize\}: /);
   assert.match(networkSource, /headerNetwork\.toLocaleString\(\)/);
   assert.doesNotMatch(networkSource, /headerMetricsReady|metricsPending|metricsReady/);
   assert.doesNotMatch(networkSource, /const headerThisRound/);
 });
 
-test('Network center intro hands off to breathing without a restart jump', () => {
+test('Network center intro ends as a still ring without a jump', () => {
   assert.match(
     networkSource,
     /\.introActive \.focusNode::before\{animation:networkYouIntro \.72s ease-out both\}/,
   );
-  assert.doesNotMatch(
-    networkSource,
-    /\.introActive \.focusNode::before\{[^}]*networkYouBreath/,
-  );
+  assert.doesNotMatch(networkSource, /networkYouBreath/);
   assert.match(
     networkSource,
-    /@keyframes networkYouBreath\{0%,100%\{opacity:\.46;transform:scale\(\.96\)\}/,
-  );
-  assert.match(
-    networkSource,
-    /@keyframes networkYouIntro\{0%\{opacity:\.25;transform:scale\(\.78\)\}58%\{opacity:1;transform:scale\(1\.14\)\}100%\{opacity:\.46;transform:scale\(\.96\)\}\}/,
+    /@keyframes networkYouIntro\{0%\{opacity:\.25;transform:scale\(\.78\)\}58%\{opacity:1;transform:scale\(1\.14\)\}100%\{opacity:1;transform:scale\(1\)\}\}/,
   );
   assert.match(networkSource, /const INTRO_HOLD_MS = 150/);
   assert.match(networkSource, /const FIT_TRANSITION_MS = 760/);
@@ -631,10 +615,10 @@ test('sparse root entry keeps YOU centered and uses a scene zoom-out instead of 
       '.sparseRootIntro.introActive .worldContent.sceneReady{animation:networkSparseRootIntro ${FIT_TRANSITION_MS}ms ${INTRO_HOLD_MS}ms cubic-bezier(.18,.82,.2,1) both}',
     ),
   );
-  assert.match(networkSource, /@keyframes networkSparseRootIntro\{0%\{scale:1\.14\}100%\{scale:1\}\}/);
+  assert.match(networkSource, /@keyframes networkSparseRootIntro\{0%,100%\{scale:1\}40%\{scale:1\.04\}\}/);
   assert.match(
     networkSource,
-    /\.sparseRootIntro\.introActive \.focusNode::before\{animation:none;opacity:\.46;transform:scale\(\.96\)\}/,
+    /\.sparseRootIntro\.introActive \.focusNode::before\{animation:none\}/,
   );
   assert.match(
     networkSource,
@@ -665,7 +649,7 @@ test('Network entry repeats a stable YOU-to-fit motion on every mount without st
   assert.match(networkSource, /onWheel[\s\S]*stopIntroForInteraction\(\)/);
 });
 
-test('completed Network nodes show descendant counts below the node while active invitations keep progress status', () => {
+test('friends carry their own friends as dots, not as a number, while active invitations keep progress status', () => {
   const childStart = networkSource.indexOf('{visibleChildren.map((child) => {');
   const groupStart = networkSource.indexOf('{visibleGroups.map((group) => {', childStart);
   assert.ok(childStart >= 0 && groupStart > childStart);
@@ -673,8 +657,8 @@ test('completed Network nodes show descendant counts below the node while active
 
   assert.match(childMarkup, /child\.status === 'IN_PROGRESS'/);
   assert.match(childMarkup, /nodeProgressStatus/);
-  assert.match(childMarkup, /<NetworkCountGlyph \/>/);
-  assert.match(childMarkup, /child\.network\.toLocaleString\(\)/);
+  assert.doesNotMatch(childMarkup, /<NetworkCountGlyph \/>/);
+  assert.match(networkSource, /<NetworkFriendDots friends=\{dottedFriends\}/);
   assert.match(childMarkup, /<span className="nodeCircle"><NetworkWalletIdentity address=\{child\.wallet\} showLabel=\{false\} \/><\/span>/);
   assert.match(childMarkup, /<span className="nodeMeta">[\s\S]*<strong><NetworkWalletLabel address=\{child\.wallet\} \/><\/strong>/);
   assert.doesNotMatch(childMarkup, /NetworkNodeIdentity/);
@@ -701,7 +685,8 @@ test('node labels and avatars share one cached Network identity renderer', () =>
   assert.match(networkIdentitySource, /formatCompactVechainDomain\(resolvedDomain\) \|\| nodeWallet\(address\)/);
   assert.match(networkIdentitySource, /getPicassoImage\(address\)/);
   assert.match(networkIdentitySource, /const imageClassName = displayUrl \? 'profileAvatar' : 'neutralAvatar'/);
-  assert.match(networkIdentitySource, /className="neutralAvatar avatarPending"/);
+  assert.match(networkIdentitySource, /const visibleUrl = displayUrl \|\| fallbackUrl/);
+  assert.doesNotMatch(networkIdentitySource, /avatarPending/);
   assert.match(networkIdentitySource, /rememberProfileAvatar\(requestAddress, profileAvatarUrl\)/);
 
   assert.match(networkSource, /<strong><NetworkWalletLabel address=\{currentData\.focusWallet\} \/><\/strong>/);
@@ -740,11 +725,7 @@ test('root center identity uses the wallet avatar and one compact label while th
 
   const controlsStart = networkSource.indexOf('<div className="viewControls">');
   const fitStart = networkSource.indexOf('className="fitButton"', controlsStart);
-  const controlsMarkup = networkSource.slice(controlsStart, fitStart);
-  assert.match(controlsMarkup, /className="youControl"/);
-  assert.match(controlsMarkup, /◎/);
-  assert.doesNotMatch(controlsMarkup, /controlLabel/);
-  assert.match(networkSource, /\.viewControls \.youControl\{width:28px!important;min-width:28px;max-width:28px/);
+  assert.ok(controlsStart >= 0 && fitStart > controlsStart);
 });
 
 test('wallet search is magnifier-first and avoids iPhone focus zoom without disabling pinch zoom', () => {
@@ -766,14 +747,7 @@ test('invite slot fallback geometry is shared and stable before and after stage 
     networkSource,
     /networkCanvasInviteSlotPoint as inviteSlotPoint/,
   );
-  assert.match(
-    networkGeometrySource,
-    /NETWORK_CANVAS_CENTER_X - 58/,
-  );
-  assert.match(
-    networkGeometrySource,
-    /NETWORK_CANVAS_CENTER_X \+ 64/,
-  );
+  assert.match(networkGeometrySource, /NETWORK_CANVAS_CENTER_X \+ \(index === 0 \? -62 : 62\)/);
   assert.doesNotMatch(
     networkGeometrySource,
     /isMobile/,
@@ -785,9 +759,6 @@ test('invite slot fallback geometry is shared and stable before and after stage 
 test('navigation animation honors reduced motion and keeps idle geometry stationary', () => {
   assert.match(networkSource, /worldContent\.nav-forward/);
   assert.match(networkSource, /worldContent\.nav-back/);
-  assert.match(networkSource, /networkSlotFlow/);
-  assert.match(networkSource, /networkYouBreath/);
-  assert.match(networkSource, /networkNodeBloom/);
   assert.match(networkSource, /prefers-reduced-motion:reduce/);
   assert.doesNotMatch(networkSource, /ambient.*translate/i);
   assert.doesNotMatch(networkSource, /setInterval\(/);
@@ -836,11 +807,11 @@ test('final Network gestures are coordinate-owned and deliberate', () => {
   assert.doesNotMatch(networkSource, /querySelectorAll<HTMLElement>/);
 });
 
-test('YOU return is separate from explicit Fit and multi-level back protects parent camera ownership', () => {
-  assert.match(networkSource, /const returnToYou = useCallback/);
+test('one overview button returns to YOU and shows everyone, and multi-level back protects parent camera ownership', () => {
+  assert.match(networkSource, /const showOverview = useCallback[\s\S]{0,420}moveToFocus\(currentData\.rootWallet, 'back'\)[\s\S]{0,60}fitNetwork\(\)/);
+  assert.match(networkSource, /setView\(rootCenteredFittedView\(stageSize, points\)\)/);
   assert.match(networkSource, /const fitNetwork = useCallback/);
-  assert.match(networkSource, /className="fitButton" onClick=\{\(\) => \{ stopIntroForInteraction\(\); fitNetwork\(\); \}\}/);
-  assert.match(networkSource, /onClick=\{returnToYou\}/);
+  assert.match(networkSource, /className="fitButton" onClick=\{showOverview\}/);
   assert.match(networkSource, /immediateParent && keyWallet\(immediateParent\) === target/);
 });
 
@@ -860,8 +831,7 @@ test('final group workspace keeps one React-owned membership path and one persis
   assert.match(workspaceSource, /export function toggleWorkspaceGroupCollapsed/);
   assert.match(networkSource, /className="groupsPanel"/);
   assert.match(networkSource, /className="groupBuilder"/);
-  assert.match(networkSource, /className=\{\`editLayoutButton\$\{editingLayout \? ' active' : ''\}\`\}/);
-  assert.match(networkSource, /<LayoutControlGlyph done=\{editingLayout\} \/>/);
+  assert.match(networkSource, /className="editLayoutButton active" onClick=\{finishLayoutEdit\}/);
   assert.match(networkSource, /<GroupsControlGlyph \/>/);
   assert.doesNotMatch(networkSource, /'✦'|'◉'/);
   assert.doesNotMatch(networkSource, /className="resetLayoutButton"/);
@@ -997,7 +967,6 @@ test('camera transitions use one cancellable timer across navigation and control
   assert.match(networkSource, /const beginCameraTransition = useCallback/);
   assert.match(networkSource, /clearCameraTransitionTimer\(\);[\s\S]{0,180}cameraTransitionTimerRef\.current = window\.setTimeout/);
   assert.match(networkSource, /beginCameraTransition\(NAVIGATION_MS\)/);
-  assert.match(networkSource, /beginCameraTransition\(240\)/);
   assert.match(networkSource, /beginCameraTransition\(FIT_TRANSITION_MS\)/);
   assert.match(networkSource, /beginCameraTransition\(220\)/);
   assert.doesNotMatch(networkSource, /window\.setTimeout\(\(\) => setCameraTransition\(false\)/);

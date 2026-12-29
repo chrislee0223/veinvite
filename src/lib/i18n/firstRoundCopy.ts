@@ -1,36 +1,50 @@
-import type { Locale, SupportedLocale } from './locales';
+import { isRtlLocale, type Locale, type SupportedLocale } from './locales.ts';
 
-/** Shown for the first five-level round only: its whole pool is shared under the earlier policy. */
-const COPY: Record<SupportedLocale, string> = {
-  en: 'This round’s pool is shared the previous way. The new rewards start next round.',
-  ko: '이번 라운드의 풀은 기존 방식으로 나눠요. 새 보상은 다음 라운드부터 시작돼요.',
-  zh: '本轮奖励池按原有方式分配，新奖励从下一轮开始。',
-  hi: 'इस राउंड का पूल पुराने तरीके से बाँटा जाएगा। नए इनाम अगले राउंड से शुरू होंगे।',
-  es: 'El fondo de esta ronda se reparte como hasta ahora. Las nuevas recompensas empiezan en la próxima ronda.',
-  ja: '今ラウンドのプールはこれまでの方式で分配します。新しい報酬は次のラウンドから始まります。',
-  it: 'Il fondo di questo round viene diviso come prima. Le nuove ricompense iniziano dal prossimo round.',
-  tr: 'Bu turun havuzu önceki yöntemle paylaştırılır. Yeni ödüller bir sonraki turda başlar.',
-  nl: 'De pot van deze ronde wordt nog op de oude manier verdeeld. De nieuwe beloningen starten volgende ronde.',
-  de: 'Der Pool dieser Runde wird noch wie bisher verteilt. Die neuen Prämien starten in der nächsten Runde.',
-  fr: 'La cagnotte de ce round est répartie comme avant. Les nouvelles récompenses commencent au prochain round.',
-  ar: 'تُوزَّع مكافآت هذه الجولة بالطريقة السابقة. تبدأ المكافآت الجديدة من الجولة القادمة.',
-  bn: 'এই রাউন্ডের পুল আগের নিয়মে ভাগ করা হবে। নতুন রিওয়ার্ড পরের রাউন্ড থেকে শুরু হবে।',
-  pt: 'O fundo desta rodada é dividido como antes. As novas recompensas começam na próxima rodada.',
-  ru: 'Пул этого раунда распределяется по-прежнему. Новые награды начнутся со следующего раунда.',
-  id: 'Dana ronde ini dibagi dengan cara sebelumnya. Reward baru dimulai pada ronde berikutnya.',
-  vi: 'Quỹ của vòng này được chia theo cách cũ. Phần thưởng mới bắt đầu từ vòng sau.',
-  'zh-tw': '本輪獎勵池按原有方式分配，新獎勵從下一輪開始。',
-  sv: 'Den här rundans pott delas som tidigare. De nya belöningarna börjar nästa runda.',
-  ro: 'Fondul acestei runde se împarte ca până acum. Noile recompense încep din runda următoare.',
-  ur: 'اس راؤنڈ کا فنڈ پرانے طریقے سے تقسیم ہوگا۔ نئے انعامات اگلے راؤنڈ سے شروع ہوں گے۔',
-  pcm: 'Dem go share this round pool the old way. New rewards go start next round.',
-  arz: 'مكافآت الجولة دي بتتوزع بالطريقة القديمة. المكافآت الجديدة هتبدأ من الجولة الجاية.',
-  mr: 'या राउंडचा पूल आधीच्या पद्धतीने वाटला जाईल. नवीन रिवॉर्ड पुढच्या राउंडपासून सुरू होतील.',
-  te: 'ఈ రౌండ్ పూల్‌ను పాత పద్ధతిలో పంచుతాం. కొత్త రివార్డులు తర్వాతి రౌండ్ నుంచి మొదలవుతాయి.',
-  sw: 'Mfuko wa raundi hii unagawanywa kwa njia ya awali. Zawadi mpya zinaanza raundi ijayo.',
-  ha: 'Ana raba asusun wannan zagaye ta tsohuwar hanya. Sabbin lada za su fara a zagaye na gaba.',
-  el: 'Το ταμείο αυτού του γύρου μοιράζεται όπως πριν. Οι νέες ανταμοιβές ξεκινούν στον επόμενο γύρο.',
-  cs: 'Odměny tohoto kola se dělí jako dosud. Nové odměny začnou příští kolo.',
+/**
+ * Home during the first five-level round only. New missions are paid from the next round's pool, so the
+ * card shows an estimate of it and names no round: [title, how the leader reward is earned].
+ */
+const COPY: Record<SupportedLocale, readonly [title: string, leader: string]> = {
+  en: ['Reward pool', 'Each round, earn for the most successful direct invites among inviters who use VeBetter and vote.'],
+  ko: ['보상 풀', '라운드마다 활동하고 투표한 초대자 중 직접 초대 성공이 가장 많으면 보상을 받아요.'],
+  zh: ['奖励池', '每轮使用 VeBetter 并投票的邀请人中，直接邀请成功人数最多者可获得奖励。'],
+  hi: ['रिवॉर्ड पूल', 'हर राउंड में VeBetter इस्तेमाल करके वोट करने वालों में सबसे ज़्यादा सफल सीधे आमंत्रण पर रिवॉर्ड मिलता है।'],
+  es: ['Fondo de recompensas', 'En cada ronda gana quien logra más invitaciones directas entre quienes usan VeBetter y votan.'],
+  ja: ['報酬プール', 'ラウンドごとに、活動して投票した招待者のうち、直接招待の成功数が最も多いと受け取れます。'],
+  it: ['Fondo ricompense', 'In ogni round guadagna chi ottiene più inviti diretti riusciti tra chi usa VeBetter e vota.'],
+  tr: ['Ödül havuzu', 'Her turda VeBetter’ı kullanıp oy verenler arasında en çok başarılı doğrudan daveti yapan kazanır.'],
+  nl: ['Beloningspot', 'Elke ronde verdien je met de meeste geslaagde directe uitnodigingen onder wie VeBetter gebruikt en stemt.'],
+  de: ['Belohnungspool', 'In jeder Runde verdienst du mit den meisten erfolgreichen direkten Einladungen unter allen, die VeBetter nutzen und abstimmen.'],
+  fr: ['Cagnotte', 'À chaque round, gagnez en réussissant le plus d’invitations directes parmi ceux qui utilisent VeBetter et votent.'],
+  ar: ['صندوق المكافآت', 'في كل جولة تحصل على مكافأة إذا حققت أكبر عدد من الدعوات المباشرة الناجحة بين الداعين الذين استخدموا VeBetter وصوّتوا.'],
+  bn: ['রিওয়ার্ড পুল', 'প্রতি রাউন্ডে VeBetter ব্যবহার করে ভোট দেওয়া আমন্ত্রণকারীদের মধ্যে সবচেয়ে বেশি সফল সরাসরি আমন্ত্রণ হলে রিওয়ার্ড পাবেন।'],
+  pt: ['Fundo de recompensas', 'Em cada rodada, ganha quem tiver mais convites diretos concluídos entre quem usa o VeBetter e vota.'],
+  ru: ['Призовой фонд', 'В каждом раунде награду получает тот, у кого больше всего успешных прямых приглашений среди тех, кто пользовался VeBetter и голосовал.'],
+  id: ['Dana reward', 'Di setiap ronde, dapatkan reward jika undangan langsung kamu paling banyak berhasil di antara pengundang yang memakai VeBetter dan memberikan suara.'],
+  vi: ['Quỹ thưởng', 'Mỗi vòng, nhận thưởng khi có nhiều lời mời trực tiếp thành công nhất trong số người mời đã dùng VeBetter và bỏ phiếu.'],
+  'zh-tw': ['獎勵池', '每輪使用 VeBetter 並投票的邀請人中，直接邀請成功人數最多的人可獲得獎勵。'],
+  sv: ['Belöningspott', 'Varje runda tjänar du om du har flest lyckade direkta inbjudningar bland dem som använder VeBetter och röstar.'],
+  ro: ['Fond de recompense', 'În fiecare rundă câștigă cine are cele mai multe invitații directe reușite dintre cei care folosesc VeBetter și votează.'],
+  ur: ['انعامی فنڈ', 'ہر راؤنڈ میں VeBetter استعمال کرنے اور ووٹ دینے والوں میں سب سے زیادہ کامیاب براہِ راست دعوتوں پر انعام ملتا ہے۔'],
+  pcm: ['Reward pool', 'Every round, you go earn if your direct invites wey succeed pass, among people wey use VeBetter and vote.'],
+  arz: ['صندوق المكافآت', 'في كل جولة بتكسب لو عندك أكتر دعوات مباشرة ناجحة بين اللي استخدموا VeBetter وصوّتوا.'],
+  mr: ['रिवॉर्ड पूल', 'प्रत्येक राउंडमध्ये VeBetter वापरून मत देणाऱ्यांमध्ये सर्वाधिक यशस्वी थेट आमंत्रणे असल्यास रिवॉर्ड मिळतो.'],
+  te: ['రివార్డ్ పూల్', 'ప్రతి రౌండ్‌లో VeBetter వాడి ఓటు వేసిన వారిలో మీ నేరుగా చేసిన విజయవంతమైన ఆహ్వానాలు అందరికంటే ఎక్కువ ఉంటే రివార్డ్ వస్తుంది.'],
+  sw: ['Mfuko wa zawadi', 'Kila raundi, pata zawadi ukiwa na mialiko ya moja kwa moja iliyofaulu zaidi kati ya waalikaji waliotumia VeBetter na kupiga kura.'],
+  ha: ['Asusun lada', 'A kowane zagaye, za ka samu lada idan ka fi yawan gayyatar kai tsaye da ta yi nasara cikin waɗanda suka yi amfani da VeBetter suka kaɗa ƙuri’a.'],
+  el: ['Ταμείο ανταμοιβών', 'Σε κάθε γύρο κερδίζει όποιος έχει τις περισσότερες επιτυχημένες άμεσες προσκλήσεις ανάμεσα σε όσους χρησιμοποιούν το VeBetter και ψηφίζουν.'],
+  cs: ['Fond odměn', 'V každém kole získá odměnu ten, kdo má nejvíc úspěšných přímých pozvánek mezi těmi, kdo používají VeBetter a hlasují.'],
 };
 
-export const firstRoundCopy = (locale: Locale): string => COPY[locale as SupportedLocale] ?? COPY.en;
+export const firstRoundCopy = (locale: Locale) => COPY[locale as SupportedLocale] ?? COPY.en;
+
+const ABOUT: Partial<Record<Locale, string>> = { ko: '약 ', ja: '約', zh: '约', 'zh-tw': '約' };
+/** Languages that read a comma as the decimal sign get no separator. */
+const DECIMAL_COMMA: readonly string[] = ['de', 'es', 'fr', 'it', 'nl', 'pt', 'ro', 'ru', 'cs', 'sv', 'el', 'tr', 'id', 'vi'];
+
+/** A whole, rounded amount: decimals would make an estimate look exact. */
+export const wholeB3tr = (locale: Locale, amount: number, about = false): string => {
+  const digits = DECIMAL_COMMA.includes(locale) ? String(amount) : amount.toLocaleString('en-US');
+  const text = `${about ? ABOUT[locale] ?? '~' : ''}${digits} B3TR`;
+  return isRtlLocale(locale) ? `\u2066${text}\u2069` : text;
+};

@@ -12,7 +12,9 @@ import {
 import type {
   PublishedNetworkLayoutSnapshot,
 } from '@/lib/networkPublishedLayout';
+import { withFriendActivity } from '@/lib/networkFriendActivity';
 import { enforceRateLimits } from '@/lib/rateLimitServer';
+import { previewV2Network } from '@/lib/rewards/multilevelPreviewDemand';
 import { normalizeAddress } from '@/lib/serverStore';
 import { supabaseAdmin } from '@/lib/supabaseServer';
 import {
@@ -73,6 +75,21 @@ type NetworkPayload = {
 };
 
 const NETWORK_RPC_TIMEOUT_MS = 5_000;
+const ACTIVITY_TIMEOUT_MS = 1_500;
+
+/** Only colours the picture, so the network never waits long for it and never fails because of it. */
+async function readFriendActivity(wallet: string): Promise<unknown> {
+  const network = previewV2Network();
+  if (!network) return null;
+  try {
+    const { data, error } = await supabaseAdmin
+      .rpc('multilevel_preview_friends_v2', { p_network: network, p_wallet: wallet.toLowerCase() })
+      .abortSignal(AbortSignal.timeout(ACTIVITY_TIMEOUT_MS));
+    return error ? null : data;
+  } catch {
+    return null;
+  }
+}
 
 function walletAuthResponse(error: unknown): NextResponse | null {
   if (!(error instanceof WalletAuthenticationError)) return null;
@@ -118,14 +135,13 @@ async function attachPublishedLayout({
   rootWallet,
   focusWallet,
   payload,
+  enabled,
 }: {
   rootWallet: string;
   focusWallet: string;
   payload: NetworkPayload;
+  enabled: boolean;
 }): Promise<NetworkPayload> {
-  const enabled =
-    await canUseNetworkPublicLayout(rootWallet);
-
   if (!enabled) {
     return {
       ...payload,
@@ -197,19 +213,25 @@ export async function GET(request: NextRequest) {
 
   const search = normalizeSearch(request.nextUrl.searchParams.get('q'));
   const isSearch = search.length >= 3;
-  const rateLimitResponse = await enforceRateLimits([
-    {
-      scope: isSearch ? 'network_search_wallet' : 'network_read_wallet',
-      subject: rootWallet,
-      limit: isSearch ? 24 : 90,
-      windowSeconds: 60,
-    },
+  // Four small independent reads: asked for together, judged in the same order as before.
+  const [rateLimitResponse, surfaceEnabled, canaryWallet, publicLayoutEnabled] = await Promise.all([
+    enforceRateLimits([
+      {
+        scope: isSearch ? 'network_search_wallet' : 'network_read_wallet',
+        subject: rootWallet,
+        limit: isSearch ? 24 : 90,
+        windowSeconds: 60,
+      },
+    ]),
+    canUseNetworkSurface('my', rootWallet),
+    isNetworkCanaryWallet(rootWallet),
+    canUseNetworkPublicLayout(rootWallet),
   ]);
   if (rateLimitResponse) return rateLimitResponse;
 
   // Resolve OFF/CANARY/ON before any chain request or recursive graph work.
   // Missing/unreadable configuration and missing canary membership fail closed.
-  if (!(await canUseNetworkSurface('my', rootWallet))) {
+  if (!surfaceEnabled) {
     return networkError(
       'NETWORK_DISABLED',
       'Network is temporarily unavailable.',
@@ -221,7 +243,7 @@ export async function GET(request: NextRequest) {
   // Canary wallets exercise the exact same production React runtime as every
   // other wallet. Only the server-side graph data is synthetic, so camera,
   // gestures, navigation and layout cannot diverge into a second UI version.
-  if (await isNetworkCanaryWallet(rootWallet)) {
+  if (canaryWallet) {
     const payload = buildNetworkCanaryFixture(rootWallet, focusWallet, search, null);
     if (payload.error === 'FOCUS_NOT_IN_NETWORK') {
       return networkError(
@@ -233,13 +255,13 @@ export async function GET(request: NextRequest) {
     const responsePayload = isSearch
       ? {
           ...(payload as NetworkPayload),
-          publicLayoutPublishingEnabled:
-            await canUseNetworkPublicLayout(rootWallet),
+          publicLayoutPublishingEnabled: publicLayoutEnabled,
         }
       : await attachPublishedLayout({
           rootWallet,
           focusWallet,
           payload: payload as NetworkPayload,
+          enabled: publicLayoutEnabled,
         });
     return NextResponse.json(responsePayload, {
       headers: {
@@ -249,6 +271,7 @@ export async function GET(request: NextRequest) {
     });
   }
 
+  const activityRead = isSearch ? null : readFriendActivity(focusWallet);
   const rpcController = new AbortController();
   const rpcTimer = setTimeout(
     () => rpcController.abort(),
@@ -318,16 +341,20 @@ export async function GET(request: NextRequest) {
     return networkError('INVALID_WALLET', 'Invalid wallet address.', 400);
   }
 
+  if (payload.children?.length && activityRead) {
+    payload.children = withFriendActivity(payload.children, await activityRead);
+  }
+
   const responsePayload = isSearch
     ? {
         ...payload,
-        publicLayoutPublishingEnabled:
-          await canUseNetworkPublicLayout(rootWallet),
+        publicLayoutPublishingEnabled: publicLayoutEnabled,
       }
     : await attachPublishedLayout({
         rootWallet,
         focusWallet,
         payload,
+        enabled: publicLayoutEnabled,
       });
 
   return NextResponse.json(responsePayload, {
