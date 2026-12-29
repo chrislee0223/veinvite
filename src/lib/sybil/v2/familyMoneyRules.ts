@@ -2,9 +2,17 @@
 export const FAMILY_DEPTH = 5;
 export const WATCH_BLOCKS = 259_200;
 export const MIN_B3TR_WEI = 500_000_000_000_000_000n;
-const MIN_SUPPORT_WEI = { B3TR: 1_000_000_000_000_000_000n, VTHO: 5_000_000_000_000_000_000n };
+export const MANY_FRIENDS = 3;
+export const DAY_BLOCKS = 8_640;
+export const HOUR_BLOCKS = 360;
+const QUICK_CHANGE_MS = 10 * 60 * 1000;
+export const MIN_SUPPORT_WEI = { B3TR: 1_000_000_000_000_000_000n, VTHO: 5_000_000_000_000_000_000n };
 const GATHER_SECONDS = 30 * 60;
-const GATHER_WALLETS = 3;
+const GATHER_WALLETS = 2;
+/** A wallet that this many people pay into is an exchange or a service, not one person's purse. */
+export const BUSY_SENDERS = 100;
+/** Amounts an invitee may send to the inviter without a review. The database rule has its own copy. */
+export const RETURN_WEI = { B3TR: 10n ** 18n, VOT3: 10n ** 18n, VET: 10n ** 18n, VTHO: 5n * 10n ** 18n };
 
 export type Support = { sender: string; asset: 'B3TR' | 'VTHO'; totalAmountWei: string; lastTxId?: string };
 export type SupportFinding = {
@@ -49,7 +57,7 @@ export function supportFindings(
   return [...found.values()];
 }
 
-/** Three different friends sending to one plain wallet within half an hour. */
+/** Two different friends sending to one plain wallet within half an hour. */
 export function gatheringSinks(wallet: string, rows: Gathering[]): string[] {
   const sinks = new Set(rows.filter(row => row.wallet === wallet).map(row => row.sink));
   return [...sinks].filter(sink => {
@@ -60,6 +68,30 @@ export function gatheringSinks(wallet: string, rows: Gathering[]): string[] {
       return wallets.has(wallet) && wallets.size >= GATHER_WALLETS;
     });
   });
+}
+
+export type Funded = { code: string; vote: number; blocks: number[] };
+
+/** One sender paid for three or more friends within a day, and three or more of those voted within the same hour. */
+export function fundedTogether(code: string, rows: Funded[]): string[] {
+  const starts = rows.flatMap(row => row.blocks);
+  for (const start of starts) {
+    const paid = rows.filter(row => row.blocks.some(block => block >= start && block <= start + DAY_BLOCKS));
+    if (!paid.some(row => row.code === code)) continue;
+    for (const first of paid) {
+      const voted = new Set(paid.filter(row => row.vote >= first.vote && row.vote <= first.vote + HOUR_BLOCKS).map(row => row.code));
+      if (voted.size >= MANY_FRIENDS && voted.has(code)) return [...voted].filter(other => other !== code).sort();
+    }
+  }
+  return [];
+}
+
+export type Seen = { first_seen_at: string; last_seen_at: string };
+
+/** Only the first and last visit are known. Two of those close together mean one person changed wallets. */
+export function changedQuickly(a: Seen, b: Seen): boolean {
+  const times = (row: Seen) => [Date.parse(row.first_seen_at), Date.parse(row.last_seen_at)];
+  return times(a).some(x => times(b).some(y => Math.abs(x - y) <= QUICK_CHANGE_MS));
 }
 
 /** Nothing new is read once the watch after the vote is over. */

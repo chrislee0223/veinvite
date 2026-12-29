@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 import ts from 'typescript';
 
-import { closeFamily, gatheringSinks, routineRecheckMs, supportFindings, watchEnd }
+import { changedQuickly, closeFamily, fundedTogether, gatheringSinks, routineRecheckMs, supportFindings, watchEnd }
   from '../src/lib/sybil/v2/familyMoneyRules.ts';
 import { groupCases, plainReasons } from '../src/lib/sybil/v2/reviewCases.ts';
 import { evaluateSybilV2Policy } from '../src/lib/sybil/v2/policy.ts';
@@ -43,12 +43,27 @@ test('a family is limited to five steps', () => {
   assert.equal(closeFamily(long, [w(7)]), false);
 });
 
-test('gathering needs three different wallets inside the window', () => {
+test('gathering needs two different wallets inside the window', () => {
   const row = (wallet, second, sink = w(90)) => ({ wallet, sink, second });
-  assert.deepEqual(gatheringSinks(w(1), [row(w(1), 0), row(w(2), 100), row(w(3), 1800)]), [w(90)]);
-  assert.deepEqual(gatheringSinks(w(1), [row(w(1), 0), row(w(2), 100), row(w(3), 1801)]), []);
-  assert.deepEqual(gatheringSinks(w(1), [row(w(1), 0), row(w(1), 5), row(w(2), 9)]), []);
-  assert.deepEqual(gatheringSinks(w(4), [row(w(1), 0), row(w(2), 1), row(w(3), 2)]), []);
+  assert.deepEqual(gatheringSinks(w(1), [row(w(1), 0), row(w(2), 1800)]), [w(90)]);
+  assert.deepEqual(gatheringSinks(w(1), [row(w(1), 0), row(w(2), 1801)]), []);
+  assert.deepEqual(gatheringSinks(w(1), [row(w(1), 0), row(w(1), 5)]), []);
+  assert.deepEqual(gatheringSinks(w(4), [row(w(1), 0), row(w(2), 1)]), []);
+});
+
+test('friends paid within a day count only when three of them also vote within an hour', () => {
+  const row = (code, block, vote) => ({ code, vote, blocks: [block, block] });
+  assert.deepEqual(fundedTogether('A', [row('A', 0, 9000), row('B', 50, 9100), row('C', 8640, 9360)]), ['B', 'C']);
+  assert.deepEqual(fundedTogether('A', [row('A', 0, 9000), row('B', 50, 9100), row('C', 8641, 9360)]), []);
+  assert.deepEqual(fundedTogether('A', [row('A', 0, 9000), row('B', 50, 9100), row('C', 100, 9361)]), []);
+  assert.deepEqual(fundedTogether('A', [row('A', 0, 9000), row('B', 50, 9100)]), []);
+  assert.deepEqual(fundedTogether('D', [row('A', 0, 9000), row('B', 1, 9000), row('C', 2, 9000), row('D', 3, 20000)]), []);
+});
+
+test('a wallet change is quick when two known visits are ten minutes apart at most', () => {
+  const seen = (first, last) => ({ first_seen_at: `2026-12-01T00:${first}:00Z`, last_seen_at: `2026-12-01T00:${last}:00Z` });
+  assert.equal(changedQuickly(seen('00', '05'), seen('15', '40')), true);
+  assert.equal(changedQuickly(seen('00', '05'), seen('16', '40')), false);
 });
 
 test('routine rechecks slow down and end', () => {
@@ -117,4 +132,8 @@ test('related holds become one case with a plain reason and advice', () => {
   const apart = groupCases([held('A', [w(1), w(10)]), held('BB', [w(2), w(20)], { confirmedNearby: 2 })]);
   assert.deepEqual(apart.map(x => x.advice), ['CHECK', 'BLOCK']);
   assert.match(plainReasons(['UNKNOWN'])[0], /확인/u);
+  const quick = groupCases([held('A', [w(1), w(10)]), held('BB', [w(2), w(20)], { codes: ['SHARED_BROWSER', 'SHARED_BROWSER_QUICK'] })]);
+  assert.deepEqual(quick.map(x => x.id), ['BB', 'A']);
+  assert.equal(quick[0].advice, 'CHECK');
+  assert.equal(quick[0].reasons.length, 1);
 });

@@ -7,6 +7,7 @@ import {
   FAMILY_DEPTH, MIN_B3TR_WEI, gatheringSinks, supportFindings, watchEnd,
   type Outgoing, type Support,
 } from '@/lib/sybil/v2/familyMoneyRules';
+import { isBusyWallet, manyFriendsPaid, paidInARow, sentToInviter, sharedBrowsers, type Fact } from '@/lib/sybil/v2/coordination';
 import type { SybilV2Signal } from '@/lib/sybil/v2/policy';
 import { TRANSFER_EVENT, matchReturnTransfers } from '@/lib/sybil/v2/returnWindow';
 import { SYBIL_V2_ANALYZER_VERSION } from '@/lib/sybil/v2/version';
@@ -19,6 +20,11 @@ const WEIGHT: Record<string, Pick<SybilV2Signal, 'family' | 'strength' | 'score'
   FAMILY_MISSION_SUPPORT: { family: 'FUNDING', strength: 'HIGH', score: 60 },
   MEMBER_MISSION_SUPPORT: { family: 'FUNDING', strength: 'MEDIUM', score: 30 },
   INVITER_B3TR_SUPPORT: { family: 'FUNDING', strength: 'MEDIUM', score: 28 },
+  INVITER_B3TR_REPEATED: { family: 'FUNDING', strength: 'HIGH', score: 60 },
+  FRIENDS_PAID_IN_A_ROW: { family: 'FUNDING', strength: 'HIGH', score: 60 },
+  INVITEE_COIN_RETURN: { family: 'POST_PAYOUT', strength: 'HIGH', score: 60 },
+  SHARED_BROWSER: { family: 'SECURITY_IDENTITY', strength: 'HIGH', score: 60 },
+  SHARED_BROWSER_QUICK: { family: 'SECURITY_IDENTITY', strength: 'MEDIUM', score: 30 },
 };
 // Database rules may take any stored HIGH fact, or any FUNDING fact, as support for an
 // automatic restriction. These rows stay outside both, so they only ever ask for a review.
@@ -159,6 +165,11 @@ export async function loadFamilySignals(
   const common = { invite_code: code, network, subject_wallet: wallet, analyzer_version: SYBIL_V2_ANALYZER_VERSION };
   const rows: Array<Record<string, unknown>> = [];
   const uplines = family.slice(1);
+  const inviter = invitation.inviter_wallet.toLowerCase();
+  const thor = ThorClient.at(getVeBetterNetworkConfig().nodeUrl);
+  const add = (facts: Fact[]) => rows.push(...facts.map(({ info, key, ...fact }) => ({ ...common, ...STORED,
+    observed_block: vote, ...fact, ...(info ? { strength: 'INFO', score: 0 } : {}),
+    dedupe_key: ['family', code, fact.signal_code, key].join(':') })));
 
   const senders = [...new Set(sources.map(row => row.sender))]
     .filter(sender => /^0x[0-9a-f]{40}$/u.test(sender) && !excluded.has(sender)).slice(0, MAX_SENDERS);
@@ -180,6 +191,13 @@ export async function loadFamilySignals(
         dedupe_key: ['family', code, found.code, found.sender].join(':') });
     }
   }
+  if (!excluded.has(inviter)) {
+    for (const facts of await Promise.all([
+      manyFriendsPaid(code, inviter, network, finalized, thor), sentToInviter(wallet, inviter, start, end, thor),
+    ])) add(facts);
+  }
+  if (vote !== null) add(await paidInARow(code, wallet, start, vote, network, finalized, excluded, thor));
+  add(await sharedBrowsers(wallet, network));
 
   const lastBlock = Number(last.data?.[0]?.observed_block ?? 0);
   const { nodeUrl } = getVeBetterNetworkConfig();
@@ -209,12 +227,18 @@ export async function loadFamilySignals(
   if (own.error) throw own.error;
   const sinks = [...new Set((own.data ?? []).map(row => String(row.related_wallet)))].slice(0, 50);
   if (sinks.length) {
-    const peers = await db.from('sybil_v2_evidence_records').select('subject_wallet,related_wallet,observed_at')
+    const peers = await db.from('sybil_v2_evidence_records').select('subject_wallet,related_wallet,observed_at,observed_block')
       .eq('network', network).eq('signal_code', OUTGOING).in('related_wallet', sinks)
       .order('observed_at', { ascending: false }).limit(1000);
     if (peers.error) throw peers.error;
-    const gathered = gatheringSinks(wallet, (peers.data ?? []).map(row => ({ wallet: String(row.subject_wallet),
+    const meetings = gatheringSinks(wallet, (peers.data ?? []).map(row => ({ wallet: String(row.subject_wallet),
       sink: String(row.related_wallet), second: Date.parse(String(row.observed_at)) / 1000 })));
+    const gathered: string[] = [];
+    for (const sink of meetings) {
+      const block = Math.max(...(peers.data ?? []).filter(row => row.related_wallet === sink && row.subject_wallet === wallet)
+        .map(row => Number(row.observed_block)));
+      if (!await isBusyWallet(sink, block, finalized, thor)) gathered.push(sink);
+    }
     await save(gathered.map(sink => ({ ...common, ...STORED, signal_code: 'SHARED_B3TR_GATHERING',
       related_wallet: sink, evidence: {},
       dedupe_key: ['family', code, 'gathering', sink].join(':') })));

@@ -60,7 +60,7 @@ export function SybilCaseList({ refreshKey, onOpen }: { refreshKey: unknown; onO
           <summary>새 초대가 멈춘 초대자 {data.paused.length}명 (할 일 없음)</summary>
           {data.paused.map(inviter => (
             <p className="paused" key={inviter.wallet} title={inviter.wallet}>
-              <span>{short(inviter.wallet)} · 시빌 친구 {inviter.count}명</span>
+              <span>{short(inviter.wallet)} · 시빌 피초대자 {inviter.count}명</span>
               <button type="button" onClick={() => void resume(inviter)}>다시 허용</button>
             </p>
           ))}
