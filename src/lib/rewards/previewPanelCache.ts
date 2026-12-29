@@ -2,6 +2,8 @@
  * The last good answer of each reward panel, kept in memory while the app is open. A screen that is opened
  * again shows it at once and asks for a newer one quietly. Nothing is kept past the end of its round.
  */
+import {POOL_QUERY,takeEarlyPool} from '../homeStartupPrefetch.ts';
+
 export type PoolState='READY'|'CHECKING'|'RETRY'|'DELAYED';
 export type Panel={round:number;closes?:string;poolState?:PoolState;state?:PoolState};
 type Kept={data:Panel;at:number};
@@ -42,10 +44,13 @@ export function readPanel(query:string):Promise<Panel> {
   const running=asked.get(query);
   if(running) return running;
   const controller=new AbortController();
-  const timeout=setTimeout(()=>controller.abort(),8000);
+  let timeout:ReturnType<typeof setTimeout>|undefined;
+  const early=query===POOL_QUERY?takeEarlyPool():null;
   const request=(async()=>{
     try {
-      const response=await fetch('/api/rewards/multilevel/claims?'+query,{cache:'no-store',signal:controller.signal});
+      const ahead=await early;
+      timeout=setTimeout(()=>controller.abort(),8000);
+      const response=ahead??await fetch('/api/rewards/multilevel/claims?'+query,{cache:'no-store',signal:controller.signal});
       if(!response.ok) throw Error('PANEL_UNAVAILABLE');
       const data=checked(query,await response.json());
       kept.set(query,{data,at:Date.now()});
@@ -69,3 +74,7 @@ export function warmPanel(query:string):Promise<void> {
   if(keptPanel(query)?.fresh) return Promise.resolve();
   return readPanel(query).then(()=>undefined,()=>undefined);
 }
+
+// Home starts reading the pool before any script has arrived. Keeping that answer now lets the amount
+// appear together with the screen instead of after it.
+if(typeof window!=='undefined'&&window.__veinviteEarlyPool) void warmPanel(POOL_QUERY);
