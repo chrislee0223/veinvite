@@ -8,9 +8,11 @@ import type {SupportedLocale} from '@/lib/i18n/locales';
 import {fill,roundRewardCopy} from '@/lib/i18n/roundRewardCopy';
 import {LEADERBOARD_COPY} from '@/lib/i18n/leaderboardCopy';
 import {COUNTRY_LEADERBOARD_COPY} from '@/lib/i18n/countryLeaderboardCopy';
+import {CommunityTotals} from './CommunityTotals';
 import {CountryFlag} from './CountryFlag';
 import {InfoCircleIcon} from './InfoCircleIcon';
 import {NetworkWalletIdentity} from './NetworkWalletIdentity';
+import type {CommunityTotals as Totals} from '@/lib/rewards/communityTotals';
 import {ranksQuery,warmPanel} from '@/lib/rewards/previewPanelCache';
 import {usePreviewPanel} from './usePreviewPanel';
 import podium from './PodiumRank.module.css';
@@ -24,7 +26,7 @@ function countryName(code:string,locale:SupportedLocale){
   try{return new Intl.DisplayNames([locale==='arz'?'ar':locale==='pcm'?'en':locale],{type:'region'}).of(code)??code;}catch{return code;}
 }
 
-type Ranks={rows:Row[];round:number};
+type Ranks={rows:Row[];round:number;totals?:Totals};
 type View={country:boolean;all:boolean;sort:string;page:number};
 type Shown={view:View;data:Ranks};
 
@@ -57,7 +59,10 @@ export function PreviewRanks({locale,wallet}:{locale:SupportedLocale;wallet?:str
   const head=(metric:string,text:string)=><th data-ranked={ranked(metric)}>{country?
     <button type="button" aria-pressed={sort===metric} onClick={()=>ask({sort:metric})}>{text}</button>:text}</th>;
   const amount=(wei:string)=>wei==='0'?'–':displayB3tr(wei);
-  return <section className={styles.board} data-tab-content aria-label={t.board}>
+  const totals=data?.totals;
+  return <>
+  {(totals||data===undefined)&&<CommunityTotals totals={totals} locale={locale}/>}
+  <section className={styles.board} data-tab-content aria-label={t.board}>
     <div className={styles.tabs}>{[false,true].map(c=><button type="button" key={String(c)} aria-pressed={asked.country===c}
       onClick={()=>ask({country:c,sort:c?'active':'total'})}>{c?t.countries:t.inviters}</button>)}</div>
     <div className={styles.bar}>
@@ -93,5 +98,5 @@ export function PreviewRanks({locale,wallet}:{locale:SupportedLocale;wallet?:str
         {rows.some(r=>r.pending)&&<p>{t.provisionalNote}</p>}
         {rows.some(r=>r.trophy)&&<p>🏆 {t.trophy}</p>}
     </div>}
-  </section>;
+  </section></>;
 }

@@ -24,9 +24,18 @@ SELECT pg_temp.expect('TWO_FRIENDS','{"joined":2,"active":0}');
 -- b and the inviter a are active. Only b came through an invite, so the totals show one active person.
 SELECT public.multilevel_preview_live_result_v2('testnet-staging',100,ARRAY[pg_temp.w('a'),pg_temp.w('b')],ARRAY[pg_temp.w('a'),pg_temp.w('b')]);
 SELECT pg_temp.expect('ONE_ACTIVE','{"joined":2,"active":1}');
+-- Still active while the next round has only just begun, and no longer after a whole round without activity.
+UPDATE pool_windows_v2 SET opens=now()-interval '8 days',closes=now()-interval '1 day' WHERE round_id=100;
+INSERT INTO pool_windows_v2 VALUES('testnet-staging',101,now()-interval '1 day',now()+interval '6 days',0);
+SELECT pg_temp.expect('NEXT_ROUND','{"joined":2,"active":1}');
 -- A blocked friend leaves both numbers.
 INSERT INTO public.sybil_v2_wallet_restrictions(wallet_address,network,status) VALUES(pg_temp.w('b'),'testnet-staging','ACTIVE');
 SELECT pg_temp.expect('BLOCKED','{"joined":1,"active":0}');
+DELETE FROM public.sybil_v2_wallet_restrictions WHERE wallet_address=pg_temp.w('b');
+SELECT pg_temp.expect('UNBLOCKED','{"joined":2,"active":1}');
+UPDATE pool_windows_v2 SET opens=now()-interval '2 hours',closes=now()-interval '1 hour' WHERE round_id=101;
+INSERT INTO pool_windows_v2 VALUES('testnet-staging',102,now()-interval '1 hour',now()+interval '6 days',0);
+SELECT pg_temp.expect('TWO_ROUNDS_LATER','{"joined":2,"active":0}');
 DO $$ BEGIN
  IF has_function_privilege('anon','public.multilevel_preview_totals_v2(text)','EXECUTE')
   OR has_function_privilege('authenticated','public.multilevel_preview_totals_v2(text)','EXECUTE')
