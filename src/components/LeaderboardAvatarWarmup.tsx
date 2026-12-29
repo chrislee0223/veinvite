@@ -10,6 +10,7 @@ import {
   readCachedLeaderboardDomain,
   rememberLeaderboardDomain,
 } from '@/lib/leaderboardDomainCache';
+import { rememberKnownName, rememberKnownPicture } from '@/lib/knownIdentity';
 import {
   readCachedProfileAvatar,
   rememberProfileAvatar,
@@ -63,6 +64,7 @@ function AvatarWarmProbe({ address }: { address: string }) {
       return;
     }
     rememberLeaderboardDomain(address, queriedDomain);
+    rememberKnownName(address, queriedDomain);
   }, [
     address,
     domainError,
@@ -86,6 +88,7 @@ function AvatarWarmProbe({ address }: { address: string }) {
     image.onload = () => {
       if (!active) return;
       rememberProfileAvatar(address, profileAvatarUrl);
+      rememberKnownPicture(address, image);
     };
     image.src = profileAvatarUrl;
 

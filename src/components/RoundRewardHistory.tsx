@@ -6,6 +6,7 @@ import type {SupportedLocale} from '@/lib/i18n/locales';
 import {b3trText,fill,roundRewardCopy,roundRewardTime} from '@/lib/i18n/roundRewardCopy';
 import {LEADERBOARD_COPY} from '@/lib/i18n/leaderboardCopy';
 import {fetchWithin} from '@/lib/fetchWithin';
+import {peekOwnPanel,takeOwnPanel} from '@/lib/homeOwnPanels';
 import type {RoundPayment,RoundPaymentPage} from '@/lib/rewards/roundRewardHistory';
 import {rewardNetwork} from '@/lib/rewards/roundRewardNetwork';
 import {getVeChainExplorerTransactionUrl} from '@/lib/vechainExplorer';
@@ -21,8 +22,9 @@ const shareState={PAID:'sharePaid',RETURNED:'shareReturned',PENDING:'notPaid'} a
 let kept:{wallet:string;rows:RoundPayment[];next:number|null}|null=null;
 
 export function RoundRewardHistory({wallet,locale,version}:{wallet:string;locale:SupportedLocale;version:string}) {
-  const [rows,setRows]=useState<RoundPayment[]|null>(()=>kept?.wallet===wallet?kept.rows:null);
-  const [next,setNext]=useState<number|null>(()=>kept?.wallet===wallet?kept.next:null);
+  const [first]=useState(()=>peekOwnPanel<RoundPaymentPage>('history',wallet)??(kept?.wallet===wallet?kept:null));
+  const [rows,setRows]=useState<RoundPayment[]|null>(first?.rows??null);
+  const [next,setNext]=useState<number|null>(first?.next??null);
   const [failed,setFailed]=useState(false);
   // A first read that failed proves nothing, so the list stays reachable until an answer says it is empty.
   const [unsure,setUnsure]=useState(false);
@@ -37,11 +39,14 @@ export function RoundRewardHistory({wallet,locale,version}:{wallet:string;locale
     request.current=controller;
     setBusy(true);setFailed(false);
     try {
-      const query=new URLSearchParams({wallet,panel:'history'});
-      if(before!==null) query.set('before',String(before));
-      const response=await fetchWithin(20000,'/api/rewards/multilevel/claims?'+query,{cache:'no-store',signal:controller.signal});
-      if(!response.ok) throw new Error('HISTORY_UNAVAILABLE');
-      const page=await response.json() as RoundPaymentPage;
+      let page=before===null?await takeOwnPanel<RoundPaymentPage>('history',wallet):null;
+      if(!page) {
+        const query=new URLSearchParams({wallet,panel:'history'});
+        if(before!==null) query.set('before',String(before));
+        const response=await fetchWithin(20000,'/api/rewards/multilevel/claims?'+query,{cache:'no-store',signal:controller.signal});
+        if(!response.ok) throw new Error('HISTORY_UNAVAILABLE');
+        page=await response.json() as RoundPaymentPage;
+      }
       if(controller.signal.aborted) return;
       setRows(previous=>before===null?page.rows:[...(previous??[]),...page.rows]);
       setNext(page.next);

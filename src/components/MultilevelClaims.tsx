@@ -8,6 +8,7 @@ import type {SupportedLocale} from '@/lib/i18n/locales';
 import {fill,roundRewardCopy} from '@/lib/i18n/roundRewardCopy';
 import {LEADERBOARD_COPY} from '@/lib/i18n/leaderboardCopy';
 import {fetchWithin} from '@/lib/fetchWithin';
+import {peekOwnPanel,takeOwnPanel} from '@/lib/homeOwnPanels';
 import type {WalletRound} from '@/lib/rewards/multilevelSharePolicy';
 import {useEffect, useRef, useState} from 'react';
 
@@ -26,6 +27,7 @@ function lastRounds(wallet:string) {
   const age=kept?Date.now()-kept.at:-1;
   return kept?.wallet===wallet&&age>=0&&age<KEEP_MS?kept.rounds:undefined;
 }
+type Page={waiting?:number|null;rounds?:WalletRound[];rows:Claim[];after:string|null};
 const endpoint='/api/rewards/multilevel/claims';
 
 function b3tr(wei:string) {
@@ -41,17 +43,19 @@ async function readPage(wallet:string, after:string|null, signal?:AbortSignal, p
   const response=await fetchWithin(20000,endpoint+'?'+query,{cache:'no-store',signal});
   if (response.status===401 || response.status===403) throw new Error('SESSION_REQUIRED');
   if (!response.ok) throw new Error('CLAIM_READ_FAILED');
-  return await response.json() as {waiting?:number|null;rounds?:WalletRound[];rows:Claim[];after:string|null};
+  return await response.json() as Page;
 }
 
 export function MultilevelClaims({wallet,locale,onDemand}:{wallet:string;locale:SupportedLocale;onDemand?:(d:{wallet:string;count:number})=>void}) {
   const t=roundRewardCopy(locale);
   // The older per-reward list below exists for testing only and stays in two languages.
   const korean=locale==='ko';
-  const [rounds,setRounds]=useState<WalletRound[]|undefined>(()=>lastRounds(wallet));
+  // An answer that came in while the app was starting is the first read itself, so its buttons work at once.
+  const [early]=useState(()=>peekOwnPanel<Page>('rounds',wallet)?.rounds);
+  const [rounds,setRounds]=useState<WalletRound[]|undefined>(()=>early??lastRounds(wallet));
   const [rows,setRows]=useState<Claim[]>([]);
   const [after,setAfter]=useState<string|null>(null);
-  const [busy,setBusy]=useState(true);
+  const [busy,setBusy]=useState(!early);
   const [failed,setFailed]=useState(false);
   const [reload,setReload]=useState(0);
   const [ended,setEnded]=useState<number|null>(null);
@@ -90,7 +94,8 @@ export function MultilevelClaims({wallet,locale,onDemand}:{wallet:string;locale:
         setRounds(shown.current);
       }
       try {
-        const page=await readPage(wallet,null,controller.signal,background);
+        const page=(background?null:await takeOwnPanel<Page>('rounds',wallet))??
+          await readPage(wallet,null,controller.signal,background);
         if(stopped()) return;
         if(page.waiting!=null) onDemand?.({wallet,count:page.waiting});
         if(page.rounds) {
@@ -126,7 +131,7 @@ export function MultilevelClaims({wallet,locale,onDemand}:{wallet:string;locale:
       clearTimeout(timer);
       if(!signedOut&&(pending||unread||shown.current)&&!document.hidden) void refresh(true);
     }
-    setBusy(true);
+    if(!early||reload>0) setBusy(true);
     void refresh(false);
     document.addEventListener('visibilitychange',visibilityChanged);
     return ()=>{
@@ -134,7 +139,7 @@ export function MultilevelClaims({wallet,locale,onDemand}:{wallet:string;locale:
       clearTimeout(timer);
       document.removeEventListener('visibilitychange',visibilityChanged);
     };
-  },[wallet,reload,onDemand]);
+  },[wallet,reload,onDemand,early]);
 
   async function more() {
     setBusy(true);

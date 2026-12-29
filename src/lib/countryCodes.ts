@@ -26,8 +26,9 @@ export type IsoCountryCode = (typeof ISO_COUNTRY_CODES)[number];
 
 const ISO_COUNTRY_CODE_SET = new Set<string>(ISO_COUNTRY_CODES);
 
+// Served by VeInvite itself: another site would need its own connection first, and the flags came in late.
 export const COUNTRY_FLAG_CDN_BASE =
-  'https://cdn.jsdelivr.net/npm/country-flag-icons@1.6.20/3x2';
+  '/flags/country-flag-icons@1.6.20/3x2';
 
 export function countryFlagAssetUrl(
   countryCode: IsoCountryCode,

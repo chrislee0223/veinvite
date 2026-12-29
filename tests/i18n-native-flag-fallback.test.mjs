@@ -5,7 +5,7 @@ import { test } from 'node:test';
 const localeSource = readFileSync('src/lib/i18n/locales.ts', 'utf8');
 const fallbackCss = readFileSync('src/app/header-language-flags.css', 'utf8');
 const pinnedFlagBase =
-  'https://cdn.jsdelivr.net/npm/country-flag-icons@1.6.20/3x2';
+  '/flags/country-flag-icons@1.6.20/3x2';
 
 const definitions = [
   ...localeSource.matchAll(

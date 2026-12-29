@@ -13,7 +13,7 @@ import {
  * is dropped and Home performs its normal authoritative request instead.
  */
 const PREFETCH_TIMEOUT_MS = 6_000;
-const PREFETCH_MAX_AGE_MS = 20_000;
+export const PREFETCH_MAX_AGE_MS = 20_000;
 
 type EarlyReads = {
   wallet: string;
@@ -35,11 +35,13 @@ export const POOL_QUERY = 'panel=pool';
 /** Runs in <head>, before any bundle. It must never throw. */
 export const HOME_PREFETCH_SCRIPT = `(function(){try{if(location.pathname!=='/')return;
 var c=new AbortController();setTimeout(function(){c.abort()},${PREFETCH_TIMEOUT_MS});
-var g=function(u){return fetch(u,{cache:'no-store',credentials:'same-origin',signal:c.signal}).then(function(r){return r.ok?r:null}).catch(function(){return null})};
+var g=function(u,h){return fetch(u,{cache:'no-store',credentials:'same-origin',headers:h||{},signal:c.signal}).then(function(r){return r.ok?r:null}).catch(function(){return null})};
 window.__veinviteEarlyPool={at:Date.now(),answer:g('/api/rewards/multilevel/claims?${POOL_QUERY}')};
 if((localStorage.getItem('${DAPPKIT_SOURCE_STORAGE_KEY}')||'').toLowerCase()!=='veworld')return;
 var w=(localStorage.getItem('${DAPPKIT_ACCOUNT_STORAGE_KEY}')||'').toLowerCase();if(!/^0x[0-9a-f]{40}$/.test(w))return;
-window.__veinviteEarlyHome={wallet:w,at:Date.now(),invites:g('/api/invites?inviter='+w),link:g('/api/referral-links?inviter='+w)}}catch(e){}})()`;
+window.__veinviteEarlyHome={wallet:w,at:Date.now(),invites:g('/api/invites?inviter='+w),link:g('/api/referral-links?inviter='+w)};
+window.__veinviteEarlyOwn={wallet:w,at:Date.now(),rounds:g('/api/rewards/multilevel/claims?wallet='+w),history:g('/api/rewards/multilevel/claims?wallet='+w+'&panel=history'),mission:g('/api/invites/mine?wallet='+w),
+access:g('/api/auth/restriction',{'X-VeInvite-Expected-Wallet':w}),consent:g('/api/legal/consent')}}catch(e){}})()`;
 
 /** One use only. A missing, refused or late answer is null and the panel asks again itself. */
 export function takeEarlyPool(): Promise<Response | null> | null {

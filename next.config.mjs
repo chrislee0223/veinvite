@@ -100,6 +100,11 @@ const nextConfig = {
         ],
       },
       {
+        // The version is part of the address, so a flag never has to be asked for twice.
+        source: '/flags/country-flag-icons@1.6.20/:path*',
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
+      },
+      {
         source: '/:path*',
         headers: [
           {

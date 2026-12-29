@@ -16,6 +16,7 @@ import {
 } from '@/lib/i18n/legalConsentCopy';
 import type { Locale } from '@/lib/i18n/locales';
 import { fetchWithin } from '@/lib/fetchWithin';
+import { earlyConsentIsGiven } from '@/lib/homeOwnPanels';
 import { clearScreenStill } from '@/lib/screenStill';
 import { termsChangedCopy } from '@/lib/i18n/termsChangedCopy';
 import type { InitialLegalConsentStatus } from '@/lib/legalConsent';
@@ -622,6 +623,11 @@ export function LegalConsentGate({
       try {
         if (initialConsentStatus === 'missing') {
           await resolveMissingConsent();
+          return;
+        }
+
+        if (await earlyConsentIsGiven(walletAddress)) {
+          if (active) setState('accepted');
           return;
         }
 
