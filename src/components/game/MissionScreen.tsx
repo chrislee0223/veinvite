@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
 import { GameIcon, HowTo, StepMap, missionStates } from './GameUi';
+import { VoteBallot, useBallot } from './VoteBallot';
 import { VoteActivity, isActivityShort, useVoteActivity } from './VoteActivity';
 import { gameCopy } from '@/lib/i18n/game/gameCopy';
 import { INVITEE_COPY } from '@/lib/i18n/inviteeCopy';
@@ -33,6 +34,7 @@ export function MissionScreen({
   voteDone,
   links,
   onOpen,
+  onVoted,
 }: {
   locale: Locale;
   wallet: string | null;
@@ -42,6 +44,8 @@ export function MissionScreen({
   voteDone: boolean;
   links: MissionLinks;
   onOpen: (mission: ProductAnalyticsMissionKey) => void;
+  /** The vote is on the chain; the caller reads the mission again. */
+  onVoted?: () => void;
 }) {
   const t = INVITEE_COPY[locale];
   const copy = gameCopy(locale);
@@ -51,6 +55,8 @@ export function MissionScreen({
 
   const activity = useVoteActivity(wallet, current === 'vote');
   const needsActivity = isActivityShort(activity) && Boolean(links.moreApps);
+
+  const ballot = useBallot(wallet, current === 'vote' && !isActivityShort(activity));
 
   const states = missionStates({
     appsDone,
@@ -128,6 +134,20 @@ export function MissionScreen({
           <h1>{t.conversionMission}</h1>
           <p>{copy.swapHint}</p>
           <a className="gx-btn" href={links.conversion}>{copy.swapGo}</a>
+        </section>
+      ) : wallet && ballot === 'loading' && activity !== null ? (
+        <section className="gx-card" aria-busy="true"><div className="gx-spin" /></section>
+      ) : wallet && ballot && ballot !== 'loading' ? (
+        <section className="gx-card">
+          <VoteBallot
+            key={`${wallet}:${ballot.roundId}`}
+            ballot={ballot}
+            wallet={wallet}
+            locale={locale}
+            official={links.vote}
+            onOpen={() => onOpen('governance_vote')}
+            onVoted={() => onVoted?.()}
+          />
         </section>
       ) : (
         <section className="gx-card">
