@@ -16,6 +16,7 @@ import {
   useCurrentLanguage,
 } from '@vechain/vechain-kit';
 
+import { takeEarlyInvite } from '@/lib/invitePagePrefetch';
 import { Brand } from './Brand';
 import { GameIcon, GameScreen } from './game/GameUi';
 import { MissionScreen } from './game/MissionScreen';
@@ -192,6 +193,15 @@ export function InviteeClient({ code }: { code: string }) {
     mode: ProgressReadMode = 'read',
   ) => {
     try {
+      const early = mode === 'read' ? await takeEarlyInvite(`/api/invites/${code}`) : null;
+      const earlyData = early ? await readInviteResponse(early).catch(() => null) : null;
+      // An answer from before the login may leave out a joined friend's details. Only an invite
+      // nobody has joined yet, or one that came with those details, is the same after it.
+      if (earlyData?.invite?.status === 'PENDING_ACCEPTANCE' || earlyData?.invite?.inviteeAddress) {
+        setInvite(earlyData.invite);
+        setProgress(earlyData.progress!);
+        return earlyData;
+      }
       let response = await fetch(`/api/invites/${code}`, {
         method: mode === 'sync' ? 'POST' : 'GET',
         cache: 'no-store',

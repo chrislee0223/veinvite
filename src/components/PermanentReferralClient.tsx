@@ -15,6 +15,7 @@ import {
   useCurrentLanguage,
 } from '@vechain/vechain-kit';
 
+import { takeEarlyInvite } from '@/lib/invitePagePrefetch';
 import { Brand } from './Brand';
 import { GameIcon, GameScreen, StepMap } from './game/GameUi';
 import { WalletStep } from './game/WalletStep';
@@ -310,8 +311,9 @@ export function PermanentReferralClient({
       // announcing a permanent link unavailable; an intermittently stale
       // routing/data response must not strand a valid invite.
       const readStatus = async () => {
-        const response = await fetch(
-          `/api/referral-links/${encodeURIComponent(referralKey)}`,
+        const url = `/api/referral-links/${encodeURIComponent(referralKey)}`;
+        const response = await takeEarlyInvite(url) ?? await fetch(
+          url,
           {
             cache: 'no-store',
             signal: AbortSignal.timeout(REFERRAL_LINK_STATUS_TIMEOUT_MS),
