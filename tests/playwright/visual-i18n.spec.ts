@@ -298,10 +298,15 @@ test('public Network invite slots are visibly rendered on mobile and desktop', a
     .evaluate((element) => getComputedStyle(element).animationName);
   expect(availableCircleAnimation).toBe('none');
 
-  const pulseAnimation = await page
-    .locator('.publicSlotEdgePulse')
-    .evaluate((element) => getComputedStyle(element).animationName);
-  expect(pulseAnimation).toBe('none');
+  // The line to an open seat is dashed and stands still.
+  const openSeatLine = await page
+    .locator('.publicSlotEdgeBase')
+    .evaluate((element) => {
+      const style = getComputedStyle(element);
+      return { animation: style.animationName, dashes: style.strokeDasharray };
+    });
+  expect(openSeatLine.animation).toBe('none');
+  expect(openSeatLine.dashes).not.toBe('none');
 });
 
 for (const locale of ['ko', 'de', 'fr', 'ar', 'ur', 'bn', 'mr', 'te'] as const satisfies readonly SupportedLocale[]) {

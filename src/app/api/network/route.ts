@@ -12,7 +12,9 @@ import {
 import type {
   PublishedNetworkLayoutSnapshot,
 } from '@/lib/networkPublishedLayout';
+import { withFriendActivity } from '@/lib/networkFriendActivity';
 import { enforceRateLimits } from '@/lib/rateLimitServer';
+import { previewV2Network } from '@/lib/rewards/multilevelPreviewDemand';
 import { normalizeAddress } from '@/lib/serverStore';
 import { supabaseAdmin } from '@/lib/supabaseServer';
 import {
@@ -73,6 +75,21 @@ type NetworkPayload = {
 };
 
 const NETWORK_RPC_TIMEOUT_MS = 5_000;
+const ACTIVITY_TIMEOUT_MS = 1_500;
+
+/** Only colours the picture, so the network never waits long for it and never fails because of it. */
+async function readFriendActivity(wallet: string): Promise<unknown> {
+  const network = previewV2Network();
+  if (!network) return null;
+  try {
+    const { data, error } = await supabaseAdmin
+      .rpc('multilevel_preview_friends_v2', { p_network: network, p_wallet: wallet.toLowerCase() })
+      .abortSignal(AbortSignal.timeout(ACTIVITY_TIMEOUT_MS));
+    return error ? null : data;
+  } catch {
+    return null;
+  }
+}
 
 function walletAuthResponse(error: unknown): NextResponse | null {
   if (!(error instanceof WalletAuthenticationError)) return null;
@@ -254,6 +271,7 @@ export async function GET(request: NextRequest) {
     });
   }
 
+  const activityRead = isSearch ? null : readFriendActivity(focusWallet);
   const rpcController = new AbortController();
   const rpcTimer = setTimeout(
     () => rpcController.abort(),
@@ -321,6 +339,10 @@ export async function GET(request: NextRequest) {
   }
   if (payload.error === 'INVALID_WALLET') {
     return networkError('INVALID_WALLET', 'Invalid wallet address.', 400);
+  }
+
+  if (payload.children?.length && activityRead) {
+    payload.children = withFriendActivity(payload.children, await activityRead);
   }
 
   const responsePayload = isSearch

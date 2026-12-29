@@ -16,6 +16,10 @@ export type NetworkChild = {
   direct: number;
   qualified: number;
   depth: number;
+  /** Taking part in the running round. Missing when it is not known. */
+  live?: boolean;
+  /** How many of this friend's own friends are. */
+  friendsLive?: number;
 };
 
 export type NetworkSearchResult = {

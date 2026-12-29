@@ -19,6 +19,7 @@ export function PublicNetworkInviteSlotEdges({
   centerX,
   rootY,
   edgePath,
+  elasticScope,
 }: {
   slots: PublicInviteSlotVisual[];
   centerX: number;
@@ -29,48 +30,28 @@ export function PublicNetworkInviteSlotEdges({
     x2: number,
     y2: number,
   ) => string;
+  elasticScope: string;
 }) {
   return (
     <g data-public-slot-edges="true">
-      {slots.map((slot, index) => {
-        const path = edgePath(
-          centerX,
-          rootY,
-          slot.x,
-          slot.y,
-        );
-        const available =
-          slot.state === 'AVAILABLE';
-
+      {slots.map((slot) => {
+        const available = slot.state === 'AVAILABLE';
         return (
-          <g
+          <path
             key={`public-slot-edge:${slot.slot}`}
             data-slot-edge-id={slot.slot}
             data-slot-edge-state={slot.state}
-          >
-            <path
-              d={path}
-              className={`${
-                available
-                  ? styles.edgeBase
-                  : styles.edgeProgress
-              } ${
-                available
-                  ? 'publicSlotEdgeBase'
-                  : 'publicSlotEdgeProgress'
-              }`}
-            />
-            {available ? (
-              <path
-                d={path}
-                className={`${styles.edgePulse} publicSlotEdgePulse`}
-                style={{
-                  animationDelay:
-                    `${index * -0.92}s`,
-                }}
-              />
-            ) : null}
-          </g>
+            data-elastic-line={`${elasticScope}slot:${slot.slot}`}
+            d={edgePath(
+              centerX,
+              rootY,
+              slot.x,
+              slot.y,
+            )}
+            className={available
+              ? `${styles.edgeBase} publicSlotEdgeBase`
+              : `${styles.edgeProgress} publicSlotEdgeProgress`}
+          />
         );
       })}
     </g>
@@ -80,8 +61,10 @@ export function PublicNetworkInviteSlotEdges({
 export function PublicNetworkInviteSlotNodes({
   slots,
   labels,
+  elasticScope,
 }: {
   slots: PublicInviteSlotVisual[];
+  elasticScope: string;
   labels: SlotLabels;
 }) {
   return (
@@ -101,6 +84,8 @@ export function PublicNetworkInviteSlotNodes({
           <div
             className={`${styles.slotNode} publicSlotNode`}
             key={`public-slot-${slot.slot}`}
+            data-elastic={`${elasticScope}slot:${slot.slot}`}
+            data-elastic-parent={elasticScope}
             data-slot-id={slot.slot}
             data-slot-state={slot.state}
             style={{

@@ -113,7 +113,7 @@
 }
 
 /* Small windows over the network map: the cross is big enough for a thumb. */
-:root body :is(.profileClose, .searchClose, .branchError button) { width: 40px; height: 40px; flex-basis: 40px; font-size: 20px; line-height: 1; }
+:root body :is(.searchClose, .branchError button) { width: 40px; height: 40px; flex-basis: 40px; font-size: 20px; line-height: 1; }
 :root body .branchError[class] { padding: 4px 4px 4px 14px; border-radius: 14px; font-size: 13px; }
 :root body .backButton:is(button) { width: 44px; height: 44px; border-radius: 14px; }
 
@@ -147,6 +147,9 @@
 :root body .publicNode[data-label-above][class] > small[class] { top: auto; bottom: calc(100% + 5px); }
 :root body .publicNode > small[class] svg { width: 1em; height: 1em; }
 :root body [data-label-above] .nodeMeta[class] { top: auto; bottom: calc(100% + 6px); }
+:root body :is(.slotNode, .publicSlotNode)[class][class] > strong { width: max-content; max-width: none; overflow: visible; color: var(--gx-dim); font-weight: 700; font-size: var(--network-label-size, 7.4px); }
+/* The map moves by itself; a browser must never scroll the frame around it. */
+:root body :is(.networkStage, .publicStage)[class] { overflow: clip; }
 :root body .nodeMeta[class] svg { width: 1em; height: 1em; }
 
 /* The short note above the navigation lines up with the cards. */
