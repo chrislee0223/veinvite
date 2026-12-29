@@ -1,0 +1,10 @@
+.brand { min-height: 100dvh; display: grid; place-items: center; background: var(--gx-bg); }
+.still { min-height: 100dvh; background: var(--gx-bg); pointer-events: none; }
+/* The copy must not play the entrances of the live screen again. */
+.still * { animation: none !important; transition: none !important; }
+/* Only the button that was pressed says that something is going on. */
+.still :global(.primaryAction) { animation: waiting 1.4s ease-in-out infinite !important; }
+@keyframes waiting { 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) {
+  .still :global(.primaryAction) { animation: none !important; opacity: 0.7; }
+}

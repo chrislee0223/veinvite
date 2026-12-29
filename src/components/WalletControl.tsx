@@ -4,6 +4,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -31,6 +32,12 @@ import {
   markWalletConnectIntent,
   settleExplicitWalletDisconnect,
 } from '@/lib/walletConnectionResume';
+
+import {
+  captureScreenStill,
+  clearScreenStill,
+  watchScreenStill,
+} from '@/lib/screenStill';
 
 const WalletButton = dynamic(
   () =>
@@ -104,6 +111,7 @@ const WalletActionContext = createContext<ReturnType<typeof useWalletActionState
 export function WalletActionProvider({ children }: { children: ReactNode }) {
   const { account } = useWallet();
   const actions = useWalletActionState(account?.address ?? null);
+  useEffect(watchScreenStill, []);
   return <WalletActionContext.Provider value={actions}>{children}</WalletActionContext.Provider>;
 }
 
@@ -165,6 +173,7 @@ export function useWalletLauncher() {
 
   const performDisconnect = useCallback(async () => {
     const previousWallet = walletRef.current;
+    captureScreenStill();
 
     // Never tear down the provider if this browser's VeInvite session could not
     // be revoked. Keeping the current wallet connected leaves the user in a
@@ -211,6 +220,7 @@ export function useWalletLauncher() {
     }
 
     releaseCancelledWalletAuthenticationAfterDisconnect();
+    clearScreenStill();
   }, [
     clearWalletSession,
     disconnect,
