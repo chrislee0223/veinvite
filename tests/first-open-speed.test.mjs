@@ -9,6 +9,7 @@ import { MAINNET_GENESIS_BLOCK, answerGenesisLocally } from '../src/lib/vechainG
 
 const WALLET = '0x1111111111111111111111111111111111111111';
 const POOL = '/api/rewards/multilevel/claims?panel=pool';
+const OWN = '/api/rewards/multilevel/claims?wallet=' + WALLET;
 const OTHER = '0x2222222222222222222222222222222222222222';
 
 function open({ path = '/', source = 'veworld', account = WALLET, respond } = {}) {
@@ -29,7 +30,10 @@ const good = (url) => json(url.startsWith('/api/invites') ? { invites: [] } : { 
 
 test('a returning wallet reads its invites and link early, with plain GETs, once', async () => {
   const { calls } = open({ respond: good });
-  assert.deepEqual(calls.map(([url]) => url), [POOL, `/api/invites?inviter=${WALLET}`, `/api/referral-links?inviter=${WALLET}`]);
+  assert.deepEqual(calls.map(([url]) => url), [POOL, `/api/invites?inviter=${WALLET}`,
+    `/api/referral-links?inviter=${WALLET}`, OWN, OWN + '&panel=history', `/api/invites/mine?wallet=${WALLET}`,
+    '/api/auth/restriction', '/api/legal/consent']);
+  assert.equal(calls.find(([url]) => url === '/api/auth/restriction')[1].headers['X-VeInvite-Expected-Wallet'], WALLET);
   for (const [, init] of calls) {
     assert.equal(init.method, undefined);
     assert.equal(init.cache, 'no-store');
@@ -45,6 +49,53 @@ test('newcomers only read the public pool early, and other pages read nothing', 
     assert.deepEqual(open({ ...options, respond: good }).calls.map(([url]) => url), [POOL]);
   }
   assert.equal(open({ path: '/r/abc', respond: good }).calls.length, 0);
+});
+
+test('the own panels of Home are there for the first paint, once, and only for that wallet', async () => {
+  let turn = 0;
+  const load = async (options) => {
+    open(options);
+    const panels = await import('../src/lib/homeOwnPanels.ts?turn=' + turn++);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    return panels;
+  };
+  const rounds = (url) => json(url === OWN ? { rows: [], after: null, rounds: [] } : { mission: null });
+
+  const first = await load({ respond: rounds });
+  assert.equal(globalThis.window.__veinviteEarlyOwn, undefined);
+  assert.equal(first.peekOwnPanel('rounds', OTHER), null);
+  assert.deepEqual(first.peekOwnPanel('rounds', WALLET.toUpperCase().replace('0X', '0x')).rounds, []);
+  assert.deepEqual((await first.takeOwnPanel('rounds', WALLET)).rounds, []);
+  assert.equal(first.peekOwnPanel('rounds', WALLET), null);
+  assert.equal(first.takeOwnPanel('rounds', WALLET), null);
+  assert.equal(first.takeOwnPanel('mission', OTHER), null);
+
+  for (const respond of [() => json({ error: 'x' }, 401), () => Promise.reject(new Error('offline'))]) {
+    const refused = await load({ respond });
+    assert.equal(refused.peekOwnPanel('rounds', WALLET), null);
+    assert.equal(await refused.takeOwnPanel('rounds', WALLET), null);
+  }
+  const none = await load({ account: null, respond: rounds });
+  assert.equal(none.takeOwnPanel('rounds', WALLET), null);
+});
+
+test('an early check only ever counts as a clear yes for the same wallet', async () => {
+  const clear = { authenticated: true, restricted: false, restrictionKind: null };
+  const given = { accepted: true, walletAddress: WALLET };
+  const cases = [
+    [clear, given, 200, true, true],
+    [{ ...clear, restricted: true, restrictionKind: 'BLACKLIST' }, { ...given, accepted: false }, 200, false, false],
+    [{ ...clear, authenticated: false }, { ...given, walletAddress: OTHER }, 200, false, false],
+    [{ ...clear, restrictionKind: 'NEW_KIND' }, { accepted: true }, 200, false, false],
+    [clear, given, 401, false, false],
+  ];
+  for (const [index, [access, consent, status, open_, agreed]] of cases.entries()) {
+    open({ respond: (url) => json(url.includes('consent') ? consent : access, status) });
+    const panels = await import('../src/lib/homeOwnPanels.ts?check=' + index);
+    assert.equal(await panels.earlyAccessIsClear(WALLET), open_);
+    assert.equal(await panels.earlyConsentIsGiven(WALLET), agreed);
+    assert.equal(await panels.earlyAccessIsClear(WALLET), false);
+  }
 });
 
 test('another wallet, a late result or a refusal never reaches Home', async () => {

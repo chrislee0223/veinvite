@@ -23,6 +23,7 @@ import { RestrictedApprovedRewardClaims } from '@/components/RestrictedApprovedR
 import {
   LegalConsentGate,
 } from '@/components/LegalConsentGate';
+import { earlyAccessIsClear } from '@/lib/homeOwnPanels';
 import {
   useLiveWalletRestriction,
 } from '@/hooks/useLiveWalletRestriction';
@@ -906,7 +907,9 @@ export function WalletSessionGate({
     try {
       await ensureWalletSession(walletAddress);
       checkingParticipation = true;
-      const activeRestriction = await readWalletRestriction(walletAddress);
+      const activeRestriction = await earlyAccessIsClear(walletAddress)
+        ? null
+        : await readWalletRestriction(walletAddress);
 
       if (attemptRef.current !== attempt) {
         return;
