@@ -1,5 +1,6 @@
 import {previewV2Network,trackPreviewVisit} from '@/lib/rewards/multilevelPreviewDemand';
 import {walletRounds,observeWalletPost} from '@/lib/rewards/multilevelWalletApi';
+import {readCountryRanks} from '@/lib/rewards/countryRanks';
 import {historyCursor} from '@/lib/rewards/roundRewardHistory';
 import { after, NextRequest, NextResponse } from 'next/server';
 import { enforceRateLimits } from '@/lib/rateLimitServer';
@@ -28,10 +29,15 @@ export async function GET(request:NextRequest) {
     if(previewV2Network() && query.get('panel')==='ranks') {
       const page=Number(query.get('page')??0);
       if(!Number.isSafeInteger(page)||page<0||page>100000) return reply(400,'INVALID_PAGE');
-      const {data,error}=await supabaseAdmin.rpc('multilevel_preview_ranks_v2',{
-        p_network:network,p_country:query.get('country')==='1',p_all:query.get('all')==='1',
-        p_sort:query.get('sort')??'total',p_page:page,
+      const country=query.get('country')==='1',sort=query.get('sort')??'total';
+      const read=(at:number)=>supabaseAdmin.rpc('multilevel_preview_ranks_v2',{
+        p_network:network,p_country:country,p_all:query.get('all')==='1',p_sort:sort,p_page:at,
       });
+      if(country) {
+        const ranks=await readCountryRanks(read,sort,page);
+        return ranks?NextResponse.json(ranks,{headers:{'Cache-Control':'no-store'}}):reply(503,'UNAVAILABLE');
+      }
+      const {data,error}=await read(page);
       if(error||!data?.round) return reply(503,'UNAVAILABLE');
       return NextResponse.json(data,{headers:{'Cache-Control':'no-store'}});
     }
