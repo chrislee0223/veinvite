@@ -75,3 +75,24 @@ export function matchesLanguageSearch(
     normalizeLanguageSearch(value).includes(normalizedQuery),
   );
 }
+
+export function compareLanguageOptions(
+  left: LanguageOption,
+  right: LanguageOption,
+): number {
+  const byNativeName = left.nativeName.localeCompare(
+    right.nativeName,
+    'en',
+    { sensitivity: 'base' },
+  );
+
+  if (byNativeName !== 0) {
+    return byNativeName;
+  }
+
+  return left.englishName.localeCompare(
+    right.englishName,
+    'en',
+    { sensitivity: 'base' },
+  );
+}

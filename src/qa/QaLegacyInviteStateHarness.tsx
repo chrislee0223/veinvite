@@ -74,6 +74,15 @@ type LegacyFixture = {
 const CODE = 'QALEGACY01';
 const QA_INVITER = '0x0000000000000000000000000000000000000a11';
 const QA_INVITEE = '0x0000000000000000000000000000000000000b01';
+const qaApp = (index: number, name: string) => ({ id: `0x${String(index).padStart(64, '0')}`, name });
+const QA_BALLOT = {
+  contract: '0x0000000000000000000000000000000000000c01',
+  roundId: 131,
+  powerWei: '12000000000000000000',
+  apps: ['VeInvite', 'Cleanify', 'EcoMeal', 'Evearn', 'Greencart', 'HangnDry', 'Mugshot', 'PerGram', 'SolarWise', 'ST3PR', 'veDelegate']
+    .map((name, index) => qaApp(index + 1, name)),
+  chosen: [qaApp(1, '').id],
+};
 const QA_NOW = '2026-09-06T05:00:00.000Z';
 
 function progress(overrides: Partial<LegacyProgress> = {}): LegacyProgress {
@@ -310,6 +319,7 @@ function createQaFetch(
   fixture: LegacyFixture,
   originalFetch: typeof window.fetch,
   activitySteps: number,
+  withBallot: boolean,
 ): typeof window.fetch {
   return async (input, init) => {
     const rawUrl =
@@ -336,6 +346,15 @@ function createQaFetch(
       return jsonResponse({ activity: { done: activitySteps, required: 4, rounds: 4, met: activitySteps >= 4 } });
     }
 
+    if (url.pathname === '/api/auto-vote') {
+      const { contract, apps, chosen } = QA_BALLOT;
+      return jsonResponse({ autoVote: { contract, apps, chosen, enabled: false, feePercent: 10 } });
+    }
+
+    if (url.pathname === '/api/invites/mine/ballot') {
+      return jsonResponse({ ballot: withBallot ? QA_BALLOT : null });
+    }
+
     return jsonResponse({ error: 'QA legacy invite harness blocked an unmocked application API request.' }, 503);
   };
 }
@@ -356,7 +375,7 @@ export function QaLegacyInviteStateHarness({
     const previousLocale = window.localStorage.getItem(LANGUAGE_STORAGE_KEY);
     const previousDocumentLanguage = document.documentElement.lang;
 
-    window.fetch = createQaFetch(fixture, originalFetch, stateId === 'LEG-VOT3-DONE' ? 3 : 4);
+    window.fetch = createQaFetch(fixture, originalFetch, stateId === 'LEG-VOT3-DONE' ? 3 : 4, stateId === 'LEG-VOTE-READY');
     document.documentElement.lang = locale;
     if (fixture.savedLanguage) {
       window.localStorage.setItem(LANGUAGE_STORAGE_KEY, locale);
