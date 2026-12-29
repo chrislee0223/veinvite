@@ -52,7 +52,7 @@ export function WalletRoundCards({rows,locale,wallet,reload,busy}:{
   return <section aria-label={t.rewards} style={{overflowWrap:'anywhere'}}>
     {rows.map(row=><article key={row.round}>
       <div className={styles.total}>
-        <span>{t.baseTotal}{'\u00a0· '}<span className={styles.when}>{fill(t.round,row.round)}{rewardNetwork==='testnet'&&(locale==='ko'?' · 테스트넷':' · Testnet')}</span></span>
+        <span><span className={styles.totalLabel}>{t.baseTotal}{'\u00a0·'}</span> <span className={styles.when}>{fill(t.round,row.round)}{rewardNetwork==='testnet'&&(locale==='ko'?' · 테스트넷':' · Testnet')}</span></span>
         <h3>{b3trText(locale,row.base)}</h3>
       </div>
       {categories.map(category=>{
