@@ -8,11 +8,25 @@ import { VoteBallot } from '@/components/game/VoteBallot';
 import type { AutoVote } from '@/lib/vebetter/autoVote';
 import type { Ballot } from '@/lib/vebetter/ballot';
 
-type Facts = { ballot: Ballot | null; autoVote: AutoVote | null };
+type Facts = {
+  ballot: Ballot | null;
+  autoVote: AutoVote | null;
+  why: { vote: string | null; autoVote: string | null };
+};
+
+const WHY: Record<string, string> = {
+  navigator: '다른 사람 대신 투표하는 내비게이터로 등록된 지갑이에요.',
+  delegated: '투표를 내비게이터에게 맡긴 지갑이에요.',
+  activity: '최근 4라운드의 앱 활동이 모자라요.',
+  voted: '이번 라운드에 이미 투표했어요.',
+  auto: '자동 투표가 켜져 있어요.',
+  power: '라운드가 시작될 때 VOT3가 1개보다 적었어요.',
+  other: '투표 조건이 맞지 않아요.',
+};
 
 /** Tries the real voting parts with a real wallet before they are released. Korean only. */
 export function VoteTrial() {
-  const { wallet, openWallet } = useWalletLauncher();
+  const { wallet, openWallet, connectAnotherWallet, isWalletActionPending } = useWalletLauncher();
   const [ready, setReady] = useState(false);
   const [facts, setFacts] = useState<{ wallet: string; value: Facts } | null>(null);
   const [failed, setFailed] = useState(false);
@@ -23,7 +37,10 @@ export function VoteTrial() {
     const original = window.fetch;
     window.fetch = (input, init) => {
       const url = new URL(input instanceof Request ? input.url : String(input), window.location.origin);
-      return url.origin === window.location.origin && url.pathname === '/api/auto-vote'
+      const own = url.origin === window.location.origin;
+      // There is no login here, so leaving a wallet has no session to end.
+      if (own && url.pathname === '/api/auth/session') return Promise.resolve(new Response(null, { status: 204 }));
+      return own && url.pathname === '/api/auto-vote'
         ? original(`/qa/vote/read${url.search}`, init)
         : original(input, init);
     };
@@ -66,6 +83,18 @@ export function VoteTrial() {
             블록체인 확인: 자동 투표 <b>{known.autoVote ? (known.autoVote.enabled ? '켜짐' : '꺼짐') : '켤 수 없는 지갑'}</b>
           </p>
         ) : null}
+        {known && !known.autoVote ? <p style={{ wordBreak: 'keep-all' }}>{WHY[known.why.autoVote ?? 'other']}</p> : null}
+        {wallet ? (
+          <button
+            type="button"
+            className="uiSmallButton"
+            style={{ marginTop: 14, padding: '0 18px', border: '1px solid var(--gx-line)' }}
+            disabled={isWalletActionPending}
+            onClick={() => { setVoted(false); void connectAnotherWallet().catch(() => setFailed(true)); }}
+          >
+            다른 지갑 연결하기
+          </button>
+        ) : null}
       </section>
 
       {wallet && known && ready ? (
@@ -83,7 +112,7 @@ export function VoteTrial() {
                 onVoted={() => setVoted(true)}
               />
             ) : (
-              <p style={{ wordBreak: 'keep-all' }}>이 지갑은 지금 투표할 수 없어요. 이미 투표했거나, 자동 투표가 켜져 있거나, 앱 활동이 모자라요.</p>
+              <p style={{ wordBreak: 'keep-all' }}>이 지갑은 지금 투표할 수 없어요. {WHY[known.why.vote ?? 'power']}</p>
             )}
           </section>
         </>
