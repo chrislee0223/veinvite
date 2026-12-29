@@ -262,9 +262,6 @@ html[data-locale-typography='indic'] :where(
   line-height: 1.48;
 }
 
-/* Navigation destinations are important labels, so preserve the complete
- * translation instead of clipping it. A longer one may take a second line. */
-.bottomNavigation button .navLabel,
 .labScreen .previewNavigation button span {
   max-width: 100%;
   display: flex;
@@ -280,7 +277,6 @@ html[data-locale-typography='indic'] :where(
   text-wrap: balance;
 }
 
-.bottomNavigation button,
 .labScreen .previewNavigation button {
   min-height: 42px !important;
 }

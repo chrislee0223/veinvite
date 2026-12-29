@@ -474,6 +474,7 @@ export function AppBottomNavigation({
                 buttonRefs.current[tab] = node;
               }}
               type="button"
+              title={tab === 'guide' ? network.navLabel : labels[tab]}
               data-veinvite-tab={tab}
               className={visualTab === tab ? 'visualActive' : ''}
               aria-current={activeTab === tab ? 'page' : undefined}
@@ -495,21 +496,22 @@ export function AppBottomNavigation({
         <style jsx>{`
           /* A see-through capsule that floats over the page; only the capsule takes taps. */
           .bottomNavigation { position: fixed; z-index: 90; right: 0; bottom: var(--gx-nav-gap); left: 0; padding: 0 16px; pointer-events: none; }
-          .bottomNavigation > div { position: relative; width: 100%; max-width: 368px; min-height: 52px; margin: 0 auto; padding: 4px; box-sizing: border-box; display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); isolation: isolate; border: 1px solid var(--gx-nav-rim); border-radius: 28px; background: var(--gx-nav-solid); box-shadow: 0 6px 24px rgb(0 0 0 / .22); pointer-events: auto; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+          .bottomNavigation > div { position: relative; width: 100%; max-width: 320px; min-height: 52px; margin: 0 auto; padding: 4px; box-sizing: border-box; display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); isolation: isolate; border: 1px solid var(--gx-nav-rim); border-radius: 28px; background: var(--gx-nav-solid); box-shadow: 0 6px 24px rgb(0 0 0 / .22); pointer-events: auto; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
           @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
             .bottomNavigation > div { background: var(--gx-nav-glass); -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6); }
           }
           .activeIndicator { position: absolute; z-index: 0; top: 0; left: 0; border-radius: 24px; background: var(--gx-nav-mark); opacity: 0; pointer-events: none; }
           .activeIndicator[data-ready='true'] { opacity: 1; }
-          button { position: relative; z-index: 1; width: 100%; min-width: 0; min-height: 42px; padding: 3px 2px 2px; display: grid; grid-template-columns: minmax(0,1fr); grid-template-rows: 21px auto; justify-items: center; align-content: center; row-gap: 1px; border: 0; border-radius: 24px; background: transparent; color: var(--gx-ink); font: inherit; font-size: 10.5px; font-weight: 700; cursor: pointer; transition: color 180ms ease, transform 90ms ease; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+          button { position: relative; z-index: 1; width: 100%; min-width: 0; min-height: 42px; padding: 0; display: grid; grid-template-columns: minmax(0,1fr); grid-template-rows: 25px; justify-items: center; align-content: center; border: 0; border-radius: 24px; background: transparent; color: var(--gx-ink); font: inherit; cursor: pointer; transition: color 180ms ease, transform 90ms ease; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
           /* The whole height of the capsule can be tapped. */
           button::after { content: ''; position: absolute; inset: -5px 0; }
           button:active { transform: scale(.94); }
-          .navIcon { width: 21px; height: 21px; display: block; line-height: 0; }
-          .navLabel { width: 100%; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; line-height: 12px; }
+          .navIcon { width: 25px; height: 25px; display: block; line-height: 0; }
+          /* Read aloud, not shown: the four pictures speak for themselves. */
+          .navLabel { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
           button.visualActive { color: var(--gx-gold-text); }
-          .navIcon :global(svg) { display: block; width: 21px; height: 21px; }
-          @media (max-width: 360px) { .bottomNavigation { padding: 0 10px; } button { font-size: 9.5px; } }
+          .navIcon :global(svg) { display: block; width: 25px; height: 25px; }
+          @media (max-width: 360px) { .bottomNavigation { padding: 0 10px; } }
           @media (prefers-reduced-transparency: reduce) { .bottomNavigation > div { background: var(--gx-nav-solid); -webkit-backdrop-filter: none; backdrop-filter: none; } }
           @media (prefers-reduced-motion: reduce) {
             .activeIndicator { transition: none !important; }

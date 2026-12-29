@@ -134,7 +134,7 @@ test('node profile remains non-blocking and desktop keeps the mobile-width Netwo
   assert.doesNotMatch(homeSource, /\.networkScreen \.accountChip/);
   assert.match(bottomNavigationSource, /\.bottomNavigation \{[^}]*bottom: var\(--gx-nav-gap\)[^}]*padding: 0 16px/);
   assert.match(bottomNavigationSource, /\.bottomNavigation > div \{[^}]*min-height: 52px[^}]*margin: 0 auto/);
-  assert.match(bottomNavigationSource, /button \{[^}]*min-height: 42px[^}]*padding: 3px 2px 2px[^}]*grid-template-rows: 21px auto/);
+  assert.match(bottomNavigationSource, /button \{[^}]*min-height: 42px[^}]*padding: 0[^}]*grid-template-rows: 25px/);
   assert.doesNotMatch(bottomNavigationSource, /\.bottomNavigation\[data-veinvite-active-tab='guide'\]/);
   assert.match(networkHubSource, /\.networkHubState\{[^}]*padding:27px 18px 25px/);
   assert.doesNotMatch(networkHubSource, /@media\(max-width:560px\)/);

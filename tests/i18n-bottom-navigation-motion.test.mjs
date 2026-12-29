@@ -52,14 +52,15 @@ test('bottom navigation uses one measured sliding indicator', () => {
   assert.doesNotMatch(source, /button\.active\s*\{[^}]*background:/);
 });
 
-test('bottom navigation alignment uses equal columns with a flexible label track', () => {
+test('bottom navigation alignment uses equal columns and icons whose names are read aloud', () => {
   assert.match(source, /grid-template-columns: repeat\(4,minmax\(0,1fr\)\);/);
-  assert.match(source, /grid-template-rows: 21px auto;/);
+  assert.match(source, /grid-template-rows: 25px;/);
   assert.match(source, /className="navIcon"/);
   assert.match(source, /className="navLabel"/);
-  assert.match(source, /\.navIcon \{ width: 21px; height: 21px; display: block; line-height: 0; \}/);
-  assert.match(source, /\.navLabel \{[^}]*text-align: center; line-height: 12px; \}/);
-  assert.match(source, /\.navIcon :global\(svg\) \{ display: block; width: 21px; height: 21px; \}/);
+  assert.match(source, /\.navIcon \{ width: 25px; height: 25px; display: block; line-height: 0; \}/);
+  assert.match(source, /\.navLabel \{[^}]*clip-path: inset\(50%\); \}/);
+  assert.match(source, /title=\{tab === 'guide' \? network\.navLabel : labels\[tab\]\}/);
+  assert.match(source, /\.navIcon :global\(svg\) \{ display: block; width: 25px; height: 25px; \}/);
 
   assert.match(
     source,

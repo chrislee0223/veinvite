@@ -5,7 +5,7 @@ const RISKY_LOCALES = ['de', 'ar'] as const;
 
 for (const locale of RISKY_LOCALES) {
   for (const width of RESPONSIVE_WIDTHS) {
-    test(`main header and bottom navigation keep separate icon/label lanes: ${locale} ${width}px`, async ({ page }) => {
+    test(`main header and bottom navigation keep their icons centred and named: ${locale} ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 852 });
       await page.goto(
         `/qa/state?state=HOME-SLOTS-FULL&locale=${locale}`,
@@ -37,13 +37,10 @@ for (const locale of RISKY_LOCALES) {
           const label = button.querySelector<HTMLElement>('.navLabel');
           if (!icon || !label) throw new Error('Missing nav icon or label');
           const ib = r(icon);
-          const lb = r(label);
           const bb = r(button);
           return {
-            iconBottom: ib.bottom,
-            labelTop: lb.top,
-            labelBottom: lb.bottom,
-            buttonBottom: bb.bottom,
+            name: label.textContent?.trim() ?? '',
+            offCentre: Math.abs((ib.top + ib.bottom) / 2 - (bb.top + bb.bottom) / 2),
             buttonHeight: bb.height,
           };
         });
@@ -68,8 +65,8 @@ for (const locale of RISKY_LOCALES) {
       expect(geometry.navWithinViewport).toBe(true);
       expect(geometry.labels).toHaveLength(4);
       for (const label of geometry.labels) {
-        expect(label.labelTop).toBeGreaterThanOrEqual(label.iconBottom + 1);
-        expect(label.labelBottom).toBeLessThanOrEqual(label.buttonBottom + 1);
+        expect(label.name).not.toBe('');
+        expect(label.offCentre).toBeLessThanOrEqual(1);
         expect(label.buttonHeight).toBeGreaterThanOrEqual(42);
       }
       expect(geometry.trackHeight).toBeGreaterThanOrEqual(52);
