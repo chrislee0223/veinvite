@@ -1,0 +1,14 @@
+/* One free line above the leaderboard: no box and no dividing line. */
+.line { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 0 10px; width: min(100%,520px); min-height: 34px; margin: 0 auto 12px; color: var(--gx-sub); font-size: .84rem; font-weight: 800; line-height: 34px; text-align: center; }
+.line[data-wait] { visibility: hidden; }
+.line i { color: var(--gx-dim); font-style: normal; }
+.total { display: inline-flex; align-items: baseline; gap: 7px; white-space: nowrap; }
+.total b { position: relative; color: var(--gx-gold-text); font-size: 1.5rem; font-weight: 900; font-variant-numeric: tabular-nums; }
+/* Read aloud and measured, but not seen. */
+.final { opacity: 0; }
+.running { position: absolute; inset: 0; text-align: center; }
+@media (max-width: 370px) {
+ .line { gap: 0 7px; font-size: .76rem; }
+ .total { gap: 5px; }
+ .total b { font-size: 1.3rem; }
+}

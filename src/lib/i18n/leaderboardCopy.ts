@@ -72,7 +72,7 @@ export const LEADERBOARD_COPY: Record<Locale, LeaderboardCopy> = {
       '친구가 모든 미션을 완료하고, 초대한 사람이 실제 보상까지 받은 건만 순위에 반영해요.',
     impactTitle: 'VeInvite를 통해 유입된 사용자',
     totalUsers: '전체',
-    newUsers: '신규 사용자',
+    newUsers: '신규 유저',
     returningUsers: '복귀 사용자',
     impactNote:
       '모든 미션을 완료하고 검증을 통과한 지갑만 집계해요.',
