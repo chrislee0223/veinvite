@@ -7,7 +7,7 @@ const services = {
   'server-only': '',
   '@/lib/supabaseServer': 'export const supabaseAdmin={rpc:(...a)=>globalThis.settle.db.rpc(...a),from:t=>globalThis.settle.db.from(t)}',
   '@/lib/vebetter/entryEligibility': 'export const readVeBetterRoundWindow=async x=>globalThis.settle.window(x?.roundId)',
-  './multilevelChainEvidenceReader': 'export const readMultilevelChainEvidence=async x=>globalThis.settle.chain(x)',
+  './multilevelChainEvidenceReader': 'export const readMultilevelChainEvidence=async x=>globalThis.settle.chain(x);export const readFinalizedThroughBlock=async()=>globalThis.settle.final??500',
 };
 const hooks = registerHooks({resolve(id, ctx, next) {
   if (Object.hasOwn(services, id)) return {shortCircuit: true, url: 'data:text/javascript,' + encodeURIComponent(services[id])};
@@ -166,6 +166,17 @@ test('a voter whose invitation is under review keeps the round open and alerts a
   // A review of another round does not wait here.
   held.vote_round_id = 133;
   assert.equal((await settlementStatus()).review, 0);
+  await assert.rejects(advanceSettlement(), /MULTILEVEL_INCOMPLETE_REVIEW_SNAPSHOT/);
+  assert.equal(sealed.length, 1);
+});
+
+test('a round waits, without a failed try, until its last block is final', async () => {
+  const {saved, sealed, queue} = prepare('mainnet');
+  const {voteEndBlock} = (await globalThis.settle.window?.(132)) ?? {voteEndBlock: 500};
+  globalThis.settle.final = voteEndBlock - 1;
+  assert.deepEqual(await advanceSettlement(), {phase: 'WAITING', checked: 0});
+  assert.deepEqual([saved.length, sealed.length, queue.length], [0, 0, 3]);
+  globalThis.settle.final = voteEndBlock;
   await assert.rejects(advanceSettlement(), /MULTILEVEL_INCOMPLETE_REVIEW_SNAPSHOT/);
   assert.equal(sealed.length, 1);
 });

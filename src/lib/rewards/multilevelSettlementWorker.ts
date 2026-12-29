@@ -1,7 +1,7 @@
 import 'server-only';
 import {supabaseAdmin} from '@/lib/supabaseServer';
 import {readVeBetterRoundWindow} from '@/lib/vebetter/entryEligibility';
-import {readMultilevelChainEvidence} from './multilevelChainEvidenceReader';
+import {readFinalizedThroughBlock, readMultilevelChainEvidence} from './multilevelChainEvidenceReader';
 import {checkMissionEvidence} from './multilevelEvidenceWindow';
 import {ledgerWorkerEnabled} from './multilevelPreviewConfig';
 import {previewV2Network} from './multilevelPreviewDemand';
@@ -153,6 +153,11 @@ export async function advanceSettlement() {
       const status = await rpc('multilevel_preview_settle_status_v2', {p_network: network}) as {phase: string; round?: number};
       if (status.phase !== 'OPEN' || !status.round) return {phase: 'IDLE'};
       if (await heldForReview(network, status.round)) return {phase: 'WAITING', round: status.round};
+      const own = await windowOf(status.round);
+      // Until the round's last block is final every check would fail, and each failure waits longer to retry.
+      if (own.status !== 'COMPLETED' || await readFinalizedThroughBlock() < own.voteEndBlock) {
+        return {phase: 'WAITING', round: status.round};
+      }
       const before = await windowOf(status.round - 1);
       if (before.network !== network) throw new Error('ROUND_NETWORK_MISMATCH');
       return await rpc('multilevel_preview_settle_take_v2', {p_network: network, p_round: status.round,

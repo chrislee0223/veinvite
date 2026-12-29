@@ -115,6 +115,12 @@ async function fetchBounded(
   throw new Error('MULTILEVEL_CHAIN_LOG_PAGE_LIMIT');
 }
 
+/** The last block that can no longer change, or 0 when the node gives no usable answer. */
+export async function readFinalizedThroughBlock():Promise<number> {
+  const final=await ThorClient.at(getVeBetterNetworkConfig().nodeUrl).blocks.getFinalBlockCompressed();
+  return Number.isSafeInteger(final?.number)?final!.number:0;
+}
+
 export async function readMultilevelChainEvidence(input:{
   wallet:string;
   kind:'ONBOARDING'|'ACTIVE';
