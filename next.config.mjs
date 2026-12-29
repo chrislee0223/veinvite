@@ -6,6 +6,15 @@ const walletLogoLoader = fileURLToPath(
   new URL('./scripts/shrink-wallet-logo-loader.cjs', import.meta.url),
 );
 
+// See src/lib/stableAssetUrls.ts. Next would put this id on every file address,
+// which makes phones download unchanged files again after each deployment. The
+// config is read more than once, also in build workers, so the id is kept under
+// a name of our own before it is hidden from Next.
+if (process.env.NEXT_DEPLOYMENT_ID) {
+  process.env.NEXT_PUBLIC_ASSET_DEPLOYMENT_ID = process.env.NEXT_DEPLOYMENT_ID;
+  delete process.env.NEXT_DEPLOYMENT_ID;
+}
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   // Reduce peak Webpack build memory on Vercel's 4-vCPU/8-GB machines.
@@ -28,6 +37,8 @@ const nextConfig = {
   // compile the public demo flag to false. The demo completion API has its own
   // independent server-side Production block as a second line of defense.
   env: {
+    NEXT_PUBLIC_ASSET_DEPLOYMENT_ID:
+      process.env.NEXT_PUBLIC_ASSET_DEPLOYMENT_ID ?? '',
     NEXT_PUBLIC_DEMO_MODE:
       process.env.VERCEL_ENV === 'production'
         ? 'false'

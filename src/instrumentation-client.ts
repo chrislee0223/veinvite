@@ -2,6 +2,9 @@ import * as Sentry from '@sentry/nextjs';
 
 import { answerGenesisLocally } from '@/lib/vechainGenesisFetch';
 import { redactSentryText, redactSentryUrl } from '@/lib/sentryRedaction';
+import { pinLaterDownloadsToThisDeployment } from '@/lib/stableAssetUrls';
+
+pinLaterDownloadsToThisDeployment();
 
 const dsn = process.env.NEXT_PUBLIC_SENTRY_DSN;
 
