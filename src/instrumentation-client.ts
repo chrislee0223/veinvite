@@ -1,5 +1,6 @@
 import * as Sentry from '@sentry/nextjs';
 
+import { answerGenesisLocally } from '@/lib/vechainGenesisFetch';
 import { redactSentryText, redactSentryUrl } from '@/lib/sentryRedaction';
 
 const dsn = process.env.NEXT_PUBLIC_SENTRY_DSN;
@@ -118,6 +119,7 @@ function isKnownVeChainGenesisAbortEvent(event: {
 }
 
 if (typeof window !== 'undefined') {
+  window.fetch = answerGenesisLocally(window.fetch.bind(window));
   window.addEventListener('unhandledrejection', (event) => {
     if (isKnownVeChainGenesisAbortReason(event.reason)) {
       // VeChain Kit can abort its genesis-block bootstrap request when a

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
 import type { InviteRecord } from '@/lib/types';
 import { readHomeInviteResponse } from '@/lib/homeInviteClientRead';
+import { takeEarlyHomeReads } from '@/lib/homeStartupPrefetch';
 import type { ReferralLinkRecord } from '@/lib/referralLinks';
 import type { TransientFeedbackKind } from '@/components/TransientSnackbar';
 import { sameWallet, writeCachedReferralLink } from '@/lib/homeClientHelpers';
@@ -98,7 +99,6 @@ export function useHomeStartupLoader({
       // A stalled Supabase request must settle before the global 18-second
       // Home startup watchdog expires. Both reads are recoverable and the
       // permanent referral-link ensure endpoint is idempotent.
-      const startupRequestSignal = AbortSignal.timeout(10_000);
       const verified = lastVerifiedLinkRef.current;
       const linkEpoch = linkEpochRef.current;
       // Preserve minute-scale link verification; only extra passive reads
@@ -106,14 +106,20 @@ export function useHomeStartupLoader({
       const reuseLink = quiet && passive && !manualRetry &&
         verified !== null && sameWallet(verified.wallet, requestWallet) &&
         Date.now() - verified.at < 30_000;
+      const readInvites = () =>
+        readHomeInviteResponse(requestWallet, quiet && passive && !manualRetry);
+      const ensureLink = () => fetch('/api/referral-links', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ inviterAddress: requestWallet }),
+        signal: AbortSignal.timeout(10_000),
+      });
+      // The first load may already be on its way (see homeStartupPrefetch).
+      const early = quiet || manualRetry ? null : takeEarlyHomeReads(requestWallet);
       const [inviteResult, linkResult] = await Promise.allSettled([
-        readHomeInviteResponse(requestWallet, quiet && passive && !manualRetry),
-        reuseLink ? Promise.resolve(null) : fetch('/api/referral-links', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ inviterAddress: requestWallet }),
-          signal: startupRequestSignal,
-        }),
+        early ? early.invites.then((response) => response ?? readInvites()) : readInvites(),
+        reuseLink ? Promise.resolve(null)
+          : early ? early.link.then((response) => response ?? ensureLink()) : ensureLink(),
       ]);
 
       if (!isCurrentRequest()) return false;
