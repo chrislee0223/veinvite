@@ -58,8 +58,7 @@ main.screen .visibilityPanel,
 main.screen .networkCanvasPage,
 main.screen .publicExplorePage,
 main.screen .publicState,
-main.screen .publicCanvasPage,
-main.screen .bottomNavigation > div {
+main.screen .publicCanvasPage {
   width:min(100%,520px) !important;
 }
 
@@ -128,12 +127,8 @@ main.screen .bottomNavigation > div {
     padding-top:calc(22px + env(safe-area-inset-top)) !important;
     padding-left:16px !important;
     padding-right:16px !important;
-    /* The fixed bottom navigation can occupy 86px before the device safe-area
-     * inset is added (62px tab + track padding/border + 10px outer inset).
-     * Keep the existing 118px reserve on normal browsers, but grow it just
-     * enough on edge-to-edge iPhones/PWAs so the last leaderboard row or card
-     * never finishes underneath the navigation surface. */
-    padding-bottom:max(118px,calc(86px + env(safe-area-inset-bottom))) !important;
+    /* The floating menu is 52px high and stands a little above the edge. */
+    padding-bottom:calc(60px + var(--gx-nav-gap)) !important;
   }
   .appShell {
     padding-top:calc(22px + env(safe-area-inset-top)) !important;
@@ -154,11 +149,6 @@ main.screen .bottomNavigation > div {
     padding-right:16px !important;
     padding-bottom:calc(58px + env(safe-area-inset-bottom)) !important;
   }
-  .bottomNavigation {
-    padding-left:16px !important;
-    padding-right:16px !important;
-  }
-
   /* /ui-test uses the same reviewed mobile gutter and bottom-nav inset. */
   .labScreen .phoneCanvas {
     padding-left:16px !important;

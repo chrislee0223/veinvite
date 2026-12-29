@@ -8,6 +8,11 @@
 :root {
   color-scheme: dark;
   --gx-bg: #191919;
+  --gx-nav-solid: #262626;
+  --gx-nav-glass: rgb(42 42 42 / .74);
+  --gx-nav-rim: rgb(255 255 255 / .13);
+  --gx-nav-mark: rgb(255 255 255 / .13);
+  --gx-nav-gap: max(10px, calc(env(safe-area-inset-bottom) - 12px));
   --gx-ink: #efefef;
   --gx-sub: #b4b4b4;
   --gx-dim: #9c9c9c;
@@ -25,6 +30,10 @@
 :root[data-theme='light'] {
   color-scheme: light;
   --gx-bg: #fff;
+  --gx-nav-solid: #fafafa;
+  --gx-nav-glass: rgb(255 255 255 / .76);
+  --gx-nav-rim: rgb(0 0 0 / .1);
+  --gx-nav-mark: rgb(0 0 0 / .08);
   --gx-ink: #191919;
   --gx-sub: #555;
   --gx-dim: #707070;
