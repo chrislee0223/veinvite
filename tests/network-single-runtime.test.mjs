@@ -694,7 +694,8 @@ test('node labels and avatars share one cached Network identity renderer', () =>
   assert.match(networkIdentitySource, /formatCompactVechainDomain\(resolvedDomain\) \|\| nodeWallet\(address\)/);
   assert.match(networkIdentitySource, /getPicassoImage\(address\)/);
   assert.match(networkIdentitySource, /const imageClassName = displayUrl \? 'profileAvatar' : 'neutralAvatar'/);
-  assert.match(networkIdentitySource, /className="neutralAvatar avatarPending"/);
+  assert.match(networkIdentitySource, /const visibleUrl = displayUrl \|\| fallbackUrl/);
+  assert.doesNotMatch(networkIdentitySource, /avatarPending/);
   assert.match(networkIdentitySource, /rememberProfileAvatar\(requestAddress, profileAvatarUrl\)/);
 
   assert.match(networkSource, /<strong><NetworkWalletLabel address=\{currentData\.focusWallet\} \/><\/strong>/);
