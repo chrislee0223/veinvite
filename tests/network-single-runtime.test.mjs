@@ -189,7 +189,7 @@ test('layout editing auto-saves completed actions and keeps camera state separat
   assert.match(networkSource, /const commitCurrentDraftWorkspace = useCallback/);
   assert.match(networkSource, /persistFocusWorkspace\(current\)/);
   assert.match(networkSource, /const finishLayoutEdit = useCallback/);
-  assert.match(networkSource, /onClick=\{finishLayoutEdit\}/);
+  assert.match(networkSource, /onClick=\{editingLayout \? finishLayoutEdit : beginLayoutEdit\}/);
   assert.doesNotMatch(networkSource, /const cancelLayoutEdit = useCallback/);
   assert.doesNotMatch(networkSource, /const resetLayoutEdit = useCallback/);
   assert.doesNotMatch(networkSource, /const saveLayoutEdit = useCallback/);
@@ -353,7 +353,9 @@ test('Network toolbar keeps navigation controls before edit and group controls',
   const view = controls.indexOf('<div className="viewControls">');
   const layout = controls.indexOf('<div className="layoutControls">');
   assert.ok(view >= 0 && layout > view);
-  assert.doesNotMatch(controls, /zoomBy/);
+  const zoomOut = controls.indexOf('zoomByButton(-1)');
+  const zoomIn = controls.indexOf('zoomByButton(1)');
+  assert.ok(zoomOut >= 0 && zoomIn > zoomOut);
 });
 
 test('workspace copy covers every supported locale through a typed record', () => {
@@ -738,7 +740,11 @@ test('root center identity uses the wallet avatar and one compact label while th
 
   const controlsStart = networkSource.indexOf('<div className="viewControls">');
   const fitStart = networkSource.indexOf('className="fitButton"', controlsStart);
-  assert.ok(controlsStart >= 0 && fitStart > controlsStart);
+  const controlsMarkup = networkSource.slice(controlsStart, fitStart);
+  assert.match(controlsMarkup, /className="youControl"/);
+  assert.match(controlsMarkup, /◎/);
+  assert.doesNotMatch(controlsMarkup, /controlLabel/);
+  assert.match(networkSource, /\.viewControls \.youControl\{width:28px!important;min-width:28px;max-width:28px/);
 });
 
 test('wallet search is magnifier-first and avoids iPhone focus zoom without disabling pinch zoom', () => {
@@ -830,11 +836,11 @@ test('final Network gestures are coordinate-owned and deliberate', () => {
   assert.doesNotMatch(networkSource, /querySelectorAll<HTMLElement>/);
 });
 
-test('one overview button returns to YOU and shows everyone, and multi-level back protects parent camera ownership', () => {
-  assert.match(networkSource, /const showOverview = useCallback[\s\S]{0,420}moveToFocus\(currentData\.rootWallet, 'back'\)[\s\S]{0,60}fitNetwork\(\)/);
-  assert.match(networkSource, /setView\(rootCenteredFittedView\(stageSize, points\)\)/);
+test('YOU return is separate from explicit Fit and multi-level back protects parent camera ownership', () => {
+  assert.match(networkSource, /const returnToYou = useCallback/);
   assert.match(networkSource, /const fitNetwork = useCallback/);
-  assert.match(networkSource, /className="fitButton" onClick=\{showOverview\}/);
+  assert.match(networkSource, /className="fitButton" onClick=\{\(\) => \{ stopIntroForInteraction\(\); fitNetwork\(\); \}\}/);
+  assert.match(networkSource, /onClick=\{returnToYou\}/);
   assert.match(networkSource, /immediateParent && keyWallet\(immediateParent\) === target/);
 });
 
@@ -854,7 +860,8 @@ test('final group workspace keeps one React-owned membership path and one persis
   assert.match(workspaceSource, /export function toggleWorkspaceGroupCollapsed/);
   assert.match(networkSource, /className="groupsPanel"/);
   assert.match(networkSource, /className="groupBuilder"/);
-  assert.match(networkSource, /className="editLayoutButton active" onClick=\{finishLayoutEdit\}/);
+  assert.match(networkSource, /className=\{\`editLayoutButton\$\{editingLayout \? ' active' : ''\}\`\}/);
+  assert.match(networkSource, /<LayoutControlGlyph done=\{editingLayout\} \/>/);
   assert.match(networkSource, /<GroupsControlGlyph \/>/);
   assert.doesNotMatch(networkSource, /'✦'|'◉'/);
   assert.doesNotMatch(networkSource, /className="resetLayoutButton"/);
@@ -990,6 +997,7 @@ test('camera transitions use one cancellable timer across navigation and control
   assert.match(networkSource, /const beginCameraTransition = useCallback/);
   assert.match(networkSource, /clearCameraTransitionTimer\(\);[\s\S]{0,180}cameraTransitionTimerRef\.current = window\.setTimeout/);
   assert.match(networkSource, /beginCameraTransition\(NAVIGATION_MS\)/);
+  assert.match(networkSource, /beginCameraTransition\(240\)/);
   assert.match(networkSource, /beginCameraTransition\(FIT_TRANSITION_MS\)/);
   assert.match(networkSource, /beginCameraTransition\(220\)/);
   assert.doesNotMatch(networkSource, /window\.setTimeout\(\(\) => setCameraTransition\(false\)/);

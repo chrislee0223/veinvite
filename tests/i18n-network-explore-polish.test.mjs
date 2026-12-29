@@ -30,7 +30,8 @@ test('Public canvas starts from the viewed root without public-only camera persi
 
 test('Public canvas motion controls respect accessibility settings without a separate pager', () => {
   assert.match(explorer, /aria-label=\{c\.centerNetwork\}/i);
-  assert.match(explorer, /onKeyDown=[\s\S]{0,200}zoomByKey\(1\)[\s\S]{0,60}zoomByKey\(-1\)/);
+  assert.match(explorer, /aria-label=\{c\.zoomIn\}/i);
+  assert.match(explorer, /aria-label=\{c\.zoomOut\}/i);
   assert.match(explorer, /prefers-reduced-motion:reduce/i);
   assert.match(explorer, /focus-visible/i);
   assert.doesNotMatch(explorer, /aria-label=\{c\.previous\}|aria-label=\{c\.next\}/i);

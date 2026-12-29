@@ -57,7 +57,6 @@ import {
   networkCanvasCenteredView as centeredView,
   networkCanvasChildPoint as radialChildPoint,
   networkCanvasFittedView as fittedView,
-  networkCanvasRootCenteredFittedView as rootCenteredFittedView,
   networkCanvasInviteSlotPoint as inviteSlotPoint,
   networkCanvasZoomViewAt as zoomViewAt,
   normalizeNetworkWallet as keyWallet,
@@ -97,10 +96,8 @@ import {
   LayoutControlGlyph,
   NetworkCountGlyph,
   NetworkGlyph,
-  OverviewGlyph,
   SearchGlyph,
 } from './NetworkGlyphs';
-import { NetworkHoldHint } from './NetworkHoldHint';
 import {
   goHomeWithoutReload,
   newGroupId,
@@ -228,7 +225,6 @@ export function AppNetwork({ locale }: { locale: Locale }) {
   const pinchRef = useRef<NetworkPinchState | null>(null);
   const suppressClickRef = useRef(false);
   const pinchReturnIntentRef = useRef(false);
-  const overviewAfterReturnRef = useRef(false);
   const pinchCandidateWalletRef = useRef<string | null>(null);
   const pinchEnterIntentRef = useRef<string | null>(null);
   const wheelReturnDistanceRef = useRef(0);
@@ -1281,6 +1277,22 @@ export function AppNetwork({ locale }: { locale: Locale }) {
     void moveToFocus(parent, 'back');
   }, [currentData, pendingFocus, editingLayout, moveToFocus]);
 
+  const centerNetwork = useCallback(() => {
+    if (stageSize.width <= 0 || stageSize.height <= 0) return;
+    beginCameraTransition(240);
+    setView((current) => centeredView(stageSize, current.scale));
+  }, [stageSize, beginCameraTransition]);
+
+  const returnToYou = useCallback(() => {
+    stopIntroForInteraction();
+    if (!currentData || pendingFocus || editingLayout) return;
+    if (keyWallet(currentData.focusWallet) !== keyWallet(currentData.rootWallet)) {
+      void moveToFocus(currentData.rootWallet, 'back');
+      return;
+    }
+    centerNetwork();
+  }, [currentData, pendingFocus, editingLayout, moveToFocus, centerNetwork, stopIntroForInteraction]);
+
   const fitNetwork = useCallback(() => {
     if (stageSize.width <= 0 || stageSize.height <= 0) return;
     const points: Point[] = [
@@ -1290,26 +1302,8 @@ export function AppNetwork({ locale }: { locale: Locale }) {
       ...positionedInviteSlots.map((slot) => ({ x: slot.x, y: slot.y })),
     ];
     beginCameraTransition(FIT_TRANSITION_MS);
-    setView(rootCenteredFittedView(stageSize, points));
+    setView(fittedView(stageSize, points));
   }, [stageSize, visibleChildren, visibleGroups, positionedInviteSlots, beginCameraTransition]);
-
-  // One button: back to YOU from anywhere, in the middle, with everyone in view.
-  const showOverview = useCallback(() => {
-    stopIntroForInteraction();
-    if (!currentData || pendingFocus) return;
-    if (!editingLayout && keyWallet(currentData.focusWallet) !== keyWallet(currentData.rootWallet)) {
-      overviewAfterReturnRef.current = true;
-      void moveToFocus(currentData.rootWallet, 'back');
-      return;
-    }
-    fitNetwork();
-  }, [currentData, pendingFocus, editingLayout, moveToFocus, fitNetwork, stopIntroForInteraction]);
-
-  useEffect(() => {
-    if (!overviewAfterReturnRef.current || pendingFocus || !currentData) return;
-    overviewAfterReturnRef.current = false;
-    if (keyWallet(currentData.focusWallet) === keyWallet(currentData.rootWallet)) fitNetwork();
-  }, [currentData, pendingFocus, fitNetwork]);
 
   useEffect(() => {
     if (!wallet || loadState !== 'ready' || !currentData) return;
@@ -1361,7 +1355,7 @@ export function AppNetwork({ locale }: { locale: Locale }) {
     setView((current) => zoomViewAt(current, screenPoint, nextScale));
   }, []);
 
-  const zoomByKey = useCallback((direction: 1 | -1) => {
+  const zoomByButton = useCallback((direction: 1 | -1) => {
     stopIntroForInteraction();
     if (!editingLayout && direction < 0 && view.scale <= MIN_SCALE + 0.015 && currentData && currentData.breadcrumb.length > 1) {
       returnToParent();
@@ -1530,6 +1524,20 @@ export function AppNetwork({ locale }: { locale: Locale }) {
     moveToFocus,
     openPublicSearchResult,
   ]);
+
+  const beginLayoutEdit = useCallback(() => {
+    if (!currentFocusKey) return;
+    stopIntroForInteraction();
+    const workspace = cloneNetworkFocusWorkspace(workspaceForFocus(workspaceStore, currentFocusKey));
+    setEditingWorkspace(workspace);
+    setEditingLayout(true);
+    setGroupsOpen(false);
+    closeSearch();
+    setSelectedWallet(null);
+    setManagedGroupId(null);
+    setGroupDraft(null);
+    setWorkspaceNotice('');
+  }, [currentFocusKey, workspaceStore, setEditingWorkspace, stopIntroForInteraction, closeSearch]);
 
   const finishLayoutEdit = useCallback(() => {
     workspaceDragRef.current = null;
@@ -2474,7 +2482,6 @@ export function AppNetwork({ locale }: { locale: Locale }) {
   const headerNetwork =
     headerMetrics?.network ?? visibleRootData.summary.network;
   const rootSceneReady = rootTopologyReady && inviteSlotsReady;
-  const firstFriend = visibleChildren.find((child) => !groupByMember.has(keyWallet(child.wallet)));
 
   const worldStyle: CSSProperties = {
     width: WORLD_W,
@@ -2535,13 +2542,24 @@ export function AppNetwork({ locale }: { locale: Locale }) {
 
         <div className="compactControls">
           <div className="viewControls">
-            <button type="button" className="fitButton" onClick={showOverview} aria-label={c.centerNetwork} title={c.centerNetwork}><OverviewGlyph /></button>
+            <button type="button" className="youControl" onClick={returnToYou} aria-label={c.you} title={c.you}>
+              <span aria-hidden="true">◎</span>
+            </button>
+            <button type="button" className="fitButton" onClick={() => { stopIntroForInteraction(); fitNetwork(); }} aria-label={w.fit} title={w.fit}>⛶</button>
+            <button type="button" onClick={() => zoomByButton(-1)} aria-label={c.zoomOut} title={c.zoomOut}>−</button>
+            <button type="button" onClick={() => zoomByButton(1)} aria-label={c.zoomIn} title={c.zoomIn}>+</button>
           </div>
 
           <div className="layoutControls">
-            {editingLayout ? (
-              <button type="button" className="editLayoutButton active" onClick={finishLayoutEdit} aria-label={w.done} title={w.done}><LayoutControlGlyph done /></button>
-            ) : null}
+            <button
+              type="button"
+              className={`editLayoutButton${editingLayout ? ' active' : ''}`}
+              onClick={editingLayout ? finishLayoutEdit : beginLayoutEdit}
+              aria-label={editingLayout ? w.done : w.editLayout}
+              title={editingLayout ? w.done : w.editLayout}
+            >
+              <LayoutControlGlyph done={editingLayout} />
+            </button>
             <div className="groupMenuAnchor">
               <button
                 type="button"
@@ -2797,12 +2815,6 @@ export function AppNetwork({ locale }: { locale: Locale }) {
         onPointerUpCapture={onPointerEndCapture}
         onPointerCancelCapture={onPointerEndCapture}
         onWheel={onWheel}
-        onKeyDown={(event) => {
-          if (event.ctrlKey || event.metaKey || event.altKey || event.target instanceof HTMLInputElement) return;
-          if (event.key === '+' || event.key === '=') zoomByKey(1);
-          else if (event.key === '-') zoomByKey(-1);
-          else if (event.key === '0') showOverview();
-        }}
       >
         <nav className={`breadcrumbs${breadcrumb.length === 1 ? ' rootOnly' : ''}`} aria-label={t.directNetwork} data-no-pan="true">
           {breadcrumbStart > 0 ? <span className="crumbEllipsis">…</span> : null}
@@ -2969,9 +2981,6 @@ export function AppNetwork({ locale }: { locale: Locale }) {
               );
             })}
 
-            {rootSceneReady && !introActive && !editingLayout && firstFriend ? (
-              <NetworkHoldHint x={firstFriend.x} y={firstFriend.y} scale={view.scale} />
-            ) : null}
             {visibleGroups.map((group) => {
               const dragKey = `group:${group.id}`;
               return (
@@ -3189,7 +3198,7 @@ export function AppNetwork({ locale }: { locale: Locale }) {
         .worldContent.nav-forward .childNode .nodeCircle{animation:networkNodeBloom 620ms cubic-bezier(.16,.82,.2,1) both}
         .layoutControls{display:flex;align-items:center;gap:3px;min-width:0}.layoutControls>button,.groupMenuAnchor>button{width:28px;height:29px;padding:0;border:1px solid var(--gx-line);border-radius:8px;background:var(--gx-bg);color:var(--gx-sub);font:inherit;font-size:.65rem;font-weight:900;cursor:pointer;box-shadow:none}.layoutControls .editLayoutButton:hover,.layoutControls .editLayoutButton.active,.layoutControls .groupsButton:hover,.layoutControls .groupsButton.active{border-color:var(--gx-line);color:var(--gx-gold-text)}.layoutControls .editLayoutButton.active{background:transparent}.groupMenuAnchor{position:relative;display:flex;flex:0 0 auto}.labeledControl{width:auto!important;min-width:38px;max-width:64px;padding:0 6px!important;display:inline-flex;align-items:center;justify-content:center;gap:3px;white-space:nowrap}.controlLabel{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.45rem;line-height:1}.editLayoutButton,.groupsButton{display:grid;place-items:center}
         .groupsPanel,.groupBuilder{position:absolute;z-index:95;inset-inline-start:auto;inset-inline-end:0;top:calc(100% + 7px);transform:none;width:min(232px,calc(100vw - 28px));box-sizing:border-box;padding:11px;border:1px solid var(--gx-line);border-radius:15px;background:var(--gx-bg);box-shadow:none;cursor:default;animation:networkPanelIn 120ms ease-out both}.groupBuilder{z-index:96;border-color:var(--gx-line)}.groupsPanelHead{display:flex;align-items:center;justify-content:space-between}.groupsPanelHead strong{color:var(--gx-ink);font-size:.62rem}.groupsPanelHead>button{width:27px;height:27px;padding:0;border:0;background:transparent;color:var(--gx-dim);font-size:.95rem;line-height:1;display:grid;place-items:center;cursor:pointer}.groupsPanel p{margin:10px 0;color:var(--gx-dim);font-size:.53rem}.groupsList{max-height:216px;overflow-y:auto;overscroll-behavior:contain;display:grid;gap:5px;margin-top:7px;padding-inline-end:1px}.groupsList>button{width:100%;padding:7px 8px;border:1px solid var(--gx-line);border-radius:9px;background:transparent;color:var(--gx-sub);text-align:start;cursor:pointer}.groupsList span,.groupsList small{display:block}.groupsList span{font-size:.54rem;font-weight:900}.groupsList small{margin-top:2px;color:var(--gx-dim);font-size:.46rem}.groupManageHead{display:grid;grid-template-columns:27px minmax(0,1fr) 27px;gap:5px;align-items:center}.groupManageHead>button{font-size:1rem;line-height:1;display:grid;place-items:center}.groupManageTitle{min-width:0;width:100%;display:flex;align-items:center;gap:6px}.groupManageTitleButton{min-width:0;width:100%;height:auto;padding:0;border:0;background:transparent;color:var(--gx-ink);font:inherit;font-size:.62rem;font-weight:900;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:start;cursor:text}.groupManageTitleInput{min-width:0;width:100%;height:28px;box-sizing:border-box;padding:0 6px;border:1px solid var(--gx-line);border-radius:7px;background:var(--gx-bg);color:var(--gx-ink);font:inherit;font-size:16px;font-weight:800;line-height:1.2;outline:none;user-select:text;-webkit-user-select:text;-webkit-touch-callout:default}.groupManageTitleInput:focus{border-color:var(--gx-gold-edge);box-shadow:none}.groupManageGlyph{width:22px;height:22px;display:grid;place-items:center;color:var(--gx-gold-text);flex:0 0 auto}.groupManageCount{display:block;margin:5px 2px 7px;color:var(--gx-dim);font-size:.47rem}.groupManageMembers{max-height:216px;overflow-y:auto;overscroll-behavior:contain;display:grid;gap:4px;padding-inline-end:1px}.groupManageMember{min-height:36px;padding-block:4px;padding-inline:8px 4px;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:7px;border:1px solid var(--gx-line);border-radius:8px;background:transparent;color:var(--gx-dim);font-size:.48rem}.groupManageMember>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.groupManageMember>button{flex:0 0 36px;width:36px;height:36px;border:0;border-radius:8px;background:transparent;color:var(--gx-bad);font:inherit;font-size:.8rem;font-weight:900;cursor:pointer}.groupManageUngroup{margin-top:8px!important}.createFirstGroup{width:100%;min-height:32px;margin-top:8px;border:1px solid var(--gx-line);border-radius:9px;background:transparent;color:var(--gx-gold-text);font:inherit;font-size:.52rem;font-weight:900;cursor:pointer;transition:transform 120ms ease,border-color 120ms ease,background 120ms ease,box-shadow 120ms ease}.createFirstGroup.dropActive{transform:scale(1.02);border-color:var(--gx-gold-edge);background:transparent;box-shadow:none}.createFirstGroup:disabled{opacity:.42;cursor:default}.groupBuilderHead{display:flex;align-items:center;justify-content:space-between;gap:8px}.groupBuilderHead strong{color:var(--gx-ink);font-size:.62rem}.groupBuilderHead button{width:27px;height:27px;border:0;background:transparent;color:var(--gx-dim);font-size:.95rem;cursor:pointer}.groupBuilder>input{width:100%;height:34px;margin-top:7px;box-sizing:border-box;padding:0 8px;border:1px solid var(--gx-line);border-radius:8px;background:var(--gx-bg);color:var(--gx-ink);font:inherit;font-size:16px;line-height:1.2;outline:none;user-select:text;-webkit-user-select:text;-webkit-touch-callout:default}.groupDropZone{min-height:42px;margin-top:8px;padding:7px 9px;box-sizing:border-box;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:6px;border:1px dashed var(--gx-gold-edge);border-radius:11px;background:transparent;text-align:start;transform-origin:88% 50%;transition:transform 120ms ease,border-color 120ms ease,background 120ms ease,box-shadow 120ms ease}.groupDropZone.active{transform:scale(1.02);border-color:var(--gx-gold-edge);background:transparent;box-shadow:none}.dropIcon{color:var(--gx-gold-text);font-size:.9rem;line-height:1}.groupDropZone strong{min-width:0;color:var(--gx-gold-text);font-size:.54rem;line-height:1.2;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.groupDropZone small{min-width:0;max-width:76px;overflow:hidden;text-overflow:ellipsis;color:var(--gx-dim);font-size:.48rem;white-space:nowrap;font-variant-numeric:tabular-nums}.groupDropZone.memberAdded small{animation:groupCountPop ${GROUP_DROP_MS}ms ease-out}.groupDraftMembers{margin-top:7px;display:flex;flex-wrap:wrap;gap:4px}.groupDraftMembers button{padding:4px 6px;border:1px solid var(--gx-line);border-radius:7px;background:transparent;color:var(--gx-dim);font:inherit;font-size:.46rem;cursor:pointer;animation:groupMemberIn 160ms ease-out both}.groupDraftMembers button span{color:var(--gx-gold-text)}.createGroupButton{width:100%;min-height:33px;margin-top:8px;border:0;border-radius:9px;background:var(--gx-gold);color:var(--gx-on-gold);font:inherit;font-size:.53rem;font-weight:950;cursor:pointer}.createGroupButton:disabled{background:transparent;color:var(--gx-dim);cursor:default}
-        .viewControls{display:flex;align-items:center;gap:3px;flex:0 0 auto}.fitButton{display:grid;place-items:center}.viewControls button{width:28px;height:29px;padding:0;border:1px solid var(--gx-line);border-radius:8px;background:var(--gx-bg);color:var(--gx-sub);font:inherit;font-size:.68rem;font-weight:850;cursor:pointer}.viewControls button:hover{border-color:var(--gx-line);color:var(--gx-gold-text)}.parentReturn{position:absolute;z-index:55;inset-inline-start:8px;bottom:8px;min-height:34px;padding:0 11px;border:1px solid var(--gx-line);border-radius:10px;background:var(--gx-bg);color:var(--gx-dim);font:inherit;font-size:.55rem;font-weight:850;cursor:pointer}.parentReturn:disabled{opacity:.4}
+        .viewControls{display:flex;align-items:center;gap:3px;flex:0 0 auto}.viewControls .fitButton{width:28px;min-width:28px;padding:0;font-size:.62rem}.viewControls button{width:28px;height:29px;padding:0;border:1px solid var(--gx-line);border-radius:8px;background:var(--gx-bg);color:var(--gx-sub);font:inherit;font-size:.68rem;font-weight:850;cursor:pointer}.viewControls .youControl{width:28px!important;min-width:28px;max-width:28px;padding:0!important}.viewControls button:hover{border-color:var(--gx-line);color:var(--gx-gold-text)}.parentReturn{position:absolute;z-index:55;inset-inline-start:8px;bottom:8px;min-height:34px;padding:0 11px;border:1px solid var(--gx-line);border-radius:10px;background:var(--gx-bg);color:var(--gx-dim);font:inherit;font-size:.55rem;font-weight:850;cursor:pointer}.parentReturn:disabled{opacity:.4}
         .profileCard{position:absolute;z-index:75;inset-inline:8px;top:auto;bottom:8px;width:auto;box-sizing:border-box;padding:9px;border:1px solid var(--gx-line);border-radius:14px;background:var(--gx-bg);box-shadow:none;cursor:default;animation:networkPanelIn 120ms ease-out both}.profileCard.hasParentReturn{bottom:52px}.profileClose{position:absolute;inset-inline-end:5px;top:4px;width:24px;height:24px;border:0;background:transparent;color:var(--gx-dim);font-size:.88rem;cursor:pointer}.profileIdentity{min-width:0;padding-inline-end:26px;display:flex;align-items:center;gap:7px}.profileIdentity :global(.identity){min-width:0;width:100%;display:flex;align-items:center;gap:7px}.profileIdentity :global(.identityLabel){min-width:0;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--gx-ink);font-size:.80rem;font-weight:800;line-height:1.2}.profileIdentity :global(.avatarSlot){position:relative;display:grid;place-items:center;flex:0 0 auto}.profileIdentity :global(.neutralAvatar){display:grid;place-items:center;border:1px solid var(--gx-line);border-radius:50%;background:var(--gx-bg);color:var(--gx-gold-text)}.profileIdentity :global(.avatarSlot img){position:absolute;inset:0;border-radius:50%;object-fit:cover}.profileAddress{min-width:0;height:27px;margin-top:5px;padding-block:0;padding-inline:8px 5px;box-sizing:border-box;display:flex;align-items:center;gap:5px;border-radius:8px;background:transparent;color:var(--gx-dim);font-size:.68rem;line-height:1;user-select:text;-webkit-user-select:text;-webkit-touch-callout:default}.profileAddress>span{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.profileAddress>a{flex:0 0 23px;width:23px;height:23px;display:grid;place-items:center;border-radius:7px;color:var(--gx-gold-text);text-decoration:none;font-size:.80rem;user-select:none;-webkit-user-select:none}.profileAddress>a:hover,.profileAddress>a:focus-visible{background:transparent;color:var(--gx-gold-text)}.profileStats{margin-top:5px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}.profileStats>div{min-width:0;padding:5px 6px;border:1px solid var(--gx-line);border-radius:8px;background:transparent}.profileStats strong{display:block;direction:ltr;color:var(--gx-ink);font-size:.77rem;font-variant-numeric:tabular-nums}.profileStats span{display:-webkit-box;margin-top:1px;color:var(--gx-dim);font-size:.68rem;line-height:1.18;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal}.profileAction{width:100%;min-height:32px;margin-top:5px;padding:4px 10px;border:0;border-radius:9px;background:var(--gx-gold);color:var(--gx-on-gold);font:inherit;font-size:.82rem;font-weight:950;line-height:1.15;white-space:normal;cursor:pointer}.profileAction:disabled{opacity:.45;cursor:default}
         .ungroupButton{width:100%;min-height:33px;margin-top:10px;border:1px solid var(--gx-line);border-radius:9px;background:transparent;color:var(--gx-bad);font:inherit;font-size:.52rem;font-weight:900;cursor:pointer}
         .nodeDragGhost{position:fixed;z-index:220;left:0;top:0;width:52px;height:52px;pointer-events:none;touch-action:none;user-select:none;-webkit-user-select:none;filter:none;will-change:transform}.nodeDragGhost .nodeCircle{border-color:var(--gx-gold-edge);box-shadow:none}.nodeDragGhost .nodeMeta{top:calc(100% + 5px);opacity:.96}

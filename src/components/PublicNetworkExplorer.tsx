@@ -1,6 +1,5 @@
 'use client';
 
-import { OverviewGlyph, SearchGlyph } from './NetworkGlyphs';
 import {
   useCallback,
   useEffect,
@@ -41,6 +40,7 @@ import {
   isValidNetworkWallet as validWallet,
   networkCanvasCenteredView as publicCenteredView,
   networkCanvasDistance as pointDistance,
+  networkCanvasFittedView as publicFittedView,
   networkCanvasMidpoint as midpoint,
   networkCanvasRootCenteredFittedView as publicRootCenteredFittedView,
   normalizeNetworkWallet as keyWallet,
@@ -123,6 +123,15 @@ function publicEdgePath(x1: number, y1: number, x2: number, y2: number): string 
   const dy = y2 - y1;
   const bend = Math.sign(dx || 1) * Math.min(58, Math.abs(dx) * 0.16);
   return `M ${x1} ${y1} C ${x1 + bend} ${y1 + dy * 0.22}, ${x2 - bend} ${y1 + dy * 0.78}, ${x2} ${y2}`;
+}
+
+function SearchGlyph() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+      <circle cx="8.5" cy="8.5" r="4.8" stroke="currentColor" strokeWidth="1.6" />
+      <path d="m12.2 12.2 4 4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  );
 }
 
 function NetworkCountGlyph() {
@@ -362,7 +371,6 @@ function PublicNetworkCanvas({
   const returnViewByChildRef = useRef(new Map<string, View>());
   const introRootRef = useRef<string | null>(null);
   const introCancelledRef = useRef(false);
-  const overviewAfterReturnRef = useRef(false);
   const slotRetryControllerRef = useRef<AbortController | null>(null);
   const slotRetryAttemptedRef = useRef(new Set<string>());
   const dragDistanceRef = useRef(0);
@@ -806,6 +814,21 @@ function PublicNetworkCanvas({
       publicWorkspace,
     ]);
 
+  const centerViewedNetwork = useCallback(() => {
+    if (stageSize.width <= 0 || stageSize.height <= 0) return;
+    setCameraTransition(true);
+    setView((current) => ({
+      x: stageSize.width / 2 - CENTER_X * current.scale,
+      y: Math.max(88, stageSize.height * 0.5) - ROOT_Y * current.scale,
+      scale: current.scale,
+    }));
+    if (cameraTimerRef.current) window.clearTimeout(cameraTimerRef.current);
+    cameraTimerRef.current = window.setTimeout(() => {
+      setCameraTransition(false);
+      cameraTimerRef.current = null;
+    }, 240);
+  }, [stageSize]);
+
   const stopIntroForInteraction = useCallback(() => {
     introCancelledRef.current = true;
     if (introFitTimerRef.current !== null) {
@@ -828,6 +851,22 @@ function PublicNetworkCanvas({
     }
     return nearest;
   }, [layout.visuals]);
+
+  const fitPublicNetwork = useCallback((animate = true) => {
+    if (stageSize.width <= 0 || stageSize.height <= 0) return;
+    const points = [
+      ...layout.visuals.map((visual) => ({ x: visual.x, y: visual.y })),
+      ...layout.groups.map((group) => ({ x: group.x, y: group.y })),
+      ...publicInviteSlots,
+    ];
+    if (animate) setCameraTransition(true);
+    setView(publicFittedView(stageSize, points));
+    if (cameraTimerRef.current) window.clearTimeout(cameraTimerRef.current);
+    cameraTimerRef.current = window.setTimeout(() => {
+      setCameraTransition(false);
+      cameraTimerRef.current = null;
+    }, animate ? 760 : 0);
+  }, [stageSize, layout.visuals, layout.groups, publicInviteSlots]);
 
   const fitViewedRootInPlace = useCallback((animate = true) => {
     if (stageSize.width <= 0 || stageSize.height <= 0) return;
@@ -855,18 +894,17 @@ function PublicNetworkCanvas({
     // After interaction, ResizeObserver must never overwrite their camera.
     const introKey = `${root}:${stageSize.width}x${stageSize.height}`;
     if (introRootRef.current === introKey) return;
+    introRootRef.current = introKey;
+
     const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
     setView(publicCenteredView(stageSize, 1));
     if (reducedMotion) {
-      introRootRef.current = introKey;
       fitViewedRootInPlace(false);
       return;
     }
     introFitTimerRef.current = window.setTimeout(() => {
       introFitTimerRef.current = null;
       if (introCancelledRef.current) return;
-      // Counted as shown only now: friends arriving meanwhile restart the wait.
-      introRootRef.current = introKey;
       fitViewedRootInPlace(true);
     }, 140);
     return () => {
@@ -949,24 +987,17 @@ function PublicNetworkCanvas({
     }
   }, [pending, focusWallet, focusData, view, cancelNavigation, root, putCache, bloom, stageSize]);
 
-  const showOverview = useCallback(() => {
+  const returnToViewedRoot = useCallback(() => {
     stopIntroForInteraction();
     closeSearch();
     if (pending) return;
     setSelected(null);
     if (keyWallet(focusWallet) !== root) {
-      overviewAfterReturnRef.current = true;
       void activate(root, 0, 'back');
       return;
     }
-    fitViewedRootInPlace(true);
-  }, [stopIntroForInteraction, closeSearch, pending, focusWallet, root, activate, fitViewedRootInPlace]);
-
-  useEffect(() => {
-    if (!overviewAfterReturnRef.current || pending) return;
-    overviewAfterReturnRef.current = false;
-    if (keyWallet(focusWallet) === root) fitViewedRootInPlace(true);
-  }, [pending, focusWallet, root, fitViewedRootInPlace]);
+    centerViewedNetwork();
+  }, [stopIntroForInteraction, closeSearch, pending, focusWallet, root, activate, centerViewedNetwork]);
 
   const zoomAt = useCallback((screenPoint: Point, nextScale: number) => {
     setView((current) => {
@@ -981,7 +1012,7 @@ function PublicNetworkCanvas({
     });
   }, []);
 
-  const zoomByKey = useCallback((direction: 1 | -1) => {
+  const zoomByButton = useCallback((direction: 1 | -1) => {
     stopIntroForInteraction();
     if (
       direction < 0 &&
@@ -1271,7 +1302,10 @@ function PublicNetworkCanvas({
           </button>
         </div>
         <div className="publicControls topControls" data-network-interactive="true">
-          <button type="button" aria-label={c.centerNetwork} title={c.centerNetwork} onClick={showOverview}><OverviewGlyph /></button>
+          <button type="button" aria-label={e.visibleNetwork} title={e.visibleNetwork} onClick={returnToViewedRoot}>◎</button>
+          <button type="button" aria-label={c.centerNetwork} title={c.centerNetwork} onClick={() => { stopIntroForInteraction(); fitPublicNetwork(true); }}>⛶</button>
+          <button type="button" aria-label={c.zoomOut} title={c.zoomOut} onClick={() => zoomByButton(-1)}>−</button>
+          <button type="button" aria-label={c.zoomIn} title={c.zoomIn} onClick={() => zoomByButton(1)}>+</button>
         </div>
       </div>
       {searchOpen ? (
@@ -1327,7 +1361,7 @@ function PublicNetworkCanvas({
           ) : null}
         </div>
       ) : null}
-      <div ref={stageRef} className="publicStage" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerEnd} onPointerCancel={onPointerEnd} onWheel={onWheel} onKeyDown={(event) => { if (event.ctrlKey || event.metaKey || event.altKey) return; if (event.key === '+' || event.key === '=') zoomByKey(1); else if (event.key === '-') zoomByKey(-1); else if (event.key === '0') showOverview(); }} onClick={(event) => { if (suppressClickRef.current) return; if ((event.target as HTMLElement).closest('[data-network-interactive="true"]')) return; if (dragDistanceRef.current > 6) return; setSelected(null); if (searchOpen) closeSearch(); }}>
+      <div ref={stageRef} className="publicStage" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerEnd} onPointerCancel={onPointerEnd} onWheel={onWheel} onClick={(event) => { if (suppressClickRef.current) return; if ((event.target as HTMLElement).closest('[data-network-interactive="true"]')) return; if (dragDistanceRef.current > 6) return; setSelected(null); if (searchOpen) closeSearch(); }}>
         <div className="publicAmbient" aria-hidden="true" />
         <nav className={`breadcrumbs${activePath.length === 1 ? ' rootOnly' : ''}`} aria-label={t.directNetwork} data-no-pan="true" data-network-interactive="true">
           {breadcrumbStart > 0 ? <span className="crumbEllipsis">…</span> : null}
@@ -1349,7 +1383,7 @@ function PublicNetworkCanvas({
             );
           })}
         </nav>
-        <div className={`publicWorld${cameraTransition ? ' cameraTransition' : ''}`} style={{ ...(layout.visuals.length <= 13 ? { '--network-label-size': `${clamp(8.4 / view.scale, 7.4, 16)}px` } : {}), width: PLANE_W, height: PLANE_H, transform: `translate3d(${view.x}px,${view.y}px,0) scale(${view.scale})`, transformOrigin: '0 0' }}>
+        <div className={`publicWorld${cameraTransition ? ' cameraTransition' : ''}`} style={{ width: PLANE_W, height: PLANE_H, transform: `translate3d(${view.x}px,${view.y}px,0) scale(${view.scale})`, transformOrigin: '0 0' }}>
           <svg className="publicEdges" width={PLANE_W} height={PLANE_H} viewBox={`0 0 ${PLANE_W} ${PLANE_H}`} aria-hidden="true">
             {layout.edges.map((edge) => (
               <path
@@ -1374,7 +1408,7 @@ function PublicNetworkCanvas({
             const isViewedRoot = visual.root && keyWallet(focusWallet) === root;
             const isActive = activePath.includes(visual.wallet);
             const isSelected = selected === visual.wallet;
-            return <button key={visual.wallet} type="button" className={`publicNode ${visual.root ? 'root' : ''} ${isViewedRoot ? 'rootIdentityOnly' : ''} ${isActive ? 'active' : ''} ${isSelected ? 'selected' : ''} ${bloomWallet === visual.wallet ? 'bloom' : ''}`} data-label-above={!visual.root && visual.y < ROOT_Y && Math.abs(visual.x - CENTER_X) < 90 ? '' : undefined} style={{ left: visual.x, top: visual.y } as CSSProperties} data-network-interactive="true" onContextMenu={(event) => event.preventDefault()} onDragStart={(event) => event.preventDefault()} onClick={(event) => { event.stopPropagation(); if (dragDistanceRef.current > 6) return; setSelected(visual.wallet); }}><span className="publicAvatar"><NetworkWalletIdentity address={visual.wallet} root={visual.root} showLabel={false} size={visual.root ? 56 : 40} /></span><strong><NetworkWalletLabel address={visual.wallet} /></strong>{!isViewedRoot ? <small className="nodeNetworkMetric"><NetworkCountGlyph /><span>{branchCount.toLocaleString()}</span></small> : null}</button>;
+            return <button key={visual.wallet} type="button" className={`publicNode ${visual.root ? 'root' : ''} ${isViewedRoot ? 'rootIdentityOnly' : ''} ${isActive ? 'active' : ''} ${isSelected ? 'selected' : ''} ${bloomWallet === visual.wallet ? 'bloom' : ''}`} style={{ left: visual.x, top: visual.y } as CSSProperties} data-network-interactive="true" onContextMenu={(event) => event.preventDefault()} onDragStart={(event) => event.preventDefault()} onClick={(event) => { event.stopPropagation(); if (dragDistanceRef.current > 6) return; setSelected(visual.wallet); }}><span className="publicAvatar"><NetworkWalletIdentity address={visual.wallet} root={visual.root} showLabel={false} size={visual.root ? 56 : 40} /></span><strong><NetworkWalletLabel address={visual.wallet} /></strong>{!isViewedRoot ? <small className="nodeNetworkMetric"><NetworkCountGlyph /><span>{branchCount.toLocaleString()}</span></small> : null}</button>;
           })}
           <PublicNetworkOwnerGroups
             groups={layout.groups}
@@ -1408,7 +1442,7 @@ function PublicNetworkCanvas({
         .networkIdentity{min-width:0;flex:1 1 auto;display:flex;align-items:center;gap:6px;overflow:hidden}.summaryTotal{min-width:0;flex:0 0 auto;display:flex;align-items:baseline;gap:5px;white-space:nowrap}.summaryTotal span{color:var(--gx-dim);font-size:.48rem;font-weight:800}.summaryTotal strong{color:var(--gx-ink);font-size:.68rem;font-variant-numeric:tabular-nums}
         .otherNetworkBadge{min-width:0;max-width:112px;height:20px;padding:0 6px;box-sizing:border-box;display:flex;align-items:center;border:1px solid var(--gx-line);border-radius:7px;background:transparent;color:var(--gx-gold-text);font-size:.44rem;font-weight:800;overflow:hidden;white-space:nowrap}.otherNetworkBadge :global(*){min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
         .searchToggle{flex:0 0 auto;width:28px;height:29px;padding:0;display:grid;place-items:center;border:1px solid var(--gx-line);border-radius:8px;background:var(--gx-bg);color:var(--gx-sub);font:inherit;cursor:pointer}.searchToggle:hover,.searchToggle.active{border-color:var(--gx-line);color:var(--gx-gold-text);background:transparent}
-        .publicControls.topControls{position:static;z-index:auto;right:auto;bottom:auto;display:flex;align-items:center;gap:3px;flex:0 0 auto}.publicControls.topControls button{display:grid;place-items:center;width:36px;height:36px;padding:0;border:1px solid var(--gx-line);border-radius:8px;background:var(--gx-bg);color:var(--gx-sub);font:inherit;font-size:.68rem;font-weight:850;cursor:pointer}.publicControls.topControls button:hover{border-color:var(--gx-line);color:var(--gx-gold-text)}.publicSearchBar{position:absolute;z-index:85;top:44px;inset-inline:6px;margin:0;padding:5px;box-sizing:border-box;border:1px solid var(--gx-line);border-radius:12px;background:var(--gx-bg);box-shadow:none;backdrop-filter:blur(10px)}.publicSearchBar>input{width:100%;height:34px;box-sizing:border-box;padding:0 10px;border:1px solid var(--gx-line);border-radius:10px;background:var(--gx-bg);color:var(--gx-ink);font:inherit;font-size:16px;outline:none;user-select:text;-webkit-user-select:text;-webkit-touch-callout:default}.publicSearchBar>input:focus{border-color:var(--gx-gold-edge)}.publicSearchResult{position:absolute;z-index:50;top:38px;inset-inline-start:0;width:100%;box-sizing:border-box;padding:5px;border:1px solid var(--gx-line);border-radius:11px;background:var(--gx-bg);box-shadow:none}.publicSearchResult>span{display:block;padding:8px;color:var(--gx-dim);font-size:.56rem;text-align:center}.publicSearchResult>button{width:100%;min-height:38px;padding:0 10px;display:flex;align-items:center;justify-content:space-between;gap:8px;border:0;border-radius:8px;background:transparent;color:var(--gx-ink);font:inherit;font-size:.62rem;font-weight:850;cursor:pointer}.domainSuggestionIdentity{min-width:0;display:grid;gap:1px;text-align:start}.domainSuggestionIdentity strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.domainSuggestionIdentity small{color:var(--gx-dim);font-size:.5rem;font-weight:700}.publicSearchResult>button:hover{background:transparent}.publicSearchResult i{font-style:normal;color:var(--gx-gold-text)}.publicStage{position:relative;flex:1 1 auto;min-height:0;height:auto;overflow:hidden;touch-action:none;overscroll-behavior:contain;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab}.publicStage:active{cursor:grabbing}.publicAmbient{position:absolute;left:50%;top:0;width:min(820px,92vw);height:410px;transform:translateX(-50%);background:transparent;pointer-events:none}.publicWorld{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}.publicWorld.cameraTransition{transition:transform 760ms cubic-bezier(.18,.82,.2,1)}.publicEdges{position:absolute;inset:0;pointer-events:none;overflow:visible}.publicEdges path{fill:none;vector-effect:non-scaling-stroke;stroke:var(--gx-line);stroke-width:1.05;stroke-linecap:round}.publicEdges path.active{stroke:var(--gx-gold-edge);stroke-width:1.2}.publicNode{position:absolute;transform:translate(-50%,-50%);font:inherit;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}.publicNode{z-index:5;width:52px;height:52px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--gx-sub);display:block}.publicNode.root{width:74px;height:74px;z-index:8;background:var(--gx-bg)}.publicNode strong{position:absolute;left:50%;top:calc(100% + 6px);width:92px;transform:translateX(-50%);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--gx-dim);font-size:.46rem;font-weight:800}.publicNode small{position:absolute;left:50%;top:calc(100% + 20px);transform:translateX(-50%);color:var(--gx-gold-text);font-size:.48rem;font-weight:900;white-space:nowrap}.nodeNetworkMetric{display:inline-flex!important;align-items:center;justify-content:center;gap:3px}.publicNode.root strong{top:calc(100% + 7px);width:110px;color:var(--gx-dim);font-size:.48rem}.publicNode.root.rootIdentityOnly strong{top:calc(100% + 8px)}.publicNode.root small{top:calc(100% + 22px);color:var(--gx-gold-text);font-size:.52rem}.publicNode.active strong,.publicNode.selected strong{color:var(--gx-gold-text)}.publicNode.selected .publicAvatar{box-shadow:none}.publicNode.root .publicAvatar{inset:7px;width:auto;height:auto;border-color:var(--gx-gold-edge);color:var(--gx-gold-text);background:var(--gx-bg);position:absolute}.publicNode.root .publicAvatar::after{content:'';position:absolute;inset:-7px;border:1px solid var(--gx-gold-edge);border-radius:50%;box-shadow:none;animation:publicRootBreath 2.8s ease-in-out infinite;pointer-events:none}.publicAvatar{position:absolute;inset:0;width:52px;height:52px;display:grid;place-items:center;border:1px solid var(--gx-gold-edge);border-radius:50%;box-sizing:border-box;background:var(--gx-bg);color:var(--gx-dim);box-shadow:none}.publicAvatar :global(.identity){width:100%;height:100%;display:grid;place-items:center}.publicAvatar :global(.avatarSlot){position:relative;display:grid;place-items:center}.publicAvatar :global(.avatarSlot img){position:absolute;inset:0;margin:auto;border-radius:50%;object-fit:cover;transition:opacity 160ms ease}.publicNode.root.bloom:not(.selected) .publicAvatar{animation:publicNodeBloom 620ms cubic-bezier(.16,.82,.2,1) both}.breadcrumbs{position:absolute;z-index:60;inset-inline-start:8px;top:8px;max-width:calc(100% - 16px);padding:3px 5px;display:flex;align-items:center;overflow:hidden;white-space:nowrap;border:1px solid var(--gx-line);border-radius:8px;background:var(--gx-bg);backdrop-filter:blur(5px)}.breadcrumbs.rootOnly{display:none}.crumbWrap{display:flex;align-items:center;min-width:0}.crumbSep,.crumbEllipsis{flex:0 0 auto;color:var(--gx-dim);font-size:.62rem;margin:0 1px}.crumb{max-width:60px;padding:2px 4px;border:0;background:transparent;color:var(--gx-dim);font:inherit;font-size:.5rem;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}.crumb.current{color:var(--gx-gold-text);cursor:default}.crumb:disabled{opacity:.8}.parentReturn{position:absolute;z-index:55;inset-inline-start:8px;bottom:8px;min-height:34px;padding:0 11px;border:1px solid var(--gx-line);border-radius:10px;background:var(--gx-bg);color:var(--gx-dim);font:inherit;font-size:.55rem;font-weight:850;cursor:pointer}.parentReturn:disabled{opacity:.4}.publicInspector{position:absolute;z-index:75;inset-inline:8px;top:auto;bottom:8px;width:auto;box-sizing:border-box;padding:9px;border:1px solid var(--gx-line);border-radius:14px;background:var(--gx-bg);box-shadow:none}.publicInspector.hasParentReturn{bottom:52px}.publicInspector>div{display:grid;grid-template-columns:34px minmax(0,1fr) 28px;align-items:center;gap:8px}.inspectorAvatar{width:32px;height:32px;display:grid;place-items:center;border-radius:50%;background:transparent;color:var(--gx-gold-text);overflow:hidden}.inspectorAvatar :global(.identity),.inspectorAvatar :global(.avatarSlot){width:32px!important;height:32px!important;display:grid;place-items:center}.inspectorAvatar :global(.avatarSlot){position:relative}.inspectorAvatar :global(.avatarSlot img){position:absolute;inset:0;width:32px!important;height:32px!important;border-radius:50%;object-fit:cover}.publicInspector strong{font-size:.66rem;overflow:hidden;text-overflow:ellipsis}.profileAddress{min-width:0;height:27px;margin-top:5px;padding:0 8px;box-sizing:border-box;display:flex;align-items:center;gap:6px;border-radius:8px;background:transparent;color:var(--gx-dim);font-size:.68rem;line-height:1;overflow:hidden}.profileAddress span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;user-select:text;-webkit-user-select:text;-webkit-touch-callout:default}.profileAddress a{flex:0 0 auto;color:var(--gx-gold-text);text-decoration:none}.publicInspector>div button{width:28px;height:28px;border:0;background:transparent;color:var(--gx-dim);font:inherit;font-size:1rem;cursor:pointer}.publicInspector section{margin-top:7px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}.publicInspector section span{padding:5px 6px;border:1px solid var(--gx-line);border-radius:8px;background:transparent;color:var(--gx-dim);font-size:.43rem}.publicInspector section b{display:block;margin-bottom:2px;color:var(--gx-ink);font-size:.59rem}.profileAction{width:100%;min-height:32px;margin-top:5px;padding:4px 10px;border:0;border-radius:9px;background:var(--gx-gold);color:var(--gx-on-gold);font:inherit;font-size:.82rem;font-weight:950;cursor:pointer}.profileAction:disabled{opacity:.45;cursor:default}.pendingBranch{position:absolute;z-index:20;transform:translate(-50%,-50%);display:flex;gap:4px}.pendingBranch i{width:4px;height:4px;border-radius:50%;background:var(--gx-gold-edge);animation:publicDot 800ms ease-in-out infinite}.pendingBranch i:nth-child(2){animation-delay:110ms}.pendingBranch i:nth-child(3){animation-delay:220ms}.branchError{position:absolute;z-index:45;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:7px 9px 7px 11px;border:1px solid var(--gx-line);border-radius:10px;background:var(--gx-bg);color:var(--gx-bad);font-size:.52rem}.branchError button{width:24px;height:24px;border:0;background:transparent;color:var(--gx-dim);cursor:pointer}.publicCanvasPage button:focus-visible,.publicExplorePage button:focus-visible{outline:2px solid var(--gx-gold-edge);outline-offset:2px}@keyframes publicRootBreath{0%,100%{opacity:.46;transform:scale(.96)}50%{opacity:.92;transform:scale(1.06)}}@keyframes publicNodeBloom{0%{box-shadow:0 0 0 0 var(--gx-gold-edge)}55%{box-shadow:0 0 0 3px var(--gx-gold-edge)}100%{box-shadow:0 0 0 0 var(--gx-gold-edge)}}@keyframes publicDot{0%,100%{opacity:.25}50%{opacity:1}}@media(max-width:700px){.branchError{bottom:61px}}@media(prefers-reduced-motion:reduce){.publicNode.root.bloom:not(.selected) .publicAvatar,.publicNode.root .publicAvatar::after,.pendingBranch i{animation:none}.publicWorld{will-change:auto}.publicWorld.cameraTransition{transition:none}}
+        .publicControls.topControls{position:static;z-index:auto;right:auto;bottom:auto;display:flex;align-items:center;gap:3px;flex:0 0 auto}.publicControls.topControls button{width:28px;height:29px;border:1px solid var(--gx-line);border-radius:8px;background:var(--gx-bg);color:var(--gx-sub);font:inherit;font-size:.68rem;font-weight:850;cursor:pointer}.publicControls.topControls button:hover{border-color:var(--gx-line);color:var(--gx-gold-text)}.publicSearchBar{position:absolute;z-index:85;top:44px;inset-inline:6px;margin:0;padding:5px;box-sizing:border-box;border:1px solid var(--gx-line);border-radius:12px;background:var(--gx-bg);box-shadow:none;backdrop-filter:blur(10px)}.publicSearchBar>input{width:100%;height:34px;box-sizing:border-box;padding:0 10px;border:1px solid var(--gx-line);border-radius:10px;background:var(--gx-bg);color:var(--gx-ink);font:inherit;font-size:16px;outline:none;user-select:text;-webkit-user-select:text;-webkit-touch-callout:default}.publicSearchBar>input:focus{border-color:var(--gx-gold-edge)}.publicSearchResult{position:absolute;z-index:50;top:38px;inset-inline-start:0;width:100%;box-sizing:border-box;padding:5px;border:1px solid var(--gx-line);border-radius:11px;background:var(--gx-bg);box-shadow:none}.publicSearchResult>span{display:block;padding:8px;color:var(--gx-dim);font-size:.56rem;text-align:center}.publicSearchResult>button{width:100%;min-height:38px;padding:0 10px;display:flex;align-items:center;justify-content:space-between;gap:8px;border:0;border-radius:8px;background:transparent;color:var(--gx-ink);font:inherit;font-size:.62rem;font-weight:850;cursor:pointer}.domainSuggestionIdentity{min-width:0;display:grid;gap:1px;text-align:start}.domainSuggestionIdentity strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.domainSuggestionIdentity small{color:var(--gx-dim);font-size:.5rem;font-weight:700}.publicSearchResult>button:hover{background:transparent}.publicSearchResult i{font-style:normal;color:var(--gx-gold-text)}.publicStage{position:relative;flex:1 1 auto;min-height:0;height:auto;overflow:hidden;touch-action:none;overscroll-behavior:contain;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab}.publicStage:active{cursor:grabbing}.publicAmbient{position:absolute;left:50%;top:0;width:min(820px,92vw);height:410px;transform:translateX(-50%);background:transparent;pointer-events:none}.publicWorld{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}.publicWorld.cameraTransition{transition:transform 760ms cubic-bezier(.18,.82,.2,1)}.publicEdges{position:absolute;inset:0;pointer-events:none;overflow:visible}.publicEdges path{fill:none;vector-effect:non-scaling-stroke;stroke:var(--gx-line);stroke-width:1.05;stroke-linecap:round}.publicEdges path.active{stroke:var(--gx-gold-edge);stroke-width:1.2}.publicNode{position:absolute;transform:translate(-50%,-50%);font:inherit;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}.publicNode{z-index:5;width:52px;height:52px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--gx-sub);display:block}.publicNode.root{width:74px;height:74px;z-index:8;background:var(--gx-bg)}.publicNode strong{position:absolute;left:50%;top:calc(100% + 6px);width:92px;transform:translateX(-50%);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--gx-dim);font-size:.46rem;font-weight:800}.publicNode small{position:absolute;left:50%;top:calc(100% + 20px);transform:translateX(-50%);color:var(--gx-gold-text);font-size:.48rem;font-weight:900;white-space:nowrap}.nodeNetworkMetric{display:inline-flex!important;align-items:center;justify-content:center;gap:3px}.publicNode.root strong{top:calc(100% + 7px);width:110px;color:var(--gx-dim);font-size:.48rem}.publicNode.root.rootIdentityOnly strong{top:calc(100% + 8px)}.publicNode.root small{top:calc(100% + 22px);color:var(--gx-gold-text);font-size:.52rem}.publicNode.active strong,.publicNode.selected strong{color:var(--gx-gold-text)}.publicNode.selected .publicAvatar{box-shadow:none}.publicNode.root .publicAvatar{inset:7px;width:auto;height:auto;border-color:var(--gx-gold-edge);color:var(--gx-gold-text);background:var(--gx-bg);position:absolute}.publicNode.root .publicAvatar::after{content:'';position:absolute;inset:-7px;border:1px solid var(--gx-gold-edge);border-radius:50%;box-shadow:none;animation:publicRootBreath 2.8s ease-in-out infinite;pointer-events:none}.publicAvatar{position:absolute;inset:0;width:52px;height:52px;display:grid;place-items:center;border:1px solid var(--gx-gold-edge);border-radius:50%;box-sizing:border-box;background:var(--gx-bg);color:var(--gx-dim);box-shadow:none}.publicAvatar :global(.identity){width:100%;height:100%;display:grid;place-items:center}.publicAvatar :global(.avatarSlot){position:relative;display:grid;place-items:center}.publicAvatar :global(.avatarSlot img){position:absolute;inset:0;margin:auto;border-radius:50%;object-fit:cover;transition:opacity 160ms ease}.publicNode.root.bloom:not(.selected) .publicAvatar{animation:publicNodeBloom 620ms cubic-bezier(.16,.82,.2,1) both}.breadcrumbs{position:absolute;z-index:60;inset-inline-start:8px;top:8px;max-width:calc(100% - 16px);padding:3px 5px;display:flex;align-items:center;overflow:hidden;white-space:nowrap;border:1px solid var(--gx-line);border-radius:8px;background:var(--gx-bg);backdrop-filter:blur(5px)}.breadcrumbs.rootOnly{display:none}.crumbWrap{display:flex;align-items:center;min-width:0}.crumbSep,.crumbEllipsis{flex:0 0 auto;color:var(--gx-dim);font-size:.62rem;margin:0 1px}.crumb{max-width:60px;padding:2px 4px;border:0;background:transparent;color:var(--gx-dim);font:inherit;font-size:.5rem;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}.crumb.current{color:var(--gx-gold-text);cursor:default}.crumb:disabled{opacity:.8}.parentReturn{position:absolute;z-index:55;inset-inline-start:8px;bottom:8px;min-height:34px;padding:0 11px;border:1px solid var(--gx-line);border-radius:10px;background:var(--gx-bg);color:var(--gx-dim);font:inherit;font-size:.55rem;font-weight:850;cursor:pointer}.parentReturn:disabled{opacity:.4}.publicInspector{position:absolute;z-index:75;inset-inline:8px;top:auto;bottom:8px;width:auto;box-sizing:border-box;padding:9px;border:1px solid var(--gx-line);border-radius:14px;background:var(--gx-bg);box-shadow:none}.publicInspector.hasParentReturn{bottom:52px}.publicInspector>div{display:grid;grid-template-columns:34px minmax(0,1fr) 28px;align-items:center;gap:8px}.inspectorAvatar{width:32px;height:32px;display:grid;place-items:center;border-radius:50%;background:transparent;color:var(--gx-gold-text);overflow:hidden}.inspectorAvatar :global(.identity),.inspectorAvatar :global(.avatarSlot){width:32px!important;height:32px!important;display:grid;place-items:center}.inspectorAvatar :global(.avatarSlot){position:relative}.inspectorAvatar :global(.avatarSlot img){position:absolute;inset:0;width:32px!important;height:32px!important;border-radius:50%;object-fit:cover}.publicInspector strong{font-size:.66rem;overflow:hidden;text-overflow:ellipsis}.profileAddress{min-width:0;height:27px;margin-top:5px;padding:0 8px;box-sizing:border-box;display:flex;align-items:center;gap:6px;border-radius:8px;background:transparent;color:var(--gx-dim);font-size:.68rem;line-height:1;overflow:hidden}.profileAddress span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;user-select:text;-webkit-user-select:text;-webkit-touch-callout:default}.profileAddress a{flex:0 0 auto;color:var(--gx-gold-text);text-decoration:none}.publicInspector>div button{width:28px;height:28px;border:0;background:transparent;color:var(--gx-dim);font:inherit;font-size:1rem;cursor:pointer}.publicInspector section{margin-top:7px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}.publicInspector section span{padding:5px 6px;border:1px solid var(--gx-line);border-radius:8px;background:transparent;color:var(--gx-dim);font-size:.43rem}.publicInspector section b{display:block;margin-bottom:2px;color:var(--gx-ink);font-size:.59rem}.profileAction{width:100%;min-height:32px;margin-top:5px;padding:4px 10px;border:0;border-radius:9px;background:var(--gx-gold);color:var(--gx-on-gold);font:inherit;font-size:.82rem;font-weight:950;cursor:pointer}.profileAction:disabled{opacity:.45;cursor:default}.pendingBranch{position:absolute;z-index:20;transform:translate(-50%,-50%);display:flex;gap:4px}.pendingBranch i{width:4px;height:4px;border-radius:50%;background:var(--gx-gold-edge);animation:publicDot 800ms ease-in-out infinite}.pendingBranch i:nth-child(2){animation-delay:110ms}.pendingBranch i:nth-child(3){animation-delay:220ms}.branchError{position:absolute;z-index:45;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:7px 9px 7px 11px;border:1px solid var(--gx-line);border-radius:10px;background:var(--gx-bg);color:var(--gx-bad);font-size:.52rem}.branchError button{width:24px;height:24px;border:0;background:transparent;color:var(--gx-dim);cursor:pointer}.publicCanvasPage button:focus-visible,.publicExplorePage button:focus-visible{outline:2px solid var(--gx-gold-edge);outline-offset:2px}@keyframes publicRootBreath{0%,100%{opacity:.46;transform:scale(.96)}50%{opacity:.92;transform:scale(1.06)}}@keyframes publicNodeBloom{0%{box-shadow:0 0 0 0 var(--gx-gold-edge)}55%{box-shadow:0 0 0 3px var(--gx-gold-edge)}100%{box-shadow:0 0 0 0 var(--gx-gold-edge)}}@keyframes publicDot{0%,100%{opacity:.25}50%{opacity:1}}@media(max-width:700px){.branchError{bottom:61px}}@media(prefers-reduced-motion:reduce){.publicNode.root.bloom:not(.selected) .publicAvatar,.publicNode.root .publicAvatar::after,.pendingBranch i{animation:none}.publicWorld{will-change:auto}.publicWorld.cameraTransition{transition:none}}
       `}</style>
     </section>
   );
