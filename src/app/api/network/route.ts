@@ -118,14 +118,13 @@ async function attachPublishedLayout({
   rootWallet,
   focusWallet,
   payload,
+  enabled,
 }: {
   rootWallet: string;
   focusWallet: string;
   payload: NetworkPayload;
+  enabled: boolean;
 }): Promise<NetworkPayload> {
-  const enabled =
-    await canUseNetworkPublicLayout(rootWallet);
-
   if (!enabled) {
     return {
       ...payload,
@@ -197,19 +196,25 @@ export async function GET(request: NextRequest) {
 
   const search = normalizeSearch(request.nextUrl.searchParams.get('q'));
   const isSearch = search.length >= 3;
-  const rateLimitResponse = await enforceRateLimits([
-    {
-      scope: isSearch ? 'network_search_wallet' : 'network_read_wallet',
-      subject: rootWallet,
-      limit: isSearch ? 24 : 90,
-      windowSeconds: 60,
-    },
+  // Four small independent reads: asked for together, judged in the same order as before.
+  const [rateLimitResponse, surfaceEnabled, canaryWallet, publicLayoutEnabled] = await Promise.all([
+    enforceRateLimits([
+      {
+        scope: isSearch ? 'network_search_wallet' : 'network_read_wallet',
+        subject: rootWallet,
+        limit: isSearch ? 24 : 90,
+        windowSeconds: 60,
+      },
+    ]),
+    canUseNetworkSurface('my', rootWallet),
+    isNetworkCanaryWallet(rootWallet),
+    canUseNetworkPublicLayout(rootWallet),
   ]);
   if (rateLimitResponse) return rateLimitResponse;
 
   // Resolve OFF/CANARY/ON before any chain request or recursive graph work.
   // Missing/unreadable configuration and missing canary membership fail closed.
-  if (!(await canUseNetworkSurface('my', rootWallet))) {
+  if (!surfaceEnabled) {
     return networkError(
       'NETWORK_DISABLED',
       'Network is temporarily unavailable.',
@@ -221,7 +226,7 @@ export async function GET(request: NextRequest) {
   // Canary wallets exercise the exact same production React runtime as every
   // other wallet. Only the server-side graph data is synthetic, so camera,
   // gestures, navigation and layout cannot diverge into a second UI version.
-  if (await isNetworkCanaryWallet(rootWallet)) {
+  if (canaryWallet) {
     const payload = buildNetworkCanaryFixture(rootWallet, focusWallet, search, null);
     if (payload.error === 'FOCUS_NOT_IN_NETWORK') {
       return networkError(
@@ -233,13 +238,13 @@ export async function GET(request: NextRequest) {
     const responsePayload = isSearch
       ? {
           ...(payload as NetworkPayload),
-          publicLayoutPublishingEnabled:
-            await canUseNetworkPublicLayout(rootWallet),
+          publicLayoutPublishingEnabled: publicLayoutEnabled,
         }
       : await attachPublishedLayout({
           rootWallet,
           focusWallet,
           payload: payload as NetworkPayload,
+          enabled: publicLayoutEnabled,
         });
     return NextResponse.json(responsePayload, {
       headers: {
@@ -321,13 +326,13 @@ export async function GET(request: NextRequest) {
   const responsePayload = isSearch
     ? {
         ...payload,
-        publicLayoutPublishingEnabled:
-          await canUseNetworkPublicLayout(rootWallet),
+        publicLayoutPublishingEnabled: publicLayoutEnabled,
       }
     : await attachPublishedLayout({
         rootWallet,
         focusWallet,
         payload,
+        enabled: publicLayoutEnabled,
       });
 
   return NextResponse.json(responsePayload, {
