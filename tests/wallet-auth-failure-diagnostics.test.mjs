@@ -87,7 +87,7 @@ test('mobile auth sends server diagnostic codes to visible support UI without ch
   assert.match(gate, /data-veinvite-wallet-auth-error-code=\{errorCode\}/);
   assert.match(gate, /AUTH_PARTICIPATION_CHECK/);
   assert.match(gate, /referenceId=\{errorDetails\?\.referenceId\}/);
-  assert.match(gate, /await ensureWalletSession\(walletAddress\);\s*checkingParticipation = true;\s*const activeRestriction = await readWalletRestriction/);
+  assert.match(gate, /await ensureWalletSession\(walletAddress\);\s*checkingParticipation = true;\s*const activeRestriction = await earlyAccessIsClear\(walletAddress\)\s*\? null\s*: await readWalletRestriction/);
   assert.doesNotMatch(hook, /await connectV2\(/);
   assert.match(hook, /await requestCertificate\(/);
   assert.match(hook, /proofType =\s*'certificate'/);

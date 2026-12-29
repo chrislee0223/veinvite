@@ -17,8 +17,8 @@ const icon={onboarding:'friend',active:'network',leader:'trophy'} as const;
 const shareStatus={QUEUED:'shareQueued',PAID:'sharePaid',RETURNED:'shareReturned',REVIEW:'shareReview'} as const;
 const returnReason={UNSHARED:'unshared',PRIVATE:'madePrivate',DELETED:'deleted',EDITED:'edited'} as const;
 
-export function WalletRoundCards({rows,locale,wallet,reload,busy,onSend}:{
-  rows:WalletRound[];locale:SupportedLocale;wallet:string;reload:()=>void;busy:boolean;onSend?:()=>void;
+export function WalletRoundCards({rows,locale,wallet,reload,busy}:{
+  rows:WalletRound[];locale:SupportedLocale;wallet:string;reload:()=>void;busy:boolean;
 }) {
   const [loading,setLoading]=useState(false);
   const [error,setError]=useState(false);
@@ -37,7 +37,7 @@ export function WalletRoundCards({rows,locale,wallet,reload,busy,onSend}:{
   const connect=rows.find(r=>r.connectUrl&&r.offers.some(o=>o.state==='OFFERED'&&Date.parse(o.deadline)>now));
   async function submit(body:Record<string,unknown>) {
     if(busy||loading) return;
-    setError(false);setLoading(true);onSend?.();
+    setError(false);setLoading(true);
     try {
       const response=await fetchWithin(20000,'/api/rewards/multilevel/claims',{method:'POST',
         headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,wallet})});

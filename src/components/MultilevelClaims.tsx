@@ -23,10 +23,6 @@ type Claim = {
 // between two reads is not shown.
 const KEEP_MS=300000;
 let kept:{wallet:string;rounds:WalletRound[];at:number}|null=null;
-// Going to another tab and back within seconds does not lock the claim button again, unless something was sent since.
-const SURE_MS=20000;
-let sentAt=0;
-const sure=(wallet:string)=>kept?.wallet===wallet&&kept.at>sentAt&&Math.abs(Date.now()-kept.at)<SURE_MS;
 function lastRounds(wallet:string) {
   const age=kept?Date.now()-kept.at:-1;
   return kept?.wallet===wallet&&age>=0&&age<KEEP_MS?kept.rounds:undefined;
@@ -55,7 +51,7 @@ export function MultilevelClaims({wallet,locale,onDemand}:{wallet:string;locale:
   // The older per-reward list below exists for testing only and stays in two languages.
   const korean=locale==='ko';
   // An answer that came in while the app was starting is the first read itself, so its buttons work at once.
-  const [early]=useState(()=>peekOwnPanel<Page>('rounds',wallet)?.rounds??(sure(wallet)?lastRounds(wallet):undefined));
+  const [early]=useState(()=>peekOwnPanel<Page>('rounds',wallet)?.rounds);
   const [rounds,setRounds]=useState<WalletRound[]|undefined>(()=>early??lastRounds(wallet));
   const [rows,setRows]=useState<Claim[]>([]);
   const [after,setAfter]=useState<string|null>(null);
@@ -92,7 +88,6 @@ export function MultilevelClaims({wallet,locale,onDemand}:{wallet:string;locale:
     async function refresh(background:boolean) {
       if(reading||stopped()) return;
       reading=true;
-      const asked=Date.now();
       // Only a fresh answer may offer this claim again.
       if(shown.current?.some(row=>closed(row)&&!row.closing)) {
         shown.current=shown.current.map(row=>closed(row)?{...row,closing:true}:row);
@@ -109,7 +104,7 @@ export function MultilevelClaims({wallet,locale,onDemand}:{wallet:string;locale:
           else if(page.rounds.some(row=>row.state==='OPEN')) setEnded(null);
         }
         shown.current=page.rounds;
-        kept=page.rounds?{wallet,rounds:page.rounds,at:asked}:null;
+        kept=page.rounds?{wallet,rounds:page.rounds,at:Date.now()}:null;
         setRounds(page.rounds); setRows(page.rows); setAfter(page.after); setFailed(false);
         unread=false;
         pending=!!page.rounds?.some(row=>row.state==='RESERVED'||
@@ -180,7 +175,7 @@ export function MultilevelClaims({wallet,locale,onDemand}:{wallet:string;locale:
   </article></div>;
   if (rounds) return <div id={ROUND_REWARDS_ID} tabIndex={-1} className={styles.root}>
     {ended!==null&&<p role="status">{fill(t.ended,ended)}</p>}
-    {rounds.length>0&&<WalletRoundCards rows={rounds} locale={locale} wallet={wallet} busy={busy} onSend={()=>{sentAt=Date.now();}} reload={()=>setReload(n=>n+1)}/>}
+    {rounds.length>0&&<WalletRoundCards rows={rounds} locale={locale} wallet={wallet} busy={busy} reload={()=>setReload(n=>n+1)}/>}
     <RoundRewardHistory key={wallet} wallet={wallet} locale={locale} version={JSON.stringify(rounds.map(row=>
       [row.round,row.state,row.shareResults?.map(share=>share.state)]))}/>
   </div>;

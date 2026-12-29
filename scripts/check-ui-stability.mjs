@@ -22,7 +22,7 @@ const languageFlag = read('src/components/LanguageFlag.tsx');
 const countryCodes = read('src/lib/countryCodes.ts');
 const headerLanguageFlags = read('src/app/header-language-flags.css');
 const pinnedFlagBase =
-  'https://cdn.jsdelivr.net/npm/country-flag-icons@1.6.20/3x2';
+  '/flags/country-flag-icons@1.6.20/3x2';
 
 const localeEntryPattern =
   /\{ locale: '([^']+)', nativeName: '[^']*', englishName: '[^']*', flagSource: '\/flags\/([a-z]{2})\.svg', flagCountryCode: '([A-Z]{2})', direction:/g;

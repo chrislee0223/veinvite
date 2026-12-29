@@ -13,7 +13,8 @@ import {CountryFlag} from './CountryFlag';
 import {InfoCircleIcon} from './InfoCircleIcon';
 import {NetworkWalletIdentity} from './NetworkWalletIdentity';
 import type {CommunityTotals as Totals} from '@/lib/rewards/communityTotals';
-import {ranksQuery,warmPanel} from '@/lib/rewards/previewPanelCache';
+import {countryFlagAssetUrl,normalizeIsoCountryCode} from '@/lib/countryCodes';
+import {keptPanel,ranksQuery,warmPanel} from '@/lib/rewards/previewPanelCache';
 import {usePreviewPanel} from './usePreviewPanel';
 import podium from './PodiumRank.module.css';
 import styles from './PreviewRanks.module.css';
@@ -46,7 +47,14 @@ export function PreviewRanks({locale,wallet}:{locale:SupportedLocale;wallet?:str
   const {country,all,sort,page}=shown?.view??asked;
   const ask=(next:Partial<View>)=>setAsked({...asked,page:0,...next});
   // The other three tables are asked for ahead, so that the first press on them does not wait either.
-  useEffect(()=>{for(const c of [false,true]) for(const a of [false,true]) void warmPanel(ranksQuery(c,a));},[]);
+  useEffect(()=>{for(const c of [false,true]) for(const a of [false,true]) void warmPanel(ranksQuery(c,a)).then(()=>{
+    // The flags come along, so that the country table opens complete.
+    const rows=c?(keptPanel(ranksQuery(c,a))?.data as Ranks|undefined)?.rows:undefined;
+    for(const row of rows?.slice(0,12)??[]) {
+      const code=normalizeIsoCountryCode(row.id);
+      if(code) new Image().src=countryFlagAssetUrl(code);
+    }
+  });},[]);
   const paid=all&&!country;
   const rows=data?.rows.slice(0,25)??[];
   const more=(data?.rows.length??0)>25;
