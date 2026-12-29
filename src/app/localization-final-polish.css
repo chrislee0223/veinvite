@@ -355,13 +355,6 @@ html[lang='ur'] .screen .modalCard :is(h2, p, button) {
   }
 }
 
-/* One long word fills the invite link title in German, Dutch and Swedish. Keep it whole on phones. */
-@media (max-width: 440px) {
-  html:is([lang='de'], [lang='nl'], [lang='sv']) .missionCopy h1 {
-    font-size: 8.2vw !important;
-  }
-}
-
 @media (max-width: 359px) {
   html[lang='de'] .centeredFlow h1 {
     font-size: 7.6vw !important;

@@ -45,7 +45,7 @@ test('invite-slot and group-removal states state their actual meaning', () => {
     "removed: 'Group deleted'",
     "available: '초대 가능'",
     "removed: '그룹 삭제됨'",
-    "available: 'Invitación disponible'",
+    "available: 'Puesto libre'",
     "removed: 'Grupo eliminado'",
     "available: '可邀請'",
     "removed: '群組已刪除'",

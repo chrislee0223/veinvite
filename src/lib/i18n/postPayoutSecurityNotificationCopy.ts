@@ -49,7 +49,7 @@ export const POST_PAYOUT_SECURITY_NOTIFICATION_COPY: Record<
   },
   it: {
     reviewTitle: 'Revisione dopo la ricompensa',
-    reviewBody: 'Questo referral è già stato pagato, ma l’attività successiva richiede un ulteriore controllo di sicurezza. I B3TR già pagati non cambieranno durante la revisione.',
+    reviewBody: 'Questo invito è già stato pagato, ma l’attività successiva richiede un ulteriore controllo di sicurezza. I B3TR già pagati non cambieranno durante la revisione.',
     clearedTitle: 'Revisione aggiuntiva completata',
     clearedBody: 'La revisione successiva al pagamento è terminata senza ulteriori restrizioni. I B3TR già pagati e il tuo accesso a VeInvite restano invariati.',
   },
@@ -84,10 +84,10 @@ export const POST_PAYOUT_SECURITY_NOTIFICATION_COPY: Record<
     clearedBody: 'اكتملت المراجعة بعد دفع المكافأة دون أي قيود إضافية. تبقى مكافآت B3TR المدفوعة وحالة استخدام VeInvite دون تغيير.',
   },
   bn: {
-    reviewTitle: 'পুরস্কার দেওয়ার পর অতিরিক্ত পর্যালোচনা',
-    reviewBody: 'এই রেফারেলের পুরস্কার ইতিমধ্যে দেওয়া হয়েছে, তবে পরবর্তী কার্যক্রমে অতিরিক্ত নিরাপত্তা পর্যালোচনা প্রয়োজন। পর্যালোচনার সময় ইতিমধ্যে দেওয়া B3TR পরিবর্তন হবে না।',
+    reviewTitle: 'রিওয়ার্ড দেওয়ার পর অতিরিক্ত পর্যালোচনা',
+    reviewBody: 'এই রেফারেলের রিওয়ার্ড ইতিমধ্যে দেওয়া হয়েছে, তবে পরবর্তী কার্যক্রমে অতিরিক্ত নিরাপত্তা পর্যালোচনা প্রয়োজন। পর্যালোচনার সময় ইতিমধ্যে দেওয়া B3TR পরিবর্তন হবে না।',
     clearedTitle: 'অতিরিক্ত পর্যালোচনা সম্পন্ন',
-    clearedBody: 'পুরস্কার দেওয়ার পরের পর্যালোচনা কোনো অতিরিক্ত সীমাবদ্ধতা ছাড়াই শেষ হয়েছে। ইতিমধ্যে দেওয়া B3TR ও আপনার VeInvite ব্যবহার অপরিবর্তিত থাকবে।',
+    clearedBody: 'রিওয়ার্ড দেওয়ার পরের পর্যালোচনা কোনো অতিরিক্ত সীমাবদ্ধতা ছাড়াই শেষ হয়েছে। ইতিমধ্যে দেওয়া B3TR ও আপনার VeInvite ব্যবহার অপরিবর্তিত থাকবে।',
   },
   pt: {
     reviewTitle: 'Revisão após a recompensa',
@@ -105,7 +105,7 @@ export const POST_PAYOUT_SECURITY_NOTIFICATION_COPY: Record<
     reviewTitle: 'Peninjauan tambahan setelah reward',
     reviewBody: 'Referral ini sudah dibayar, tetapi aktivitas setelahnya memerlukan peninjauan keamanan tambahan. B3TR yang sudah dibayar tidak akan berubah selama peninjauan.',
     clearedTitle: 'Peninjauan tambahan selesai',
-    clearedBody: 'Peninjauan setelah reward selesai tanpa pembatasan tambahan. B3TR yang sudah dibayar dan akses VeInvite Anda tetap tidak berubah.',
+    clearedBody: 'Peninjauan setelah reward selesai tanpa pembatasan tambahan. B3TR yang sudah dibayar dan akses VeInvite kamu tetap tidak berubah.',
   },
   vi: {
     reviewTitle: 'Kiểm tra thêm sau khi trả thưởng',
@@ -121,7 +121,7 @@ export const POST_PAYOUT_SECURITY_NOTIFICATION_COPY: Record<
   },
   sv: {
     reviewTitle: 'Extra granskning efter belöning',
-    reviewBody: 'Den här referral-belöningen har redan betalats, men senare aktivitet behöver en extra säkerhetsgranskning. Redan utbetalda B3TR ändras inte under granskningen.',
+    reviewBody: 'Den här inbjudningsbelöningen har redan betalats, men senare aktivitet behöver en extra säkerhetsgranskning. Redan utbetalda B3TR ändras inte under granskningen.',
     clearedTitle: 'Extra granskning klar',
     clearedBody: 'Granskningen efter belöningen är klar utan ytterligare begränsningar. Redan utbetalda B3TR och din VeInvite-åtkomst är oförändrade.',
   },
@@ -151,19 +151,19 @@ export const POST_PAYOUT_SECURITY_NOTIFICATION_COPY: Record<
   },
   mr: {
     reviewTitle: 'रिवॉर्डनंतर अतिरिक्त तपासणी',
-    reviewBody: 'या रेफरलचे रिवॉर्ड आधीच दिले गेले आहे, पण नंतरच्या हालचालींसाठी अतिरिक्त सुरक्षा तपासणी आवश्यक आहे. तपासणीदरम्यान आधीच दिलेला B3TR बदलणार नाही.',
+    reviewBody: 'या रेफरलचा रिवॉर्ड आधीच दिला गेला आहे, पण नंतरच्या हालचालींसाठी अतिरिक्त सुरक्षा तपासणी आवश्यक आहे. तपासणीदरम्यान आधीच दिलेला B3TR बदलणार नाही.',
     clearedTitle: 'अतिरिक्त तपासणी पूर्ण',
     clearedBody: 'रिवॉर्डनंतरची तपासणी कोणत्याही अतिरिक्त निर्बंधाशिवाय पूर्ण झाली. आधीच दिलेला B3TR आणि तुमचा VeInvite प्रवेश बदललेला नाही.',
   },
   te: {
     reviewTitle: 'రివార్డ్ తర్వాత అదనపు సమీక్ష',
-    reviewBody: 'ఈ రిఫరల్ రివార్డ్ ఇప్పటికే చెల్లించబడింది, కానీ తర్వాతి కార్యకలాపానికి అదనపు భద్రతా సమీక్ష అవసరం. సమీక్ష సమయంలో ఇప్పటికే చెల్లించిన B3TR మారదు.',
+    reviewBody: 'ఈ రిఫరల్ రివార్డ్ ఇప్పటికే చెల్లించబడింది, కానీ తర్వాతి యాక్టివిటీకి అదనపు భద్రతా సమీక్ష అవసరం. సమీక్ష సమయంలో ఇప్పటికే చెల్లించిన B3TR మారదు.',
     clearedTitle: 'అదనపు సమీక్ష పూర్తైంది',
     clearedBody: 'రివార్డ్ తర్వాత సమీక్ష అదనపు పరిమితులు లేకుండా పూర్తైంది. ఇప్పటికే చెల్లించిన B3TR మరియు మీ VeInvite యాక్సెస్ మారలేదు.',
   },
   sw: {
     reviewTitle: 'Ukaguzi wa ziada baada ya zawadi',
-    reviewBody: 'Rufaa hii tayari imelipwa, lakini shughuli ya baadaye inahitaji ukaguzi wa ziada wa usalama. B3TR iliyolipwa tayari haitabadilika wakati wa ukaguzi.',
+    reviewBody: 'Mwaliko huu tayari umelipwa, lakini shughuli ya baadaye inahitaji ukaguzi wa ziada wa usalama. B3TR iliyolipwa tayari haitabadilika wakati wa ukaguzi.',
     clearedTitle: 'Ukaguzi wa ziada umekamilika',
     clearedBody: 'Ukaguzi baada ya zawadi umekamilika bila kizuizi cha ziada. B3TR iliyolipwa tayari na ufikiaji wako wa VeInvite havijabadilika.',
   },

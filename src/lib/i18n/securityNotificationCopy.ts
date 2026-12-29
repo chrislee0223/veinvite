@@ -25,7 +25,7 @@ export const SECURITY_NOTIFICATION_COPY: Record<
       '이 초대는 보상 확정 전에 추가 확인이 필요해요. 검토가 끝나면 알려드릴게요.',
     restrictionTitle: 'VeInvite 참여 제한',
     restrictionBody:
-      '보안 검토 결과 참여가 제한됐습니다. 이의가 있다면 이의신청을 제출해 주세요.',
+      '보안 검토 결과 참여가 제한됐어요. 이의가 있다면 이의신청을 제출해 주세요.',
   },
   zh: {
     reviewTitle: '正在进行额外核验',
@@ -38,7 +38,7 @@ export const SECURITY_NOTIFICATION_COPY: Record<
   hi: {
     reviewTitle: 'अतिरिक्त जाँच जारी है',
     reviewBody:
-      'इनाम को अंतिम रूप देने से पहले इस रेफ़रल की अतिरिक्त जाँच आवश्यक है। समीक्षा पूरी होने पर आपको सूचित किया जाएगा।',
+      'रिवॉर्ड को अंतिम रूप देने से पहले इस रेफ़रल की अतिरिक्त जाँच आवश्यक है। समीक्षा पूरी होने पर आपको सूचित किया जाएगा।',
     restrictionTitle: 'VeInvite भागीदारी सीमित',
     restrictionBody:
       'सुरक्षा समीक्षा के बाद भागीदारी सीमित कर दी गई है। असहमति होने पर अपील करें।',
@@ -73,7 +73,7 @@ export const SECURITY_NOTIFICATION_COPY: Record<
       'Bu davet için ödül kesinleşmeden önce ek doğrulama gerekiyor. İnceleme tamamlandığında sana bildireceğiz.',
     restrictionTitle: 'VeInvite katılımı kısıtlandı',
     restrictionBody:
-      'Güvenlik incelemesi sonucunda katılım kısıtlandı. İtirazınız varsa itiraz başvurusu yapın.',
+      'Güvenlik incelemesi sonucunda katılım kısıtlandı. İtirazın varsa itiraz başvurusu yap.',
   },
   nl: {
     reviewTitle: 'Extra controle',
@@ -110,7 +110,7 @@ export const SECURITY_NOTIFICATION_COPY: Record<
   bn: {
     reviewTitle: 'অতিরিক্ত যাচাই চলছে',
     reviewBody:
-      'পুরস্কার চূড়ান্ত করার আগে এই রেফারেলের অতিরিক্ত যাচাই প্রয়োজন। পর্যালোচনা শেষ হলে জানানো হবে।',
+      'রিওয়ার্ড চূড়ান্ত করার আগে এই রেফারেলের অতিরিক্ত যাচাই প্রয়োজন। পর্যালোচনা শেষ হলে জানানো হবে।',
     restrictionTitle: 'VeInvite অংশগ্রহণ সীমিত',
     restrictionBody:
       'নিরাপত্তা পর্যালোচনার পর অংশগ্রহণ সীমিত করা হয়েছে। আপত্তি থাকলে আপিল জমা দিন।',
@@ -134,10 +134,10 @@ export const SECURITY_NOTIFICATION_COPY: Record<
   id: {
     reviewTitle: 'Verifikasi tambahan',
     reviewBody:
-      'Referral ini memerlukan verifikasi tambahan sebelum hadiah ditetapkan. Kami akan memberi tahu setelah peninjauan selesai.',
+      'Referral ini memerlukan verifikasi tambahan sebelum reward ditetapkan. Kami akan memberi tahu setelah peninjauan selesai.',
     restrictionTitle: 'Partisipasi VeInvite dibatasi',
     restrictionBody:
-      'Setelah peninjauan keamanan, partisipasi dibatasi. Jika Anda tidak setuju, ajukan banding.',
+      'Setelah peninjauan keamanan, partisipasi dibatasi. Jika kamu tidak setuju, ajukan banding.',
   },
   vi: {
     reviewTitle: 'Đang xác minh thêm',
@@ -198,7 +198,7 @@ export const SECURITY_NOTIFICATION_COPY: Record<
   mr: {
     reviewTitle: 'अतिरिक्त पडताळणी सुरू आहे',
     reviewBody:
-      'बक्षीस अंतिम करण्यापूर्वी या रेफरलची अतिरिक्त पडताळणी आवश्यक आहे. तपासणी पूर्ण झाल्यावर कळवले जाईल.',
+      'रिवॉर्ड अंतिम करण्यापूर्वी या रेफरलची अतिरिक्त पडताळणी आवश्यक आहे. तपासणी पूर्ण झाल्यावर कळवले जाईल.',
     restrictionTitle: 'VeInvite सहभाग मर्यादित',
     restrictionBody:
       'सुरक्षा तपासणीनंतर सहभाग मर्यादित करण्यात आला आहे. आक्षेप असल्यास अपील सादर करा.',
@@ -206,7 +206,7 @@ export const SECURITY_NOTIFICATION_COPY: Record<
   te: {
     reviewTitle: 'అదనపు ధృవీకరణ జరుగుతోంది',
     reviewBody:
-      'రివార్డు ఖరారు చేయడానికి ముందు ఈ రిఫరల్‌కు అదనపు ధృవీకరణ అవసరం. సమీక్ష పూర్తయ్యాక తెలియజేస్తాము.',
+      'రివార్డ్ ఖరారు చేయడానికి ముందు ఈ రిఫరల్‌కు అదనపు ధృవీకరణ అవసరం. సమీక్ష పూర్తయ్యాక తెలియజేస్తాము.',
     restrictionTitle: 'VeInvite పాల్గొనడం పరిమితం',
     restrictionBody:
       'భద్రతా సమీక్ష అనంతరం పాల్గొనడం పరిమితం చేయబడింది. అభ్యంతరం ఉంటే అప్పీల్ సమర్పించండి.',
@@ -214,7 +214,7 @@ export const SECURITY_NOTIFICATION_COPY: Record<
   sw: {
     reviewTitle: 'Uhakiki wa ziada unaendelea',
     reviewBody:
-      'Rufaa hii inahitaji uhakiki wa ziada kabla ya zawadi kuthibitishwa. Tutakujulisha ukaguzi ukikamilika.',
+      'Mwaliko huu unahitaji uhakiki wa ziada kabla ya zawadi kuthibitishwa. Tutakujulisha ukaguzi ukikamilika.',
     restrictionTitle: 'Ushiriki wa VeInvite umewekewa kikomo',
     restrictionBody:
       'Baada ya ukaguzi wa usalama, ushiriki umewekewa kikomo. Ikiwa hukubaliani, wasilisha rufaa.',

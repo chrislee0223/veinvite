@@ -111,7 +111,7 @@ export const SECURITY_REVIEW_CLEARED_COPY: Record<
   },
   sw: {
     title: 'Uhakiki wa ziada umekamilika',
-    body: 'Uhakiki wa ziada umekamilika. Rufaa hii inaweza kuendelea kawaida.',
+    body: 'Uhakiki wa ziada umekamilika. Mwaliko huu unaweza kuendelea kawaida.',
   },
   ha: {
     title: 'An kammala ƙarin tantancewa',

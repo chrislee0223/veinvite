@@ -19,8 +19,8 @@ test('security notifications keep each locale register consistent with the app',
   assert.match(postPayout, /tvůj přístup k VeInvite/);
 });
 
-test('Indonesian lifecycle messages use the app-wide formal address', () => {
-  assert.match(ineligible, /Sekarang Anda dapat mengundang teman lain/);
-  assert.match(invalidated, /Wallet yang Anda undang/);
-  assert.doesNotMatch(`${ineligible}\n${invalidated}`, /\bkamu\b|Temanmu|Reward-mu/i);
+test('Indonesian lifecycle messages use the app-wide informal address', () => {
+  assert.match(ineligible, /Sekarang kamu dapat mengundang teman lain/);
+  assert.match(invalidated, /Wallet yang kamu undang/);
+  assert.doesNotMatch(`${ineligible}\n${invalidated}`, /\bAnda\b/);
 });

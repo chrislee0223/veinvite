@@ -177,7 +177,7 @@ export const RO_LOCALE_PACK: LocalePack = {
     activationConfirmed: 'Misiuni finalizate! Ai deblocat o invitație.',
     requestNewLink: 'Roagă-ți prietenul să trimită un nou link de invitație.',
     existingHelp: 'A fost detectată activitate VeBetterDAO recentă, astfel că acest portofel nu este eligibil pentru VeInvite în acest moment. Poți continua să folosești VeBetterDAO în mod normal.',
-    selfReferralHelp: 'Nu te poți recomanda singur. Distribuie invitația altei persoane.',
+    selfReferralHelp: 'Nu te poți invita singur. Distribuie invitația altei persoane.',
     otherHelp: 'Continuă misiunile din invitația deja asociată acestui portofel.',
     tryAgain: 'Încearcă din nou peste câteva momente.',
     home: 'Acasă',

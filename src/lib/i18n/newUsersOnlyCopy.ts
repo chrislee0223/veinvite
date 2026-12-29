@@ -18,7 +18,7 @@ const COPY: Record<SupportedLocale, { reassurance: string; reason: string }> = {
   bn: { reassurance: 'VeBetterDAO-তে নতুন? আমরা যোগ্যতা যাচাই করে ধাপে ধাপে নির্দেশনা দেব।', reason: 'আগের VeBetterDAO কার্যকলাপ পাওয়া গেছে, আর আমন্ত্রণ শুধু নতুন ব্যবহারকারীদের জন্য।' },
   pt: { reassurance: 'Novo no VeBetterDAO? Verificamos sua elegibilidade e orientamos você passo a passo.', reason: 'Foi encontrada atividade anterior no VeBetterDAO, e os convites são apenas para novos usuários.' },
   ru: { reassurance: 'Впервые в VeBetterDAO? Мы проверим соответствие условиям и проведём вас по шагам.', reason: 'Обнаружена прежняя активность в VeBetterDAO, а приглашения доступны только новым пользователям.' },
-  id: { reassurance: 'Baru di VeBetterDAO? Kami memeriksa kelayakan dan memandu Anda langkah demi langkah.', reason: 'Aktivitas VeBetterDAO sebelumnya ditemukan, dan undangan hanya untuk pengguna baru.' },
+  id: { reassurance: 'Baru di VeBetterDAO? Kami memeriksa kelayakan dan memandu kamu langkah demi langkah.', reason: 'Aktivitas VeBetterDAO sebelumnya ditemukan, dan undangan hanya untuk pengguna baru.' },
   vi: { reassurance: 'Mới dùng VeBetterDAO? Chúng tôi sẽ kiểm tra điều kiện và hướng dẫn bạn từng bước.', reason: 'Đã phát hiện hoạt động VeBetterDAO trước đây, và lời mời chỉ dành cho người dùng mới.' },
   'zh-tw': { reassurance: '第一次使用 VeBetterDAO？我們會檢查資格並一步一步引導你。', reason: '偵測到先前的 VeBetterDAO 活動，邀請僅限首次使用的新使用者參與。' },
   sv: { reassurance: 'Ny i VeBetterDAO? Vi kontrollerar behörigheten och guidar dig steg för steg.', reason: 'Tidigare aktivitet i VeBetterDAO upptäcktes, och inbjudningar gäller bara nya användare.' },

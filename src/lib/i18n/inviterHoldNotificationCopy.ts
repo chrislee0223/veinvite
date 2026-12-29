@@ -71,7 +71,7 @@ export const INVITER_HOLD_NOTIFICATION_COPY: Record<
   },
   "id": {
     title: "Pemeriksaan tambahan aktivitas undangan",
-    body: "Sebagian aktivitas undangan terbaru memerlukan verifikasi tambahan. Akses VeInvite Anda tidak dibatasi dan Anda tetap dapat mengundang secara normal.",
+    body: "Sebagian aktivitas undangan terbaru memerlukan verifikasi tambahan. Akses VeInvite kamu tidak dibatasi dan kamu tetap dapat mengundang secara normal.",
   },
   "vi": {
     title: "Kiểm tra bổ sung hoạt động mời",
@@ -106,7 +106,7 @@ export const INVITER_HOLD_NOTIFICATION_COPY: Record<
     body: "अलीकडील काही आमंत्रण क्रियाकलापांची अतिरिक्त पडताळणी आवश्यक आहे. सध्या तुमच्या VeInvite वापरावर मर्यादा नाही आणि तुम्ही नेहमीप्रमाणे आमंत्रणे देऊ शकता.",
   },
   "te": {
-    title: "ఆహ్వాన కార్యకలాపానికి అదనపు తనిఖీ",
+    title: "ఆహ్వాన యాక్టివిటీకి అదనపు తనిఖీ",
     body: "ఇటీవలి కొన్ని ఆహ్వాన కార్యకలాపాలకు అదనపు ధృవీకరణ అవసరం. ప్రస్తుతం మీ VeInvite వినియోగంపై పరిమితి లేదు మరియు సాధారణంగా ఆహ్వానాలు కొనసాగించవచ్చు.",
   },
   "sw": {

@@ -70,16 +70,16 @@ export const INELIGIBLE_INVITER_COPY: Record<
     body: 'Приглашённый вами человек сейчас не соответствует условиям VeInvite, поэтому это приглашение завершено.',
   },
   id: {
-    title: 'Sekarang Anda dapat mengundang teman lain',
-    body: 'Teman yang Anda undang saat ini belum memenuhi persyaratan VeInvite, jadi undangan ini telah berakhir.',
+    title: 'Sekarang kamu dapat mengundang teman lain',
+    body: 'Teman yang kamu undang saat ini belum memenuhi persyaratan VeInvite, jadi undangan ini telah berakhir.',
   },
   vi: {
     title: 'Bạn có thể mời một người bạn khác',
-    body: 'Người bạn bạn mời hiện chưa đáp ứng điều kiện của VeInvite, vì vậy lời mời này đã kết thúc.',
+    body: 'Người bạn mà bạn mời hiện chưa đáp ứng điều kiện của VeInvite, vì vậy lời mời này đã kết thúc.',
   },
   'zh-tw': {
-    title: '你現在可以邀請其他朋友了',
-    body: '你邀請的朋友目前不符合 VeInvite 的參與條件，因此這次邀請已結束。',
+    title: '你現在可以邀請其他好友了',
+    body: '你邀請的好友目前不符合 VeInvite 的參與條件，因此這次邀請已結束。',
   },
   sv: {
     title: 'Du kan nu bjuda in någon annan',
@@ -98,8 +98,8 @@ export const INELIGIBLE_INVITER_COPY: Record<
     body: 'The person wey you invite no meet VeInvite condition for now, so this invite don end.',
   },
   arz: {
-    title: 'تقدر دلوقتي تعزم شخص تاني',
-    body: 'الشخص اللي عزمته مش مستوفي شروط VeInvite دلوقتي، عشان كده الدعوة دي انتهت.',
+    title: 'تقدر دلوقتي تدعي شخص تاني',
+    body: 'الشخص اللي دعيته مش مستوفي شروط VeInvite دلوقتي، عشان كده الدعوة دي انتهت.',
   },
   mr: {
     title: 'आता तुम्ही दुसऱ्या मित्राला आमंत्रित करू शकता',

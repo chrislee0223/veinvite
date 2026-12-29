@@ -58,7 +58,7 @@ export const COUNTRY_LEADERBOARD_COPY: Record<
     tabAria: 'लीडरबोर्ड दृश्य',
   },
   es: {
-    inviterTab: 'Ranking de invitadores',
+    inviterTab: 'Clasificación de invitadores',
     countryTab: 'Usuarios por país',
     country: 'País',
     count: 'Usuarios',
@@ -188,7 +188,7 @@ export const COUNTRY_LEADERBOARD_COPY: Record<
     tabAria: 'Chế độ bảng xếp hạng',
   },
   'zh-tw': {
-    inviterTab: '邀請者排名',
+    inviterTab: '邀請人排名',
     countryTab: '各國使用者',
     country: '國家',
     count: '使用者',
@@ -259,12 +259,12 @@ export const COUNTRY_LEADERBOARD_COPY: Record<
   },
   te: {
     inviterTab: 'ఆహ్వానదారుల ర్యాంకింగ్',
-    countryTab: 'దేశాల వారీ వినియోగదారులు',
+    countryTab: 'దేశాల వారీ యూజర్లు',
     country: 'దేశం',
-    count: 'వినియోగదారులు',
+    count: 'యూజర్లు',
     thisRound: 'ఈ రౌండ్',
-    empty: 'ఇంకా దేశాల వారీ వినియోగదారుల సమాచారం లేదు.',
-    unavailable: 'దేశాల వారీ వినియోగదారుల సమాచారం తాత్కాలికంగా అందుబాటులో లేదు.',
+    empty: 'ఇంకా దేశాల వారీ యూజర్ల సమాచారం లేదు.',
+    unavailable: 'దేశాల వారీ యూజర్ల సమాచారం తాత్కాలికంగా అందుబాటులో లేదు.',
     tabAria: 'లీడర్‌బోర్డ్ వీక్షణ',
   },
   sw: {

@@ -85,7 +85,7 @@ test('known semantic mistranslations are explicitly corrected', () => {
   assert.match(patchSource, /mr:[\s\S]*?collapsed:\s*'आकुंचित'/);
   assert.match(patchSource, /sv:[\s\S]*?dragUngroup:\s*'Släpp här för att ta bort från gruppen'/);
   assert.match(patchSource, /el:[\s\S]*?joining:\s*'Μπαίνει στο δίκτυο'/);
-  assert.match(patchSource, /tr:[\s\S]*?available:\s*'Davet edilebilir'/);
+  assert.match(patchSource, /tr:[\s\S]*?available:\s*'Boş yer'/);
   assert.match(patchSource, /it:[\s\S]*?maintenance:\s*'La rete non è al momento disponibile\.'/);
   assert.match(patchSource, /hi:[\s\S]*?invitedBy:\s*'आमंत्रणकर्ता'/);
 });

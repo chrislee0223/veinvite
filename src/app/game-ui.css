@@ -48,10 +48,19 @@
 .gx { min-height: 100svh; width: 100%; padding: 18px 16px 32px; background: var(--gx-bg); color: var(--gx-ink); }
 .gx > * { width: min(100%, 520px); margin-inline: auto; }
 .gx h1, .gx h2, .gx p { margin: 0; overflow-wrap: break-word; }
-.gx h1 { font-size: clamp(24px, 7.4vw, 30px); line-height: 1.22; letter-spacing: -.6px; font-weight: 800; text-wrap: balance; hyphens: auto; }
+.gx h1 { font-size: clamp(22px, 6.7vw, 28px); line-height: 1.25; letter-spacing: -.5px; font-weight: 800; text-wrap: balance; }
 .gx h2 { font-size: 20px; line-height: 1.32; letter-spacing: -.3px; font-weight: 800; text-wrap: balance; }
 .gx p { font-size: 15px; line-height: 1.5; color: var(--gx-sub); text-wrap: balance; }
 .gx:lang(ko) :is(h1, h2, p, b, button) { word-break: keep-all; }
+/* Breaks between phrases, not in the middle of a word. */
+.gx:lang(ja) :is(h1, h2, p, b, button) { word-break: auto-phrase; }
+/* Letters joined or stacked on each other: no tight spacing, and room for the tall Urdu lines. */
+.gx:is(:lang(ar), :lang(arz), :lang(ur), :lang(hi), :lang(mr), :lang(bn), :lang(te)) :is(h1, h2) { letter-spacing: 0; }
+.gx:is(:lang(hi), :lang(mr), :lang(bn), :lang(te)) h1 { line-height: 1.35; }
+.gx:lang(ur) h1 { font-size: clamp(20px, 6vw, 25px); line-height: 1.95; }
+.gx:lang(ur) h2 { line-height: 1.9; }
+.gx:lang(ur) :is(p, .gx-extra, .gx-steps li) { line-height: 1.95; }
+.gx:lang(ur) :is(.gx-btn, .gx-map li) { line-height: 1.8; }
 .gx :is(button, a):focus-visible { outline: 3px solid var(--gx-gold-edge); outline-offset: 2px; }
 
 .gx-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; margin-bottom: 18px; }
@@ -71,7 +80,7 @@
 
 .gx-map { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0 auto 14px; padding: 6px 0 0; list-style: none; }
 .gx-card .gx-map { margin: 22px 0 0; }
-.gx-map li { position: relative; display: grid; justify-items: center; align-content: start; gap: 7px; color: var(--gx-dim); font-size: 13px; font-weight: 700; line-height: 1.2; text-align: center; }
+.gx-map li { position: relative; display: grid; justify-items: center; align-content: start; gap: 7px; color: var(--gx-dim); font-size: 13px; font-weight: 700; line-height: 1.2; text-align: center; white-space: nowrap; }
 .gx-map li + li::before { content: ''; position: absolute; top: 26px; inset-inline-end: calc(50% + 31px); width: calc(100% - 62px); height: 2px; border-radius: 2px; background: var(--gx-line); }
 .gx-map li.done + li::before { background: var(--gx-gold); }
 .gx-tile { position: relative; display: grid; place-items: center; width: 54px; height: 54px; border: 1px solid var(--gx-line); border-radius: 17px; }
@@ -143,7 +152,7 @@
   .gx-map li { font-size: 12px; letter-spacing: -.02em; }
   .gx-map:lang(ru) li { font-size: 11px; }
   .gx-card .gx-map { margin-inline: -10px; }
-  .gx h1 { font-size: 22px; }
+  .gx h1 { font-size: 21px; }
   .gx-tile { width: 48px; height: 48px; }
   .gx-map li + li::before { top: 23px; inset-inline-end: calc(50% + 27px); width: calc(100% - 54px); }
 }

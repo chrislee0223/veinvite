@@ -133,9 +133,9 @@ const PLAIN_WORDING: Record<SupportedLocale, PlainWording> = {
   },
   sw: {
     guideInvite: 'Alika marafiki kwa kiungo kimoja cha kudumu. Una nafasi mbili zinazotumika tena, hivyo marafiki wawili wanaweza kushiriki kwa wakati mmoja.',
-    missionsDone: 'Majukumu yote yamekamilika! Sasa alika marafiki kwa kiungo chako.',
-    canStart: 'Sasa unaweza kuanza majukumu ya VeInvite.',
-    invalidated: 'Mwaliko huu ulithibitishwa kuvunja kanuni, hivyo hauhesabiwi tena. B3TR uliyokwisha pokea inabaki yako.',
+    missionsDone: 'Misheni zote zimekamilika! Sasa alika marafiki kwa kiungo chako.',
+    canStart: 'Sasa unaweza kuanza misheni za VeInvite.',
+    invalidated: 'Mwaliko huu umethibitishwa kuvunja kanuni, hivyo hauhesabiwi tena. B3TR uliyokwisha pokea inabaki yako.',
   },
   ha: {
     guideInvite: 'Gayyaci abokai da mahaɗi ɗaya na dindindin. Kana da wurare biyu da ake sake amfani da su, don haka abokai biyu za su iya shiga lokaci guda.',
@@ -156,8 +156,8 @@ const PLAIN_WORDING: Record<SupportedLocale, PlainWording> = {
     invalidated: 'تأكد أن هذه الدعوة خالفت القواعد، لذلك لم تعد محسوبة. ما استلمته من B3TR يبقى لك.',
   },
   arz: {
-    guideInvite: 'اعزم صحابك بلينك دايم واحد. عندك مكانين بيتستخدموا تاني، فممكن صاحبين يشاركوا في نفس الوقت.',
-    missionsDone: 'كل المهام خلصت! دلوقتي اعزم صحابك باللينك بتاعك.',
+    guideInvite: 'ادعي صحابك بلينك دايم واحد. عندك مكانين بيتستخدموا تاني، فممكن صاحبين يشاركوا في نفس الوقت.',
+    missionsDone: 'كل المهام خلصت! دلوقتي ادعي صحابك باللينك بتاعك.',
     canStart: 'تقدر تبدأ مهام VeInvite دلوقتي.',
     invalidated: 'اتأكد إن الدعوة دي خالفت القواعد، فمبقتش محسوبة. الـ B3TR اللي استلمته فاضل بتاعك.',
   },

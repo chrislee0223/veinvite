@@ -26,9 +26,9 @@ export const GUIDE_ELIGIBILITY_COPY: Record<Locale, GuideEligibilityCopy> = {
   },
   hi: {
     newDescription:
-      'ऐसा वॉलेट जिसका पहले कोई VeBetterDAO इनाम या Allocation Voting इतिहास नहीं है।',
+      'ऐसा वॉलेट जिसका पहले कोई VeBetterDAO रिवॉर्ड या Allocation Voting इतिहास नहीं है।',
     returningDescription:
-      'ऐसा उपयोगकर्ता जिसने पिछले 12 पूरे हो चुके राउंड में से सबसे पुराने राउंड की शुरुआत से अब तक कोई VeBetterDAO इनाम नहीं लिया और Allocation Voting में भाग नहीं लिया।',
+      'ऐसा उपयोगकर्ता जिसने पिछले 12 पूरे हो चुके राउंड में से सबसे पुराने राउंड की शुरुआत से अब तक कोई VeBetterDAO रिवॉर्ड नहीं लिया और Allocation Voting में भाग नहीं लिया।',
   },
   es: {
     newDescription:
@@ -46,7 +46,7 @@ export const GUIDE_ELIGIBILITY_COPY: Record<Locale, GuideEligibilityCopy> = {
     newDescription:
       'Un wallet senza precedenti ricompense VeBetterDAO né attività di Allocation Voting.',
     returningDescription:
-      'Un utente senza ricompense VeBetterDAO né attività di Allocation Voting dall’inizio della meno recente delle ultime 12 tornate completate.',
+      'Un utente senza ricompense VeBetterDAO né attività di Allocation Voting dall’inizio del meno recente degli ultimi 12 round completati.',
   },
   tr: {
     newDescription:
