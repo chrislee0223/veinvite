@@ -130,7 +130,7 @@ export const GAME_COPY_ASIA: GameCopyPack = {
     resume: '続ける',
     homeTitle: '友だちを招待して B3TR を獲得',
     doInvite: '友だちを招待',
-    doMission: '友だちがミッション',
+    doMission: '友だちが挑戦',
     doGet: 'B3TR を獲得',
   },
   hi: {

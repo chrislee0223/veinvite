@@ -59,7 +59,7 @@ for(const locale of ['ko','en']) for(const width of [320,390]) {
     await expect(notice).toContainText('27.00 B3TR');
     await expect(notice).toContainText('9.00 B3TR');
     await expect(notice).toContainText('36.00 B3TR');
-    await expect(notice).toContainText(ko?'미수령 보상은 다음 라운드 전체 참여자 보상 풀로 반환됩니다':'Unclaimed rewards return to the shared pool');
+    await expect(notice).toContainText(ko?'미수령 보상은 다음 라운드 전체 참여자 보상 풀로 돌아가요':'Unclaimed rewards return to the shared pool');
     expect(await notice.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
     await expect(bell.locator('.notificationHistoryBadge')).toHaveCount(0);
     await expect.poll(()=>state.seen).toEqual([128]);

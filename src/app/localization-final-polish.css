@@ -432,7 +432,7 @@ html[lang='ko'] .notice {
 /* Japanese has no spaces: break between phrases, never inside a word, where the browser can. */
 html[lang='ja'] body :is(h1, h2, h3, p, strong, b, button, span, small, div, li) {
   word-break: auto-phrase !important;
-  overflow-wrap: break-word;
+  overflow-wrap: break-word !important;
 }
 
 /* Nastaliq lines hang low: without this room, one line touches the next. */
