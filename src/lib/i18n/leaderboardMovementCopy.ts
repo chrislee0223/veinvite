@@ -81,10 +81,10 @@ const COPY: Record<string, LeaderboardMovementCopy> = {
   },
   fr: {
     newEntry: 'NOUV.',
-    up: (places) => `${places} places gagnées depuis la fin du tour précédent`,
-    down: (places) => `${places} places perdues depuis la fin du tour précédent`,
-    same: 'Même rang qu’à la fin du tour précédent',
-    newEntryAria: 'Nouvelle entrée au classement depuis le tour précédent',
+    up: (places) => `${places} places gagnées depuis la fin du round précédent`,
+    down: (places) => `${places} places perdues depuis la fin du round précédent`,
+    same: 'Même rang qu’à la fin du round précédent',
+    newEntryAria: 'Nouvelle entrée au classement depuis le round précédent',
   },
   ar: {
     newEntry: 'جديد',
@@ -172,10 +172,10 @@ const COPY: Record<string, LeaderboardMovementCopy> = {
   },
   mr: {
     newEntry: 'नवीन',
-    up: (places) => `मागील फेरी संपल्यापासून ${places} क्रमांक वर`,
-    down: (places) => `मागील फेरी संपल्यापासून ${places} क्रमांक खाली`,
-    same: 'मागील फेरीच्या शेवटाइतकीच क्रमवारी',
-    newEntryAria: 'मागील फेरीनंतर लीडरबोर्डमध्ये नवीन प्रवेश',
+    up: (places) => `मागील राउंड संपल्यापासून ${places} क्रमांक वर`,
+    down: (places) => `मागील राउंड संपल्यापासून ${places} क्रमांक खाली`,
+    same: 'मागील राउंडच्या शेवटाइतकीच क्रमवारी',
+    newEntryAria: 'मागील राउंडनंतर लीडरबोर्डमध्ये नवीन प्रवेश',
   },
   te: {
     newEntry: 'కొత్త',

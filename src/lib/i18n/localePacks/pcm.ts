@@ -142,7 +142,7 @@ export const PCM_LOCALE_PACK: LocalePack = {
   },
   invitee: {
     ...EN.invitee,
-    languageContinue: 'Continue with Nigerian Pidgin',
+    languageContinue: 'Continue',
     languageChanged: 'Nigerian Pidgin',
     invitationLabel: 'Invite from friend',
     landingTitle1: 'Your friend send you',
@@ -206,7 +206,7 @@ export const PCM_LOCALE_PACK: LocalePack = {
     badge: 'STEP 1',
     title: 'Choose language',
     subtitle: 'Choose the language wey you wan use',
-    continue: 'Continue with Nigerian Pidgin',
+    continue: 'Continue',
     note: 'You fit change am later',
     chooseAria: 'Choose language',
   },

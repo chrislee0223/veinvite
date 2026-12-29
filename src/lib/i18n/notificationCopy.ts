@@ -83,8 +83,8 @@ export const NOTIFICATION_COPY: Record<Locale, NotificationCopy> = {
     acknowledgementError: '无法将此通知标记为已读，请重试。',
   },
   hi: {
-    bellAria: 'नोटिफ़िकेशन खोलें',
-    closeAria: 'नोटिफ़िकेशन बंद करें',
+    bellAria: 'सूचनाएँ खोलें',
+    closeAria: 'सूचनाएँ बंद करें',
     confirm: 'ठीक है',
     acceptedTitle: 'मिशन शुरू हो गए हैं!',
     acceptedBody: 'आपके दोस्त ने VeInvite मिशन शुरू कर दिए हैं।',
@@ -98,9 +98,9 @@ export const NOTIFICATION_COPY: Record<Locale, NotificationCopy> = {
     allMissionsTitle: 'सभी मिशन पूरे!',
     allMissionsBody: 'आपके दोस्त ने Allocation Voting में भाग ले लिया है।',
     allMissionsHint: 'अब आप VeInvite में अपने इनाम की स्थिति देख सकते हैं।',
-    rewardTitle: 'इनाम भेज दिया गया!',
-    rewardBody: 'आपका B3TR इनाम आपके वॉलेट में भेज दिया गया है।',
-    acknowledgementError: 'नोटिफ़िकेशन को पढ़ा हुआ दर्ज नहीं किया जा सका। फिर से कोशिश करें।',
+    rewardTitle: 'रिवॉर्ड भेज दिया गया!',
+    rewardBody: 'आपका B3TR रिवॉर्ड आपके वॉलेट में भेज दिया गया है।',
+    acknowledgementError: 'सूचनाएँ को पढ़ा हुआ दर्ज नहीं किया जा सका। फिर से कोशिश करें।',
   },
   es: {
     bellAria: 'Abrir notificaciones',

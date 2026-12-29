@@ -41,11 +41,11 @@ test('visible gesture help describes people and the screen instead of implementa
 
 test('invite-slot and group-removal states state their actual meaning', () => {
   for (const expected of [
-    "available: 'Invite available'",
+    "available: 'Open slot'",
     "removed: 'Group deleted'",
     "available: '초대 가능'",
     "removed: '그룹 삭제됨'",
-    "available: 'Invitación disponible'",
+    "available: 'Puesto libre'",
     "removed: 'Grupo eliminado'",
     "available: '可邀請'",
     "removed: '群組已刪除'",

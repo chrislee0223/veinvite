@@ -85,7 +85,7 @@ test('literal coming-soon headings are replaced with availability or readiness w
     "title: 'আপনার নেটওয়ার্ক শিগগিরই উপলভ্য হবে'",
     "title: 'آپ کا نیٹ ورک جلد دستیاب ہوگا'",
     "title: 'Mtandao wako utapatikana hivi karibuni'",
-    "title: 'Το δίκτυό σας θα είναι σύντομα διαθέσιμο'",
+    "title: 'Το δίκτυό σου θα είναι σύντομα διαθέσιμο'",
   ]) {
     assert.ok(reviewSource.includes(expected), `missing natural availability heading: ${expected}`);
   }

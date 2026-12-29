@@ -35,7 +35,7 @@ export const GUIDE_FLOW_COPY: Record<Locale, GuideFlowCopy> = {
     description:
       'सिर्फ लिंक खोलने पर VeInvite इनाम नहीं देता। रेफ़रल तभी पूरा माना जाता है जब आपका दोस्त सभी मिशन पूरे कर ले।',
     inviteDescription:
-      'आपके पास एक स्थायी आमंत्रण लिंक और दो दोबारा इस्तेमाल होने वाले मित्र स्लॉट हैं। एक समय में अधिकतम दो पात्र मित्र आगे बढ़ सकते हैं। लिंक खोलने भर से स्लॉट नहीं लगता; पात्रता सत्यापित होने के बाद ही स्लॉट आरक्षित होता है।',
+      'आपके पास एक स्थायी आमंत्रण लिंक और दो दोबारा इस्तेमाल होने वाले दोस्त स्लॉट हैं। एक समय में अधिकतम दो पात्र दोस्त आगे बढ़ सकते हैं। लिंक खोलने भर से स्लॉट नहीं लगता; पात्रता सत्यापित होने के बाद ही स्लॉट आरक्षित होता है।',
     countDescription:
       'नए और वापस आने वाले उपयोगकर्ताओं में केवल वे वॉलेट गिने जाते हैं जिन्होंने सभी मिशन पूरे किए हैं।',
   },
@@ -67,7 +67,7 @@ export const GUIDE_FLOW_COPY: Record<Locale, GuideFlowCopy> = {
     description:
       'VeInvite yalnızca davet bağlantısının açılması için ödül vermez. Davet, arkadaşın tüm görevleri tamamladığında tamamlanmış sayılır.',
     inviteDescription:
-      'Bir kalıcı davet bağlantın ve yeniden kullanılabilen iki arkadaş yuvan var. Aynı anda en fazla iki uygun arkadaş ilerleyebilir. Bağlantıyı açmak yuva kullanmaz; yuva yalnızca uygunluk doğrulandıktan sonra ayrılır.',
+      'Bir kalıcı davet bağlantın ve yeniden kullanılabilen iki arkadaş yerin var. Aynı anda en fazla iki uygun arkadaş ilerleyebilir. Bağlantıyı açmak yer kullanmaz; yer yalnızca uygunluk doğrulandıktan sonra ayrılır.',
     countDescription:
       'Yeni ve geri dönen kullanıcı toplamlarına yalnızca tüm görevleri tamamlayan cüzdanlar dahil edilir.',
   },
@@ -83,7 +83,7 @@ export const GUIDE_FLOW_COPY: Record<Locale, GuideFlowCopy> = {
     description:
       'VeInvite belohnt nicht das bloße Öffnen eines Links. Eine Einladung zählt erst, wenn dein Freund alle Missionen abgeschlossen hat.',
     inviteDescription:
-      'Du hast einen permanenten Einladungslink und zwei wiederverwendbare Freund-Plätze. Bis zu zwei berechtigte Freunde können gleichzeitig teilnehmen. Das Öffnen des Links belegt keinen Platz; er wird erst nach der Berechtigungsprüfung reserviert.',
+      'Du hast einen permanenten Einladungslink und zwei wiederverwendbare Freundesplätze. Bis zu zwei berechtigte Freunde können gleichzeitig teilnehmen. Das Öffnen des Links belegt keinen Platz; er wird erst nach der Berechtigungsprüfung reserviert.',
     countDescription:
       'Bei den neuen und zurückkehrenden Nutzern werden nur Wallets gezählt, die alle Missionen abgeschlossen haben.',
   },

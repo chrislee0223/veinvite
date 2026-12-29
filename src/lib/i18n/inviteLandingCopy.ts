@@ -94,7 +94,7 @@ export const INVITE_LANDING_COPY: Record<Locale, InviteLandingCopy> = {
     step2: 'गतिविधि',
     step3: 'भागीदारी',
     time: 'लगने वाला समय अलग हो सकता है',
-    free: 'VeInvite शुल्क नहीं',
+    free: 'VeInvite कोई शुल्क नहीं लेता',
     start: 'शुरू करें',
     existingWallet: 'मेरे पास पहले से VeWorld वॉलेट है',
     reassurance:

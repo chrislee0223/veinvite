@@ -16,7 +16,7 @@ export const REWARD_X_PROMOTION_AUTO_COPY_A = {
     autoOpenBody: '24시간 안에 X에 게시하고, 게시물을 24시간 이상 공개로 유지해 주세요. 링크 제출 없이 자동 검증 후 추가 보상이 지급돼요.',
     autoShareFollowupBody: 'X에 게시했다면 링크 제출이나 별도 확인은 필요 없어요. 게시물을 24시간 이상 공개로 유지하면 자동 검증 후 추가 보상이 지급돼요.',
     autoGraceBody: '공유 가능 시간이 끝났어요. VeInvite가 기한 내 게시물을 자동 확인 중이에요. 24시간 검증이 완료될 때까지 게시물을 공개 상태로 유지해 주세요.',
-    autoConnectedX: 'X 계정이 연결되었어요. 게시물은 자동 확인되므로 URL을 제출하지 않아도 돼요.',
+    autoConnectedX: 'X 계정이 연결됐어요. 게시물은 자동 확인되므로 URL을 제출하지 않아도 돼요.',
   },
   zh: {
     connectX: '连接 X 账号',
@@ -36,11 +36,11 @@ export const REWARD_X_PROMOTION_AUTO_COPY_A = {
   },
   ja: {
     connectX: 'Xアカウントを連携',
-    autoConnectBody: 'まず公開Xアカウントを接続し、その後24時間以内にシェアしてください。ポストURLの提出は不要です。',
+    autoConnectBody: 'まず公開Xアカウントを連携し、その後24時間以内にシェアしてください。ポストURLの提出は不要です。',
     autoOpenBody: '24時間以内にXへシェアしてください。VeInviteがポストを自動で探します。少なくとも24時間公開を維持してください。確認後にのみボーナスが支払われます。',
     autoShareFollowupBody: 'Xに投稿した後はURL提出や追加確認は不要です。少なくとも24時間公開を維持すると、VeInviteが自動確認し条件を満たした場合にボーナスを支払います。',
     autoGraceBody: 'シェア期間は終了しました。VeInviteが期限内に投稿されたポストを自動確認しています。24時間の確認が終わるまで公開を維持してください。',
-    autoConnectedX: 'Xアカウントは接続済みです。公開ポストは自動確認されるため、リンク提出は不要です。',
+    autoConnectedX: 'Xアカウントは連携済みです。公開ポストは自動確認されるため、リンク提出は不要です。',
   },
   es: {
     connectX: 'Conectar cuenta de X',
@@ -108,11 +108,11 @@ export const REWARD_X_PROMOTION_AUTO_COPY_A = {
   },
   id: {
     connectX: 'Hubungkan akun X',
-    autoConnectBody: 'Hubungkan dulu akun X publik Anda, lalu bagikan dalam 24 jam. URL Post tidak perlu dikirim.',
-    autoOpenBody: 'Bagikan ke X dalam 24 jam. VeInvite akan mencari Post secara otomatis. Biarkan tetap publik setidaknya 24 jam; bonus hanya dibayar setelah verifikasi.',
-    autoShareFollowupBody: 'Setelah memposting di X, Anda tidak perlu mengirim URL atau konfirmasi tambahan. Biarkan Post tetap publik setidaknya 24 jam; VeInvite memeriksanya otomatis dan membayar bonus jika syarat terpenuhi.',
-    autoGraceBody: 'Waktu berbagi telah berakhir. VeInvite memeriksa secara otomatis Post yang dibagikan sebelum batas waktu. Biarkan Post tetap publik sampai verifikasi 24 jam selesai.',
-    autoConnectedX: 'Akun X terhubung. Post publik Anda akan diperiksa otomatis; tautan tidak perlu dikirim.',
+    autoConnectBody: 'Hubungkan dulu akun X publik kamu, lalu bagikan dalam 24 jam. URL postingan tidak perlu dikirim.',
+    autoOpenBody: 'Bagikan ke X dalam 24 jam. VeInvite akan mencari postingan secara otomatis. Biarkan tetap publik setidaknya 24 jam; bonus hanya dibayar setelah verifikasi.',
+    autoShareFollowupBody: 'Setelah memposting di X, kamu tidak perlu mengirim URL atau konfirmasi tambahan. Biarkan postingan tetap publik setidaknya 24 jam; VeInvite memeriksanya otomatis dan membayar bonus jika syarat terpenuhi.',
+    autoGraceBody: 'Waktu berbagi telah berakhir. VeInvite memeriksa secara otomatis postingan yang dibagikan sebelum batas waktu. Biarkan postingan tetap publik sampai verifikasi 24 jam selesai.',
+    autoConnectedX: 'Akun X terhubung. Postingan publik kamu akan diperiksa otomatis; tautan tidak perlu dikirim.',
   },
   vi: {
     connectX: 'Kết nối tài khoản X',

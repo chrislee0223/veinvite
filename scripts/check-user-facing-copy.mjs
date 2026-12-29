@@ -178,7 +178,7 @@ if (
 ) {
   failures.push('Leaderboard copy no longer matches the reviewed acquisition, invite-count, and reward labels.');
 }
-if (!/earned:\s*'कुल इनाम'/.test(leaderboardPolish)) {
+if (!/earned:\s*'कुल रिवॉर्ड'/.test(leaderboardPolish)) {
   failures.push('Hindi leaderboard reward label regressed to less natural wording.');
 }
 if (/VeInvite 온보딩 완료 사용자|completed:\s*'완료 초대'|earned:\s*'누적 B3TR'/.test(leaderboardPolish)) {

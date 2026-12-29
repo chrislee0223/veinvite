@@ -148,7 +148,7 @@ export function MissionScreen({
       )}
       {extraConversion ? (
         <a className="gx-extra" href={links.conversion}>
-          <GameIcon name="swap" /><span>{t.conversionMission}</span>
+          <GameIcon name="swap" /><span>{t.conversionMission.replace('B3TR → VOT3', 'B3TR\u00a0→\u00a0VOT3')}</span>
         </a>
       ) : extraVote ? (
         <a className="gx-extra" href={links.vote} onClick={() => onOpen('governance_vote')}>

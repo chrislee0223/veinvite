@@ -150,7 +150,7 @@ export const LEADERBOARD_COPY: Record<Locale, LeaderboardCopy> = {
     rank: 'रैंक',
     wallet: 'आमंत्रक',
     completed: 'आमंत्रण',
-    earned: 'कुल इनाम',
+    earned: 'कुल रिवॉर्ड',
     myRank: 'मेरी रैंक',
     unranked: 'रैंक नहीं है',
     connectForRank:
@@ -388,7 +388,7 @@ export const LEADERBOARD_COPY: Record<Locale, LeaderboardCopy> = {
     impactNote:
       'Seuls les wallets ayant terminé toutes les missions et passé la vérification sont comptabilisés.',
     reportingSince: (round) =>
-      `Les totaux officiels sont comptabilisés à partir de la manche ${round}.`,
+      `Les totaux officiels sont comptabilisés à partir du round ${round}.`,
     rank: 'Rang',
     wallet: 'Inviteur',
     completed: 'Invitations',
