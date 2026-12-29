@@ -36,6 +36,7 @@ import {
   enqueueSybilV2EvidenceBacklogBatch,
   enqueueSybilV2PaidBackfillBatch,
 } from '@/lib/sybil/v2/evidenceQueue';
+import { drainBatches } from '@/lib/sybil/v2/batchDrain';
 import {
   runSybilV2AssessmentBatch,
   runSybilV2PolicyReassessmentBatch,
@@ -1108,8 +1109,11 @@ export async function GET(
 
     try {
       sybilV2Assessment =
-        await runSybilV2AssessmentBatch(
-          3,
+        await drainBatches(
+          async () => await runSybilV2AssessmentBatch(
+            3,
+          ),
+          3, 4, 40_000,
         );
     } catch (error) {
       recoveryFailure = error;
