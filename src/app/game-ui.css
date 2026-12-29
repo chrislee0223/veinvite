@@ -128,7 +128,6 @@
 .gx .gx-note { margin-top: 14px; padding-inline: 12px; font-size: 13px; text-align: center; }
 
 .gx .gx-back > .gx-sheet { max-width: 520px !important; }
-.gx-top .headerLanguageFlag { box-shadow: 0 0 0 1px var(--gx-line); }
 .gx-back { position: fixed; inset: 0; z-index: 400; display: flex; align-items: flex-end; justify-content: center; width: 100%; margin: 0; background: rgba(0, 0, 0, .7); animation: gx-fade .16s ease-out; }
 .gx-sheet { width: min(100%, 520px); max-height: 92svh; overflow: auto; padding: 26px 20px max(20px, env(safe-area-inset-bottom)); border-top: 1px solid var(--gx-line); border-radius: 26px 26px 0 0; background: var(--gx-bg); text-align: center; animation: gx-up .22s ease-out; }
 
@@ -168,5 +167,6 @@
   .gx-btn:active:not(:disabled) { transform: none; }
 }
 
-/* White flags need an edge on a white page. */
-:root[data-theme='light'] .flagSvg { outline: 1px solid var(--gx-line); outline-offset: -1px; }
+/* Every flag has the same fine grey edge on the dark and the light screen, so that a white one never
+   melts into the page. It lies on the flag itself and takes no room. */
+img:is(.flagSvg,.countryFlagImage) { height: auto !important; aspect-ratio: 3 / 2; outline: 1px solid rgb(128 128 128 / .55); outline-offset: -1px; border-radius: 3px; }
