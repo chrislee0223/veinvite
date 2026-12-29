@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 import {supabaseAdmin} from '@/lib/supabaseServer';
 import {linkedReferralKey} from './multilevelPreviewX';
 import {parseXPostUrl,lookupXPromotionPost,groupedAuthorVisibility} from './rewardXPromotionXApi';
-import {isShareLink,shareLink,verifyShareContent,type WalletRound} from './multilevelSharePolicy';
+import {isShareLink,shareLink,shareOpen,verifyShareContent,type WalletRound} from './multilevelSharePolicy';
 
 async function loadWallet(network:string,wallet:string) {
   const {data,error}=await supabaseAdmin.rpc('multilevel_preview_list_wallet_v2',{p_network:network,p_wallet:wallet});
@@ -28,7 +28,7 @@ export async function walletRounds(network:string,wallet:string,oauthReady=false
   const {rows,identity}=await loadWallet(network,wallet);
   if(oauthReady&&identity&&!identity.author){
     for(const row of rows){
-      if(row.state!=='CONFIRMED') continue;
+      if(!shareOpen(row)) continue;
       const offer=row.offers.find(o=>o.state==='OFFERED'&&Date.parse(o.deadline)>Date.now());
       if(!offer) continue;
       row.connectUrl='/api/rewards/x-promotion/x-connect/start?inviteCode='+encodeURIComponent('ml:'+offer.token);

@@ -1,5 +1,5 @@
 import 'server-only';
-import type {WalletRound} from './multilevelSharePolicy';
+import {shareOpen,type WalletRound} from './multilevelSharePolicy';
 import {supabaseAdmin} from '@/lib/supabaseServer';
 import {findVeInvitePromotionUrl, lookupXPromotionPost, parseXPostUrl} from './rewardXPromotionXApi';
 import {groupedClaims,previewClaimNetwork} from './multilevelPreviewConfig';
@@ -13,7 +13,7 @@ export async function previewConnectOffer(wallet:string,reference:string) {
     if(error||!Array.isArray(data)||!reference.startsWith('ml:')) return {data:null,error};
     const token=reference.slice(3);
     for(const row of data as WalletRound[]){
-      if(row.state!=='CONFIRMED') continue;
+      if(!shareOpen(row)) continue;
       const offer=row.offers.find(o=>o.token===token && o.state==='OFFERED' && Date.parse(o.deadline)>Date.now());
       if(offer) return {data:{recipient_wallet:wallet,policy_version:'multilevel-v1',post_deadline_at:offer.deadline},error:null};
     }

@@ -372,6 +372,15 @@ test('grouped X binding uses one current offer and rejects expired or unrelated 
  const check=()=>previewConnectOffer(wallet,'ml:'+token);
  assert.equal((await check()).data.recipient_wallet,wallet);
  assert.equal((await previewConnectOffer(wallet,'ml:wrong')).data,null);
+ // Sharing and linking open when the coins arrive, not before and not only after finality.
+ rows[0].state='RESERVED';
+ assert.equal((await check()).data,null);
+ assert.equal((await walletRounds('testnet',wallet,true))[0].connectUrl,undefined);
+ rows[0].arrived=true;
+ assert.equal((await check()).data.recipient_wallet,wallet);
+ assert.equal((await walletRounds('testnet',wallet,true))[0].connectUrl,batch.connectUrl);
+ delete rows[0].arrived;
+ rows[0].state='CONFIRMED';
  offer.state='HOLDING';
  assert.equal((await check()).data,null);
  offer.state='OFFERED';
