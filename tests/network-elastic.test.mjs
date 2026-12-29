@@ -4,6 +4,8 @@ import { elasticPullPoint, stepElastic } from '../src/lib/networkElastic.ts';
 import { friendDots, withFriendActivity } from '../src/lib/networkFriendActivity.ts';
 import { networkCanvasChildPoint, networkCanvasInviteSlotPoint, NETWORK_CANVAS_CENTER_X as X, NETWORK_CANVAS_ROOT_Y as Y } from '../src/lib/networkCanvasGeometry.ts';
 
+import { networkDiveView } from '../src/lib/networkDive.ts';
+
 const body = (key, parent, hx, hy) => ({ key, parent, hx, hy, x: hx, y: hy, vx: 0, vy: 0, phase: 1, fixed: false });
 const run = (bodies, seconds, sway, pull) => {
   let energy = 0;
@@ -59,4 +61,15 @@ test('friends and seats never stand on each other', () => {
       ...Array.from({ length: 120 }, (_, i) => networkCanvasChildPoint('0x' + String(i).padStart(40, '7'), i, compact))];
     points.forEach((a, i) => points.slice(0, i).forEach((b) => assert.ok(Math.hypot(a.x - b.x, a.y - b.y) > 60, `${i} ${compact}`)));
   }
+});
+
+test('going into a friend and back out keeps the same person on the same place of the screen', () => {
+  const friend = { x: X + 90, y: Y - 120 };
+  const before = { x: -700, y: -90, scale: 1.85 };
+  const inside = networkDiveView(before, 'forward', friend);
+  assert.ok(Math.abs(inside.x + X * inside.scale - (before.x + friend.x * before.scale)) < 1e-6);
+  assert.ok(Math.abs(inside.y + Y * inside.scale - (before.y + friend.y * before.scale)) < 1e-6);
+  assert.ok(inside.scale > 1.05 && inside.scale < 1.25);
+  const back = networkDiveView(inside, 'back', friend);
+  for (const part of ['x', 'y', 'scale']) assert.ok(Math.abs(back[part] - before[part]) < 0.01, part);
 });

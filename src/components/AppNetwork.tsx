@@ -3,6 +3,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -100,6 +101,14 @@ import {
   SearchGlyph,
 } from './NetworkGlyphs';
 import { ElasticNetwork } from './ElasticNetwork';
+import diveStyles from './NetworkDive.module.css';
+import {
+  networkApproachView,
+  networkCloseness,
+  networkDiveAmount,
+  networkDiveView,
+  networkDrawnView,
+} from '@/lib/networkDive';
 import { NetworkFriendDotLines, NetworkFriendDots } from './NetworkFriendDots';
 import { NetworkFriendCard } from './NetworkFriendCard';
 import { NetworkHoldHint } from './NetworkHoldHint';
@@ -205,6 +214,7 @@ const NETWORK_CANVAS_ENABLED =
   process.env.NEXT_PUBLIC_NETWORK_CANVAS_ENABLED !== 'false';
 const SEARCH_DELAY_MS = 280;
 const NAVIGATION_MS = 720;
+const APPROACH_MS = 260;
 const FIT_TRANSITION_MS = 760;
 const INTRO_HOLD_MS = 150;
 const INTRO_END_MS = 940;
@@ -281,6 +291,8 @@ export function AppNetwork({ locale }: { locale: Locale }) {
     y: 300 - FOCUS_Y,
     scale: 1,
   });
+  const viewRef = useRef(view);
+  viewRef.current = view;
   const [selectedWallet, setSelectedWallet] = useState<string | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -315,7 +327,13 @@ export function AppNetwork({ locale }: { locale: Locale }) {
     [searchOpen, normalizedSearchQuery],
   );
   const [pendingFocus, setPendingFocus] = useState<string | null>(null);
-  const [navigationDirection, setNavigationDirection] = useState<NavigationDirection | null>(null);
+  // Whom the camera is going into, or coming out of, and how far it is.
+  const [dive, setDive] = useState<{ key: string; amount: number } | null>(null);
+  const [cameFrom, setCameFrom] = useState<string | null>(null);
+  const worldRef = useRef<HTMLDivElement | null>(null);
+  const diveRef = useRef<{ direction: NavigationDirection; friend: string; friendPoint: Point; view: View } | null>(null);
+  const settleRef = useRef<View | 'fit' | null>(null);
+  const fitRef = useRef<() => void>(() => {});
   const [cameraTransition, setCameraTransition] = useState(false);
   const [workspaceStore, setWorkspaceStore] = useState<NetworkWorkspaceStore>(EMPTY_NETWORK_WORKSPACE_STORE);
   const [editingLayout, setEditingLayout] = useState(false);
@@ -559,6 +577,12 @@ export function AppNetwork({ locale }: { locale: Locale }) {
     return nearest;
   }, [visibleChildren]);
 
+  /** Somebody who invited nobody has no network to go into. */
+  const enterableChild = useCallback((point: Point): PositionedChild | null => {
+    const child = nearestVisibleChild(point);
+    return child && child.direct > 0 ? child : null;
+  }, [nearestVisibleChild]);
+
   const childByWallet = useMemo(() => {
     const map = new Map<string, NetworkChild>();
     currentData?.children.forEach((child) => map.set(keyWallet(child.wallet), child));
@@ -793,15 +817,15 @@ export function AppNetwork({ locale }: { locale: Locale }) {
     });
   }, [updateWorkspaceRuntime]);
 
-  const beginNavigationMotion = useCallback((direction: NavigationDirection) => {
-    clearNavigationTimer();
-    setNavigationDirection(direction);
+  // After the networks have changed places, the camera comes to rest with everybody in view.
+  const settleCamera = useCallback(() => {
+    const target = settleRef.current;
+    if (!target || pinchRef.current) return;
+    settleRef.current = null;
+    if (target === 'fit') return fitRef.current();
     beginCameraTransition(NAVIGATION_MS);
-    navigationTimerRef.current = window.setTimeout(() => {
-      navigationTimerRef.current = null;
-      setNavigationDirection(null);
-    }, NAVIGATION_MS);
-  }, [clearNavigationTimer, beginCameraTransition]);
+    setView(target);
+  }, [beginCameraTransition]);
 
   const cancelRequest = useCallback(() => {
     requestSerialRef.current += 1;
@@ -815,6 +839,14 @@ export function AppNetwork({ locale }: { locale: Locale }) {
     cacheRef.current.set(keyWallet(payload.focusWallet), payload);
     setCacheVersion((value) => value + 1);
   }, []);
+
+  // Fetched on the way there, so nobody waits at the door.
+  const prefetchRef = useRef<{ key: string; data: Promise<NetworkData | null> } | null>(null);
+  const prefetchFocus = useCallback((target: string) => {
+    const key = keyWallet(target);
+    if (!wallet || prefetchRef.current?.key === key || cacheRef.current.has(key)) return;
+    prefetchRef.current = { key, data: fetchNetwork(wallet, { focus: target }).catch(() => null) };
+  }, [wallet]);
 
   const loadRoot = useCallback(async () => {
     if (!wallet) return;
@@ -1229,23 +1261,45 @@ export function AppNetwork({ locale }: { locale: Locale }) {
     const current = keyWallet(currentData.focusWallet);
     if (target === current) return;
 
-    viewByFocusRef.current.set(current, view);
-    if (direction === 'forward') {
-      returnViewByChildRef.current.set(target, view);
+    // Coming back shows the network as it was before going closer.
+    const restView = pinchRef.current?.startView ?? view;
+    if (restView.scale < NODE_ENTER_SCALE * 0.8) {
+      viewByFocusRef.current.set(current, restView);
+      if (direction === 'forward') returnViewByChildRef.current.set(target, restView);
     }
+    const parentIndex = currentData.breadcrumb.findIndex((item) => keyWallet(item) === target);
+    const friend = direction === 'forward' ? target : keyWallet(currentData.breadcrumb[parentIndex + 1] ?? current);
 
     const serial = cancelRequest();
     const controller = new AbortController();
     abortRef.current = controller;
     setPendingFocus(target);
+    let approach: Promise<unknown> | null = null;
+    if (!pinchRef.current && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const child = direction === 'forward' ? visibleChildByWallet.get(target) : null;
+      setSelectedWallet(null);
+      setDive({ key: direction === 'forward' ? target : current, amount: 1 });
+      if (child && view.scale < NODE_ENTER_SCALE * 0.9) {
+        beginCameraTransition(NAVIGATION_MS);
+        setView(networkApproachView(stageSize, child, NODE_ENTER_SCALE));
+      }
+      approach = new Promise((resolve) => window.setTimeout(resolve, APPROACH_MS));
+    }
     try {
       let payload = cacheRef.current.get(target) ?? null;
+      if (!payload && prefetchRef.current?.key === target) payload = await prefetchRef.current.data;
+      prefetchRef.current = null;
       if (!payload) {
         payload = await fetchNetwork(wallet, { focus: targetWallet, signal: controller.signal });
       }
+      if (approach) await approach;
       if (controller.signal.aborted || serial !== requestSerialRef.current || !payload) return;
       rememberPayload(payload);
-      beginNavigationMotion(direction);
+      diveRef.current = { direction, friend, friendPoint: visibleChildByWallet.get(friend) ?? { x: FOCUS_X, y: FOCUS_Y }, view: networkDrawnView(worldRef.current, viewRef.current) };
+      clearCameraTransitionTimer();
+      setCameraTransition(false);
+      setCameFrom(direction === 'back' ? friend : null);
+      setDive(null);
       setFocusWallet(payload.focusWallet);
       setSelectedWallet(null);
       setManagedGroupId(null);
@@ -1257,25 +1311,53 @@ export function AppNetwork({ locale }: { locale: Locale }) {
         const exactParentView = immediateParent && keyWallet(immediateParent) === target
           ? returnViewByChildRef.current.get(current)
           : undefined;
-        setView(
-          exactParentView ??
-          viewByFocusRef.current.get(target) ??
-          centeredView(stageSize, 1),
-        );
+        settleRef.current = overviewAfterReturnRef.current
+          ? 'fit'
+          : exactParentView ?? viewByFocusRef.current.get(target) ?? 'fit';
+        overviewAfterReturnRef.current = false;
       } else {
-        setView(
-          viewByFocusRef.current.get(target) ??
-          centeredView(stageSize, 1),
-        );
+        settleRef.current = 'fit';
       }
     } catch (error) {
       if (controller.signal.aborted || serial !== requestSerialRef.current) return;
       setLoadError(error instanceof Error ? error.message : t.loadError);
     } finally {
       if (abortRef.current === controller) abortRef.current = null;
-      if (serial === requestSerialRef.current) setPendingFocus(null);
+      if (serial === requestSerialRef.current) {
+        setPendingFocus(null);
+        setDive(null);
+      }
     }
-  }, [wallet, currentData, pendingFocus, editingLayout, view, cancelRequest, rememberPayload, beginNavigationMotion, stageSize, t.loadError]);
+  }, [wallet, currentData, pendingFocus, editingLayout, view, visibleChildByWallet, cancelRequest, rememberPayload, beginCameraTransition, clearCameraTransitionTimer, stageSize, t.loadError]);
+
+  // The new network is drawn but not yet painted: put it exactly over the person it was entered through.
+  useLayoutEffect(() => {
+    const entry = diveRef.current;
+    if (!entry || !currentFocusKey) return;
+    diveRef.current = null;
+    const key = entry.direction === 'forward' ? `${currentFocusKey}>` : `${currentFocusKey}>${entry.friend}`;
+    const person = worldRef.current?.querySelector<HTMLElement>(`[data-elastic="${key}"]`);
+    const place = entry.direction === 'back' && person
+      ? { x: parseFloat(person.style.left), y: parseFloat(person.style.top) }
+      : entry.friendPoint;
+    const next = networkDiveView(entry.view, entry.direction, place);
+    setView(next);
+    const pinch = pinchRef.current;
+    const rect = stageRef.current?.getBoundingClientRect();
+    if (pinch && rect && pointersRef.current.size === 2) {
+      const [a, b] = Array.from(pointersRef.current.values());
+      pinchRef.current = createNetworkPinchState(a, b, next, rect);
+      pinchCandidateWalletRef.current = null;
+      pinchEnterIntentRef.current = null;
+      pinchReturnIntentRef.current = false;
+      return;
+    }
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return settleCamera();
+    let frame = window.requestAnimationFrame(() => {
+      frame = window.requestAnimationFrame(settleCamera);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [currentFocusKey, settleCamera]);
 
   const returnToParent = useCallback(() => {
     if (!currentData || pendingFocus || editingLayout || currentData.breadcrumb.length <= 1) return;
@@ -1307,11 +1389,7 @@ export function AppNetwork({ locale }: { locale: Locale }) {
     fitNetwork();
   }, [currentData, pendingFocus, editingLayout, moveToFocus, fitNetwork, stopIntroForInteraction]);
 
-  useEffect(() => {
-    if (!overviewAfterReturnRef.current || pendingFocus || !currentData) return;
-    overviewAfterReturnRef.current = false;
-    if (keyWallet(currentData.focusWallet) === keyWallet(currentData.rootWallet)) fitNetwork();
-  }, [currentData, pendingFocus, fitNetwork]);
+  fitRef.current = fitNetwork;
 
   useEffect(() => {
     if (!wallet || loadState !== 'ready' || !currentData) return;
@@ -2076,7 +2154,7 @@ export function AppNetwork({ locale }: { locale: Locale }) {
       pinchRef.current = pinch;
       pinchCandidateWalletRef.current = editingLayout
         ? null
-        : nearestVisibleChild(pinch.worldAnchor)?.wallet ?? null;
+        : enterableChild(pinch.worldAnchor)?.wallet ?? null;
       pinchEnterIntentRef.current = null;
       panPointerRef.current = null;
       suppressClickRef.current = true;
@@ -2248,7 +2326,10 @@ export function AppNetwork({ locale }: { locale: Locale }) {
           NODE_ENTER_SCALE,
         )
       ) {
-        pinchEnterIntentRef.current = pinchCandidateWalletRef.current;
+        if (!pinchEnterIntentRef.current) {
+          pinchEnterIntentRef.current = pinchCandidateWalletRef.current;
+          void moveToFocus(pinchCandidateWalletRef.current, 'forward');
+        }
       }
       if (
         !editingLayout &&
@@ -2256,9 +2337,29 @@ export function AppNetwork({ locale }: { locale: Locale }) {
         currentData &&
         currentData.breadcrumb.length > 1
       ) {
-        pinchReturnIntentRef.current = true;
+        if (!pinchReturnIntentRef.current) {
+          pinchReturnIntentRef.current = true;
+          returnToParent();
+        }
       }
+      followPinch(frame.rawScale, pinch.startView.scale);
       suppressClickRef.current = true;
+    }
+  };
+
+  // Everybody else fades while the fingers go closer, so it is plain where the way leads.
+  const followPinch = (rawScale: number, startScale: number) => {
+    if (editingLayout || pendingFocus) return;
+    const candidate = pinchCandidateWalletRef.current;
+    const inside = Boolean(currentData && currentData.breadcrumb.length > 1);
+    if (candidate && rawScale > startScale) {
+      const amount = networkDiveAmount(rawScale, startScale, Math.max(NODE_ENTER_SCALE, startScale * 1.18));
+      setDive({ key: keyWallet(candidate), amount });
+      if (amount > 0.05) prefetchFocus(candidate);
+    } else if (inside && currentFocusKey && rawScale < MIN_SCALE * 1.3) {
+      setDive({ key: currentFocusKey, amount: networkDiveAmount(rawScale, MIN_SCALE * 1.3, MIN_SCALE * 0.88) });
+    } else {
+      setDive(null);
     }
   };
 
@@ -2358,8 +2459,6 @@ export function AppNetwork({ locale }: { locale: Locale }) {
     }
     if (pointersRef.current.size === 0) {
       panPointerRef.current = null;
-      const enterWallet = pinchEnterIntentRef.current;
-      const returnIntent = pinchReturnIntentRef.current;
       pinchRef.current = null;
       pinchCandidateWalletRef.current = null;
       pinchEnterIntentRef.current = null;
@@ -2377,16 +2476,15 @@ export function AppNetwork({ locale }: { locale: Locale }) {
         blankCanvasTap,
         editingLayout,
         hasGroupDraft: Boolean(groupDraft),
-        enterWallet,
-        returnIntent,
+        enterWallet: null,
+        returnIntent: false,
       });
       if (pointerEndAction === 'finish-layout-edit') {
         finishLayoutEdit();
-      } else if (pointerEndAction === 'enter-wallet' && enterWallet) {
-        void moveToFocus(enterWallet, 'forward');
-      } else if (pointerEndAction === 'return-parent') {
-        returnToParent();
       }
+      // The network has already changed under the fingers: only bring it to rest.
+      if (!pendingFocus) setDive(null);
+      settleCamera();
       window.setTimeout(() => {
         suppressClickRef.current = false;
       }, 0);
@@ -2424,7 +2522,7 @@ export function AppNetwork({ locale }: { locale: Locale }) {
         x: (point.x - view.x) / view.scale,
         y: (point.y - view.y) / view.scale,
       };
-      candidate = nearestVisibleChild(worldPoint);
+      candidate = enterableChild(worldPoint);
     }
 
     const enterDecision = resolveNetworkWheelEnterIntent({
@@ -2441,7 +2539,16 @@ export function AppNetwork({ locale }: { locale: Locale }) {
     });
     wheelEnterDistanceRef.current = enterDecision.distance;
     wheelEnterWalletRef.current = enterDecision.walletKey;
+    clearNavigationTimer();
+    if (candidate) {
+      prefetchFocus(candidate.wallet);
+      setDive({ key: keyWallet(candidate.wallet), amount: networkDiveAmount(nextScale, 1.2, NODE_ENTER_SCALE) });
+      navigationTimerRef.current = window.setTimeout(() => setDive(null), 700);
+    } else if (!pendingFocus) {
+      setDive(null);
+    }
     if (enterDecision.shouldEnter && candidate) {
+      clearNavigationTimer();
       void moveToFocus(candidate.wallet, 'forward');
       return;
     }
@@ -2487,7 +2594,7 @@ export function AppNetwork({ locale }: { locale: Locale }) {
     transform: `translate3d(${view.x}px,${view.y}px,0) scale(${view.scale})`,
     transformOrigin: '0 0',
   };
-  const highZoom = clamp((view.scale - 1.45) / (MAX_SCALE - 1.45), 0, 1);
+  const highZoom = networkCloseness(view.scale);
   // A small network keeps its names readable at any zoom; a crowded one lets them fade as before.
   const fewPeople = displayedChildren.length <= 12;
   const labelOpacity = fewPeople ? 1 : clamp((view.scale - 0.48) / 0.52, 0, 1);
@@ -2827,11 +2934,12 @@ export function AppNetwork({ locale }: { locale: Locale }) {
           })}
         </nav>
         <div
+          ref={worldRef}
           className={`world${cameraTransition ? ' cameraTransition' : ''}`}
           style={worldStyle}
           aria-busy={pendingFocus ? true : undefined}
         >
-          <div className={`worldContent ${rootSceneReady ? 'sceneReady' : 'scenePending'}${navigationDirection ? ` nav-${navigationDirection}` : ''}`}>
+          <div className={`worldContent ${rootSceneReady ? 'sceneReady' : 'scenePending'} ${diveStyles.scene}`} data-diving={dive ? '' : undefined} style={{ '--dive': dive?.amount ?? 0 } as CSSProperties}>
             <svg className="edges" width={WORLD_W} height={WORLD_H} aria-hidden="true">
               {visibleChildren.filter((child) => !groupContainingWallet(activeWorkspace, child.wallet)).map((child) => (
                 <path
@@ -2875,9 +2983,11 @@ export function AppNetwork({ locale }: { locale: Locale }) {
 
             <button
               type="button"
+              key={focusKey}
               className={`personNode focusNode${selectedWallet === focusKey ? ' selected' : ''}`}
               style={{ left: FOCUS_X, top: FOCUS_Y }}
               data-elastic={elasticScope}
+              data-dive-keep={dive?.key === focusKey ? '' : undefined}
               onClick={() => {
                 if (suppressClickRef.current || editingLayout) return;
                 setManagedGroupId(null);
@@ -2921,6 +3031,7 @@ export function AppNetwork({ locale }: { locale: Locale }) {
                   data-elastic={elasticScope + childKey}
                   data-elastic-parent={expandedGroupMember ? elasticScope + parentGroup?.id : elasticScope}
                   data-live={child.live}
+                  data-dive-keep={dive?.key === childKey ? '' : undefined}
                   onPointerDown={(event) => {
                     if (editingLayout) {
                       beginWorkspaceDrag(
@@ -2962,8 +3073,8 @@ export function AppNetwork({ locale }: { locale: Locale }) {
               );
             })}
 
-            <ElasticNetwork ready={rootSceneReady} still={editingLayout} scale={view.scale} />
-            <NetworkFriendDots friends={dottedFriends} center={{ x: FOCUS_X, y: FOCUS_Y }} scope={elasticScope} />
+            <ElasticNetwork ready={rootSceneReady} still={editingLayout} scale={view.scale} cameFrom={cameFrom} />
+            <NetworkFriendDots keep={dive?.key} friends={dottedFriends} center={{ x: FOCUS_X, y: FOCUS_Y }} scope={elasticScope} />
             {rootSceneReady && !introActive && !editingLayout && firstFriend ? (
               <NetworkHoldHint x={firstFriend.x} y={firstFriend.y} scale={view.scale} />
             ) : null}
@@ -3165,7 +3276,7 @@ export function AppNetwork({ locale }: { locale: Locale }) {
         .searchToggle{flex:0 0 auto;width:28px;height:29px;padding:0;display:grid;place-items:center;border:1px solid var(--gx-line);border-radius:8px;background:var(--gx-bg);color:var(--gx-sub);font:inherit;cursor:pointer}.searchToggle:hover,.searchToggle.active{border-color:var(--gx-line);color:var(--gx-gold-text);background:transparent}.searchToggle:disabled{opacity:.45;cursor:not-allowed}
         .networkSearchRow{position:absolute;z-index:85;top:44px;inset-inline:6px;padding:5px;box-sizing:border-box;border:1px solid var(--gx-line);border-radius:12px;background:var(--gx-bg);box-shadow:none;backdrop-filter:blur(10px)}.searchWrap{position:relative;width:100%}.searchField{width:100%;height:32px;box-sizing:border-box;padding-block:0;padding-inline:8px 3px;display:flex;align-items:center;gap:5px;border:1px solid var(--gx-line);border-radius:9px;background:var(--gx-bg);color:var(--gx-dim)}.searchField:focus-within{border-color:var(--gx-gold-edge)}.searchField input{min-width:0;width:100%;height:30px;box-sizing:border-box;padding:0;border:0;background:transparent;color:var(--gx-ink);font:inherit;font-size:16px;line-height:1.2;outline:none;user-select:text;-webkit-user-select:text;-webkit-touch-callout:default}.searchField input:disabled{opacity:.45}.searchClose{flex:0 0 25px;width:25px;height:25px;padding:0;border:0;border-radius:7px;background:transparent;color:var(--gx-dim);font:inherit;font-size:.9rem;cursor:pointer}.searchClose:hover{background:transparent;color:var(--gx-sub)}.searchResults{position:absolute;z-index:90;top:37px;inset-inline-start:0;width:100%;max-height:245px;overflow:auto;padding:5px;border:1px solid var(--gx-line);border-radius:12px;background:var(--gx-bg);box-shadow:none}.searchResults button{width:100%;padding:8px;border:0;border-radius:8px;background:transparent;color:var(--gx-ink);text-align:start;cursor:pointer}.searchResults button:hover{background:transparent}.searchResults strong{display:block;font-size:.62rem}.searchResults button span{display:block;margin-top:3px;color:var(--gx-dim);font-size:.52rem}.searchStatus{display:block;padding:11px 8px;color:var(--gx-dim);font-size:.56rem;line-height:1.45;text-align:center}
         .compactControls{flex:0 0 auto;margin-inline-start:auto;display:flex;align-items:center;gap:3px}.networkStage{position:relative;flex:1 1 auto;min-height:0;height:auto;overflow:hidden;touch-action:none;overscroll-behavior:contain;background:var(--gx-bg);cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.networkStage:active{cursor:grabbing}.networkStage.layoutEditing{box-shadow:none}
-        .world{position:absolute;top:0;left:0;will-change:transform;backface-visibility:hidden}.world.cameraTransition{transition:transform ${NAVIGATION_MS}ms cubic-bezier(.18,.82,.2,1)}.introActive .world.cameraTransition{transition-duration:${FIT_TRANSITION_MS}ms}.worldContent{position:absolute;inset:0;transform-origin:${FOCUS_X}px ${FOCUS_Y}px}.worldContent.scenePending{pointer-events:none}.worldContent.scenePending>:not(.focusNode){opacity:0}.worldContent.sceneReady{opacity:1;transition:opacity 120ms ease-out}.sparseRootIntro.introActive .worldContent.sceneReady{animation:networkSparseRootIntro ${FIT_TRANSITION_MS}ms ${INTRO_HOLD_MS}ms cubic-bezier(.18,.82,.2,1) both}.worldContent.nav-forward{animation:networkForward ${NAVIGATION_MS}ms cubic-bezier(.18,.82,.2,1)}.worldContent.nav-back{animation:networkBack ${NAVIGATION_MS}ms cubic-bezier(.18,.82,.2,1)}
+        .world{position:absolute;top:0;left:0;will-change:transform;backface-visibility:hidden}.world.cameraTransition{transition:transform ${NAVIGATION_MS}ms cubic-bezier(.18,.82,.2,1)}.introActive .world.cameraTransition{transition-duration:${FIT_TRANSITION_MS}ms}.worldContent{position:absolute;inset:0;transform-origin:${FOCUS_X}px ${FOCUS_Y}px}.worldContent.scenePending{pointer-events:none}.worldContent.scenePending>:not(.focusNode){opacity:0}.worldContent.sceneReady{opacity:1;transition:opacity 120ms ease-out}.sparseRootIntro.introActive .worldContent.sceneReady{animation:networkSparseRootIntro ${FIT_TRANSITION_MS}ms ${INTRO_HOLD_MS}ms cubic-bezier(.18,.82,.2,1) both}
         .edges{position:absolute;inset:0;overflow:visible;pointer-events:none;z-index:2}.edge{fill:none;stroke:var(--gx-line);stroke-width:1.6;stroke-linecap:round;vector-effect:non-scaling-stroke}.edge.live{stroke:var(--gx-gold-edge);stroke-width:2}.edge.groupEdge{stroke:var(--gx-gold-edge);stroke-width:1.35}.groupMemberEdge{stroke:var(--gx-line);stroke-width:.82}.slotEdgeBase,.slotEdgeProgress{fill:none;stroke-linecap:round;pointer-events:none;vector-effect:non-scaling-stroke}.edge.slotEdgeBase{stroke:var(--gx-dim);stroke-width:1.2;stroke-dasharray:3 7;opacity:.5}
         .personNode,.slotNode,.groupNode{position:absolute;z-index:6;transform:translate(-50%,-50%);font:inherit;translate:none}.personNode{min-width:0;width:52px;height:52px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--gx-ink);display:block;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;isolation:isolate}.focusNode{min-width:0;width:74px;height:74px;z-index:8}.childNode::before,.slotNode::before{content:'';position:absolute;left:50%;top:50%;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;z-index:0}.childNode::before{width:58px;height:58px;background:var(--gx-bg)}.slotNode::before{width:58px;height:58px;background:var(--gx-bg)}.nodeCircle,.slotCircle{position:absolute;inset:0;z-index:1;display:grid;place-items:center;border-radius:50%;box-sizing:border-box;background:var(--gx-bg);overflow:hidden;transition:transform 170ms ease,border-color 170ms ease,box-shadow 170ms ease}.nodeCircle{border:1.5px solid var(--gx-line);box-shadow:none;transform:scale(var(--network-node-scale,1))}.focusCircle{inset:7px;z-index:2;border-color:transparent;background:var(--gx-bg);box-shadow:none;transform:scale(var(--network-center-scale,1))}.focusNode::after{content:'';position:absolute;inset:0;z-index:0;border-radius:50%;background:var(--gx-bg);scale:var(--network-center-scale,1);transition:scale 170ms ease;pointer-events:none}.focusNode::before{content:'';position:absolute;inset:0;z-index:1;border:3px solid var(--gx-gold-edge);border-radius:50%;box-shadow:none;scale:var(--network-center-scale,1);transition:scale 170ms ease;pointer-events:none}.introActive .focusNode::before{animation:networkYouIntro .72s ease-out both}.sparseRootIntro.introActive .focusNode::before{animation:none}.personNode:hover .nodeCircle,.personNode:focus-visible .nodeCircle,.personNode.selected .nodeCircle{border-color:var(--gx-gold-edge);box-shadow:0 0 0 2px var(--gx-gold-edge);transform:scale(var(--network-node-selected-scale,1.07))}.personNode.selected .nodeCircle{border-color:var(--gx-gold-edge);box-shadow:none}.personNode.selected .nodeMeta{opacity:1}.focusNode:hover .focusCircle,.focusNode:focus-visible .focusCircle,.focusNode.selected .focusCircle{transform:scale(var(--network-center-selected-scale,1.07))}.childNode[data-live='true'] .nodeCircle{border:3px solid var(--gx-gold-edge)}.childNode[data-live='true'] .nodeMeta strong{color:var(--gx-ink)}.childNode[data-live='false']:not(.selected) .nodeCircle :global(.identity){opacity:.4}.personNode.draggable,.slotNode.draggable,.groupNode.draggable{cursor:grab}.personNode.draggable:active,.slotNode.draggable:active,.groupNode.draggable:active{cursor:grabbing}.personNode.dragging,.slotNode.dragging{z-index:14}.personNode.dragGhostSource{opacity:.12}.personNode.dragging .nodeCircle,.slotNode.dragging .slotCircle{border-color:var(--gx-gold-edge);box-shadow:none}.groupNode.dragging{z-index:14;border-color:var(--gx-gold-edge);box-shadow:none}.personNode.grouping{animation:groupDropAway ${GROUP_DROP_MS}ms ease forwards}.personNode.restoring{animation:groupNodeRestore ${GROUP_DROP_MS}ms cubic-bezier(.2,.8,.2,1) both}
         .nodeCircle :global(.identity){width:100%;height:100%;display:grid;place-items:center}.nodeCircle :global(.avatarSlot){position:relative;display:grid;place-items:center}.childNode .nodeCircle :global(.avatarSlot),.childNode .nodeCircle :global(.neutralAvatar),.childNode .nodeCircle :global(.avatarSlot img){width:40px!important;height:40px!important}.focusNode .nodeCircle :global(.avatarSlot),.focusNode .nodeCircle :global(.neutralAvatar),.focusNode .nodeCircle :global(.avatarSlot img){width:56px!important;height:56px!important}.nodeCircle :global(.neutralAvatar){display:grid;place-items:center;border:0;border-radius:50%;background:var(--gx-bg);color:var(--gx-gold-text)}.nodeCircle :global(.avatarSlot img){position:absolute;inset:0;margin:auto;border-radius:50%;object-fit:cover;transition:opacity 160ms ease}.nodeMeta{position:absolute;left:50%;z-index:2;width:92px;display:grid;justify-items:center;gap:1px;transform:translateX(-50%);opacity:var(--network-label-opacity,1);pointer-events:none;transition:opacity 90ms linear}.childNode .nodeMeta{top:calc(100% + 6px)}.focusNode .nodeMeta{top:calc(100% + 7px);width:110px}.focusNode .nodeMeta.rootIdentityOnly{top:calc(100% + 8px)}.nodeMeta strong{max-width:90px;color:var(--gx-dim);font-size:.46rem;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nodeNetworkMetric{display:inline-flex;align-items:center;justify-content:center;gap:3px;color:var(--gx-gold-text);font-size:.48rem;font-weight:900;font-variant-numeric:tabular-nums;white-space:nowrap}.nodeNetworkMetric svg{flex:0 0 auto}.nodeProgressStatus{max-width:90px;overflow:hidden;text-overflow:ellipsis;color:var(--gx-gold-text)!important;font-size:.43rem!important;font-weight:900;white-space:nowrap}.focusNode .nodeMeta strong{color:var(--gx-dim);font-size:.48rem}.focusNode .nodeNetworkMetric{color:var(--gx-gold-text);font-size:.52rem}.nodeBusy{position:absolute;z-index:3;inset-inline-end:-2px;top:-2px;width:7px;height:7px;border-radius:50%;background:var(--gx-gold);box-shadow:none;animation:pulse 900ms ease-in-out infinite alternate}
@@ -3178,8 +3289,8 @@ export function AppNetwork({ locale }: { locale: Locale }) {
         .nodeDragGhost{position:fixed;z-index:220;left:0;top:0;width:52px;height:52px;pointer-events:none;touch-action:none;user-select:none;-webkit-user-select:none;filter:none;will-change:transform}.nodeDragGhost .nodeCircle{border-color:var(--gx-gold-edge);box-shadow:none}.nodeDragGhost .nodeMeta{top:calc(100% + 5px);opacity:.96}
         .workspaceNotice{position:absolute;z-index:96;left:50%;bottom:56px;transform:translateX(-50%);max-width:calc(100% - 28px);box-sizing:border-box;padding:7px 11px;border:1px solid var(--gx-line);border-radius:10px;background:var(--gx-bg);color:var(--gx-gold-text);font-size:.53rem;font-weight:850;line-height:1.25;text-align:center;white-space:normal;overflow-wrap:anywhere;box-shadow:none}
         .inlineError{position:absolute;z-index:90;left:50%;bottom:54px;transform:translateX(-50%);max-width:calc(100% - 28px);padding-block:8px;padding-inline:11px 9px;display:flex;align-items:center;gap:8px;border:1px solid var(--gx-line);border-radius:10px;background:var(--gx-bg);color:var(--gx-bad);font-size:.53rem;box-shadow:none}.inlineError span{min-width:0;overflow-wrap:anywhere}.inlineError button{border:0;background:transparent;color:var(--gx-dim);font-size:.8rem;cursor:pointer}
-        @keyframes networkPanelIn{from{opacity:0;translate:0 4px}to{opacity:1;translate:0 0}}@keyframes networkSparseRootIntro{0%,100%{scale:1}40%{scale:1.04}}@keyframes networkForward{0%{opacity:.68;scale:.975}100%{opacity:1;scale:1}}@keyframes networkBack{0%{opacity:.74;scale:1.035}100%{opacity:1;scale:1}}@keyframes networkYouIntro{0%{opacity:.25;transform:scale(.78)}58%{opacity:1;transform:scale(1.14)}100%{opacity:1;transform:scale(1)}}@keyframes pulse{to{opacity:.38;transform:scale(.82)}}@keyframes groupDropAway{to{opacity:0;scale:.82}}@keyframes groupNodeRestore{0%{opacity:0;scale:.86}100%{opacity:1;scale:1}}@keyframes groupHubIn{0%{opacity:0;scale:.82}65%{opacity:1;scale:1.04}100%{opacity:1;scale:1}}@keyframes groupMemberIn{0%{opacity:0;translate:0 5px}100%{opacity:1;translate:0 0}}@keyframes groupCountPop{0%{scale:.8;opacity:.45}60%{scale:1.12;opacity:1}100%{scale:1;opacity:1}}
-        @media(prefers-reduced-motion:reduce){.world.cameraTransition{transition:none}.worldContent.sceneReady{transition:none}.sparseRootIntro.introActive .worldContent.sceneReady{animation:none!important}.groupDropZone,.createFirstGroup,.nodeCircle,.focusNode::after,.focusNode::before,.nodeMeta{transition:none}.personNode:hover .nodeCircle,.personNode:focus-visible .nodeCircle,.personNode.selected .nodeCircle,.slotNode:hover .slotCircle,.slotNode:focus-visible .slotCircle{transform:scale(var(--network-node-scale,1))!important}.focusNode:hover .focusCircle,.focusNode:focus-visible .focusCircle,.focusNode.selected .focusCircle{transform:scale(var(--network-center-scale,1))!important}.groupDropZone.active,.createFirstGroup.dropActive{transform:none!important}.groupsPanel,.groupBuilder,.worldContent.nav-forward,.worldContent.nav-back,.nodeBusy,.personNode.grouping,.personNode.restoring,.groupNode.created,.groupDraftMembers button,.groupDropZone.memberAdded small,.focusNode::before{animation:none!important}}
+        @keyframes networkPanelIn{from{opacity:0;translate:0 4px}to{opacity:1;translate:0 0}}@keyframes networkSparseRootIntro{0%,100%{scale:1}40%{scale:1.04}}@keyframes networkYouIntro{0%{opacity:.25;transform:scale(.78)}58%{opacity:1;transform:scale(1.14)}100%{opacity:1;transform:scale(1)}}@keyframes pulse{to{opacity:.38;transform:scale(.82)}}@keyframes groupDropAway{to{opacity:0;scale:.82}}@keyframes groupNodeRestore{0%{opacity:0;scale:.86}100%{opacity:1;scale:1}}@keyframes groupHubIn{0%{opacity:0;scale:.82}65%{opacity:1;scale:1.04}100%{opacity:1;scale:1}}@keyframes groupMemberIn{0%{opacity:0;translate:0 5px}100%{opacity:1;translate:0 0}}@keyframes groupCountPop{0%{scale:.8;opacity:.45}60%{scale:1.12;opacity:1}100%{scale:1;opacity:1}}
+        @media(prefers-reduced-motion:reduce){.world.cameraTransition{transition:none}.worldContent.sceneReady{transition:none}.sparseRootIntro.introActive .worldContent.sceneReady{animation:none!important}.groupDropZone,.createFirstGroup,.nodeCircle,.focusNode::after,.focusNode::before,.nodeMeta{transition:none}.personNode:hover .nodeCircle,.personNode:focus-visible .nodeCircle,.personNode.selected .nodeCircle,.slotNode:hover .slotCircle,.slotNode:focus-visible .slotCircle{transform:scale(var(--network-node-scale,1))!important}.focusNode:hover .focusCircle,.focusNode:focus-visible .focusCircle,.focusNode.selected .focusCircle{transform:scale(var(--network-center-scale,1))!important}.groupDropZone.active,.createFirstGroup.dropActive{transform:none!important}.groupsPanel,.groupBuilder,.nodeBusy,.personNode.grouping,.personNode.restoring,.groupNode.created,.groupDraftMembers button,.groupDropZone.memberAdded small,.focusNode::before{animation:none!important}}
       `}</style>
     </section>
   );

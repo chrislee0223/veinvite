@@ -58,7 +58,7 @@ test('single runtime cannot revive legacy DOM transform or drag-patch ownership'
 });
 
 test('parent return camera restoration has one explicit owner', () => {
-  assert.match(network, /returnViewByChildRef\.current\.set\(target, view\)/);
+  assert.match(network, /returnViewByChildRef\.current\.set\(target, restView\)/);
   assert.match(network, /const immediateParent = currentData\.breadcrumb\[currentData\.breadcrumb\.length - 2\] \?\? null/);
   assert.match(network, /const exactParentView = immediateParent && keyWallet\(immediateParent\) === target/);
   assert.match(network, /returnViewByChildRef\.current\.get\(current\)/);
