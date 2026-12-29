@@ -528,7 +528,8 @@ for(const name of ['20261230_multilevel_share_on_arrival_preview_v2','20261230_m
   execFileSync('psql',localArgs,{input:staged(name),stdio:['pipe','inherit','inherit']});
 // Inviters get a country too, and everything the rankings showed before still holds.
 for(const name of ['20261231_multilevel_inviter_place_preview_v2','20261231_multilevel_inviter_place_fixture_test',
-  '20261225_multilevel_place_fill_fixture_test','20261228_multilevel_existing_members_fixture_test'])
+  '20261225_multilevel_place_fill_fixture_test','20261228_multilevel_existing_members_fixture_test',
+  '20261231_multilevel_totals_preview_v2','20261231_multilevel_totals_fixture_test'])
   execFileSync('psql',localArgs,{input:staged(name),stdio:['pipe','inherit','inherit']});
 console.log('Verified sharing opens on arrival and settles only after finality');
 

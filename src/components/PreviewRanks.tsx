@@ -89,9 +89,8 @@ export function PreviewRanks({locale,wallet}:{locale:SupportedLocale;wallet?:str
     {(page>0||more)&&<div className={styles.pager}>
       <button type="button" disabled={!page} onClick={()=>ask({sort,page:page-1})}>{t.previous}</button>
       <button type="button" disabled={!more} onClick={()=>ask({sort,page:page+1})}>{t.next}</button></div>}
-    {rows.length>0&&!country&&(!paid||rows.some(r=>r.pending||r.trophy))&&<div className={styles.notes}>
-        {!paid&&<p>{t.roundNote}</p>}
-        {paid&&rows.some(r=>r.pending)&&<p>{t.provisionalNote}</p>}
+    {!country&&rows.some(r=>r.pending||r.trophy)&&<div className={styles.notes}>
+        {rows.some(r=>r.pending)&&<p>{t.provisionalNote}</p>}
         {rows.some(r=>r.trophy)&&<p>🏆 {t.trophy}</p>}
     </div>}
   </section>;
