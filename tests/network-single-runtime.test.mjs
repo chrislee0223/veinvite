@@ -163,7 +163,7 @@ test('ResizeObserver records size only and cannot auto-pan the camera', () => {
 });
 
 test('parent return restores the exact camera captured before child entry', () => {
-  assert.match(networkSource, /returnViewByChildRef\.current\.set\(target, view\)/);
+  assert.match(networkSource, /returnViewByChildRef\.current\.set\(target, restView\)/);
   assert.match(networkSource, /const immediateParent = currentData\.breadcrumb\[currentData\.breadcrumb\.length - 2\] \?\? null/);
   assert.match(networkSource, /const exactParentView = immediateParent && keyWallet\(immediateParent\) === target/);
   assert.match(networkSource, /returnViewByChildRef\.current\.get\(current\)/);
@@ -554,7 +554,7 @@ test('single runtime keeps the approved radial Network visual and deliberate mot
   assert.match(networkSource, /className="slotCircle"/);
   assert.match(networkSource, /\{u\.available\}/);
   assert.match(networkSource, /slotEdgeBase/);
-  assert.match(networkSource, /<ElasticNetwork ready=\{rootSceneReady\} still=\{editingLayout\} scale=\{view\.scale\} \/>/);
+  assert.match(networkSource, /<ElasticNetwork ready=\{rootSceneReady\} still=\{editingLayout\} scale=\{view\.scale\} cameFrom=\{cameFrom\} \/>/);
   assert.match(networkSource, /@keyframes networkYouIntro/);
   assert.match(networkSource, /setView\(centeredView\(stageSize, 1\)\)/);
   assert.match(networkSource, /if \(!rootTopologyReady\) return/);
@@ -663,7 +663,7 @@ test('friends carry their own friends as dots, not as a number, while active inv
   assert.match(childMarkup, /child\.status === 'IN_PROGRESS'/);
   assert.match(childMarkup, /nodeProgressStatus/);
   assert.doesNotMatch(childMarkup, /<NetworkCountGlyph \/>/);
-  assert.match(networkSource, /<NetworkFriendDots friends=\{dottedFriends\}/);
+  assert.match(networkSource, /<NetworkFriendDots keep=\{dive\?\.key\} friends=\{dottedFriends\}/);
   assert.match(childMarkup, /<span className="nodeCircle"><NetworkWalletIdentity address=\{child\.wallet\} showLabel=\{false\} \/><\/span>/);
   assert.match(childMarkup, /<span className="nodeMeta">[\s\S]*<strong><NetworkWalletLabel address=\{child\.wallet\} \/><\/strong>/);
   assert.doesNotMatch(childMarkup, /NetworkNodeIdentity/);
@@ -762,8 +762,7 @@ test('invite slot fallback geometry is shared and stable before and after stage 
 });
 
 test('navigation animation honors reduced motion and keeps idle geometry stationary', () => {
-  assert.match(networkSource, /worldContent\.nav-forward/);
-  assert.match(networkSource, /worldContent\.nav-back/);
+  assert.match(networkSource, /networkDiveView\(entry\.view, entry\.direction, place\)/);
   assert.match(networkSource, /prefers-reduced-motion:reduce/);
   assert.doesNotMatch(networkSource, /ambient.*translate/i);
   assert.doesNotMatch(networkSource, /setInterval\(/);
@@ -820,7 +819,7 @@ test('one overview button returns to YOU and shows everyone, and multi-level bac
   assert.match(networkSource, /immediateParent && keyWallet\(immediateParent\) === target/);
 });
 
-test('pinch navigation waits until every pointer is released', () => {
+test('pinch navigation changes networks under the fingers and only comes to rest after they are lifted', () => {
   const endStart = networkSource.indexOf('const onPointerEndCapture');
   const wheelStart = networkSource.indexOf('const onWheel', endStart);
   const endSource = networkSource.slice(endStart, wheelStart);
@@ -828,7 +827,9 @@ test('pinch navigation waits until every pointer is released', () => {
   const zeroPointerStart = endSource.indexOf('pointersRef.current.size === 0');
   assert.ok(onePointerStart >= 0 && zeroPointerStart > onePointerStart);
   assert.doesNotMatch(endSource.slice(onePointerStart, zeroPointerStart), /returnToParent\(|moveToFocus\(/);
-  assert.match(endSource.slice(zeroPointerStart), /moveToFocus\(enterWallet, 'forward'\)/);
+  assert.match(endSource.slice(zeroPointerStart), /settleCamera\(\)/);
+  assert.doesNotMatch(endSource.slice(zeroPointerStart), /moveToFocus\(/);
+  assert.match(networkSource, /if \(!target \|\| pinchRef\.current\) return;/);
 });
 
 test('final group workspace keeps one React-owned membership path and one persistent Groups control', () => {

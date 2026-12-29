@@ -144,11 +144,20 @@ export function createPracticeServer(situation: PracticeSituation, locale: strin
       case '/api/invites/mine': return json({mission: null});
       case '/api/referral-links': return json({referralLink: {key: 'abcdefghijklmnop', createdAt: '2026-12-01T00:00:00Z', slotsAvailable: 2}});
       case '/api/network/slots': return json({slots: [1, 2].map(slot => ({slot, state: 'AVAILABLE', inviteeWallet: null, completedSteps: 0, totalSteps: 5}))});
-      case '/api/network': return json({rootWallet: PRACTICE_WALLET, focusWallet: PRACTICE_WALLET, focusDepth: 0, invitedBy: null,
+      case '/api/network': {
+        // A friend's own network, to try going in and out.
+        const focus = [2, 3].find(digit => url.searchParams.get('focus')?.toLowerCase() === friend(digit));
+        if (focus) return json({rootWallet: PRACTICE_WALLET, focusWallet: friend(focus), focusDepth: 1, invitedBy: PRACTICE_WALLET,
+          breadcrumb: [PRACTICE_WALLET, friend(focus)], summary: {network: 4 - focus, direct: 4 - focus, qualified: 1, depth: 1},
+          children: (focus === 2 ? [5, 6] : [7]).map(digit => ({wallet: friend(digit), status: 'REWARDED', joinedAt: '2026-12-05T00:00:00Z',
+            network: 0, direct: 0, qualified: 1, depth: 1, live: digit === 5, friendsLive: 0})),
+          searchResults: [], depthLimitReached: false, publishedLayout: null, publicLayoutPublishingEnabled: false});
+        return json({rootWallet: PRACTICE_WALLET, focusWallet: PRACTICE_WALLET, focusDepth: 0, invitedBy: null,
         breadcrumb: [PRACTICE_WALLET], summary: {network: 15, direct: 3, qualified: 12, depth: 3},
         children: [2, 3, 4].map(digit => ({wallet: friend(digit), status: digit === 4 ? 'IN_PROGRESS' : 'REWARDED',
           joinedAt: '2026-12-01T00:00:00Z', network: 4 - digit, direct: 4 - digit, qualified: 1, depth: 1, live: digit !== 3, friendsLive: digit === 2 ? 1 : 0})),
         searchResults: [], depthLimitReached: false, publishedLayout: null, publicLayoutPublishingEnabled: false});
+      }
       default: return unavailable();
     }
   }

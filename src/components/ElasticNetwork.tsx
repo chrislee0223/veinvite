@@ -28,7 +28,13 @@ type Held = { pointerId: number; key: string; element: HTMLElement; x: number; y
  * Put it inside the element that holds the drawing. Elements say who they are: data-elastic="key" with data-elastic-parent="key" on people (the centre has no
  * parent), and data-elastic-line="key" on the path that leads to them. Nothing moves with reduced motion.
  */
-export function ElasticNetwork({ ready, still, scale }: { ready: boolean; still: boolean; scale: number }) {
+export function ElasticNetwork({ ready, still, scale, cameFrom = null }: {
+  ready: boolean;
+  still: boolean;
+  scale: number;
+  /** The friend whose network was just left: everybody unfolds from there instead of from the centre. */
+  cameFrom?: string | null;
+}) {
   const markRef = useRef<HTMLElement | null>(null);
   const bodies = useRef(new Map<string, ElasticBody>());
   const drawn = useRef<{ body: ElasticBody; element: HTMLElement }[]>([]);
@@ -62,6 +68,24 @@ export function ElasticNetwork({ ready, still, scale }: { ready: boolean; still:
     });
     for (const { body, element } of drawn.current) {
       body.parent = next.get(element.dataset.elasticParent ?? '') ?? null;
+    }
+    // The person between two networks is one and the same, so they stay where they are drawn.
+    const root = drawn.current.find(({ body }) => !body.parent)?.body;
+    const door = root && Number.isNaN(root.x) ? (cameFrom && next.get(root.key + cameFrom)) || root : null;
+    if (door && root) {
+      const twin = door === root
+        ? [...before.values()].find((body) => body.key.endsWith(`>${root.key.slice(0, -1)}`))
+        : before.get(`${cameFrom}>`);
+      const nearer = door === root ? 1.6 : 0.7;
+      door.x = door.hx + (twin ? (twin.x - twin.hx) * nearer : 0);
+      door.y = door.hy + (twin ? (twin.y - twin.hy) * nearer : 0);
+      if (door !== root) {
+        next.forEach((body) => {
+          if (body === door || !Number.isNaN(body.x)) return;
+          body.x = door.x;
+          body.y = door.y;
+        });
+      }
     }
     // Somebody new springs out from the person who invited them.
     const place = (body: ElasticBody): void => {
