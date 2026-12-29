@@ -16,7 +16,12 @@ export function scheduledRewardTasks(): ScheduledTask[] | null {
     {name: 'multilevel:transfers', everySeconds: 45, leaseSeconds: LEASE_SECONDS, run: advanceTestnetTransfers},
     {name: 'multilevel:windows', everySeconds: 45, leaseSeconds: LEASE_SECONDS, run: advanceRoundWindows},
     {name: 'multilevel:funding', everySeconds: 45, leaseSeconds: LEASE_SECONDS, run: advancePreviewFunding},
-    {name: 'multilevel:settlement', everySeconds: 285, leaseSeconds: LEASE_SECONDS, run: advanceSettlement},
+    {name: 'multilevel:settlement', everySeconds: 45, leaseSeconds: LEASE_SECONDS, run: async () => {
+      const result = await advanceSettlement();
+      // Open the claims of a round that was just settled, instead of at the next cycle.
+      if (result.phase === 'SEALED') await advancePreviewRound();
+      return result;
+    }},
     {name: 'multilevel:cycle', everySeconds: 285, leaseSeconds: LEASE_SECONDS, run: async () => {
       const result = await runPreviewCycle({round: advancePreviewRound, live: advanceLiveActivity, facts: advancePreviewFacts,
         shares: advancePreviewShares, health: previewWorkerHealth, settlement: settlementStatus});

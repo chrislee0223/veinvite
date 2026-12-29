@@ -80,6 +80,7 @@ function signerSecret(network:LedgerNetwork) {
 
 type Context=NonNullable<ReturnType<typeof transferContext>>;
 type Lane='SEND'|'CHECK';
+type Step={state:string;round:number};
 
 async function checkDelay(network:string) {
   const result=await rpc('multilevel_preview_payment_watch_v2',{p_network:network});
@@ -93,17 +94,52 @@ async function checkDelay(network:string) {
   return 'IDLE';
 }
 
+/**
+ * The first payouts go out two a minute, so a mistake can be stopped early. From this round on a claim is
+ * sent as soon as it is asked for, and the scheduled pass clears whatever is left.
+ */
+export const FAST_FROM_ROUND=133;
+const PASS_MS=40_000;
+const PASS_ITEMS=20;
+
+/** One of two parallel slots. It ends when nothing is due, on any problem, and after one slow-round payment. */
+async function runSlot(lane:Lane,until:number) {
+  const states:string[]=[];
+  for(let i=0;i<PASS_ITEMS&&Date.now()<until;i++) {
+    let step:Step;
+    try { step=await advanceOne(lane); } catch { step={state:'TRANSFER_REVIEW_REQUIRED',round:0}; }
+    states.push(step.state);
+    if(step.state==='IDLE'||BLOCKED.includes(step.state)) break;
+    // Checking moves no money, so it is never slowed. Otherwise waiting payments would hold up newer ones.
+    if(lane==='SEND'&&step.round<FAST_FROM_ROUND) break;
+  }
+  return states;
+}
+
+/** Called after a claim was accepted. The scheduled pass repeats anything that does not finish here. */
+export async function sendClaimNow(round:number,pause=()=>new Promise<void>(done=>setTimeout(done,12_000))) {
+  if(round<FAST_FROM_ROUND||!transferContext()?.grouped) return;
+  try {
+    if((await advanceOne('SEND')).state!=='WAITING_FINALITY') return;
+    // One block later the payment is on the chain, and the wallet card and the ranking can show it.
+    await pause();
+    await advanceOne('CHECK');
+  } catch { console.warn('VeInvite claim left to the scheduled pass'); }
+}
+
+const BLOCKED=['TRANSFER_REVIEW_REQUIRED','SIGNER_MISMATCH','POOL_UNAVAILABLE','SIGNER_UNAVAILABLE','DISABLED'];
+
 // A bounded pass. Each slot commits independently even if another provider call stalls or fails.
 export async function advanceTestnetTransfers() {
   const context=transferContext();
   if(!context) return 'DISABLED';
   if(!context.grouped) return advanceTestnetClaim();
+  const until=Date.now()+PASS_MS;
   const attempts=await Promise.allSettled([
-    advanceTestnetClaim('SEND'),advanceTestnetClaim('SEND'),
-    advanceTestnetClaim('CHECK'),advanceTestnetClaim('CHECK'),checkDelay(context.network),
+    runSlot('SEND',until),runSlot('SEND',until),runSlot('CHECK',until),runSlot('CHECK',until),checkDelay(context.network),
   ]);
-  const results=attempts.map(a=>a.status==='fulfilled'?a.value:'TRANSFER_REVIEW_REQUIRED');
-  for(const blocked of ['TRANSFER_REVIEW_REQUIRED','SIGNER_MISMATCH','POOL_UNAVAILABLE','SIGNER_UNAVAILABLE','DISABLED']) {
+  const results=attempts.flatMap(a=>a.status==='fulfilled'?a.value:'TRANSFER_REVIEW_REQUIRED');
+  for(const blocked of BLOCKED) {
     if(results.includes(blocked)) return blocked;
   }
   if(results.every(value=>value==='IDLE')) return 'IDLE';
@@ -111,17 +147,21 @@ export async function advanceTestnetTransfers() {
 }
 
 export async function advanceTestnetClaim(lane:Lane='SEND') {
+  return (await advanceOne(lane)).state;
+}
+
+async function advanceOne(lane:Lane):Promise<Step> {
   const context=transferContext();
-  if(!context) return 'DISABLED';
+  if(!context) return {state:'DISABLED',round:0};
   const {grouped,network}=context;
   const item=(grouped
     ? await rpc('multilevel_preview_take_transfer_v2',{p_network:network,p_lane:lane})
     : await rpc('multilevel_preview_next_transfer_v1',{p_network:network})) as Transfer|null;
-  if (!item) return 'IDLE';
-  if (!grouped) return processTransfer(item,context);
+  if (!item) return {state:'IDLE',round:0};
+  if (!grouped) return {state:await processTransfer(item,context),round:item.round};
   if (!item.lease || item.state!==(lane==='SEND'?'READY':'SUBMITTED')) throw new Error('Invalid transfer lease');
   try {
-    return await processTransfer(item,context);
+    return {state:await processTransfer(item,context),round:item.round};
   } finally {
     // A receipt deletes its own work. If release fails, the lease still expires.
     await rpc('multilevel_preview_release_transfer_v2',{p_network:network,p_key:item.key,p_lease:item.lease});
