@@ -459,7 +459,8 @@ CREATE TABLE IF NOT EXISTS public.sybil_v2_wallet_restrictions(network text,wall
 CREATE TABLE IF NOT EXISTS public.sybil_v2_referral_invalidations(network text,invitee_wallet text,status text);
 CREATE TABLE IF NOT EXISTS public.sybil_v2_referral_assessments(network text,invite_code text,state text,revision bigint);
 CREATE TABLE IF NOT EXISTS public.referral_activation_country_facts(source_invitation_id bigint,country_code text,country_source text);
-CREATE TABLE IF NOT EXISTS public.referral_activation_language_facts(source_invitation_id bigint,language_code text);
+CREATE TABLE IF NOT EXISTS public.referral_activation_language_facts(source_invitation_id bigint,language_code text,language_source text);
+CREATE TABLE IF NOT EXISTS public.wallet_auth_sessions(wallet_address text,country_code text,country_source text,country_observed_at timestamptz);
 CREATE TABLE IF NOT EXISTS public.referral_acquisition_country_facts(source_invitation_id bigint,country_code text,country_source text);
 CREATE TABLE IF NOT EXISTS public.referral_country_recovery_facts(source_invitation_id bigint,country_code text,country_source text);
 CREATE TABLE IF NOT EXISTS public.wallet_preferences(wallet_address text,language text);
@@ -524,6 +525,10 @@ console.log('Verified provisional results of a running round and payments awaiti
 // Sharing opens on arrival. The rules for holding, returning and paying it stay as they were.
 for(const name of ['20261230_multilevel_share_on_arrival_preview_v2','20261230_multilevel_share_on_arrival_fixture_test',
   '20261221_multilevel_x_evidence_fixture_test'])
+  execFileSync('psql',localArgs,{input:staged(name),stdio:['pipe','inherit','inherit']});
+// Inviters get a country too, and everything the rankings showed before still holds.
+for(const name of ['20261231_multilevel_inviter_place_preview_v2','20261231_multilevel_inviter_place_fixture_test',
+  '20261225_multilevel_place_fill_fixture_test','20261228_multilevel_existing_members_fixture_test'])
   execFileSync('psql',localArgs,{input:staged(name),stdio:['pipe','inherit','inherit']});
 console.log('Verified sharing opens on arrival and settles only after finality');
 

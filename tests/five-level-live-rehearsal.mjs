@@ -16,7 +16,8 @@ run(`CREATE TABLE public.sybil_v2_wallet_restrictions(wallet_address text NOT NU
 CREATE TABLE public.sybil_v2_referral_invalidations(network text,invitation_id uuid,invitee_wallet text,status text);
 ALTER TABLE public.sybil_v2_referral_assessments ADD COLUMN state text;
 CREATE TABLE public.referral_activation_country_facts(source_invitation_id uuid,country_code text,country_source text);
-CREATE TABLE public.referral_activation_language_facts(source_invitation_id uuid,language_code text);
+CREATE TABLE public.referral_activation_language_facts(source_invitation_id uuid,language_code text,language_source text);
+CREATE TABLE IF NOT EXISTS public.wallet_auth_sessions(wallet_address text,country_code text,country_source text,country_observed_at timestamptz);
 CREATE TABLE IF NOT EXISTS public.referral_acquisition_country_facts(source_invitation_id uuid,country_code text,country_source text);
 CREATE TABLE IF NOT EXISTS public.referral_country_recovery_facts(source_invitation_id uuid,country_code text,country_source text);
 CREATE TABLE IF NOT EXISTS public.wallet_preferences(wallet_address text,language text);
