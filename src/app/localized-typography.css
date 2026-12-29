@@ -262,12 +262,7 @@ html[data-locale-typography='indic'] :where(
   line-height: 1.48;
 }
 
-/* Navigation destinations are important labels, so preserve the complete
- * translation instead of clipping it. Two balanced lines keep the bar stable
- * for German, French, Arabic/Urdu and other longer locales. */
-.bottomNavigation button .navLabel,
 .labScreen .previewNavigation button span {
-  min-height: 2.3em;
   max-width: 100%;
   display: flex;
   align-items: center;
@@ -282,9 +277,8 @@ html[data-locale-typography='indic'] :where(
   text-wrap: balance;
 }
 
-.bottomNavigation button,
 .labScreen .previewNavigation button {
-  min-height: 62px !important;
+  min-height: 42px !important;
 }
 
 /* The two leaderboard mode labels are also navigation, not disposable table

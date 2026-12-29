@@ -6,7 +6,7 @@ const source = fs.readFileSync(new URL('../src/components/AppNetwork.tsx', impor
 const home = fs.readFileSync(new URL('../src/components/HomeClient.tsx', import.meta.url), 'utf8');
 const hub = fs.readFileSync(new URL('../src/components/AppNetworkHub.tsx', import.meta.url), 'utf8');
 
-test('Network keeps only a compact total metric in the utility row and floats search over the canvas', () => {
+test('Network keeps the count in the card above and floats its tools and search over the canvas', () => {
   const utility = source.indexOf('className="networkUtilityRow"');
   const searchRow = source.indexOf('className="networkSearchRow"', utility);
   const stage = source.indexOf('ref={stageRef}');
@@ -16,15 +16,16 @@ test('Network keeps only a compact total metric in the utility row and floats se
   const utilitySlice = source.slice(utility, searchRow);
   assert.match(utilitySlice, /className="networkIdentity"/);
   assert.doesNotMatch(utilitySlice, /<h1>/);
-  assert.match(utilitySlice, /className="summaryTotal"/);
-  assert.match(utilitySlice, /NETWORK_TOTAL_COPY\[locale as SupportedLocale\]/);
+  assert.doesNotMatch(utilitySlice, /summaryTotal/);
   assert.doesNotMatch(utilitySlice, /headerThisRound|t\.thisRound/);
   assert.match(utilitySlice, /className=\{\`searchToggle/);
   assert.match(utilitySlice, /editLayoutButton/);
   assert.match(utilitySlice, /groupsButton/);
   assert.match(utilitySlice, /viewControls/);
-  assert.match(utilitySlice, /zoomByButton\(1\)/);
-  assert.match(utilitySlice, /zoomByButton\(-1\)/);
+  // Two tools only, the same on phone and computer: wheel, pinch and keys zoom.
+  assert.match(utilitySlice, /className="fitButton" onClick=\{showOverview\}[^>]*><OverviewGlyph \/>/);
+  assert.doesNotMatch(utilitySlice, /zoomBy|youControl|beginLayoutEdit/);
+  assert.match(source, /onKeyDown=\{[\s\S]{0,260}zoomByKey\(1\)[\s\S]{0,80}zoomByKey\(-1\)/);
   assert.doesNotMatch(utilitySlice, /className="searchField"/);
 
   const searchSlice = source.slice(searchRow, stage);
@@ -40,12 +41,11 @@ test('Network keeps only a compact total metric in the utility row and floats se
   assert.match(source, /\.compactControls\{[^}]*display:flex/);
   assert.match(source, /\.layoutControls>button,\.groupMenuAnchor>button\{width:28px/);
   assert.match(source, /\.viewControls\{display:flex;align-items:center/);
-  assert.match(source, /className=\{\`editLayoutButton\$\{editingLayout \? ' active' : ''\}\`\}/);
+  assert.match(source, /\{editingLayout \? \(\s*<button type="button" className="editLayoutButton active" onClick=\{finishLayoutEdit\}/);
   assert.match(source, /className=\{\`groupsButton\$\{groupsOpen \|\| groupDraft \? ' active' : ''\}\`\}/);
-  assert.match(source, /<LayoutControlGlyph done=\{editingLayout\} \/>/);
+  assert.match(source, /<LayoutControlGlyph done \/>/);
   assert.match(source, /<GroupsControlGlyph \/>/);
   assert.doesNotMatch(source, /'✦'|'◉'/);
-  assert.match(source, /className="youControl"/);
 });
 
 test('Network canvas fills the remaining tab height inside the shared mobile-first shell', () => {
@@ -78,11 +78,11 @@ test('Network keeps the compact mobile-first card without viewport-specific head
   assert.doesNotMatch(home, /@media \(min-width:561px\)/);
   assert.match(hub, /networkHubShell\{width:min\(100%,520px\)/);
   assert.doesNotMatch(source, /networkHeader\{/);
-  assert.match(source, /networkUtilityRow\{[^}]*min-height:40px[^}]*padding:4px 6px/);
+  const popupCss = fs.readFileSync(new URL('../src/app/popup-unify.css', import.meta.url), 'utf8');
+  assert.match(popupCss, /\.networkUtilityRow\[class\] \{ position: absolute;[^}]*background: var\(--gx-nav-solid\)/);
   assert.match(source, /networkIdentity\{[^}]*display:flex/);
-  assert.match(source, /summaryTotal\{[^}]*display:flex/);
   assert.match(source, /networkSearchRow\{[^}]*position:absolute[^}]*top:44px/);
-  assert.match(home, /\.screen \{[^}]*padding:22px 16px 118px[^}]*background:var\(--gx-bg\)/);
+  assert.match(home, /\.screen \{[^}]*padding:22px 16px calc\(76px \+ var\(--gx-nav-gap\)\)[^}]*background:var\(--gx-bg\)/);
   assert.match(home, /\.screen\.networkScreen \{[^}]*height:100svh[^}]*display:flex[^}]*flex-direction:column/);
   assert.doesNotMatch(home, /\.screen\.networkScreen \{[^}]*width:/);
   assert.doesNotMatch(home, /\.screen\.networkScreen \{[^}]*margin:/);
@@ -120,8 +120,7 @@ test('group list and group builder share the same persistent Groups toolbar anch
 
 
 test('layout edit keeps the same compact toolbar instead of spawning reset/new/cancel/save buttons', () => {
-  assert.match(source, /onClick=\{editingLayout \? finishLayoutEdit : beginLayoutEdit\}/);
-  assert.match(source, /editingLayout \? w\.done : w\.editLayout/);
+  assert.match(source, /onClick=\{finishLayoutEdit\} aria-label=\{w\.done\}/);
   assert.match(source, /disabled=\{editingLayout\}/);
   assert.doesNotMatch(source, /className="resetLayoutButton"/);
   assert.doesNotMatch(source, /className="newGroupButton"/);

@@ -474,6 +474,7 @@ export function AppBottomNavigation({
                 buttonRefs.current[tab] = node;
               }}
               type="button"
+              title={tab === 'guide' ? network.navLabel : labels[tab]}
               data-veinvite-tab={tab}
               className={visualTab === tab ? 'visualActive' : ''}
               aria-current={activeTab === tab ? 'page' : undefined}
@@ -493,17 +494,25 @@ export function AppBottomNavigation({
         </div>
 
         <style jsx>{`
-          .bottomNavigation { position: fixed; z-index: 90; right: 0; bottom: 0; left: 0; padding: 0 12px calc(10px + env(safe-area-inset-bottom)); pointer-events: none; background: linear-gradient(to top,var(--gx-bg) 58%,transparent); }
-          .bottomNavigation > div { position: relative; width: min(100%,520px); min-height: 70px; margin: 0 auto; padding: 6px; display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); border: 1px solid var(--gx-line); border-radius: 23px; background: var(--gx-bg); pointer-events: auto; isolation: isolate; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
-          .activeIndicator { position: absolute; z-index: 0; top: 0; left: 0; border-radius: 17px; border: 1px solid var(--gx-gold-edge); box-sizing: border-box; opacity: 0; pointer-events: none; }
+          /* A see-through capsule that floats over the page; only the capsule takes taps. */
+          .bottomNavigation { position: fixed; z-index: 90; right: 0; bottom: var(--gx-nav-gap); left: 0; padding: 0 16px; pointer-events: none; }
+          .bottomNavigation > div { position: relative; width: 100%; max-width: 320px; min-height: 52px; margin: 0 auto; padding: 4px; box-sizing: border-box; display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); isolation: isolate; border: 1px solid var(--gx-nav-rim); border-radius: 28px; background: var(--gx-nav-solid); box-shadow: 0 6px 24px rgb(0 0 0 / .22); pointer-events: auto; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+          @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+            .bottomNavigation > div { background: var(--gx-nav-glass); -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6); }
+          }
+          .activeIndicator { position: absolute; z-index: 0; top: 0; left: 0; border-radius: 24px; background: var(--gx-nav-mark); opacity: 0; pointer-events: none; }
           .activeIndicator[data-ready='true'] { opacity: 1; }
-          button { position: relative; z-index: 1; width: 100%; min-width: 0; min-height: 56px; padding: 6px 3px; display: grid; grid-template-columns: minmax(0,1fr); grid-template-rows: 21px auto; justify-items: center; align-content: center; row-gap: 4px; border: 0; border-radius: 17px; background: transparent; color: var(--gx-dim); font: inherit; font-size: 11px; font-weight: 700; cursor: pointer; transition: color 180ms ease, transform 90ms ease; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
-          button:active { transform: scale(.98); }
-          .navIcon { width: 21px; height: 21px; display: block; line-height: 0; }
-          .navLabel { width: 100%; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; line-height: 13px; }
+          button { position: relative; z-index: 1; width: 100%; min-width: 0; min-height: 42px; padding: 0; display: grid; grid-template-columns: minmax(0,1fr); grid-template-rows: 25px; justify-items: center; align-content: center; border: 0; border-radius: 24px; background: transparent; color: var(--gx-ink); font: inherit; cursor: pointer; transition: color 180ms ease, transform 90ms ease; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+          /* The whole height of the capsule can be tapped. */
+          button::after { content: ''; position: absolute; inset: -5px 0; }
+          button:active { transform: scale(.94); }
+          .navIcon { width: 25px; height: 25px; display: block; line-height: 0; }
+          /* Read aloud, not shown: the four pictures speak for themselves. */
+          .navLabel { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
           button.visualActive { color: var(--gx-gold-text); }
-          .navIcon :global(svg) { display: block; width: 21px; height: 21px; }
-          @media (max-width: 360px) { button { font-size: 10px; } }
+          .navIcon :global(svg) { display: block; width: 25px; height: 25px; }
+          @media (max-width: 360px) { .bottomNavigation { padding: 0 10px; } }
+          @media (prefers-reduced-transparency: reduce) { .bottomNavigation > div { background: var(--gx-nav-solid); -webkit-backdrop-filter: none; backdrop-filter: none; } }
           @media (prefers-reduced-motion: reduce) {
             .activeIndicator { transition: none !important; }
             button { transition: none; }
@@ -532,7 +541,7 @@ function NavIcon({ name }: { name: AppTab }) {
     return <svg {...common}><path d="m3 11 9-8 9 8" /><path d="M5 10v10h14V10" /><path d="M9 20v-6h6v6" /></svg>;
   }
   if (name === 'guide') {
-    return <svg {...common}><circle cx="12" cy="5" r="2.2" /><circle cx="6" cy="17" r="2.2" /><circle cx="18" cy="17" r="2.2" /><path d="M10.8 6.9 7.2 15" /><path d="m13.2 6.9 3.6 8.1" /><path d="M8.2 17h7.6" /></svg>;
+    return <svg {...common}><circle cx="12" cy="4.7" r="2.7" /><path d="M7.3 12.2a4.7 4.7 0 0 1 9.4 0z" /><path d="M12 12.2v3M5 18v-1.5a1.3 1.3 0 0 1 1.3-1.3h11.4a1.3 1.3 0 0 1 1.3 1.3V18" /><circle cx="5" cy="20" r="2" /><circle cx="19" cy="20" r="2" /></svg>;
   }
   if (name === 'leaderboard') {
     return <svg {...common}><path d="M8 21h8" /><path d="M12 17v4" /><path d="M7 4h10v4a5 5 0 0 1-10 0z" /><path d="M7 6H4v1a4 4 0 0 0 4 4" /><path d="M17 6h3v1a4 4 0 0 1-4 4" /></svg>;

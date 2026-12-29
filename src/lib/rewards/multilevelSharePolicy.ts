@@ -63,6 +63,9 @@ export function verifyShareContent(f:ShareFacts,text:string|undefined,links:read
   return ok?'VALID':'MISMATCH';
 }
 
+/** Sharing opens when the coins are in the wallet. The extra reward itself still waits for finality. */
+export const shareOpen=(row:Pick<WalletRound,'state'|'arrived'>)=>row.state==='CONFIRMED'||row.state==='RESERVED'&&!!row.arrived;
+
 export type WalletRound = {
   round:number; closes?:string; closing?:boolean; base:string; connectUrl?:string; state:'OPEN'|'RESERVED'|'CONFIRMED';
   /** The transfer is on the chain but not final yet. */

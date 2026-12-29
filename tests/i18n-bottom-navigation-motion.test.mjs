@@ -52,24 +52,19 @@ test('bottom navigation uses one measured sliding indicator', () => {
   assert.doesNotMatch(source, /button\.active\s*\{[^}]*background:/);
 });
 
-test('bottom navigation alignment uses equal columns with a flexible label track', () => {
+test('bottom navigation alignment uses equal columns and icons whose names are read aloud', () => {
   assert.match(source, /grid-template-columns: repeat\(4,minmax\(0,1fr\)\);/);
-  assert.match(source, /grid-template-rows: 21px auto;/);
+  assert.match(source, /grid-template-rows: 25px;/);
   assert.match(source, /className="navIcon"/);
   assert.match(source, /className="navLabel"/);
-  assert.match(source, /\.navIcon \{ width: 21px; height: 21px; display: block; line-height: 0; \}/);
-  assert.match(source, /\.navLabel \{[^}]*text-align: center; line-height: 13px; \}/);
-  assert.match(source, /\.navIcon :global\(svg\) \{ display: block; width: 21px; height: 21px; \}/);
+  assert.match(source, /\.navIcon \{ width: 25px; height: 25px; display: block; line-height: 0; \}/);
+  assert.match(source, /\.navLabel \{[^}]*clip-path: inset\(50%\); \}/);
+  assert.match(source, /title=\{tab === 'guide' \? network\.navLabel : labels\[tab\]\}/);
+  assert.match(source, /\.navIcon :global\(svg\) \{ display: block; width: 25px; height: 25px; \}/);
 
-  const rail = 520;
-  const border = 1 * 2;
-  const sharedInlinePadding = 6 * 2;
-  const innerWidth = rail - border - sharedInlinePadding;
-  assert.equal(innerWidth, 506);
-  assert.equal(innerWidth / 4, 126.5);
   assert.match(
     source,
-    /\.bottomNavigation > div \{[^}]*min-height: 70px[^}]*padding: 6px/,
+    /\.bottomNavigation > div \{[^}]*min-height: 52px[^}]*margin: 0 auto/,
   );
   assert.doesNotMatch(
     source,
@@ -86,7 +81,7 @@ test('tab, indicator and button motion respect reduced-motion preferences', () =
   assert.ok(reducedMotionMatches.length >= 2);
   assert.match(source, /window\.matchMedia\?\.\('\(prefers-reduced-motion: reduce\)'\)\.matches/);
   assert.match(source, /transition: color 180ms ease, transform 90ms ease;/);
-  assert.match(source, /button:active \{ transform: scale\(\.98\); \}/);
+  assert.match(source, /button:active \{ transform: scale\(\.94\); \}/);
   assert.match(source, /\.activeIndicator \{ transition: none !important; \}/);
   assert.match(source, /button \{ transition: none; \}/);
   assert.match(source, /button:active \{ transform: none; \}/);

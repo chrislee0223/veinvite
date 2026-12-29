@@ -24,7 +24,7 @@ test('Network round growth is fully retired from the runtime and compact toolbar
   const utilityStart = network.indexOf('className="networkUtilityRow"');
   const searchStart = network.indexOf('className="networkSearchRow"', utilityStart);
   const utility = network.slice(utilityStart, searchStart);
-  assert.match(utility, /className="summaryTotal"/);
+  assert.doesNotMatch(utility, /summaryTotal/);
   assert.doesNotMatch(utility, /headerThisRound|t\.thisRound|className="growth"/);
   assert.doesNotMatch(network, /const headerThisRound|headerMetricsReady|metricsPending|selectedRound|thisRound/);
 });
@@ -92,10 +92,8 @@ test('Network canvas controls are localized for every supported locale and the g
   assert.match(network, /absoluteIndex === 0 \? c\.you : shortWallet\(item\)/i);
   assert.match(network, /<NetworkWalletIdentity[\s\S]*address=\{currentData\.focusWallet\}[\s\S]*root[\s\S]*showLabel=\{false\}/i);
   assert.doesNotMatch(network, /focusYouLabel/i);
-  assert.match(network, /className="youControl"[\s\S]*aria-label=\{c\.you\}/i);
+  assert.match(network, /className="fitButton"[^>]*[\s\S]{0,40}aria-label=\{c\.centerNetwork\}/i);
   assert.match(network, /\{c\.expandBranch\}/i);
-  assert.match(network, /aria-label=\{c\.zoomIn\}/i);
-  assert.match(network, /aria-label=\{c\.zoomOut\}/i);
   assert.doesNotMatch(network, /scaleX\(-1\)/i);
   assert.match(network, /className="groupsPanel"[^>]*dir=\{profileDirection\}/i);
   assert.match(network, /className="groupBuilder"[^>]*dir=\{profileDirection\}/i);

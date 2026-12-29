@@ -85,7 +85,7 @@ export function createPracticeServer(situation: PracticeSituation, locale: strin
   function current() {
     if (situation === 'ending' && Date.parse(closes) <= Date.now()) rounds = rounds.filter(row => row.state !== 'OPEN');
     if (Date.now() >= paidAt) {
-      rounds = rounds.map(row => row.state === 'RESERVED' ? {...row, state: 'CONFIRMED', offers: offers()} : row);
+      rounds = rounds.map(row => row.state === 'RESERVED' ? {...row, arrived: true, offers: offers()} : row);
       paidAt = Infinity;
     }
     return rounds;
