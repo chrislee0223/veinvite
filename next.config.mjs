@@ -1,4 +1,10 @@
+import { fileURLToPath } from 'node:url';
+
 import { withSentryConfig } from '@sentry/nextjs/config';
+
+const walletLogoLoader = fileURLToPath(
+  new URL('./scripts/shrink-wallet-logo-loader.cjs', import.meta.url),
+);
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
@@ -8,6 +14,14 @@ const nextConfig = {
     webpackMemoryOptimizations: true,
   },
   reactStrictMode: true,
+  webpack(config) {
+    // See the loader: two icon pictures inside the wallet package are huge.
+    config.module.rules.push({
+      test: /[\\/]@vechain[\\/]dapp-kit-ui[\\/]dist[\\/]index\.js$/,
+      use: [walletLogoLoader],
+    });
+    return config;
+  },
   poweredByHeader: false,
   // Demo rendering is a preview/development aid only. Even if a stale Vercel
   // project variable is accidentally left enabled, Production bundles must

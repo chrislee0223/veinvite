@@ -7,6 +7,7 @@ import { LocaleHydrationShield } from '@/components/LocaleHydrationShield';
 import { PreviewV2Provider } from '@/components/PreviewV2';
 import { UsageAnalyticsTracker } from '@/components/UsageAnalyticsTracker';
 import { previewV2Network } from '@/lib/rewards/multilevelPreviewDemand';
+import { HOME_PREFETCH_SCRIPT } from '@/lib/homeStartupPrefetch';
 import { THEME_BOOT_SCRIPT } from '@/lib/theme';
 import { INVITE_OG_IMAGE_URL } from '@/lib/socialShareCard';
 import './globals.css';
@@ -102,6 +103,7 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: HOME_PREFETCH_SCRIPT }} />
       </head>
       <body>
         <LocaleHydrationShield />
