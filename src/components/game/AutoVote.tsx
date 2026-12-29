@@ -2,6 +2,7 @@
 
 import { useSendTransaction } from '@vechain/vechain-kit';
 import { useCallback, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 import { AppPicker } from './AppPicker';
 import { GameIcon } from './GameUi';
@@ -111,7 +112,8 @@ function AutoVoteSheet({ autoVote, wallet, locale, onChanged, onClose, onDecline
   const main = enabled ? 'save' : 'on';
   const canSend = chosen.length > 0 && (!enabled || !sameApps(chosen, autoVote.chosen));
 
-  return (
+  // On the page body: an animated card around it would otherwise count as its screen.
+  return createPortal(
     <div
       className="gx-back"
       onClick={(event) => {
@@ -154,7 +156,8 @@ function AutoVoteSheet({ autoVote, wallet, locale, onChanged, onClose, onDecline
         )}
         {failed ? <p className="gx-ballot-failed" role="alert">{t.failed}</p> : null}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

@@ -16,7 +16,7 @@
 .gx-ballot h1 + p { margin-top: 8px; }
 
 /* Automatic voting: the offer after the mission, its sheet and the row in Settings. */
-.gx-auto { color: var(--gx-ink); }
+.gx-auto { max-width: 520px; color: var(--gx-ink); }
 .gx-auto h2 { margin: 0; font-size: 22px; font-weight: 800; }
 .gx-auto > p { margin: 6px 0 0; color: var(--gx-sub); font-size: 15px; line-height: 1.5; }
 .gx-auto-apps { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 56px; margin-top: 16px; padding: 8px 16px; border: 2px solid var(--gx-gold-edge); border-radius: 17px; background: none; color: var(--gx-ink); font: inherit; font-size: 16px; font-weight: 800; text-align: start; cursor: pointer; }
