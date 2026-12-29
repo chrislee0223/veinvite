@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ABIFunction } from '@vechain/sdk-core';
 
-import { buildVoteClause } from '../src/lib/vebetter/voteClause.ts';
+import { buildAutoVoteToggleClause, buildPreferencesClause, buildVoteClause } from '../src/lib/vebetter/voteClause.ts';
 
 const read = (path) => readFileSync(path, 'utf8');
 const server = read('src/lib/vebetter/ballot.ts');
 const route = read('src/app/api/invites/mine/ballot/route.ts');
 const ballot = read('src/components/game/VoteBallot.tsx');
+const picker = read('src/components/game/AppPicker.tsx');
 const screen = read('src/components/game/MissionScreen.tsx');
 const copy = read('src/lib/i18n/game/voteCopy.ts');
 
@@ -49,8 +50,8 @@ test('only a wallet whose vote the contract accepts gets a ballot', () => {
 
 test('VeInvite is ticked only for a wallet without its own saved choice, and every app can be chosen', () => {
   assert.match(server, /chosen: hasOwn && \(preferences\[0\] as readonly string\[\]\)\.length === 0 \? \[own\] : \[\]/u);
-  assert.match(ballot, /shown\.map\(/u);
-  assert.match(ballot, /onChange=\{\(\) => toggle\(id\)\}/u);
+  assert.match(picker, /shown\.map\(/u);
+  assert.match(picker, /onChange=\{\(\) => toggle\(id\)\}/u);
   // The mission is about voting, whatever the app: nothing here may look at which one was chosen.
   assert.doesNotMatch(read('src/lib/vebetter/vote.ts'), /VEINVITE_APP_ID/u);
 });
@@ -64,4 +65,32 @@ test('without a ballot the vote step still leads to the official page', () => {
 test('all 29 languages name the app or the number of apps', () => {
   const rows = [...copy.matchAll(/^ {2}'?([a-z-]+)'?: \[.*\{app\}.*\{n\}.*\],$/gmu)].map((match) => match[1]);
   assert.equal(new Set(rows).size, 29);
+});
+
+test('automatic voting is encoded as the contract reads it', () => {
+  const fn = (name, type) => new ABIFunction({
+    type: 'function', name, stateMutability: 'nonpayable', outputs: [], inputs: [{ name: 'value', type }],
+  });
+  assert.equal(
+    buildPreferencesClause(to, [id('a'), id('b')]).data,
+    fn('setUserVotingPreferences', 'bytes32[]').encodeData([[id('a'), id('b')]]).toString(),
+  );
+  assert.equal(
+    buildAutoVoteToggleClause(to, to).data.toLowerCase(),
+    fn('toggleAutoVoting', 'address').encodeData([to]).toString().toLowerCase(),
+  );
+});
+
+test('automatic voting is offered only when it can start, and says its price before the button', () => {
+  const autoServer = read('src/lib/vebetter/autoVote.ts');
+  const auto = read('src/components/game/AutoVote.tsx');
+  assert.match(read('src/app/api/auto-vote/route.ts'), /requireWalletSession\(\{ request, expectedWallet: wallet \}\)/u);
+  assert.match(autoServer, /if \(trial\.length !== 2 \|\| trial\.some\(\(\{ reverted \}\) => reverted\)\) return null/u);
+  assert.match(autoServer, /getRelayerFeePercentage\(\)/u);
+  const sheet = auto.slice(auto.indexOf('function AutoVoteSheet'));
+  assert.ok(sheet.indexOf('t.fee(') < sheet.indexOf('t.turnOn'));
+  assert.ok(sheet.indexOf('t.noManual') < sheet.indexOf('t.turnOn'));
+  assert.match(auto, /if \(!wallet \|\| !autoVote \|\| autoVote\.enabled \|\| declined\) return null/u);
+  const rows = [...read('src/lib/i18n/game/autoVoteCopy.ts').matchAll(/^ {2}'?([a-z-]+)'?: \[.*\{n\}.*\],$/gmu)];
+  assert.equal(new Set(rows.map((match) => match[1])).size, 29);
 });

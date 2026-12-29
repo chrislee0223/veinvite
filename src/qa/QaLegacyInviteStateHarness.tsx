@@ -346,6 +346,11 @@ function createQaFetch(
       return jsonResponse({ activity: { done: activitySteps, required: 4, rounds: 4, met: activitySteps >= 4 } });
     }
 
+    if (url.pathname === '/api/auto-vote') {
+      const { contract, apps, chosen } = QA_BALLOT;
+      return jsonResponse({ autoVote: { contract, apps, chosen, enabled: false, feePercent: 10 } });
+    }
+
     if (url.pathname === '/api/invites/mine/ballot') {
       return jsonResponse({ ballot: withBallot ? QA_BALLOT : null });
     }

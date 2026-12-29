@@ -9,6 +9,7 @@ import {
 } from 'react';
 import Link from 'next/link';
 
+import { AutoVoteSetting } from './game/AutoVote';
 import { LanguageFlag } from './LanguageFlag';
 import { ThemeSetting } from './ThemeSetting';
 import {
@@ -501,6 +502,8 @@ export function AppSettings({
           <span className="languageChevron" aria-hidden="true">›</span>
         </button>
       </section>
+
+      <AutoVoteSetting wallet={wallet} locale={locale} />
 
       <section className="settingsCard legalCard">
         <h2>{t.legalTitle}</h2>

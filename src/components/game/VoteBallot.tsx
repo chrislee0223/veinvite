@@ -1,15 +1,14 @@
 'use client';
 
 import { useSendTransaction } from '@vechain/vechain-kit';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 
+import { AppPicker } from './AppPicker';
 import { GameIcon } from './GameUi';
 import { voteCopy } from '@/lib/i18n/game/voteCopy';
 import type { Locale } from '@/lib/i18n/locales';
 import type { Ballot } from '@/lib/vebetter/ballot';
-import { MAX_VOTE_APPS, buildVoteClause } from '@/lib/vebetter/voteClause';
-
-const SEARCH_FROM = 8;
+import { buildVoteClause } from '@/lib/vebetter/voteClause';
 
 function isBallot(value: unknown): value is Ballot {
   const row = value as Partial<Ballot> | null | undefined;
@@ -71,9 +70,7 @@ export function VoteBallot({ ballot, wallet, locale, official, onOpen, onVoted }
 }) {
   const copy = voteCopy(locale);
   const [chosen, setChosen] = useState<string[]>(ballot.chosen);
-  const [search, setSearch] = useState('');
   const [step, setStep] = useState<'choose' | 'sign' | 'sent' | 'failed'>('choose');
-  const listRef = useRef<HTMLUListElement>(null);
 
   const transaction = useSendTransaction({
     signerAccountAddress: wallet,
@@ -85,16 +82,7 @@ export function VoteBallot({ ballot, wallet, locale, official, onOpen, onVoted }
   });
 
   const names = chosen.map((id) => ballot.apps.find((app) => app.id === id)?.name ?? '').filter(Boolean);
-  const wanted = search.trim().toLocaleLowerCase();
-  const shown = wanted ? ballot.apps.filter(({ name }) => name.toLocaleLowerCase().includes(wanted)) : ballot.apps;
   const busy = step === 'sign' || step === 'sent';
-
-  const toggle = (id: string) => {
-    setStep('choose');
-    setChosen((known) => known.includes(id)
-      ? known.filter((other) => other !== id)
-      : known.length < MAX_VOTE_APPS ? [...known, id] : known);
-  };
 
   const vote = async () => {
     if (busy || names.length < 1) return;
@@ -126,33 +114,17 @@ export function VoteBallot({ ballot, wallet, locale, official, onOpen, onVoted }
     <div className="gx-ballot">
       <h1 id="gx-ballot-title">{copy.title}</h1>
       <p>{copy.any}</p>
-      {ballot.apps.length > SEARCH_FROM ? (
-        <input
-          type="search"
-          value={search}
-          placeholder={copy.find}
-          aria-label={copy.find}
-          autoComplete="off"
-          onChange={(event) => {
-            setSearch(event.target.value);
-            listRef.current?.scrollTo({ top: 0 });
-          }}
-        />
-      ) : null}
-      <ul ref={listRef} aria-labelledby="gx-ballot-title">
-        {shown.map(({ id, name }) => {
-          const on = chosen.includes(id);
-          return (
-            <li key={id}>
-              <label className={on ? 'on' : undefined}>
-                <input type="checkbox" checked={on} disabled={busy} onChange={() => toggle(id)} />
-                <bdi>{name}</bdi>
-                <i aria-hidden="true">{on ? <GameIcon name="check" size={17} weight={3.4} /> : null}</i>
-              </label>
-            </li>
-          );
-        })}
-      </ul>
+      <AppPicker
+        apps={ballot.apps}
+        chosen={chosen}
+        disabled={busy}
+        find={copy.find}
+        labelledBy="gx-ballot-title"
+        onChange={(next) => {
+          setStep('choose');
+          setChosen(next);
+        }}
+      />
       <button type="button" className="gx-btn" disabled={busy || names.length < 1} onClick={() => void vote()}>
         {step === 'sign' ? copy.sign : <><GameIcon name="vote" size={22} />{copy.voteFor(names.length ? names : [ballot.apps[0].name])}</>}
       </button>

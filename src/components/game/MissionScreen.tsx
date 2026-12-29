@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
+import { AutoVoteOffer } from './AutoVote';
 import { GameIcon, HowTo, StepMap, missionStates } from './GameUi';
 import { VoteBallot, useBallot } from './VoteBallot';
 import { VoteActivity, isActivityShort, useVoteActivity } from './VoteActivity';
@@ -77,12 +78,15 @@ export function MissionScreen({
 
   if (!current) {
     return (
-      <section className="gx-card">
-        <div className="gx-badge gx-pop"><GameIcon name="check" size={62} weight={2.6} /></div>
-        <h1>{t.allMissionsComplete}</h1>
-        <StepMap states={states} locale={locale} />
-        <Link className="gx-btn" href="/">{copy.inviteToo}</Link>
-      </section>
+      <>
+        <section className="gx-card">
+          <div className="gx-badge gx-pop"><GameIcon name="check" size={62} weight={2.6} /></div>
+          <h1>{t.allMissionsComplete}</h1>
+          <StepMap states={states} locale={locale} />
+          <Link className="gx-btn" href="/">{copy.inviteToo}</Link>
+        </section>
+        <AutoVoteOffer wallet={wallet} locale={locale} />
+      </>
     );
   }
 
