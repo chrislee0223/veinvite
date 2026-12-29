@@ -3,6 +3,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -41,7 +42,6 @@ import {
   readCachedLeaderboardDomainSuggestions,
   type CachedLeaderboardDomainSuggestion,
 } from '@/lib/leaderboardDomainCache';
-import { getVeChainExplorerAddressUrl } from '@/lib/vechainExplorer';
 import {
   NETWORK_CANVAS_CENTER_X as FOCUS_X,
   NETWORK_CANVAS_HEIGHT as WORLD_H,
@@ -100,6 +100,17 @@ import {
   OverviewGlyph,
   SearchGlyph,
 } from './NetworkGlyphs';
+import { ElasticNetwork } from './ElasticNetwork';
+import diveStyles from './NetworkDive.module.css';
+import {
+  networkApproachView,
+  networkCloseness,
+  networkDiveAmount,
+  networkDiveView,
+  networkDrawnView,
+} from '@/lib/networkDive';
+import { NetworkFriendDotLines, NetworkFriendDots } from './NetworkFriendDots';
+import { NetworkFriendCard } from './NetworkFriendCard';
 import { NetworkHoldHint } from './NetworkHoldHint';
 import {
   goHomeWithoutReload,
@@ -203,6 +214,7 @@ const NETWORK_CANVAS_ENABLED =
   process.env.NEXT_PUBLIC_NETWORK_CANVAS_ENABLED !== 'false';
 const SEARCH_DELAY_MS = 280;
 const NAVIGATION_MS = 720;
+const APPROACH_MS = 260;
 const FIT_TRANSITION_MS = 760;
 const INTRO_HOLD_MS = 150;
 const INTRO_END_MS = 940;
@@ -279,6 +291,8 @@ export function AppNetwork({ locale }: { locale: Locale }) {
     y: 300 - FOCUS_Y,
     scale: 1,
   });
+  const viewRef = useRef(view);
+  viewRef.current = view;
   const [selectedWallet, setSelectedWallet] = useState<string | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -313,7 +327,13 @@ export function AppNetwork({ locale }: { locale: Locale }) {
     [searchOpen, normalizedSearchQuery],
   );
   const [pendingFocus, setPendingFocus] = useState<string | null>(null);
-  const [navigationDirection, setNavigationDirection] = useState<NavigationDirection | null>(null);
+  // Whom the camera is going into, or coming out of, and how far it is.
+  const [dive, setDive] = useState<{ key: string; amount: number } | null>(null);
+  const [cameFrom, setCameFrom] = useState<string | null>(null);
+  const worldRef = useRef<HTMLDivElement | null>(null);
+  const diveRef = useRef<{ direction: NavigationDirection; friend: string; friendPoint: Point; view: View } | null>(null);
+  const settleRef = useRef<View | 'fit' | null>(null);
+  const fitRef = useRef<() => void>(() => {});
   const [cameraTransition, setCameraTransition] = useState(false);
   const [workspaceStore, setWorkspaceStore] = useState<NetworkWorkspaceStore>(EMPTY_NETWORK_WORKSPACE_STORE);
   const [editingLayout, setEditingLayout] = useState(false);
@@ -557,6 +577,12 @@ export function AppNetwork({ locale }: { locale: Locale }) {
     return nearest;
   }, [visibleChildren]);
 
+  /** Somebody who invited nobody has no network to go into. */
+  const enterableChild = useCallback((point: Point): PositionedChild | null => {
+    const child = nearestVisibleChild(point);
+    return child && child.direct > 0 ? child : null;
+  }, [nearestVisibleChild]);
+
   const childByWallet = useMemo(() => {
     const map = new Map<string, NetworkChild>();
     currentData?.children.forEach((child) => map.set(keyWallet(child.wallet), child));
@@ -791,15 +817,15 @@ export function AppNetwork({ locale }: { locale: Locale }) {
     });
   }, [updateWorkspaceRuntime]);
 
-  const beginNavigationMotion = useCallback((direction: NavigationDirection) => {
-    clearNavigationTimer();
-    setNavigationDirection(direction);
+  // After the networks have changed places, the camera comes to rest with everybody in view.
+  const settleCamera = useCallback(() => {
+    const target = settleRef.current;
+    if (!target || pinchRef.current) return;
+    settleRef.current = null;
+    if (target === 'fit') return fitRef.current();
     beginCameraTransition(NAVIGATION_MS);
-    navigationTimerRef.current = window.setTimeout(() => {
-      navigationTimerRef.current = null;
-      setNavigationDirection(null);
-    }, NAVIGATION_MS);
-  }, [clearNavigationTimer, beginCameraTransition]);
+    setView(target);
+  }, [beginCameraTransition]);
 
   const cancelRequest = useCallback(() => {
     requestSerialRef.current += 1;
@@ -813,6 +839,14 @@ export function AppNetwork({ locale }: { locale: Locale }) {
     cacheRef.current.set(keyWallet(payload.focusWallet), payload);
     setCacheVersion((value) => value + 1);
   }, []);
+
+  // Fetched on the way there, so nobody waits at the door.
+  const prefetchRef = useRef<{ key: string; data: Promise<NetworkData | null> } | null>(null);
+  const prefetchFocus = useCallback((target: string) => {
+    const key = keyWallet(target);
+    if (!wallet || prefetchRef.current?.key === key || cacheRef.current.has(key)) return;
+    prefetchRef.current = { key, data: fetchNetwork(wallet, { focus: target }).catch(() => null) };
+  }, [wallet]);
 
   const loadRoot = useCallback(async () => {
     if (!wallet) return;
@@ -1227,23 +1261,45 @@ export function AppNetwork({ locale }: { locale: Locale }) {
     const current = keyWallet(currentData.focusWallet);
     if (target === current) return;
 
-    viewByFocusRef.current.set(current, view);
-    if (direction === 'forward') {
-      returnViewByChildRef.current.set(target, view);
+    // Coming back shows the network as it was before going closer.
+    const restView = pinchRef.current?.startView ?? view;
+    if (restView.scale < NODE_ENTER_SCALE * 0.8) {
+      viewByFocusRef.current.set(current, restView);
+      if (direction === 'forward') returnViewByChildRef.current.set(target, restView);
     }
+    const parentIndex = currentData.breadcrumb.findIndex((item) => keyWallet(item) === target);
+    const friend = direction === 'forward' ? target : keyWallet(currentData.breadcrumb[parentIndex + 1] ?? current);
 
     const serial = cancelRequest();
     const controller = new AbortController();
     abortRef.current = controller;
     setPendingFocus(target);
+    let approach: Promise<unknown> | null = null;
+    if (!pinchRef.current && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const child = direction === 'forward' ? visibleChildByWallet.get(target) : null;
+      setSelectedWallet(null);
+      setDive({ key: direction === 'forward' ? target : current, amount: 1 });
+      if (child && view.scale < NODE_ENTER_SCALE * 0.9) {
+        beginCameraTransition(NAVIGATION_MS);
+        setView(networkApproachView(stageSize, child, NODE_ENTER_SCALE));
+      }
+      approach = new Promise((resolve) => window.setTimeout(resolve, APPROACH_MS));
+    }
     try {
       let payload = cacheRef.current.get(target) ?? null;
+      if (!payload && prefetchRef.current?.key === target) payload = await prefetchRef.current.data;
+      prefetchRef.current = null;
       if (!payload) {
         payload = await fetchNetwork(wallet, { focus: targetWallet, signal: controller.signal });
       }
+      if (approach) await approach;
       if (controller.signal.aborted || serial !== requestSerialRef.current || !payload) return;
       rememberPayload(payload);
-      beginNavigationMotion(direction);
+      diveRef.current = { direction, friend, friendPoint: visibleChildByWallet.get(friend) ?? { x: FOCUS_X, y: FOCUS_Y }, view: networkDrawnView(worldRef.current, viewRef.current) };
+      clearCameraTransitionTimer();
+      setCameraTransition(false);
+      setCameFrom(direction === 'back' ? friend : null);
+      setDive(null);
       setFocusWallet(payload.focusWallet);
       setSelectedWallet(null);
       setManagedGroupId(null);
@@ -1255,25 +1311,53 @@ export function AppNetwork({ locale }: { locale: Locale }) {
         const exactParentView = immediateParent && keyWallet(immediateParent) === target
           ? returnViewByChildRef.current.get(current)
           : undefined;
-        setView(
-          exactParentView ??
-          viewByFocusRef.current.get(target) ??
-          centeredView(stageSize, 1),
-        );
+        settleRef.current = overviewAfterReturnRef.current
+          ? 'fit'
+          : exactParentView ?? viewByFocusRef.current.get(target) ?? 'fit';
+        overviewAfterReturnRef.current = false;
       } else {
-        setView(
-          viewByFocusRef.current.get(target) ??
-          centeredView(stageSize, 1),
-        );
+        settleRef.current = 'fit';
       }
     } catch (error) {
       if (controller.signal.aborted || serial !== requestSerialRef.current) return;
       setLoadError(error instanceof Error ? error.message : t.loadError);
     } finally {
       if (abortRef.current === controller) abortRef.current = null;
-      if (serial === requestSerialRef.current) setPendingFocus(null);
+      if (serial === requestSerialRef.current) {
+        setPendingFocus(null);
+        setDive(null);
+      }
     }
-  }, [wallet, currentData, pendingFocus, editingLayout, view, cancelRequest, rememberPayload, beginNavigationMotion, stageSize, t.loadError]);
+  }, [wallet, currentData, pendingFocus, editingLayout, view, visibleChildByWallet, cancelRequest, rememberPayload, beginCameraTransition, clearCameraTransitionTimer, stageSize, t.loadError]);
+
+  // The new network is drawn but not yet painted: put it exactly over the person it was entered through.
+  useLayoutEffect(() => {
+    const entry = diveRef.current;
+    if (!entry || !currentFocusKey) return;
+    diveRef.current = null;
+    const key = entry.direction === 'forward' ? `${currentFocusKey}>` : `${currentFocusKey}>${entry.friend}`;
+    const person = worldRef.current?.querySelector<HTMLElement>(`[data-elastic="${key}"]`);
+    const place = entry.direction === 'back' && person
+      ? { x: parseFloat(person.style.left), y: parseFloat(person.style.top) }
+      : entry.friendPoint;
+    const next = networkDiveView(entry.view, entry.direction, place);
+    setView(next);
+    const pinch = pinchRef.current;
+    const rect = stageRef.current?.getBoundingClientRect();
+    if (pinch && rect && pointersRef.current.size === 2) {
+      const [a, b] = Array.from(pointersRef.current.values());
+      pinchRef.current = createNetworkPinchState(a, b, next, rect);
+      pinchCandidateWalletRef.current = null;
+      pinchEnterIntentRef.current = null;
+      pinchReturnIntentRef.current = false;
+      return;
+    }
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return settleCamera();
+    let frame = window.requestAnimationFrame(() => {
+      frame = window.requestAnimationFrame(settleCamera);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [currentFocusKey, settleCamera]);
 
   const returnToParent = useCallback(() => {
     if (!currentData || pendingFocus || editingLayout || currentData.breadcrumb.length <= 1) return;
@@ -1305,11 +1389,7 @@ export function AppNetwork({ locale }: { locale: Locale }) {
     fitNetwork();
   }, [currentData, pendingFocus, editingLayout, moveToFocus, fitNetwork, stopIntroForInteraction]);
 
-  useEffect(() => {
-    if (!overviewAfterReturnRef.current || pendingFocus || !currentData) return;
-    overviewAfterReturnRef.current = false;
-    if (keyWallet(currentData.focusWallet) === keyWallet(currentData.rootWallet)) fitNetwork();
-  }, [currentData, pendingFocus, fitNetwork]);
+  fitRef.current = fitNetwork;
 
   useEffect(() => {
     if (!wallet || loadState !== 'ready' || !currentData) return;
@@ -2074,7 +2154,7 @@ export function AppNetwork({ locale }: { locale: Locale }) {
       pinchRef.current = pinch;
       pinchCandidateWalletRef.current = editingLayout
         ? null
-        : nearestVisibleChild(pinch.worldAnchor)?.wallet ?? null;
+        : enterableChild(pinch.worldAnchor)?.wallet ?? null;
       pinchEnterIntentRef.current = null;
       panPointerRef.current = null;
       suppressClickRef.current = true;
@@ -2246,7 +2326,10 @@ export function AppNetwork({ locale }: { locale: Locale }) {
           NODE_ENTER_SCALE,
         )
       ) {
-        pinchEnterIntentRef.current = pinchCandidateWalletRef.current;
+        if (!pinchEnterIntentRef.current) {
+          pinchEnterIntentRef.current = pinchCandidateWalletRef.current;
+          void moveToFocus(pinchCandidateWalletRef.current, 'forward');
+        }
       }
       if (
         !editingLayout &&
@@ -2254,9 +2337,29 @@ export function AppNetwork({ locale }: { locale: Locale }) {
         currentData &&
         currentData.breadcrumb.length > 1
       ) {
-        pinchReturnIntentRef.current = true;
+        if (!pinchReturnIntentRef.current) {
+          pinchReturnIntentRef.current = true;
+          returnToParent();
+        }
       }
+      followPinch(frame.rawScale, pinch.startView.scale);
       suppressClickRef.current = true;
+    }
+  };
+
+  // Everybody else fades while the fingers go closer, so it is plain where the way leads.
+  const followPinch = (rawScale: number, startScale: number) => {
+    if (editingLayout || pendingFocus) return;
+    const candidate = pinchCandidateWalletRef.current;
+    const inside = Boolean(currentData && currentData.breadcrumb.length > 1);
+    if (candidate && rawScale > startScale) {
+      const amount = networkDiveAmount(rawScale, startScale, Math.max(NODE_ENTER_SCALE, startScale * 1.18));
+      setDive({ key: keyWallet(candidate), amount });
+      if (amount > 0.05) prefetchFocus(candidate);
+    } else if (inside && currentFocusKey && rawScale < MIN_SCALE * 1.3) {
+      setDive({ key: currentFocusKey, amount: networkDiveAmount(rawScale, MIN_SCALE * 1.3, MIN_SCALE * 0.88) });
+    } else {
+      setDive(null);
     }
   };
 
@@ -2356,8 +2459,6 @@ export function AppNetwork({ locale }: { locale: Locale }) {
     }
     if (pointersRef.current.size === 0) {
       panPointerRef.current = null;
-      const enterWallet = pinchEnterIntentRef.current;
-      const returnIntent = pinchReturnIntentRef.current;
       pinchRef.current = null;
       pinchCandidateWalletRef.current = null;
       pinchEnterIntentRef.current = null;
@@ -2375,16 +2476,15 @@ export function AppNetwork({ locale }: { locale: Locale }) {
         blankCanvasTap,
         editingLayout,
         hasGroupDraft: Boolean(groupDraft),
-        enterWallet,
-        returnIntent,
+        enterWallet: null,
+        returnIntent: false,
       });
       if (pointerEndAction === 'finish-layout-edit') {
         finishLayoutEdit();
-      } else if (pointerEndAction === 'enter-wallet' && enterWallet) {
-        void moveToFocus(enterWallet, 'forward');
-      } else if (pointerEndAction === 'return-parent') {
-        returnToParent();
       }
+      // The network has already changed under the fingers: only bring it to rest.
+      if (!pendingFocus) setDive(null);
+      settleCamera();
       window.setTimeout(() => {
         suppressClickRef.current = false;
       }, 0);
@@ -2422,7 +2522,7 @@ export function AppNetwork({ locale }: { locale: Locale }) {
         x: (point.x - view.x) / view.scale,
         y: (point.y - view.y) / view.scale,
       };
-      candidate = nearestVisibleChild(worldPoint);
+      candidate = enterableChild(worldPoint);
     }
 
     const enterDecision = resolveNetworkWheelEnterIntent({
@@ -2439,7 +2539,16 @@ export function AppNetwork({ locale }: { locale: Locale }) {
     });
     wheelEnterDistanceRef.current = enterDecision.distance;
     wheelEnterWalletRef.current = enterDecision.walletKey;
+    clearNavigationTimer();
+    if (candidate) {
+      prefetchFocus(candidate.wallet);
+      setDive({ key: keyWallet(candidate.wallet), amount: networkDiveAmount(nextScale, 1.2, NODE_ENTER_SCALE) });
+      navigationTimerRef.current = window.setTimeout(() => setDive(null), 700);
+    } else if (!pendingFocus) {
+      setDive(null);
+    }
     if (enterDecision.shouldEnter && candidate) {
+      clearNavigationTimer();
       void moveToFocus(candidate.wallet, 'forward');
       return;
     }
@@ -2476,13 +2585,16 @@ export function AppNetwork({ locale }: { locale: Locale }) {
   const rootSceneReady = rootTopologyReady && inviteSlotsReady;
   const firstFriend = visibleChildren.find((child) => !groupByMember.has(keyWallet(child.wallet)));
 
+  const dottedFriends = visibleChildren.filter((child) => !groupByMember.has(keyWallet(child.wallet)));
+  const elasticScope = `${focusKey}>`;
+
   const worldStyle: CSSProperties = {
     width: WORLD_W,
     height: WORLD_H,
     transform: `translate3d(${view.x}px,${view.y}px,0) scale(${view.scale})`,
     transformOrigin: '0 0',
   };
-  const highZoom = clamp((view.scale - 1.45) / (MAX_SCALE - 1.45), 0, 1);
+  const highZoom = networkCloseness(view.scale);
   // A small network keeps its names readable at any zoom; a crowded one lets them fade as before.
   const fewPeople = displayedChildren.length <= 12;
   const labelOpacity = fewPeople ? 1 : clamp((view.scale - 0.48) / 0.52, 0, 1);
@@ -2492,7 +2604,7 @@ export function AppNetwork({ locale }: { locale: Locale }) {
     '--network-center-scale': String(1 - highZoom * 0.38),
     '--network-center-selected-scale': String(Math.min(1.08, (1 - highZoom * 0.38) * 1.07)),
     '--network-label-opacity': String(labelOpacity),
-    ...(fewPeople ? { '--network-label-size': `${clamp(8.4 / view.scale, 7.4, 16)}px` } : {}),
+    ...(fewPeople ? { '--network-label-size': `${clamp(10.5 / view.scale, 8, 18)}px` } : {}),
   } as CSSProperties;
 
   return (
@@ -2822,17 +2934,19 @@ export function AppNetwork({ locale }: { locale: Locale }) {
           })}
         </nav>
         <div
+          ref={worldRef}
           className={`world${cameraTransition ? ' cameraTransition' : ''}`}
           style={worldStyle}
           aria-busy={pendingFocus ? true : undefined}
         >
-          <div className={`worldContent ${rootSceneReady ? 'sceneReady' : 'scenePending'}${navigationDirection ? ` nav-${navigationDirection}` : ''}`}>
+          <div className={`worldContent ${rootSceneReady ? 'sceneReady' : 'scenePending'} ${diveStyles.scene}`} data-diving={dive ? '' : undefined} style={{ '--dive': dive?.amount ?? 0 } as CSSProperties}>
             <svg className="edges" width={WORLD_W} height={WORLD_H} aria-hidden="true">
               {visibleChildren.filter((child) => !groupContainingWallet(activeWorkspace, child.wallet)).map((child) => (
                 <path
                   key={`edge:${keyWallet(child.wallet)}`}
                   d={edgePath(FOCUS_X, FOCUS_Y, child.x, child.y)}
-                  className={child.status === 'REWARDED' ? 'edge rewarded' : 'edge'}
+                  className={child.live ? 'edge live' : 'edge'}
+                  data-elastic-line={elasticScope + keyWallet(child.wallet)}
                 />
               ))}
               {visibleGroups.map((group) => (
@@ -2840,6 +2954,7 @@ export function AppNetwork({ locale }: { locale: Locale }) {
                   key={`group-edge:${group.id}`}
                   d={edgePath(FOCUS_X, FOCUS_Y, group.x, group.y)}
                   className="edge groupEdge"
+                  data-elastic-line={elasticScope + group.id}
                 />
               ))}
               {visibleGroups.filter((group) => group.collapsed === false).flatMap((group) =>
@@ -2850,34 +2965,29 @@ export function AppNetwork({ locale }: { locale: Locale }) {
                       key={`group-member-edge:${group.id}:${keyWallet(member)}`}
                       d={edgePath(group.x, group.y, child.x, child.y)}
                       className="edge groupMemberEdge"
+                      data-elastic-line={elasticScope + keyWallet(member)}
                     />
                   ) : null;
                 }),
               )}
-              {positionedInviteSlots.map((slot, index) => {
-                const path = edgePath(FOCUS_X, FOCUS_Y, slot.x, slot.y);
-                return (
-                  <g key={`slot-edge:${slot.slot}`} className="slotEdgeGroup">
-                    <path
-                      d={path}
-                      className={slot.state === 'AVAILABLE' ? 'edge slotEdgeBase' : 'edge slotEdgeProgress'}
-                    />
-                    {slot.state === 'AVAILABLE' ? (
-                      <path
-                        d={path}
-                        className="edge slotEdgePulse"
-                        style={{ animationDelay: `${index * -0.92}s` }}
-                      />
-                    ) : null}
-                  </g>
-                );
-              })}
+              {positionedInviteSlots.map((slot) => (
+                <path
+                  key={`slot-edge:${slot.slot}`}
+                  d={edgePath(FOCUS_X, FOCUS_Y, slot.x, slot.y)}
+                  className={slot.state === 'AVAILABLE' ? 'edge slotEdgeBase' : 'edge slotEdgeProgress'}
+                  data-elastic-line={elasticScope + slot.key}
+                />
+              ))}
+              <NetworkFriendDotLines friends={dottedFriends} center={{ x: FOCUS_X, y: FOCUS_Y }} scope={elasticScope} />
             </svg>
 
             <button
               type="button"
+              key={focusKey}
               className={`personNode focusNode${selectedWallet === focusKey ? ' selected' : ''}`}
               style={{ left: FOCUS_X, top: FOCUS_Y }}
+              data-elastic={elasticScope}
+              data-dive-keep={dive?.key === focusKey ? '' : undefined}
               onClick={() => {
                 if (suppressClickRef.current || editingLayout) return;
                 setManagedGroupId(null);
@@ -2918,6 +3028,10 @@ export function AppNetwork({ locale }: { locale: Locale }) {
                   key={childKey}
                   className={`personNode childNode status-${child.status.toLowerCase()}${isSelected ? ' selected' : ''}${editingLayout ? ' draggable' : ''}${draggingWorkspaceKey === dragKey ? ' dragging' : ''}${dragGhost?.key === childKey ? ' dragGhostSource' : ''}${groupingWallet === childKey ? ' grouping' : ''}${restoringWalletSet.has(childKey) ? ' restoring' : ''}`}
                   style={{ left: child.x, top: child.y }}
+                  data-elastic={elasticScope + childKey}
+                  data-elastic-parent={expandedGroupMember ? elasticScope + parentGroup?.id : elasticScope}
+                  data-live={child.live}
+                  data-dive-keep={dive?.key === childKey ? '' : undefined}
                   onPointerDown={(event) => {
                     if (editingLayout) {
                       beginWorkspaceDrag(
@@ -2952,18 +3066,15 @@ export function AppNetwork({ locale }: { locale: Locale }) {
                     <strong><NetworkWalletLabel address={child.wallet} /></strong>
                     {child.status === 'IN_PROGRESS' ? (
                       <small className="nodeProgressStatus">{t.inProgress}</small>
-                    ) : (
-                      <span className="nodeNetworkMetric">
-                        <NetworkCountGlyph />
-                        <span>{child.network.toLocaleString()}</span>
-                      </span>
-                    )}
+                    ) : null}
                   </span>
                   {pendingFocus === childKey ? <span className="nodeBusy" aria-hidden="true" /> : null}
                 </button>
               );
             })}
 
+            <ElasticNetwork ready={rootSceneReady} still={editingLayout} scale={view.scale} cameFrom={cameFrom} />
+            <NetworkFriendDots keep={dive?.key} friends={dottedFriends} center={{ x: FOCUS_X, y: FOCUS_Y }} scope={elasticScope} />
             {rootSceneReady && !introActive && !editingLayout && firstFriend ? (
               <NetworkHoldHint x={firstFriend.x} y={firstFriend.y} scale={view.scale} />
             ) : null}
@@ -2975,6 +3086,8 @@ export function AppNetwork({ locale }: { locale: Locale }) {
                   className={`groupNode${editingLayout ? ' draggable' : ''}${draggingWorkspaceKey === dragKey ? ' dragging' : ''}${memberDropGroupId === group.id ? ' dropTarget' : ''}${group.collapsed === false ? ' expanded' : ''}${createdGroupId === group.id ? ' created' : ''}`}
                   key={group.id}
                   style={{ left: group.x, top: group.y }}
+                  data-elastic={elasticScope + group.id}
+                  data-elastic-parent={elasticScope}
                   onPointerDown={(event) => {
                     if (editingLayout) beginWorkspaceDrag(event, 'group', group.id, { x: group.x, y: group.y });
                     else beginHoldDrag(event, group.id, { x: group.x, y: group.y }, 'group');
@@ -3013,6 +3126,8 @@ export function AppNetwork({ locale }: { locale: Locale }) {
                     className={`slotNode${editingLayout ? ' draggable' : ''}${isDragging ? ' dragging' : ''}`}
                     key={slot.key}
                     style={{ left: slot.x, top: slot.y }}
+                    data-elastic={elasticScope + slot.key}
+                    data-elastic-parent={elasticScope}
                     onPointerDown={handlePointerDown}
                     onContextMenu={(event) => event.preventDefault()}
                     onClick={() => {
@@ -3051,6 +3166,8 @@ export function AppNetwork({ locale }: { locale: Locale }) {
                   className={`personNode childNode ${pendingAcceptance ? 'pendingInviteNode' : 'progressInviteNode'}${editingLayout ? ' draggable' : ''}${isDragging ? ' dragging' : ''}`}
                   key={slot.key}
                   style={progressStyle}
+                  data-elastic={elasticScope + slot.key}
+                  data-elastic-parent={elasticScope}
                   onPointerDown={handlePointerDown}
                   onContextMenu={(event) => event.preventDefault()}
                   data-no-pan="true"
@@ -3093,44 +3210,28 @@ export function AppNetwork({ locale }: { locale: Locale }) {
         ) : null}
 
         {selectedWallet && !editingLayout ? (
-          <aside
-            className={`profileCard${!focusIsRoot ? ' hasParentReturn' : ''}`}
-            data-no-pan="true"
+          <NetworkFriendCard
+            address={selectedAddress}
+            live={selectedIsFocus || selectedMember?.live === true}
+            raised={!focusIsRoot}
             dir={profileDirection}
-          >
-            <button className="profileClose" type="button" onClick={() => setSelectedWallet(null)} aria-label={c.close}>×</button>
-            <div className="profileIdentity">
-              <NetworkWalletIdentity key={selectedAddress} address={selectedAddress} root size={34} />
-            </div>
-            <div className="profileAddress" dir="ltr" title={selectedAddress}>
-              <span>{selectedAddress}</span>
-              {validWallet(selectedAddress) ? (
-                <a
-                  href={getVeChainExplorerAddressUrl(selectedAddress)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="VeChain Explorer"
-                >
-                  ↗
-                </a>
-              ) : null}
-            </div>
-            <div className="profileStats">
-              <div><strong>{selectedNetwork.toLocaleString()}</strong><span>{t.networkSize}</span></div>
-              <div><strong>{selectedDirect.toLocaleString()}</strong><span>{t.direct}</span></div>
-              <div><strong>{selectedQualified.toLocaleString()}</strong><span>{t.qualified}</span></div>
-            </div>
-            {!selectedIsFocus && selectedMember ? (
-              <button
-                type="button"
-                className="profileAction"
-                onClick={() => void moveToFocus(selectedMember.wallet, 'forward')}
-                disabled={Boolean(pendingFocus)}
-              >
-                {c.expandBranch}
-              </button>
-            ) : null}
-          </aside>
+            closeLabel={c.close}
+            stats={[
+              { label: t.networkSize, value: selectedNetwork },
+              { label: t.direct, value: selectedDirect },
+              { label: t.qualified, value: selectedQualified },
+            ]}
+            action={!selectedIsFocus && selectedMember && selectedDirect > 0 ? {
+              label: c.expandBranch,
+              disabled: Boolean(pendingFocus),
+              onClick: () => void moveToFocus(selectedMember.wallet, 'forward'),
+            } : undefined}
+            onClose={() => setSelectedWallet(null)}
+            onCovered={(pixels) => {
+              beginCameraTransition(NAVIGATION_MS);
+              setView((current) => ({ ...current, y: current.y - pixels }));
+            }}
+          />
         ) : null}
 
       </div>
@@ -3175,23 +3276,21 @@ export function AppNetwork({ locale }: { locale: Locale }) {
         .searchToggle{flex:0 0 auto;width:28px;height:29px;padding:0;display:grid;place-items:center;border:1px solid var(--gx-line);border-radius:8px;background:var(--gx-bg);color:var(--gx-sub);font:inherit;cursor:pointer}.searchToggle:hover,.searchToggle.active{border-color:var(--gx-line);color:var(--gx-gold-text);background:transparent}.searchToggle:disabled{opacity:.45;cursor:not-allowed}
         .networkSearchRow{position:absolute;z-index:85;top:44px;inset-inline:6px;padding:5px;box-sizing:border-box;border:1px solid var(--gx-line);border-radius:12px;background:var(--gx-bg);box-shadow:none;backdrop-filter:blur(10px)}.searchWrap{position:relative;width:100%}.searchField{width:100%;height:32px;box-sizing:border-box;padding-block:0;padding-inline:8px 3px;display:flex;align-items:center;gap:5px;border:1px solid var(--gx-line);border-radius:9px;background:var(--gx-bg);color:var(--gx-dim)}.searchField:focus-within{border-color:var(--gx-gold-edge)}.searchField input{min-width:0;width:100%;height:30px;box-sizing:border-box;padding:0;border:0;background:transparent;color:var(--gx-ink);font:inherit;font-size:16px;line-height:1.2;outline:none;user-select:text;-webkit-user-select:text;-webkit-touch-callout:default}.searchField input:disabled{opacity:.45}.searchClose{flex:0 0 25px;width:25px;height:25px;padding:0;border:0;border-radius:7px;background:transparent;color:var(--gx-dim);font:inherit;font-size:.9rem;cursor:pointer}.searchClose:hover{background:transparent;color:var(--gx-sub)}.searchResults{position:absolute;z-index:90;top:37px;inset-inline-start:0;width:100%;max-height:245px;overflow:auto;padding:5px;border:1px solid var(--gx-line);border-radius:12px;background:var(--gx-bg);box-shadow:none}.searchResults button{width:100%;padding:8px;border:0;border-radius:8px;background:transparent;color:var(--gx-ink);text-align:start;cursor:pointer}.searchResults button:hover{background:transparent}.searchResults strong{display:block;font-size:.62rem}.searchResults button span{display:block;margin-top:3px;color:var(--gx-dim);font-size:.52rem}.searchStatus{display:block;padding:11px 8px;color:var(--gx-dim);font-size:.56rem;line-height:1.45;text-align:center}
         .compactControls{flex:0 0 auto;margin-inline-start:auto;display:flex;align-items:center;gap:3px}.networkStage{position:relative;flex:1 1 auto;min-height:0;height:auto;overflow:hidden;touch-action:none;overscroll-behavior:contain;background:var(--gx-bg);cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.networkStage:active{cursor:grabbing}.networkStage.layoutEditing{box-shadow:none}
-        .world{position:absolute;top:0;left:0;will-change:transform;backface-visibility:hidden}.world.cameraTransition{transition:transform ${NAVIGATION_MS}ms cubic-bezier(.18,.82,.2,1)}.introActive .world.cameraTransition{transition-duration:${FIT_TRANSITION_MS}ms}.worldContent{position:absolute;inset:0;transform-origin:${FOCUS_X}px ${FOCUS_Y}px}.worldContent.scenePending{pointer-events:none}.worldContent.scenePending>:not(.focusNode){opacity:0}.worldContent.sceneReady{opacity:1;transition:opacity 120ms ease-out}.sparseRootIntro.introActive .worldContent.sceneReady{animation:networkSparseRootIntro ${FIT_TRANSITION_MS}ms ${INTRO_HOLD_MS}ms cubic-bezier(.18,.82,.2,1) both}.worldContent.nav-forward{animation:networkForward ${NAVIGATION_MS}ms cubic-bezier(.18,.82,.2,1)}.worldContent.nav-back{animation:networkBack ${NAVIGATION_MS}ms cubic-bezier(.18,.82,.2,1)}
-        .edges{position:absolute;inset:0;overflow:visible;pointer-events:none;z-index:2}.edge{fill:none;stroke:var(--gx-line);stroke-width:1.05;stroke-linecap:round;vector-effect:non-scaling-stroke}.edge.rewarded{stroke:var(--gx-gold-edge)}.edge.groupEdge{stroke:var(--gx-gold-edge);stroke-width:1.35}.groupMemberEdge{stroke:var(--gx-line);stroke-width:.82}.slotEdgeBase,.slotEdgePulse,.slotEdgeProgress{fill:none;stroke-linecap:round;pointer-events:none;vector-effect:non-scaling-stroke}.slotEdgeBase{stroke:var(--gx-gold-edge);stroke-width:1.05;opacity:.5}.slotEdgePulse{stroke:var(--gx-gold-edge);stroke-width:1.55;stroke-dasharray:5 38;opacity:.8;filter:none;animation:networkSlotFlow 2.45s linear infinite}.slotEdgeProgress{stroke:var(--gx-gold-edge);stroke-width:1.25;stroke-dasharray:3 7;opacity:.78}
-        .personNode,.slotNode,.groupNode{position:absolute;z-index:6;transform:translate(-50%,-50%);font:inherit;translate:none}.personNode{min-width:0;width:52px;height:52px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--gx-ink);display:block;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;isolation:isolate}.focusNode{min-width:0;width:74px;height:74px;z-index:8}.childNode::before,.slotNode::before{content:'';position:absolute;left:50%;top:50%;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;z-index:0}.childNode::before{width:58px;height:58px;background:var(--gx-bg)}.slotNode::before{width:58px;height:58px;background:var(--gx-bg)}.nodeCircle,.slotCircle{position:absolute;inset:0;z-index:1;display:grid;place-items:center;border-radius:50%;box-sizing:border-box;background:var(--gx-bg);overflow:hidden;transition:transform 170ms ease,border-color 170ms ease,box-shadow 170ms ease}.nodeCircle{border:1px solid var(--gx-gold-edge);box-shadow:none;transform:scale(var(--network-node-scale,1))}.focusCircle{inset:7px;z-index:2;border-color:var(--gx-gold-edge);background:var(--gx-bg);box-shadow:none;transform:scale(var(--network-center-scale,1))}.focusNode::after{content:'';position:absolute;inset:0;z-index:0;border-radius:50%;background:var(--gx-bg);scale:var(--network-center-scale,1);transition:scale 170ms ease;pointer-events:none}.focusNode::before{content:'';position:absolute;inset:0;z-index:1;border:1px solid var(--gx-gold-edge);border-radius:50%;box-shadow:none;scale:var(--network-center-scale,1);transition:scale 170ms ease;animation:networkYouBreath 2.8s ease-in-out infinite;pointer-events:none}.introActive .focusNode::before{animation:networkYouIntro .72s ease-out both}.sparseRootIntro.introActive .focusNode::before{animation:none;opacity:.46;transform:scale(.96)}.personNode:hover .nodeCircle,.personNode:focus-visible .nodeCircle,.personNode.selected .nodeCircle{border-color:var(--gx-gold-edge);box-shadow:0 0 0 2px var(--gx-gold-edge);transform:scale(var(--network-node-selected-scale,1.07))}.personNode.selected .nodeCircle{border-color:var(--gx-gold-edge);box-shadow:none}.personNode.selected .nodeMeta{opacity:1}.focusNode:hover .focusCircle,.focusNode:focus-visible .focusCircle,.focusNode.selected .focusCircle{transform:scale(var(--network-center-selected-scale,1.07))}.childNode.status-rewarded .nodeCircle{border-color:var(--gx-gold-edge)}.childNode.status-qualified .nodeCircle{border-color:var(--gx-gold-edge)}.personNode.draggable,.slotNode.draggable,.groupNode.draggable{cursor:grab}.personNode.draggable:active,.slotNode.draggable:active,.groupNode.draggable:active{cursor:grabbing}.personNode.dragging,.slotNode.dragging{z-index:14}.personNode.dragGhostSource{opacity:.12}.personNode.dragging .nodeCircle,.slotNode.dragging .slotCircle{border-color:var(--gx-gold-edge);box-shadow:none}.groupNode.dragging{z-index:14;border-color:var(--gx-gold-edge);box-shadow:none}.personNode.grouping{animation:groupDropAway ${GROUP_DROP_MS}ms ease forwards}.personNode.restoring{animation:groupNodeRestore ${GROUP_DROP_MS}ms cubic-bezier(.2,.8,.2,1) both}
+        .world{position:absolute;top:0;left:0;will-change:transform;backface-visibility:hidden}.world.cameraTransition{transition:transform ${NAVIGATION_MS}ms cubic-bezier(.18,.82,.2,1)}.introActive .world.cameraTransition{transition-duration:${FIT_TRANSITION_MS}ms}.worldContent{position:absolute;inset:0;transform-origin:${FOCUS_X}px ${FOCUS_Y}px}.worldContent.scenePending{pointer-events:none}.worldContent.scenePending>:not(.focusNode){opacity:0}.worldContent.sceneReady{opacity:1;transition:opacity 120ms ease-out}.sparseRootIntro.introActive .worldContent.sceneReady{animation:networkSparseRootIntro ${FIT_TRANSITION_MS}ms ${INTRO_HOLD_MS}ms cubic-bezier(.18,.82,.2,1) both}
+        .edges{position:absolute;inset:0;overflow:visible;pointer-events:none;z-index:2}.edge{fill:none;stroke:var(--gx-line);stroke-width:1.6;stroke-linecap:round;vector-effect:non-scaling-stroke}.edge.live{stroke:var(--gx-gold-edge);stroke-width:2}.edge.groupEdge{stroke:var(--gx-gold-edge);stroke-width:1.35}.groupMemberEdge{stroke:var(--gx-line);stroke-width:.82}.slotEdgeBase,.slotEdgeProgress{fill:none;stroke-linecap:round;pointer-events:none;vector-effect:non-scaling-stroke}.edge.slotEdgeBase{stroke:var(--gx-dim);stroke-width:1.2;stroke-dasharray:3 7;opacity:.5}
+        .personNode,.slotNode,.groupNode{position:absolute;z-index:6;transform:translate(-50%,-50%);font:inherit;translate:none}.personNode{min-width:0;width:52px;height:52px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--gx-ink);display:block;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;isolation:isolate}.focusNode{min-width:0;width:74px;height:74px;z-index:8}.childNode::before,.slotNode::before{content:'';position:absolute;left:50%;top:50%;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;z-index:0}.childNode::before{width:58px;height:58px;background:var(--gx-bg)}.slotNode::before{width:58px;height:58px;background:var(--gx-bg)}.nodeCircle,.slotCircle{position:absolute;inset:0;z-index:1;display:grid;place-items:center;border-radius:50%;box-sizing:border-box;background:var(--gx-bg);overflow:hidden;transition:transform 170ms ease,border-color 170ms ease,box-shadow 170ms ease}.nodeCircle{border:1.5px solid var(--gx-line);box-shadow:none;transform:scale(var(--network-node-scale,1))}.focusCircle{inset:7px;z-index:2;border-color:transparent;background:var(--gx-bg);box-shadow:none;transform:scale(var(--network-center-scale,1))}.focusNode::after{content:'';position:absolute;inset:0;z-index:0;border-radius:50%;background:var(--gx-bg);scale:var(--network-center-scale,1);transition:scale 170ms ease;pointer-events:none}.focusNode::before{content:'';position:absolute;inset:0;z-index:1;border:3px solid var(--gx-gold-edge);border-radius:50%;box-shadow:none;scale:var(--network-center-scale,1);transition:scale 170ms ease;pointer-events:none}.introActive .focusNode::before{animation:networkYouIntro .72s ease-out both}.sparseRootIntro.introActive .focusNode::before{animation:none}.personNode:hover .nodeCircle,.personNode:focus-visible .nodeCircle,.personNode.selected .nodeCircle{border-color:var(--gx-gold-edge);box-shadow:0 0 0 2px var(--gx-gold-edge);transform:scale(var(--network-node-selected-scale,1.07))}.personNode.selected .nodeCircle{border-color:var(--gx-gold-edge);box-shadow:none}.personNode.selected .nodeMeta{opacity:1}.focusNode:hover .focusCircle,.focusNode:focus-visible .focusCircle,.focusNode.selected .focusCircle{transform:scale(var(--network-center-selected-scale,1.07))}.childNode[data-live='true'] .nodeCircle{border:3px solid var(--gx-gold-edge)}.childNode[data-live='true'] .nodeMeta strong{color:var(--gx-ink)}.childNode[data-live='false']:not(.selected) .nodeCircle :global(.identity){opacity:.4}.personNode.draggable,.slotNode.draggable,.groupNode.draggable{cursor:grab}.personNode.draggable:active,.slotNode.draggable:active,.groupNode.draggable:active{cursor:grabbing}.personNode.dragging,.slotNode.dragging{z-index:14}.personNode.dragGhostSource{opacity:.12}.personNode.dragging .nodeCircle,.slotNode.dragging .slotCircle{border-color:var(--gx-gold-edge);box-shadow:none}.groupNode.dragging{z-index:14;border-color:var(--gx-gold-edge);box-shadow:none}.personNode.grouping{animation:groupDropAway ${GROUP_DROP_MS}ms ease forwards}.personNode.restoring{animation:groupNodeRestore ${GROUP_DROP_MS}ms cubic-bezier(.2,.8,.2,1) both}
         .nodeCircle :global(.identity){width:100%;height:100%;display:grid;place-items:center}.nodeCircle :global(.avatarSlot){position:relative;display:grid;place-items:center}.childNode .nodeCircle :global(.avatarSlot),.childNode .nodeCircle :global(.neutralAvatar),.childNode .nodeCircle :global(.avatarSlot img){width:40px!important;height:40px!important}.focusNode .nodeCircle :global(.avatarSlot),.focusNode .nodeCircle :global(.neutralAvatar),.focusNode .nodeCircle :global(.avatarSlot img){width:56px!important;height:56px!important}.nodeCircle :global(.neutralAvatar){display:grid;place-items:center;border:0;border-radius:50%;background:var(--gx-bg);color:var(--gx-gold-text)}.nodeCircle :global(.avatarSlot img){position:absolute;inset:0;margin:auto;border-radius:50%;object-fit:cover;transition:opacity 160ms ease}.nodeMeta{position:absolute;left:50%;z-index:2;width:92px;display:grid;justify-items:center;gap:1px;transform:translateX(-50%);opacity:var(--network-label-opacity,1);pointer-events:none;transition:opacity 90ms linear}.childNode .nodeMeta{top:calc(100% + 6px)}.focusNode .nodeMeta{top:calc(100% + 7px);width:110px}.focusNode .nodeMeta.rootIdentityOnly{top:calc(100% + 8px)}.nodeMeta strong{max-width:90px;color:var(--gx-dim);font-size:.46rem;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nodeNetworkMetric{display:inline-flex;align-items:center;justify-content:center;gap:3px;color:var(--gx-gold-text);font-size:.48rem;font-weight:900;font-variant-numeric:tabular-nums;white-space:nowrap}.nodeNetworkMetric svg{flex:0 0 auto}.nodeProgressStatus{max-width:90px;overflow:hidden;text-overflow:ellipsis;color:var(--gx-gold-text)!important;font-size:.43rem!important;font-weight:900;white-space:nowrap}.focusNode .nodeMeta strong{color:var(--gx-dim);font-size:.48rem}.focusNode .nodeNetworkMetric{color:var(--gx-gold-text);font-size:.52rem}.nodeBusy{position:absolute;z-index:3;inset-inline-end:-2px;top:-2px;width:7px;height:7px;border-radius:50%;background:var(--gx-gold);box-shadow:none;animation:pulse 900ms ease-in-out infinite alternate}
         .groupNode{width:60px;height:60px;min-width:60px;max-width:60px;padding:4px 3px;box-sizing:border-box;border:1.2px solid var(--gx-gold-edge);border-radius:13px;background:var(--gx-bg);color:var(--gx-gold-text);display:grid;grid-template-columns:1fr;grid-template-rows:18px auto auto;row-gap:2px;align-content:center;justify-items:center;text-align:center;box-shadow:none;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.groupNode:hover,.groupNode.dropTarget{border-color:var(--gx-gold-edge);box-shadow:none}.groupNode.dropTarget{background:var(--gx-bg);transform:translate(-50%,-50%) scale(1.035)}.groupNode.expanded{border-color:var(--gx-gold-edge);background:var(--gx-bg)}.groupNode.expanded.dropTarget{border-color:var(--gx-gold-edge);background:var(--gx-bg);box-shadow:none}.groupNode.created{animation:groupHubIn ${GROUP_HUB_IN_MS}ms cubic-bezier(.16,.82,.2,1) both}.groupNode .groupGlyph{grid-row:1}.groupNode strong{min-width:0;max-width:52px;font-size:.44rem;line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.groupNode small{min-width:0;max-width:52px;color:var(--gx-gold-text);font-size:.31rem;line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.groupGlyph{width:18px;height:18px;display:grid;place-items:center;color:var(--gx-gold-text)}.groupGlyph svg{display:block}
-        .slotNode{width:52px;height:52px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--gx-gold-text);cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;isolation:isolate}.slotCircle{border:1px dashed var(--gx-gold-edge);color:var(--gx-gold-text);font-size:.9rem;background:var(--gx-bg);transform:scale(var(--network-node-scale,1));animation:slotPulse 5.6s ease-in-out infinite}.slotNode>strong{position:absolute;left:50%;top:calc(100% + 5px);z-index:2;width:92px;transform:translateX(-50%);overflow:hidden;text-overflow:ellipsis;color:var(--gx-gold-text);font-size:.47rem;white-space:nowrap;pointer-events:none;opacity:var(--network-label-opacity,1)}.slotNode:hover .slotCircle,.slotNode:focus-visible .slotCircle{border-style:solid;border-color:var(--gx-gold-edge);box-shadow:0 0 0 2px var(--gx-gold-edge);transform:scale(var(--network-node-selected-scale,1.07))}.pendingInviteNode .nodeCircle{border-style:dashed;border-color:var(--gx-gold-edge);background:var(--gx-bg)}.progressInviteNode::after{content:'';position:absolute;z-index:0;inset:-3px;border-radius:50%;background:var(--gx-gold);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 0);mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 0);filter:none;pointer-events:none}.progressInviteNode .nodeCircle{border-color:var(--gx-gold-edge);background:var(--gx-bg)}.progressInviteNode .nodeMeta small{color:var(--gx-gold-text)}.pendingInviteGlyph{display:grid;place-items:center;width:100%;height:100%;color:var(--gx-gold-text);font-size:.9rem;font-weight:950;letter-spacing:.08em}
-        .worldContent.nav-forward .childNode .nodeCircle{animation:networkNodeBloom 620ms cubic-bezier(.16,.82,.2,1) both}
+        .slotNode{width:52px;height:52px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--gx-gold-text);cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;isolation:isolate}.slotCircle{border:1.3px dashed var(--gx-dim);color:var(--gx-gold-text);font-size:.9rem;background:var(--gx-bg);transform:scale(var(--network-node-scale,1))}.slotNode>strong{position:absolute;left:50%;top:calc(100% + 5px);z-index:2;width:92px;transform:translateX(-50%);overflow:hidden;text-overflow:ellipsis;color:var(--gx-gold-text);font-size:.47rem;white-space:nowrap;pointer-events:none;opacity:var(--network-label-opacity,1)}.slotNode:hover .slotCircle,.slotNode:focus-visible .slotCircle{border-style:solid;border-color:var(--gx-gold-edge);box-shadow:0 0 0 2px var(--gx-gold-edge);transform:scale(var(--network-node-selected-scale,1.07))}.pendingInviteNode .nodeCircle{border-style:dashed;border-color:var(--gx-gold-edge);background:var(--gx-bg)}.progressInviteNode::after{content:'';position:absolute;z-index:0;inset:-3px;border-radius:50%;background:var(--gx-gold);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 0);mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 0);filter:none;pointer-events:none}.progressInviteNode .nodeCircle{border-color:var(--gx-gold-edge);background:var(--gx-bg)}.progressInviteNode .nodeMeta small{color:var(--gx-gold-text)}.pendingInviteGlyph{display:grid;place-items:center;width:100%;height:100%;color:var(--gx-gold-text);font-size:.9rem;font-weight:950;letter-spacing:.08em}
         .layoutControls{display:flex;align-items:center;gap:3px;min-width:0}.layoutControls>button,.groupMenuAnchor>button{width:28px;height:29px;padding:0;border:1px solid var(--gx-line);border-radius:8px;background:var(--gx-bg);color:var(--gx-sub);font:inherit;font-size:.65rem;font-weight:900;cursor:pointer;box-shadow:none}.layoutControls .editLayoutButton:hover,.layoutControls .editLayoutButton.active,.layoutControls .groupsButton:hover,.layoutControls .groupsButton.active{border-color:var(--gx-line);color:var(--gx-gold-text)}.layoutControls .editLayoutButton.active{background:transparent}.groupMenuAnchor{position:relative;display:flex;flex:0 0 auto}.labeledControl{width:auto!important;min-width:38px;max-width:64px;padding:0 6px!important;display:inline-flex;align-items:center;justify-content:center;gap:3px;white-space:nowrap}.controlLabel{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.45rem;line-height:1}.editLayoutButton,.groupsButton{display:grid;place-items:center}
         .groupsPanel,.groupBuilder{position:absolute;z-index:95;inset-inline-start:auto;inset-inline-end:0;top:calc(100% + 7px);transform:none;width:min(232px,calc(100vw - 28px));box-sizing:border-box;padding:11px;border:1px solid var(--gx-line);border-radius:15px;background:var(--gx-bg);box-shadow:none;cursor:default;animation:networkPanelIn 120ms ease-out both}.groupBuilder{z-index:96;border-color:var(--gx-line)}.groupsPanelHead{display:flex;align-items:center;justify-content:space-between}.groupsPanelHead strong{color:var(--gx-ink);font-size:.62rem}.groupsPanelHead>button{width:27px;height:27px;padding:0;border:0;background:transparent;color:var(--gx-dim);font-size:.95rem;line-height:1;display:grid;place-items:center;cursor:pointer}.groupsPanel p{margin:10px 0;color:var(--gx-dim);font-size:.53rem}.groupsList{max-height:216px;overflow-y:auto;overscroll-behavior:contain;display:grid;gap:5px;margin-top:7px;padding-inline-end:1px}.groupsList>button{width:100%;padding:7px 8px;border:1px solid var(--gx-line);border-radius:9px;background:transparent;color:var(--gx-sub);text-align:start;cursor:pointer}.groupsList span,.groupsList small{display:block}.groupsList span{font-size:.54rem;font-weight:900}.groupsList small{margin-top:2px;color:var(--gx-dim);font-size:.46rem}.groupManageHead{display:grid;grid-template-columns:27px minmax(0,1fr) 27px;gap:5px;align-items:center}.groupManageHead>button{font-size:1rem;line-height:1;display:grid;place-items:center}.groupManageTitle{min-width:0;width:100%;display:flex;align-items:center;gap:6px}.groupManageTitleButton{min-width:0;width:100%;height:auto;padding:0;border:0;background:transparent;color:var(--gx-ink);font:inherit;font-size:.62rem;font-weight:900;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:start;cursor:text}.groupManageTitleInput{min-width:0;width:100%;height:28px;box-sizing:border-box;padding:0 6px;border:1px solid var(--gx-line);border-radius:7px;background:var(--gx-bg);color:var(--gx-ink);font:inherit;font-size:16px;font-weight:800;line-height:1.2;outline:none;user-select:text;-webkit-user-select:text;-webkit-touch-callout:default}.groupManageTitleInput:focus{border-color:var(--gx-gold-edge);box-shadow:none}.groupManageGlyph{width:22px;height:22px;display:grid;place-items:center;color:var(--gx-gold-text);flex:0 0 auto}.groupManageCount{display:block;margin:5px 2px 7px;color:var(--gx-dim);font-size:.47rem}.groupManageMembers{max-height:216px;overflow-y:auto;overscroll-behavior:contain;display:grid;gap:4px;padding-inline-end:1px}.groupManageMember{min-height:36px;padding-block:4px;padding-inline:8px 4px;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:7px;border:1px solid var(--gx-line);border-radius:8px;background:transparent;color:var(--gx-dim);font-size:.48rem}.groupManageMember>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.groupManageMember>button{flex:0 0 36px;width:36px;height:36px;border:0;border-radius:8px;background:transparent;color:var(--gx-bad);font:inherit;font-size:.8rem;font-weight:900;cursor:pointer}.groupManageUngroup{margin-top:8px!important}.createFirstGroup{width:100%;min-height:32px;margin-top:8px;border:1px solid var(--gx-line);border-radius:9px;background:transparent;color:var(--gx-gold-text);font:inherit;font-size:.52rem;font-weight:900;cursor:pointer;transition:transform 120ms ease,border-color 120ms ease,background 120ms ease,box-shadow 120ms ease}.createFirstGroup.dropActive{transform:scale(1.02);border-color:var(--gx-gold-edge);background:transparent;box-shadow:none}.createFirstGroup:disabled{opacity:.42;cursor:default}.groupBuilderHead{display:flex;align-items:center;justify-content:space-between;gap:8px}.groupBuilderHead strong{color:var(--gx-ink);font-size:.62rem}.groupBuilderHead button{width:27px;height:27px;border:0;background:transparent;color:var(--gx-dim);font-size:.95rem;cursor:pointer}.groupBuilder>input{width:100%;height:34px;margin-top:7px;box-sizing:border-box;padding:0 8px;border:1px solid var(--gx-line);border-radius:8px;background:var(--gx-bg);color:var(--gx-ink);font:inherit;font-size:16px;line-height:1.2;outline:none;user-select:text;-webkit-user-select:text;-webkit-touch-callout:default}.groupDropZone{min-height:42px;margin-top:8px;padding:7px 9px;box-sizing:border-box;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:6px;border:1px dashed var(--gx-gold-edge);border-radius:11px;background:transparent;text-align:start;transform-origin:88% 50%;transition:transform 120ms ease,border-color 120ms ease,background 120ms ease,box-shadow 120ms ease}.groupDropZone.active{transform:scale(1.02);border-color:var(--gx-gold-edge);background:transparent;box-shadow:none}.dropIcon{color:var(--gx-gold-text);font-size:.9rem;line-height:1}.groupDropZone strong{min-width:0;color:var(--gx-gold-text);font-size:.54rem;line-height:1.2;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.groupDropZone small{min-width:0;max-width:76px;overflow:hidden;text-overflow:ellipsis;color:var(--gx-dim);font-size:.48rem;white-space:nowrap;font-variant-numeric:tabular-nums}.groupDropZone.memberAdded small{animation:groupCountPop ${GROUP_DROP_MS}ms ease-out}.groupDraftMembers{margin-top:7px;display:flex;flex-wrap:wrap;gap:4px}.groupDraftMembers button{padding:4px 6px;border:1px solid var(--gx-line);border-radius:7px;background:transparent;color:var(--gx-dim);font:inherit;font-size:.46rem;cursor:pointer;animation:groupMemberIn 160ms ease-out both}.groupDraftMembers button span{color:var(--gx-gold-text)}.createGroupButton{width:100%;min-height:33px;margin-top:8px;border:0;border-radius:9px;background:var(--gx-gold);color:var(--gx-on-gold);font:inherit;font-size:.53rem;font-weight:950;cursor:pointer}.createGroupButton:disabled{background:transparent;color:var(--gx-dim);cursor:default}
         .viewControls{display:flex;align-items:center;gap:3px;flex:0 0 auto}.fitButton{display:grid;place-items:center}.viewControls button{width:28px;height:29px;padding:0;border:1px solid var(--gx-line);border-radius:8px;background:var(--gx-bg);color:var(--gx-sub);font:inherit;font-size:.68rem;font-weight:850;cursor:pointer}.viewControls button:hover{border-color:var(--gx-line);color:var(--gx-gold-text)}.parentReturn{position:absolute;z-index:55;inset-inline-start:8px;bottom:8px;min-height:34px;padding:0 11px;border:1px solid var(--gx-line);border-radius:10px;background:var(--gx-bg);color:var(--gx-dim);font:inherit;font-size:.55rem;font-weight:850;cursor:pointer}.parentReturn:disabled{opacity:.4}
-        .profileCard{position:absolute;z-index:75;inset-inline:8px;top:auto;bottom:8px;width:auto;box-sizing:border-box;padding:9px;border:1px solid var(--gx-line);border-radius:14px;background:var(--gx-bg);box-shadow:none;cursor:default;animation:networkPanelIn 120ms ease-out both}.profileCard.hasParentReturn{bottom:52px}.profileClose{position:absolute;inset-inline-end:5px;top:4px;width:24px;height:24px;border:0;background:transparent;color:var(--gx-dim);font-size:.88rem;cursor:pointer}.profileIdentity{min-width:0;padding-inline-end:26px;display:flex;align-items:center;gap:7px}.profileIdentity :global(.identity){min-width:0;width:100%;display:flex;align-items:center;gap:7px}.profileIdentity :global(.identityLabel){min-width:0;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--gx-ink);font-size:.80rem;font-weight:800;line-height:1.2}.profileIdentity :global(.avatarSlot){position:relative;display:grid;place-items:center;flex:0 0 auto}.profileIdentity :global(.neutralAvatar){display:grid;place-items:center;border:1px solid var(--gx-line);border-radius:50%;background:var(--gx-bg);color:var(--gx-gold-text)}.profileIdentity :global(.avatarSlot img){position:absolute;inset:0;border-radius:50%;object-fit:cover}.profileAddress{min-width:0;height:27px;margin-top:5px;padding-block:0;padding-inline:8px 5px;box-sizing:border-box;display:flex;align-items:center;gap:5px;border-radius:8px;background:transparent;color:var(--gx-dim);font-size:.68rem;line-height:1;user-select:text;-webkit-user-select:text;-webkit-touch-callout:default}.profileAddress>span{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.profileAddress>a{flex:0 0 23px;width:23px;height:23px;display:grid;place-items:center;border-radius:7px;color:var(--gx-gold-text);text-decoration:none;font-size:.80rem;user-select:none;-webkit-user-select:none}.profileAddress>a:hover,.profileAddress>a:focus-visible{background:transparent;color:var(--gx-gold-text)}.profileStats{margin-top:5px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}.profileStats>div{min-width:0;padding:5px 6px;border:1px solid var(--gx-line);border-radius:8px;background:transparent}.profileStats strong{display:block;direction:ltr;color:var(--gx-ink);font-size:.77rem;font-variant-numeric:tabular-nums}.profileStats span{display:-webkit-box;margin-top:1px;color:var(--gx-dim);font-size:.68rem;line-height:1.18;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal}.profileAction{width:100%;min-height:32px;margin-top:5px;padding:4px 10px;border:0;border-radius:9px;background:var(--gx-gold);color:var(--gx-on-gold);font:inherit;font-size:.82rem;font-weight:950;line-height:1.15;white-space:normal;cursor:pointer}.profileAction:disabled{opacity:.45;cursor:default}
         .ungroupButton{width:100%;min-height:33px;margin-top:10px;border:1px solid var(--gx-line);border-radius:9px;background:transparent;color:var(--gx-bad);font:inherit;font-size:.52rem;font-weight:900;cursor:pointer}
         .nodeDragGhost{position:fixed;z-index:220;left:0;top:0;width:52px;height:52px;pointer-events:none;touch-action:none;user-select:none;-webkit-user-select:none;filter:none;will-change:transform}.nodeDragGhost .nodeCircle{border-color:var(--gx-gold-edge);box-shadow:none}.nodeDragGhost .nodeMeta{top:calc(100% + 5px);opacity:.96}
         .workspaceNotice{position:absolute;z-index:96;left:50%;bottom:56px;transform:translateX(-50%);max-width:calc(100% - 28px);box-sizing:border-box;padding:7px 11px;border:1px solid var(--gx-line);border-radius:10px;background:var(--gx-bg);color:var(--gx-gold-text);font-size:.53rem;font-weight:850;line-height:1.25;text-align:center;white-space:normal;overflow-wrap:anywhere;box-shadow:none}
         .inlineError{position:absolute;z-index:90;left:50%;bottom:54px;transform:translateX(-50%);max-width:calc(100% - 28px);padding-block:8px;padding-inline:11px 9px;display:flex;align-items:center;gap:8px;border:1px solid var(--gx-line);border-radius:10px;background:var(--gx-bg);color:var(--gx-bad);font-size:.53rem;box-shadow:none}.inlineError span{min-width:0;overflow-wrap:anywhere}.inlineError button{border:0;background:transparent;color:var(--gx-dim);font-size:.8rem;cursor:pointer}
-        @keyframes networkPanelIn{from{opacity:0;translate:0 4px}to{opacity:1;translate:0 0}}@keyframes networkSparseRootIntro{0%,100%{scale:1}40%{scale:1.04}}@keyframes networkForward{0%{opacity:.68;scale:.975}100%{opacity:1;scale:1}}@keyframes networkBack{0%{opacity:.74;scale:1.035}100%{opacity:1;scale:1}}@keyframes networkSlotFlow{from{stroke-dashoffset:43}to{stroke-dashoffset:-43}}@keyframes networkYouBreath{0%,100%{opacity:.46;transform:scale(.96)}50%{opacity:.92;transform:scale(1.06)}}@keyframes networkYouIntro{0%{opacity:.25;transform:scale(.78)}58%{opacity:1;transform:scale(1.14)}100%{opacity:.46;transform:scale(.96)}}@keyframes networkNodeBloom{0%{transform:scale(.45);box-shadow:none}55%{transform:scale(1.18);box-shadow:none}100%{transform:scale(var(--network-node-scale,1));box-shadow:none}}@keyframes slotPulse{0%,100%{box-shadow:none}50%{box-shadow:none}}@keyframes pulse{to{opacity:.38;transform:scale(.82)}}@keyframes groupDropAway{to{opacity:0;scale:.82}}@keyframes groupNodeRestore{0%{opacity:0;scale:.86}100%{opacity:1;scale:1}}@keyframes groupHubIn{0%{opacity:0;scale:.82}65%{opacity:1;scale:1.04}100%{opacity:1;scale:1}}@keyframes groupMemberIn{0%{opacity:0;translate:0 5px}100%{opacity:1;translate:0 0}}@keyframes groupCountPop{0%{scale:.8;opacity:.45}60%{scale:1.12;opacity:1}100%{scale:1;opacity:1}}
-        @media(prefers-reduced-motion:reduce){.world.cameraTransition{transition:none}.worldContent.sceneReady{transition:none}.sparseRootIntro.introActive .worldContent.sceneReady{animation:none!important}.groupDropZone,.createFirstGroup,.nodeCircle,.focusNode::after,.focusNode::before,.nodeMeta{transition:none}.personNode:hover .nodeCircle,.personNode:focus-visible .nodeCircle,.personNode.selected .nodeCircle,.slotNode:hover .slotCircle,.slotNode:focus-visible .slotCircle{transform:scale(var(--network-node-scale,1))!important}.focusNode:hover .focusCircle,.focusNode:focus-visible .focusCircle,.focusNode.selected .focusCircle{transform:scale(var(--network-center-scale,1))!important}.groupDropZone.active,.createFirstGroup.dropActive{transform:none!important}.groupsPanel,.groupBuilder,.profileCard,.worldContent.nav-forward,.worldContent.nav-back,.slotEdgePulse,.nodeBusy,.personNode.grouping,.personNode.restoring,.groupNode.created,.groupDraftMembers button,.groupDropZone.memberAdded small,.slotCircle,.focusNode::before,.worldContent.nav-forward .childNode .nodeCircle{animation:none!important}}
+        @keyframes networkPanelIn{from{opacity:0;translate:0 4px}to{opacity:1;translate:0 0}}@keyframes networkSparseRootIntro{0%,100%{scale:1}40%{scale:1.04}}@keyframes networkYouIntro{0%{opacity:.25;transform:scale(.78)}58%{opacity:1;transform:scale(1.14)}100%{opacity:1;transform:scale(1)}}@keyframes pulse{to{opacity:.38;transform:scale(.82)}}@keyframes groupDropAway{to{opacity:0;scale:.82}}@keyframes groupNodeRestore{0%{opacity:0;scale:.86}100%{opacity:1;scale:1}}@keyframes groupHubIn{0%{opacity:0;scale:.82}65%{opacity:1;scale:1.04}100%{opacity:1;scale:1}}@keyframes groupMemberIn{0%{opacity:0;translate:0 5px}100%{opacity:1;translate:0 0}}@keyframes groupCountPop{0%{scale:.8;opacity:.45}60%{scale:1.12;opacity:1}100%{scale:1;opacity:1}}
+        @media(prefers-reduced-motion:reduce){.world.cameraTransition{transition:none}.worldContent.sceneReady{transition:none}.sparseRootIntro.introActive .worldContent.sceneReady{animation:none!important}.groupDropZone,.createFirstGroup,.nodeCircle,.focusNode::after,.focusNode::before,.nodeMeta{transition:none}.personNode:hover .nodeCircle,.personNode:focus-visible .nodeCircle,.personNode.selected .nodeCircle,.slotNode:hover .slotCircle,.slotNode:focus-visible .slotCircle{transform:scale(var(--network-node-scale,1))!important}.focusNode:hover .focusCircle,.focusNode:focus-visible .focusCircle,.focusNode.selected .focusCircle{transform:scale(var(--network-center-scale,1))!important}.groupDropZone.active,.createFirstGroup.dropActive{transform:none!important}.groupsPanel,.groupBuilder,.nodeBusy,.personNode.grouping,.personNode.restoring,.groupNode.created,.groupDraftMembers button,.groupDropZone.memberAdded small,.focusNode::before{animation:none!important}}
       `}</style>
     </section>
   );

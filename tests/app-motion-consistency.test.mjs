@@ -57,7 +57,6 @@ test('invite onboarding steps use the shared short entrance motion', () => {
 test('network panels get restrained entrance motion while reduced-motion removes node scaling', () => {
   assert.match(network, /networkPanelIn 120ms/);
   assert.match(network, /\.groupsPanel,\.groupBuilder\{[^}]*animation:networkPanelIn 120ms/);
-  assert.match(network, /\.profileCard\{[^}]*animation:networkPanelIn 120ms/);
   assert.match(network, /prefers-reduced-motion:reduce/);
   assert.match(network, /\.personNode:hover \.nodeCircle[\s\S]*transform:scale\(var\(--network-node-scale,1\)\)!important/);
   assert.match(network, /\.focusNode:hover \.focusCircle[\s\S]*transform:scale\(var\(--network-center-scale,1\)\)!important/);

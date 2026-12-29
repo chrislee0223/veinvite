@@ -1,6 +1,5 @@
 .edgeBase,
-.edgeProgress,
-.edgePulse {
+.edgeProgress {
   fill: none;
   stroke-linecap: round;
   pointer-events: none;
@@ -8,24 +7,15 @@
 }
 
 .edgeBase {
-  stroke: var(--gx-gold-edge);
-  stroke-width: 1.05;
+  stroke: var(--gx-dim);
+  stroke-width: 1.2;
+  stroke-dasharray: 3 7;
   opacity: 0.5;
 }
 
 .edgeProgress {
-  stroke: var(--gx-gold-edge);
-  stroke-width: 1.15;
-  opacity: 0.72;
-}
-
-.edgePulse {
-  stroke: var(--gx-gold-edge);
-  stroke-width: 1.55;
-  stroke-dasharray: 5 38;
-  opacity: 0.8;
-  filter: none;
-  animation: publicSlotFlow 2.45s linear infinite;
+  stroke: var(--gx-line);
+  stroke-width: 1.6;
 }
 
 .slotNode {
@@ -58,21 +48,19 @@
   z-index: 1;
   display: grid;
   place-items: center;
-  border: 1px dashed var(--gx-gold-edge);
+  border: 1.3px dashed var(--gx-dim);
   border-radius: 50%;
   box-sizing: border-box;
   background: var(--gx-bg);
   color: var(--gx-gold-text);
   font-size: 0.9rem;
-  animation: publicSlotPulse 5.6s ease-in-out infinite;
 }
 
 .slotNode[data-slot-state='PENDING'] .slotCircle,
 .slotNode[data-slot-state='IN_PROGRESS'] .slotCircle {
   border-style: solid;
-  border-color: var(--gx-gold-edge);
+  border-color: var(--gx-line);
   color: var(--gx-gold-text);
-  animation: none;
   box-shadow: none;
 }
 
@@ -100,32 +88,4 @@
 .slotNode[data-slot-state='PENDING'] > strong,
 .slotNode[data-slot-state='IN_PROGRESS'] > strong {
   color: var(--gx-dim);
-}
-
-@keyframes publicSlotFlow {
-  from {
-    stroke-dashoffset: 43;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-
-@keyframes publicSlotPulse {
-  0%,
-  100% {
-    opacity: 0.72;
-    transform: scale(0.98);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.035);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .edgePulse,
-  .slotCircle {
-    animation: none;
-  }
 }

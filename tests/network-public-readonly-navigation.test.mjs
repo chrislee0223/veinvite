@@ -75,13 +75,12 @@ test('other-user Network stays read-only while matching My Network chrome', () =
   assert.match(publicExplorer, /searchOpen \? \(/);
   assert.doesNotMatch(publicExplorer, /className="publicSummary"|className="backMine"|className="publicCluster"/);
   assert.doesNotMatch(publicExplorer, /thisRound|publicSummary|backMine|publicCluster/);
-  assert.match(publicExplorer, /publicRootBreath/);
+  assert.match(publicExplorer, /<ElasticNetwork ready/);
   assert.match(publicExplorer, /onPointerMove/);
   assert.match(publicExplorer, /const branchCount = visual\.root[\s\S]*focusData\?\.summary\.network[\s\S]*data\?\.summary\.network \?\? member\?\.network \?\? 0/);
   assert.doesNotMatch(publicExplorer, /1 \+ \(data\?\.summary\.network \?\? member\?\.network \?\? 0\)/);
   assert.match(publicExplorer, /<NetworkCountGlyph \/>/);
-  assert.match(publicExplorer, /className="profileAddress"/);
-  assert.match(publicExplorer, /getVeChainExplorerAddressUrl\(selected\)/);
+  assert.match(publicExplorer, /<NetworkFriendCard\s+address=\{selected\}/);
   assert.match(publicExplorer, /profileDirection === 'rtl' \? '›' : '‹'/);
   assert.match(publicExplorer, /className=\{\`breadcrumbs\$\{activePath\.length === 1 \? ' rootOnly' : ''\}\`\}/);
   assert.match(publicExplorer, /const breadcrumbStart = Math\.max\(0, activePath\.length - 4\)/);
@@ -206,7 +205,6 @@ test('public Network display keeps one mobile-width shell, overlay search, and s
   assert.match(publicExplorer, /loadingNetworkBadge/);
   assert.match(publicExplorer, /inlineNetworkLoading/);
   assert.doesNotMatch(publicExplorer, /<span aria-hidden="true">↗<\/span>[\s\S]*NetworkWalletLabel address=\{root\}/);
-  assert.match(publicExplorer, /aria-label="VeChain Explorer">↗<\/a>/);
   assert.doesNotMatch(publicExplorer, /e\.viewing|publicLoadingHeader/);
   assert.doesNotMatch(publicExplorer, /sessionStorage|PUBLIC_SESSION_PREFIX|readSavedState|clearSavedState/);
 });
@@ -254,10 +252,8 @@ test('default-public reader stays graph-only while exposing only anonymous capac
   assert.match(publicSlots, /data-slot-id=\{slot\.slot\}/);
   assert.match(publicSlots, /data-slot-state=\{slot\.state\}/);
   assert.match(publicSlots, /styles\.edgeBase/);
-  assert.match(publicSlots, /styles\.edgePulse/);
   assert.match(publicSlots, /styles\.slotNode/);
-  assert.match(publicSlotStyles, /@keyframes publicSlotFlow/);
-  assert.match(publicSlotStyles, /@media \(prefers-reduced-motion: reduce\)/);
+  assert.doesNotMatch(publicSlotStyles, /@keyframes|animation:/);
   assert.match(publicSlotStyles, /\.slotNode\s*\{[\s\S]*pointer-events: none/);
   assert.doesNotMatch(publicExplorer, /\.publicSlotNode\{/);
 });
@@ -299,25 +295,17 @@ test('public invite slots keep exact owner-side positions and stay read-only', (
     publicOwnerLayoutView,
     /workspace\.positions[\s\S]*slot:/,
   );
-  assert.match(
-    networkGeometry,
-    /NETWORK_CANVAS_CENTER_X - 58/,
-  );
-  assert.match(
-    networkGeometry,
-    /NETWORK_CANVAS_CENTER_X \+ 64/,
-  );
+  assert.match(networkGeometry, /NETWORK_CANVAS_CENTER_X \+ \(index === 0 \? -62 : 62\)/);
   assert.match(publicSlots, /edgePath\([\s\S]*centerX,[\s\S]*rootY,[\s\S]*slot\.x,[\s\S]*slot\.y/);
   assert.match(publicSlots, /public-slot-edge:\$\{slot\.slot\}/);
   assert.match(publicSlots, /styles\.slotNode/);
   assert.match(publicSlots, /styles\.slotCircle/);
   assert.match(publicSlotStyles, /\.slotNode\s*\{[\s\S]*pointer-events: none/);
-  assert.match(publicSlotStyles, /\.slotCircle\s*\{[\s\S]*animation: publicSlotPulse/);
 });
 
 test('viewed root center de-duplicates the top-left network total', () => {
   assert.match(publicExplorer, /const isViewedRoot = visual\.root && keyWallet\(focusWallet\) === root/);
-  assert.match(publicExplorer, /\{!isViewedRoot \? <small className="nodeNetworkMetric">/);
+  assert.match(publicExplorer, /\{visual\.root && !isViewedRoot \? <small className="nodeNetworkMetric">/);
   assert.match(publicExplorer, /rootIdentityOnly/);
 });
 

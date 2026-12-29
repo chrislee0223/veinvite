@@ -1,0 +1,19 @@
+/* While somebody is approached, everybody else steps back. --dive goes from 0 to 1. */
+.scene > * {
+  transition: opacity 170ms ease-out;
+}
+
+.scene[data-diving] > *:not([data-dive-keep]) {
+  opacity: calc(1 - var(--dive) * .92);
+}
+
+.scene[data-diving] > [data-dive-keep] :global(.identity) {
+  opacity: 1 !important;
+  transition: opacity 170ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene > * {
+    transition: none;
+  }
+}

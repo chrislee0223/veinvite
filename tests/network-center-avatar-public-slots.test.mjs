@@ -47,7 +47,7 @@ test('center ring geometry stays 56px avatar, 60px inner ring, and 74px animated
   );
   assert.match(
     explorer,
-    /\.publicNode\.root \.publicAvatar::after\{[^}]*inset:-7px/,
+    /\.publicNode\.root \.publicAvatar::after\{[^}]*inset:-8px/,
   );
   assert.match(explorer, /size=\{visual\.root \? 56 : 40\}/);
 });
@@ -65,7 +65,7 @@ test('friend Network focus bloom keeps root geometry stable while preserving nav
   assert.match(explorer, /bloom\(root\)/);
   assert.match(explorer, /bloom\(payload\.focusWallet\)/);
   assert.match(explorer, /bloom\(target\)/);
-  assert.match(explorer, /publicRootBreath 2\.8s ease-in-out infinite/);
+  assert.doesNotMatch(explorer, /publicRootBreath/);
   assert.match(
     explorer,
     /prefers-reduced-motion:reduce[\s\S]*\.publicNode\.root\.bloom:not\(\.selected\) \.publicAvatar/,
@@ -98,22 +98,13 @@ test('friend Network slots share owner coordinates, edges, motion reduction, and
     ownerLayoutView,
     /networkCanvasInviteSlotPointById/,
   );
-  assert.match(
-    networkGeometry,
-    /NETWORK_CANVAS_CENTER_X - 58/,
-  );
-  assert.match(
-    networkGeometry,
-    /NETWORK_CANVAS_CENTER_X \+ 64/,
-  );
+  assert.match(networkGeometry, /NETWORK_CANVAS_CENTER_X \+ \(index === 0 \? -62 : 62\)/);
   assert.match(publicSlots, /styles\.edgeBase/);
   assert.match(publicSlots, /styles\.edgeProgress/);
-  assert.match(publicSlots, /styles\.edgePulse/);
   assert.match(publicSlots, /styles\.slotNode/);
   assert.match(publicSlots, /styles\.slotCircle/);
   assert.match(publicSlots, /data-slot-state=\{slot\.state\}/);
-  assert.match(publicSlotStyles, /@keyframes publicSlotFlow/);
-  assert.match(publicSlotStyles, /@media \(prefers-reduced-motion: reduce\)/);
+  assert.doesNotMatch(publicSlotStyles, /@keyframes|animation:/);
   assert.match(publicSlotStyles, /\.slotNode\s*\{[\s\S]*pointer-events: none/);
   assert.match(publicSlotStyles, /\.slotNode\s*\{[\s\S]*width: 52px[\s\S]*height: 52px/);
   assert.doesNotMatch(explorer, /\.publicSlotNode\{/);
