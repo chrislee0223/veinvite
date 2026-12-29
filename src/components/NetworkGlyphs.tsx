@@ -14,13 +14,26 @@ export function LayoutControlGlyph({ done = false }: { done?: boolean }) {
   );
 }
 
+/** The whole network with its owner in the middle. */
+export function OverviewGlyph() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 7V4.2A1.2 1.2 0 0 1 4.2 3H7M13 3h2.8A1.2 1.2 0 0 1 17 4.2V7M17 13v2.8a1.2 1.2 0 0 1-1.2 1.2H13M7 17H4.2A1.2 1.2 0 0 1 3 15.8V13" />
+      <circle cx="10" cy="10" r="2.3" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+/** Friends put together in one box, like a group on the map. */
 export function GroupsControlGlyph({ size = 15 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">
-      <circle cx="10" cy="5" r="2" stroke="currentColor" strokeWidth="1.45" />
-      <circle cx="5" cy="14" r="2" stroke="currentColor" strokeWidth="1.45" />
-      <circle cx="15" cy="14" r="2" stroke="currentColor" strokeWidth="1.45" />
-      <path d="M8.8 6.7 6.2 12M11.2 6.7l2.6 5.3M7 14h6" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" />
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" aria-hidden="true">
+      <rect x="3" y="3" width="18" height="18" rx="5.5" />
+      <g fill="currentColor" stroke="none">
+        <circle cx="12" cy="8.7" r="2" />
+        <circle cx="8.3" cy="14.8" r="2" />
+        <circle cx="15.7" cy="14.8" r="2" />
+      </g>
     </svg>
   );
 }

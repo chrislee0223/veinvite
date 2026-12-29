@@ -539,7 +539,7 @@ function NavIcon({ name }: { name: AppTab }) {
     return <svg {...common}><path d="m3 11 9-8 9 8" /><path d="M5 10v10h14V10" /><path d="M9 20v-6h6v6" /></svg>;
   }
   if (name === 'guide') {
-    return <svg {...common}><circle cx="12" cy="5" r="2.2" /><circle cx="6" cy="17" r="2.2" /><circle cx="18" cy="17" r="2.2" /><path d="M10.8 6.9 7.2 15" /><path d="m13.2 6.9 3.6 8.1" /><path d="M8.2 17h7.6" /></svg>;
+    return <svg {...common}><circle cx="12" cy="4.7" r="2.7" /><path d="M7.3 12.2a4.7 4.7 0 0 1 9.4 0z" /><path d="M12 12.2v3M5 18v-1.5a1.3 1.3 0 0 1 1.3-1.3h11.4a1.3 1.3 0 0 1 1.3 1.3V18" /><circle cx="5" cy="20" r="2" /><circle cx="19" cy="20" r="2" /></svg>;
   }
   if (name === 'leaderboard') {
     return <svg {...common}><path d="M8 21h8" /><path d="M12 17v4" /><path d="M7 4h10v4a5 5 0 0 1-10 0z" /><path d="M7 6H4v1a4 4 0 0 0 4 4" /><path d="M17 6h3v1a4 4 0 0 1-4 4" /></svg>;

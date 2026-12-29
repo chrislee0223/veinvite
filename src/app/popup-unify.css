@@ -117,15 +117,35 @@
 :root body .branchError[class] { padding: 4px 4px 4px 14px; border-radius: 14px; font-size: 13px; }
 :root body .backButton:is(button) { width: 44px; height: 44px; border-radius: 14px; }
 
-/* Tools over the network map, and names that stay readable while the map is small. */
-:root body .networkUtilityRow[class] { min-height: 46px; padding: 5px 8px; }
-:root body .networkUtilityRow :is(.searchToggle, .viewControls button, .viewControls .youControl[class][class], .layoutControls button) { width: clamp(28px, 8.8vw, 36px) !important; min-width: 0 !important; max-width: none !important; height: 36px !important; border-radius: 11px; }
-:root body .networkUtilityRow button svg { width: 16px; height: 16px; }
-:root body .networkUtilityRow .viewControls button { font-size: 15px; }
-:root body .networkUtilityRow :is(.summaryTotal span) { font-size: 12px; }
-:root body .networkUtilityRow :is(.summaryTotal strong) { font-size: 13px; }
+/* Tools float over the network map in the same glass as the menu, so the map gets the whole card. */
+:root body .networkUtilityRow[class] { position: absolute; z-index: 70; top: 10px; inset-inline-end: 10px; padding: 2px; border: 1px solid var(--gx-nav-rim); border-radius: 24px; background: var(--gx-nav-solid); box-shadow: 0 4px 16px rgb(0 0 0 / .18); }
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root body .networkUtilityRow[class] { background: var(--gx-nav-glass); }
+  /* On a layer of its own: a group window inside the capsule must not be blurred with it. */
+  :root body .networkUtilityRow[class]::before { content: ''; position: absolute; z-index: -1; inset: 0; border-radius: inherit; -webkit-backdrop-filter: blur(14px) saturate(1.6); backdrop-filter: blur(14px) saturate(1.6); }
+}
+:root body .networkUtilityRow :is(.searchToggle, .viewControls button, .publicControls button, .layoutControls > button, .groupMenuAnchor > button) { width: 44px !important; min-width: 0 !important; max-width: none !important; height: 40px !important; border: 0 !important; border-radius: 20px !important; background: transparent; color: var(--gx-ink); }
+:root body .publicNode.root[class][class] { z-index: 12; }
+:root body .networkUtilityRow :is(.searchToggle.active, .editLayoutButton.active, .groupsButton.active)[class] { background: var(--gx-nav-mark); color: var(--gx-gold-text); }
+:root body .otherNetworkBadge[class] { position: absolute; z-index: 70; top: 14px; inset-inline-start: 12px; height: 36px; padding: 0 12px; border: 1px solid var(--gx-nav-rim); border-radius: 18px; background: var(--gx-nav-solid); font-size: 12px; }
+:root body .breadcrumbs[class] { top: 14px; inset-inline-start: 12px; max-width: calc(100% - 172px); min-height: 36px; box-sizing: border-box; border-color: var(--gx-nav-rim); border-radius: 18px; background: var(--gx-nav-solid); }
+:root body :is(.groupsPanelHead, .groupBuilderHead, .groupManageHead)[class][class] > button[class] { width: 40px; height: 40px; font-size: 20px; }
+:root body :is(.groupsPanel, .groupBuilder)[class] { right: 0; left: auto; width: min(260px, calc(100vw - 48px)); padding: 12px; border-radius: 18px; }
+:root body :is(.groupsPanelHead, .groupBuilderHead)[class] strong { font-size: 15px; }
+:root body .groupsPanel[class] :is(p, .groupsList span, .groupManageMember, .groupManageTitleButton) { font-size: 13px; }
+:root body :is(.groupsPanel, .groupBuilder)[class] :is(small, .groupDropZone strong, .groupDraftMembers button) { font-size: 12px; }
+:root body .groupManageHead:is(div) { grid-template-columns: 40px minmax(0, 1fr) 40px; }
+:root body :is(.createGroupButton, .createFirstGroup, .groupManageUngroup):is(button) { min-height: 44px; border-radius: 12px; font-size: 14px; }
+:root body :is(.networkSearchRow, .publicSearchBar):is(div) { top: 64px; }
+:root body .networkUtilityRow :is(.searchToggle, .viewControls button, .publicControls button, .layoutControls > button, .groupMenuAnchor > button) svg { width: 20px; height: 20px; }
+:root body .networkUtilityRow :is(.compactControls, .viewControls, .layoutControls) { gap: 0; }
 :root body .nodeMeta[class] { width: max-content; }
 :root body .nodeMeta[class] :is(strong, .nodeNetworkMetric, .nodeProgressStatus) { max-width: none; font-weight: 700; font-size: var(--network-label-size, 7.4px) !important; }
+:root body .publicNode.publicNode > :is(strong, small)[class] { width: max-content; max-width: none; overflow: visible; font-weight: 700; font-size: var(--network-label-size, 7.4px); line-height: 1.3; }
+:root body .publicNode > small[class] { top: calc(100% + 7px + var(--network-label-size, 7.4px) * 1.35); }
+:root body .publicNode[data-label-above][class] > strong[class] { top: auto; bottom: calc(100% + 6px + var(--network-label-size, 7.4px) * 1.35); }
+:root body .publicNode[data-label-above][class] > small[class] { top: auto; bottom: calc(100% + 5px); }
+:root body .publicNode > small[class] svg { width: 1em; height: 1em; }
 :root body [data-label-above] .nodeMeta[class] { top: auto; bottom: calc(100% + 6px); }
 :root body .nodeMeta[class] svg { width: 1em; height: 1em; }
 

@@ -68,8 +68,8 @@ test('other-user Network stays read-only while matching My Network chrome', () =
   assert.match(publicExplorer, /className="networkUtilityRow"/);
   assert.match(publicExplorer, /className="otherNetworkBadge"/);
   assert.match(publicExplorer, /className="publicControls topControls"/);
-  assert.match(publicExplorer, /onClick=\{returnToViewedRoot\}>◎<\/button>/);
-  assert.match(publicExplorer, /const returnToViewedRoot = useCallback/);
+  assert.match(publicExplorer, /onClick=\{showOverview\}><OverviewGlyph \/><\/button>/);
+  assert.match(publicExplorer, /const showOverview = useCallback/);
   assert.match(publicExplorer, /void activate\(root, 0, 'back'\)/);
   assert.doesNotMatch(publicExplorer, /onClick=\{onBackToMine \?\? onBack\}>◎<\/button>/);
   assert.match(publicExplorer, /searchOpen \? \(/);
@@ -176,15 +176,7 @@ test('other-user Network first paint keeps the viewed root centered after real m
   );
   assert.match(
     publicExplorer,
-    /const fitPublicNetwork = useCallback[\s\S]*setView\(publicFittedView\(stageSize, points\)\)/,
-  );
-  assert.match(
-    publicExplorer,
-    /onClick=\{\(\) => \{ stopIntroForInteraction\(\); fitPublicNetwork\(true\); \}\}>⛶<\/button>/,
-  );
-  assert.match(
-    publicExplorer,
-    /const centerViewedNetwork = useCallback[\s\S]*stageSize\.width \/ 2 - CENTER_X \* current\.scale/,
+    /const showOverview = useCallback[\s\S]{0,420}fitViewedRootInPlace\(true\)/,
   );
 });
 
