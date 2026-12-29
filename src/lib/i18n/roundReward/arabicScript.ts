@@ -87,7 +87,7 @@ export const arz: RoundRewardCopy = {
 };
 
 export const ur: RoundRewardCopy = {
-  onboarding: 'نئی دعوت کے انعامات', active: 'دوستوں کی سرگرمی کے انعامات', leader: 'لیڈر کے انعامات',
+  onboarding: 'نئی دعوتیں', active: 'دوستوں کی سرگرمی', leader: 'لیڈر',
   round: 'راؤنڈ {round}', level: 'لیول {n}', thisRound: 'یہ راؤنڈ', allTime: 'کل مدت', inProgress: 'جاری',
   pool: 'راؤنڈ کا انعامی فنڈ', poolChecking: 'انعامی فنڈ چیک ہو رہا ہے', poolRetry: 'انعامی فنڈ دوبارہ چیک ہو رہا ہے', poolDelayed: 'انعامی فنڈ کی تصدیق میں تاخیر ہے', expected: 'متوقع',
   whyOnboarding: 'جب آپ کا مدعو دوست پہلا مشن مکمل کرے تو آپ کو انعام ملتا ہے۔',

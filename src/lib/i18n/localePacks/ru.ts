@@ -64,7 +64,7 @@ export const RU_LOCALE_PACK: LocalePack = {
     completeBadge: 'ЗАДАНИЕ ВЫПОЛНЕНО',
     completeTitle: 'Приглашение завершено',
     completeDescription: 'Ваш друг выполнил задания, а onboarding подтверждён.',
-    shareInvite: 'Поделиться приглашением',
+    shareInvite: 'Поделиться',
     copyLink: 'Скопировать ссылку',
     copied: 'Ссылка приглашения скопирована.',
     cancelInvite: 'Отменить приглашение',

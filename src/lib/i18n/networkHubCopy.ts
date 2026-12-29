@@ -7,7 +7,7 @@ export type NetworkHubCopy = {
 
 export const NETWORK_HUB_COPY: Record<SupportedLocale, NetworkHubCopy> = {
   en: { maintenanceTitle:'Network is being prepared', maintenanceDescription:'We are preparing the new Network experience safely. Please check again shortly.', },
-  ko: { maintenanceTitle:'네트워크를 준비하고 있어요', maintenanceDescription:'새로운 네트워크 기능을 안전하게 준비 중입니다. 잠시 후 다시 확인해 주세요.', },
+  ko: { maintenanceTitle:'네트워크를 준비하고 있어요', maintenanceDescription:'새로운 네트워크 기능을 안전하게 준비 중이에요. 잠시 후 다시 확인해 주세요.', },
   zh: { maintenanceTitle:'网络功能正在准备中', maintenanceDescription:'我们正在安全地准备新的网络体验，请稍后再试。', },
   hi: { maintenanceTitle:'नेटवर्क तैयार किया जा रहा है', maintenanceDescription:'हम नए Network अनुभव को सुरक्षित रूप से तैयार कर रहे हैं। कृपया थोड़ी देर बाद फिर देखें।', },
   es: { maintenanceTitle:'Estamos preparando Network', maintenanceDescription:'Estamos preparando de forma segura la nueva experiencia de Network. Vuelve a comprobarlo en breve.', },

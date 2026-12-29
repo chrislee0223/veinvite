@@ -50,6 +50,7 @@ test('all supported locales have every status label and explanatory warning', ()
     for (const [key, value] of Object.entries(strings)) {
       assert.ok(typeof value === 'string' && value.trim().length > 0, locale + ':' + key);
     }
-    assert.match(strings.restrictionNote, /HOLD/u);
+    assert.doesNotMatch(strings.restrictionNote, /HOLD/u, `${locale}: internal status name shown to people`);
+    if (locale !== 'en') assert.notEqual(strings.restrictionNote, HELD_MISSION_PROGRESS_COPY.en.restrictionNote, locale);
   }
 });

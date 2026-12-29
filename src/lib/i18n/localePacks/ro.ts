@@ -64,7 +64,7 @@ export const RO_LOCALE_PACK: LocalePack = {
     completeBadge: 'MISIUNI FINALIZATE',
     completeTitle: 'Invitația este finalizată',
     completeDescription: 'Prietenul tău a finalizat misiunile, iar onboardingul a fost verificat.',
-    shareInvite: 'Distribuie invitația',
+    shareInvite: 'Distribuie',
     copyLink: 'Copiază linkul',
     copied: 'Linkul de invitație a fost copiat.',
     cancelInvite: 'Anulează invitația',

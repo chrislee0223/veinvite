@@ -1,7 +1,7 @@
 import type { RoundRewardCopy } from './types.ts';
 
 export const sw: RoundRewardCopy = {
-  onboarding: 'Zawadi za Mialiko Mipya', active: 'Zawadi za Shughuli za Marafiki', leader: 'Zawadi za Kinara',
+  onboarding: 'Mialiko mipya', active: 'Shughuli za marafiki', leader: 'Kinara',
   round: 'Raundi {round}', level: 'Ngazi {n}', thisRound: 'Raundi hii', allTime: 'Zote', inProgress: 'Inaendelea',
   pool: 'Mfuko wa zawadi wa raundi', poolChecking: 'Tunakagua mfuko wa zawadi', poolRetry: 'Tunakagua tena mfuko wa zawadi', poolDelayed: 'Uthibitisho wa mfuko umechelewa', expected: 'Makadirio',
   whyOnboarding: 'Pata zawadi rafiki uliyemwalika akikamilisha jukumu la kwanza.',
@@ -44,7 +44,7 @@ export const sw: RoundRewardCopy = {
 };
 
 export const ha: RoundRewardCopy = {
-  onboarding: 'Ladan Sabbin Gayyata', active: 'Ladan Ayyukan Abokai', leader: 'Ladan Jagora',
+  onboarding: 'Sabbin gayyata', active: 'Ayyukan abokai', leader: 'Jagora',
   round: 'Zagaye {round}', level: 'Mataki {n}', thisRound: 'Wannan zagaye', allTime: 'Duka', inProgress: 'Ana ciki',
   pool: 'Asusun ladan zagaye', poolChecking: 'Ana duba asusun lada', poolRetry: 'Ana sake duba asusun lada', poolDelayed: 'Tabbatar da asusun ya yi jinkiri', expected: 'Kiyasi',
   whyOnboarding: 'Za ka samu lada idan abokin da ka gayyata ya kammala aikin farko.',

@@ -64,7 +64,7 @@ export const TE_LOCALE_PACK: LocalePack = {
     completeBadge: 'మిషన్లు పూర్తయ్యాయి',
     completeTitle: 'ఆహ్వానం పూర్తయింది',
     completeDescription: 'మీ స్నేహితుడు మిషన్లు పూర్తి చేశారు, ఆన్‌బోర్డింగ్ కూడా వెరిఫై అయింది.',
-    shareInvite: 'ఆహ్వానం షేర్ చేయండి',
+    shareInvite: 'షేర్ చేయండి',
     copyLink: 'లింక్ కాపీ చేయండి',
     copied: 'ఆహ్వాన లింక్ కాపీ అయింది.',
     cancelInvite: 'ఆహ్వానం రద్దు చేయండి',

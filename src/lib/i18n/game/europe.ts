@@ -333,7 +333,7 @@ export const GAME_COPY_EUROPE: GameCopyPack = {
   },
   el: {
     wallet: 'Πορτοφόλι',
-    apps: '3 εφαρμογές',
+    apps: '3 dApps',
     swap: 'Μετατροπή',
     vote: 'Ψήφος',
     invited: 'Σε κάλεσε ένας φίλος!',

@@ -1,7 +1,7 @@
 import type { RoundRewardCopy } from './types.ts';
 
 export const bn: RoundRewardCopy = {
-  onboarding: 'নতুন আমন্ত্রণ রিওয়ার্ড', active: 'বন্ধুদের কার্যকলাপের রিওয়ার্ড', leader: 'লিডার রিওয়ার্ড',
+  onboarding: 'নতুন আমন্ত্রণ', active: 'বন্ধুদের কার্যকলাপ', leader: 'লিডার',
   round: 'রাউন্ড {round}', level: 'লেভেল {n}', thisRound: 'এই রাউন্ড', allTime: 'সব সময়', inProgress: 'চলছে',
   pool: 'রাউন্ডের রিওয়ার্ড পুল', poolChecking: 'রিওয়ার্ড পুল যাচাই হচ্ছে', poolRetry: 'রিওয়ার্ড পুল আবার যাচাই হচ্ছে', poolDelayed: 'রিওয়ার্ড পুল নিশ্চিত হতে দেরি হচ্ছে', expected: 'আনুমানিক',
   whyOnboarding: 'আমন্ত্রিত বন্ধু প্রথম মিশন শেষ করলে আপনি রিওয়ার্ড পাবেন।',
@@ -44,7 +44,7 @@ export const bn: RoundRewardCopy = {
 };
 
 export const te: RoundRewardCopy = {
-  onboarding: 'కొత్త ఆహ్వాన రివార్డ్‌లు', active: 'స్నేహితుల యాక్టివిటీ రివార్డ్‌లు', leader: 'లీడర్ రివార్డ్‌లు',
+  onboarding: 'కొత్త ఆహ్వానాలు', active: 'స్నేహితుల యాక్టివిటీ', leader: 'లీడర్',
   round: 'రౌండ్ {round}', level: 'లెవెల్ {n}', thisRound: 'ఈ రౌండ్', allTime: 'మొత్తం', inProgress: 'జరుగుతోంది',
   pool: 'రౌండ్ రివార్డ్ పూల్', poolChecking: 'రివార్డ్ పూల్ తనిఖీ జరుగుతోంది', poolRetry: 'రివార్డ్ పూల్ మళ్లీ తనిఖీ జరుగుతోంది', poolDelayed: 'రివార్డ్ పూల్ నిర్ధారణ ఆలస్యం', expected: 'అంచనా',
   whyOnboarding: 'మీరు ఆహ్వానించిన స్నేహితుడు మొదటి మిషన్ పూర్తి చేస్తే రివార్డ్ వస్తుంది.',

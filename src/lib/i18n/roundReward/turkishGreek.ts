@@ -1,7 +1,7 @@
 import type { RoundRewardCopy } from './types.ts';
 
 export const tr: RoundRewardCopy = {
-  onboarding: 'Yeni Davet Ödülleri', active: 'Arkadaş Etkinliği Ödülleri', leader: 'Lider Ödülleri',
+  onboarding: 'Yeni davetler', active: 'Arkadaş etkinliği', leader: 'Lider',
   round: 'Tur {round}', level: 'Seviye {n}', thisRound: 'Bu tur', allTime: 'Tümü', inProgress: 'Sürüyor',
   pool: 'Turun ödül havuzu', poolChecking: 'Ödül havuzu kontrol ediliyor', poolRetry: 'Ödül havuzu yeniden kontrol ediliyor', poolDelayed: 'Ödül havuzu onayı gecikiyor', expected: 'Tahmini',
   whyOnboarding: 'Davet ettiğin arkadaşın ilk görevini tamamlayınca kazanırsın.',
@@ -44,7 +44,7 @@ export const tr: RoundRewardCopy = {
 };
 
 export const el: RoundRewardCopy = {
-  onboarding: 'Ανταμοιβές νέων προσκλήσεων', active: 'Ανταμοιβές δραστηριότητας φίλων', leader: 'Ανταμοιβές πρωτοπόρου',
+  onboarding: 'Νέες προσκλήσεις', active: 'Δραστηριότητα φίλων', leader: 'Πρωτοπόρος',
   round: 'Γύρος {round}', level: 'Επίπεδο {n}', thisRound: 'Αυτός ο γύρος', allTime: 'Συνολικά', inProgress: 'Σε εξέλιξη',
   pool: 'Ταμείο ανταμοιβών του γύρου', poolChecking: 'Έλεγχος ταμείου', poolRetry: 'Νέος έλεγχος ταμείου', poolDelayed: 'Η επιβεβαίωση του ταμείου καθυστερεί', expected: 'Εκτίμηση',
   whyOnboarding: 'Κερδίζεις όταν ένας προσκεκλημένος φίλος ολοκληρώνει την πρώτη αποστολή.',

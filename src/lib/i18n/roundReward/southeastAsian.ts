@@ -1,7 +1,7 @@
 import type { RoundRewardCopy } from './types.ts';
 
 export const id: RoundRewardCopy = {
-  onboarding: 'Reward Undangan Baru', active: 'Reward Aktivitas Teman', leader: 'Reward Pemimpin',
+  onboarding: 'Undangan baru', active: 'Aktivitas teman', leader: 'Pemimpin',
   round: 'Ronde {round}', level: 'Level {n}', thisRound: 'Ronde ini', allTime: 'Semua', inProgress: 'Berjalan',
   pool: 'Dana reward ronde ini', poolChecking: 'Memeriksa dana reward', poolRetry: 'Memeriksa ulang dana reward', poolDelayed: 'Konfirmasi dana reward tertunda', expected: 'Estimasi',
   whyOnboarding: 'Dapatkan reward saat teman yang diundang menyelesaikan misi pertama.',
@@ -44,7 +44,7 @@ export const id: RoundRewardCopy = {
 };
 
 export const vi: RoundRewardCopy = {
-  onboarding: 'Thưởng lời mời mới', active: 'Thưởng hoạt động của bạn bè', leader: 'Thưởng dẫn đầu',
+  onboarding: 'Lời mời mới', active: 'Hoạt động bạn bè', leader: 'Dẫn đầu',
   round: 'Vòng {round}', level: 'Cấp {n}', thisRound: 'Vòng này', allTime: 'Tất cả', inProgress: 'Đang diễn ra',
   pool: 'Quỹ thưởng vòng này', poolChecking: 'Đang kiểm tra quỹ thưởng', poolRetry: 'Đang kiểm tra lại quỹ thưởng', poolDelayed: 'Xác nhận quỹ thưởng bị chậm', expected: 'Ước tính',
   whyOnboarding: 'Nhận thưởng khi người bạn được mời hoàn thành nhiệm vụ đầu tiên.',

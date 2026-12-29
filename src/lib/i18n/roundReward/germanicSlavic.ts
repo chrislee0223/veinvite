@@ -1,9 +1,9 @@
 import type { RoundRewardCopy } from './types.ts';
 
 export const de: RoundRewardCopy = {
-  onboarding: 'Belohnungen für neue Einladungen', active: 'Belohnungen für Freundesaktivität', leader: 'Leader-Belohnungen',
+  onboarding: 'Neue Einladungen', active: 'Freundesaktivität', leader: 'Leader',
   round: 'Runde {round}', level: 'Stufe {n}', thisRound: 'Diese Runde', allTime: 'Gesamt', inProgress: 'Läuft',
-  pool: 'Belohnungenpool der Runde', poolChecking: 'Belohnungenpool wird geprüft', poolRetry: 'Belohnungenpool wird erneut geprüft', poolDelayed: 'Bestätigung des Belohnungenpools verzögert sich', expected: 'Geschätzt',
+  pool: 'Belohnungspool der Runde', poolChecking: 'Belohnungspool wird geprüft', poolRetry: 'Belohnungspool wird erneut geprüft', poolDelayed: 'Bestätigung des Belohnungspools verzögert sich', expected: 'Geschätzt',
   whyOnboarding: 'Du verdienst, wenn ein eingeladener Freund die erste Mission abschließt.',
   whyActive: 'Du verdienst, wenn du und durch Einladungen verbundene Freunde VeBetter nutzen und abstimmen.',
   whyLeader: 'Du verdienst mit den meisten erfolgreichen direkten Einladungen unter allen, die in dieser Runde VeBetter nutzen und abstimmen.',
@@ -17,10 +17,10 @@ export const de: RoundRewardCopy = {
   colInvited: 'Erfolge', colNewUsers: 'Neue', colActiveUsers: 'Aktiv',
   unknown: 'Unbekannt', ranksWait: 'Rangliste wird geprüft. Sie aktualisiert sich automatisch.', noResults: 'Noch keine Ergebnisse.',
   provisional: 'Vorläufig', provisionalNote: 'Vorläufig: enthält eine erfolgte Zahlung, die noch endgültig bestätigt wird.',
-  paidNote: 'Nur tatsächlich gezahlte Grundprämien. Belohnungen fürs Teilen auf X sind nicht enthalten.',
+  paidNote: 'Nur tatsächlich gezahlte Grundbelohnungen. Belohnungen fürs Teilen auf X sind nicht enthalten.',
   roundNote: 'Sortiert nach erfolgreichen neuen Einladungen. Endgültig nach Prüfung der Runde.',
   trophy: 'Leader der letzten Runde', previous: 'Zurück', next: 'Weiter',
-  rewards: 'Rundenprämien', baseTotal: 'Summe der Grundprämien', xExtra: 'Extra-Belohnung fürs Teilen auf X',
+  rewards: 'Rundenbelohnungen', baseTotal: 'Summe der Grundbelohnungen', xExtra: 'Extra-Belohnung fürs Teilen auf X',
   claimBefore: 'Hol sie dir vor Ende dieser Runde. Nicht abgeholte Belohnungen gehen zurück in den gemeinsamen Pool der nächsten Runde.',
   roundChanged: 'Die Runde hat gewechselt. Dein Abholstatus wird geprüft.',
   claimAll: 'Alles abholen', processing: 'Zahlung läuft', paid: 'Zahlung abgeschlossen',
@@ -33,18 +33,18 @@ export const de: RoundRewardCopy = {
   windowClosed: 'Die Frist zum Teilen ist vorbei. Rechtzeitig veröffentlichte Posts werden automatisch geprüft.',
   previewPost: 'X-Post ansehen', needLink: 'Du brauchst ein verbundenes X-Konto und einen Einladungslink.',
   failed: 'Das hat nicht geklappt. Bitte prüfe es noch einmal.',
-  shareQueued: 'X-Belohnung wartet auf Zahlung', sharePaid: 'X-Belohnung gezahlt', shareReturned: 'Zurück in den Belohnungenpool', shareReview: 'X-Belohnung wird geprüft',
+  shareQueued: 'X-Belohnung wartet auf Zahlung', sharePaid: 'X-Belohnung gezahlt', shareReturned: 'Zurück in den Belohnungspool', shareReview: 'X-Belohnung wird geprüft',
   unshared: 'Nicht fristgerecht geteilt', madePrivate: 'Konto innerhalb der 24 Stunden auf privat gestellt', deleted: 'Post innerhalb der 24 Stunden gelöscht', edited: 'Pflichtangaben innerhalb der 24 Stunden geändert',
-  unavailable: 'Belohnungeninfos sind nicht verfügbar.', ended: 'Die Abholfrist für Runde {round} ist vorbei. Nicht abgeholte Belohnungen gehen zurück in den gemeinsamen Pool.',
+  unavailable: 'Belohnungsinfos sind nicht verfügbar.', ended: 'Die Abholfrist für Runde {round} ist vorbei. Nicht abgeholte Belohnungen gehen zurück in den gemeinsamen Pool.',
   noticeTitle: 'Belohnungen aus Runde {round} sind da', totalNow: 'Jetzt abholbar', goClaim: 'Zum Abholen',
-  history: 'Belohnungenverlauf', viewPayment: 'Zahlung ansehen', received: 'Erhalten', xShare: 'X-Post', notPaid: 'Noch nicht gezahlt',
+  history: 'Belohnungsverlauf', viewPayment: 'Zahlung ansehen', received: 'Erhalten', xShare: 'X-Post', notPaid: 'Noch nicht gezahlt',
   historyLoading: 'Verlauf wird geladen.', historyFailed: 'Verlauf konnte nicht geladen werden.', older: 'Ältere anzeigen',
   guideTitle: 'In der nächsten Runde alles abholen',
   guideBody: 'Belohnungen stehen fest, sobald die Runde endet, in der dein Freund fertig wird. Hol sie dir gemeinsam vor Ende der nächsten Runde.',
 };
 
 export const nl: RoundRewardCopy = {
-  onboarding: 'Beloningen voor nieuwe uitnodigingen', active: 'Beloningen voor vriendenactiviteit', leader: 'Leiderbeloningen',
+  onboarding: 'Nieuwe uitnodigingen', active: 'Vriendenactiviteit', leader: 'Leider',
   round: 'Ronde {round}', level: 'Niveau {n}', thisRound: 'Deze ronde', allTime: 'Totaal', inProgress: 'Bezig',
   pool: 'Beloningspot van de ronde', poolChecking: 'Beloningspot wordt gecontroleerd', poolRetry: 'Beloningspot wordt opnieuw gecontroleerd', poolDelayed: 'Bevestiging van de pot is vertraagd', expected: 'Geschat',
   whyOnboarding: 'Je verdient als een uitgenodigde vriend de eerste missie afrondt.',
@@ -87,7 +87,7 @@ export const nl: RoundRewardCopy = {
 };
 
 export const sv: RoundRewardCopy = {
-  onboarding: 'Belöningar för nya inbjudningar', active: 'Belöningar för vänners aktivitet', leader: 'Ledarbelöningar',
+  onboarding: 'Nya inbjudningar', active: 'Vänners aktivitet', leader: 'Ledare',
   round: 'Runda {round}', level: 'Nivå {n}', thisRound: 'Denna runda', allTime: 'Totalt', inProgress: 'Pågår',
   pool: 'Rundans belöningspott', poolChecking: 'Kontrollerar potten', poolRetry: 'Kontrollerar potten igen', poolDelayed: 'Bekräftelsen av potten dröjer', expected: 'Uppskattat',
   whyOnboarding: 'Du tjänar när en inbjuden vän klarar sitt första uppdrag.',
@@ -130,7 +130,7 @@ export const sv: RoundRewardCopy = {
 };
 
 export const cs: RoundRewardCopy = {
-  onboarding: 'Odměny za nové pozvánky', active: 'Odměny za aktivitu přátel', leader: 'Odměny pro lídra',
+  onboarding: 'Nové pozvánky', active: 'Aktivita přátel', leader: 'Lídr',
   round: 'Kolo {round}', level: 'Úroveň {n}', thisRound: 'Toto kolo', allTime: 'Celkem', inProgress: 'Probíhá',
   pool: 'Fond odměn tohoto kola', poolChecking: 'Ověřujeme fond odměn', poolRetry: 'Znovu ověřujeme fond odměn', poolDelayed: 'Potvrzení fondu se zpožďuje', expected: 'Odhad',
   whyOnboarding: 'Odměnu získáš, když pozvaný přítel dokončí první misi.',
@@ -173,7 +173,7 @@ export const cs: RoundRewardCopy = {
 };
 
 export const ru: RoundRewardCopy = {
-  onboarding: 'Награды за новые приглашения', active: 'Награды за активность друзей', leader: 'Награды лидера',
+  onboarding: 'Новые приглашения', active: 'Активность друзей', leader: 'Лидер',
   round: 'Раунд {round}', level: 'Уровень {n}', thisRound: 'Этот раунд', allTime: 'Всё время', inProgress: 'Идёт',
   pool: 'Призовой фонд раунда', poolChecking: 'Проверяем фонд', poolRetry: 'Повторно проверяем фонд', poolDelayed: 'Подтверждение фонда задерживается', expected: 'Оценка',
   whyOnboarding: 'Вы получаете награду, когда приглашённый друг выполняет первую миссию.',

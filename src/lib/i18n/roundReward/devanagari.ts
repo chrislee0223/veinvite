@@ -1,7 +1,7 @@
 import type { RoundRewardCopy } from './types.ts';
 
 export const hi: RoundRewardCopy = {
-  onboarding: 'नए आमंत्रण रिवॉर्ड', active: 'दोस्तों की गतिविधि के रिवॉर्ड', leader: 'लीडर रिवॉर्ड',
+  onboarding: 'नए आमंत्रण', active: 'दोस्तों की गतिविधि', leader: 'लीडर',
   round: 'राउंड {round}', level: 'लेवल {n}', thisRound: 'यह राउंड', allTime: 'अब तक', inProgress: 'जारी',
   pool: 'राउंड का रिवॉर्ड पूल', poolChecking: 'रिवॉर्ड पूल जाँचा जा रहा है', poolRetry: 'रिवॉर्ड पूल फिर जाँचा जा रहा है', poolDelayed: 'रिवॉर्ड पूल की पुष्टि में देरी', expected: 'अनुमानित',
   whyOnboarding: 'जब आपका आमंत्रित दोस्त पहला मिशन पूरा करता है, तब आपको रिवॉर्ड मिलता है।',
@@ -44,7 +44,7 @@ export const hi: RoundRewardCopy = {
 };
 
 export const mr: RoundRewardCopy = {
-  onboarding: 'नवीन आमंत्रण रिवॉर्ड', active: 'मित्रांच्या सहभागाचे रिवॉर्ड', leader: 'लीडर रिवॉर्ड',
+  onboarding: 'नवीन आमंत्रणे', active: 'मित्रांचा सहभाग', leader: 'लीडर',
   round: 'राउंड {round}', level: 'लेव्हल {n}', thisRound: 'हा राउंड', allTime: 'एकूण काळ', inProgress: 'सुरू आहे',
   pool: 'राउंडचा रिवॉर्ड पूल', poolChecking: 'रिवॉर्ड पूल तपासत आहोत', poolRetry: 'रिवॉर्ड पूल पुन्हा तपासत आहोत', poolDelayed: 'रिवॉर्ड पूलच्या पुष्टीला उशीर', expected: 'अंदाजे',
   whyOnboarding: 'आमंत्रित मित्राने पहिले मिशन पूर्ण केल्यावर तुम्हाला रिवॉर्ड मिळतो.',

@@ -64,7 +64,7 @@ export const PT_LOCALE_PACK: LocalePack = {
     completeBadge: 'MISSÃO CONCLUÍDA',
     completeTitle: 'Convite concluído',
     completeDescription: 'Seu amigo concluiu a missão e o onboarding foi verificado.',
-    shareInvite: 'Compartilhar convite',
+    shareInvite: 'Compartilhar',
     copyLink: 'Copiar link',
     copied: 'Link do convite copiado.',
     cancelInvite: 'Cancelar convite',

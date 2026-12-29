@@ -52,7 +52,7 @@ export function WalletRoundCards({rows,locale,wallet,reload,busy}:{
   return <section aria-label={t.rewards} style={{overflowWrap:'anywhere'}}>
     {rows.map(row=><article key={row.round}>
       <div className={styles.total}>
-        <span>{t.baseTotal} · {fill(t.round,row.round)}{rewardNetwork==='testnet'&&(locale==='ko'?' · 테스트넷':' · Testnet')}</span>
+        <span>{t.baseTotal}{'\u00a0· '}<span className={styles.when}>{fill(t.round,row.round)}{rewardNetwork==='testnet'&&(locale==='ko'?' · 테스트넷':' · Testnet')}</span></span>
         <h3>{b3trText(locale,row.base)}</h3>
       </div>
       {categories.map(category=>{
@@ -65,7 +65,7 @@ export function WalletRoundCards({rows,locale,wallet,reload,busy}:{
           </div>
           {!(shareOpen(row)&&row.offers.length>0)&&row.state!=='CONFIRMED'&&part.xShareHeldWei&&part.xShareHeldWei!=='0'&&
             <div className={styles.share}>
-              {t.xExtra} · <span className={styles.when}>{b3trText(locale,part.xShareHeldWei,'+')}</span>
+              {t.xExtra}{'\u00a0· '}<span className={styles.when}>{b3trText(locale,part.xShareHeldWei,'+')}</span>
             </div>}
         </div>;
       })}
@@ -91,7 +91,7 @@ export function WalletRoundCards({rows,locale,wallet,reload,busy}:{
         {categories.map(category=>{
           const result=row.shareResults?.find(o=>o.category===category);
           if(result) return <div key={category} className={styles.item}>
-            <b>{t[category]} · <span className={styles.when}>{b3trText(locale,result.amount)}</span></b>
+            <b>{t[category]}{'\u00a0· '}<span className={styles.when}>{b3trText(locale,result.amount)}</span></b>
             <p role="status">{t[shareStatus[result.state]]}</p>
             {result.state==='RETURNED'&&result.reason&&<p>{t[returnReason[result.reason]]}</p>}
           </div>;
@@ -101,7 +101,7 @@ export function WalletRoundCards({rows,locale,wallet,reload,busy}:{
           const canShare=offer.state==='OFFERED'&&Date.parse(offer.deadline)>now;
           const text=offer.link?shareCopy({category,round:row.round,base:part.baseClaimWei,link:offer.link}):'';
           return <div key={offer.token} className={styles.item}>
-            <b>{t[category]} · <span className={styles.when}>{b3trText(locale,offer.amount)}</span></b>
+            <b>{t[category]}{'\u00a0· '}<span className={styles.when}>{b3trText(locale,offer.amount)}</span></b>
             <p>{offer.state==='HOLDING'?t.keepUntil:t.shareBy}
               {' '}<time className={styles.when} dateTime={offer.checkAt??offer.deadline}>{roundRewardTime(locale,offer.checkAt??offer.deadline)}</time></p>
             {offer.review&&<p role="status">{t.checkDelayed}</p>}

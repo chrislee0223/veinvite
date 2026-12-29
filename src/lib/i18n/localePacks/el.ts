@@ -71,7 +71,7 @@ export const EL_LOCALE_PACK: LocalePack = {
     completeBadge: 'ΟΙ ΑΠΟΣΤΟΛΕΣ ΟΛΟΚΛΗΡΩΘΗΚΑΝ',
     completeTitle: 'Η πρόσκληση ολοκληρώθηκε',
     completeDescription: 'Ο φίλος σου ολοκλήρωσε τις αποστολές και η ένταξη επαληθεύτηκε.',
-    shareInvite: 'Κοινοποίηση πρόσκλησης',
+    shareInvite: 'Κοινοποίηση',
     copyLink: 'Αντιγραφή συνδέσμου',
     copied: 'Ο σύνδεσμος πρόσκλησης αντιγράφηκε.',
     cancelInvite: 'Ακύρωση πρόσκλησης',

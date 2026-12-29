@@ -428,3 +428,23 @@ html[lang='ko'] .notice {
     margin-top: 6px;
   }
 }
+
+/* Japanese has no spaces: break between phrases, never inside a word, where the browser can. */
+html[lang='ja'] body :is(h1, h2, h3, p, strong, b, button, span, small, div, li) {
+  word-break: auto-phrase;
+  overflow-wrap: break-word;
+}
+
+/* Nastaliq lines hang low: without this room, one line touches the next. */
+html[lang='ur'] body :is(h1, h2, h3, p) {
+  line-height: 1.9;
+}
+
+/* When a label or a short line needs two lines, split it evenly instead of leaving one word alone. */
+body :is(button, a, .gx-steps li, .feedbackText, [role='alert'] span, [role='status'] span) {
+  text-wrap: balance;
+}
+
+html:is([lang='zh'], [lang='zh-tw'], [lang='ja']) body p {
+  text-wrap: balance;
+}

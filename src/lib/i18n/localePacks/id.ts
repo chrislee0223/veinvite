@@ -64,7 +64,7 @@ export const ID_LOCALE_PACK: LocalePack = {
     completeBadge: 'MISI SELESAI',
     completeTitle: 'Undangan selesai',
     completeDescription: 'Teman kamu telah menyelesaikan misi dan onboarding telah diverifikasi.',
-    shareInvite: 'Bagikan Undangan',
+    shareInvite: 'Bagikan',
     copyLink: 'Salin Tautan',
     copied: 'Tautan undangan disalin.',
     cancelInvite: 'Batalkan undangan',

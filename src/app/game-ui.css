@@ -136,6 +136,7 @@
 .gx-top .headerLanguagePickerMount, .gx-top .headerLanguagePicker { width: auto; max-width: 155px; }
 .gx-top .headerLanguageTrigger { grid-template-columns: 24px minmax(0, auto) 14px; }
 .gx-top :is(.headerLanguageTrigger, select.languageSelect) { min-height: 44px; padding: 5px 12px; border: 1px solid var(--gx-line); border-radius: 14px; background: none; color: var(--gx-ink); font-size: 13px; font-weight: 700; }
+.gx-top .headerLanguageName:lang(ur) { line-height: 2 !important; }
 .gx-top .headerLanguageMenu { border-color: var(--gx-line); background: var(--gx-bg); color: var(--gx-ink); }
 .gx-top :is(.headerLanguageOption, .headerLanguageSearch input) { color: var(--gx-ink); }
 .gx-top .headerLanguageOption.selected { border-color: var(--gx-gold-edge); background: none; color: var(--gx-gold-text); }
