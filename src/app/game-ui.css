@@ -25,6 +25,7 @@
   --gx-gold-edge: #fcc101;
   --gx-on-gold: #191919;
   --gx-bad: #ff8d9b;
+  --gx-live: #35c978;
 }
 
 :root[data-theme='light'] {
@@ -43,6 +44,7 @@
   --gx-gold-text: #806000;
   --gx-gold-edge: #a87f00;
   --gx-bad: #b3263a;
+  --gx-live: #1f9d57;
 }
 
 .gx { min-height: 100svh; width: 100%; padding: 18px 16px 32px; background: var(--gx-bg); color: var(--gx-ink); }

@@ -1,6 +1,7 @@
 import {previewV2Network,trackPreviewVisit} from '@/lib/rewards/multilevelPreviewDemand';
 import {walletRounds,observeWalletPost} from '@/lib/rewards/multilevelWalletApi';
 import {readCountryRanks} from '@/lib/rewards/countryRanks';
+import {communityTotals} from '@/lib/rewards/communityTotals';
 import {historyCursor} from '@/lib/rewards/roundRewardHistory';
 import { after, NextRequest, NextResponse } from 'next/server';
 import { enforceRateLimits } from '@/lib/rateLimitServer';
@@ -33,13 +34,13 @@ export async function GET(request:NextRequest) {
       const read=(at:number)=>supabaseAdmin.rpc('multilevel_preview_ranks_v2',{
         p_network:network,p_country:country,p_all:query.get('all')==='1',p_sort:sort,p_page:at,
       });
-      if(country) {
-        const ranks=await readCountryRanks(read,sort,page);
-        return ranks?NextResponse.json(ranks,{headers:{'Cache-Control':'no-store'}}):reply(503,'UNAVAILABLE');
-      }
-      const {data,error}=await read(page);
-      if(error||!data?.round) return reply(503,'UNAVAILABLE');
-      return NextResponse.json(data,{headers:{'Cache-Control':'no-store'}});
+      const [ranks,all]=await Promise.all([
+        country?readCountryRanks(read,sort,page):read(page).then(({data,error})=>error||!data?.round?null:data),
+        supabaseAdmin.rpc('multilevel_preview_totals_v2',{p_network:network}),
+      ]);
+      if(!ranks) return reply(503,'UNAVAILABLE');
+      // The table never fails because of the totals above it. Without them they are left out.
+      return NextResponse.json({...ranks,totals:communityTotals(all.data)},{headers:{'Cache-Control':'no-store'}});
     }
     const session=await requireWalletSession({request,expectedWallet:request.nextUrl.searchParams.get('wallet') ?? undefined});
     if(previewV2Network() && query.get('panel')==='stats') {

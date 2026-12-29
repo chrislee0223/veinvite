@@ -1,0 +1,14 @@
+/* The one large number on top of the leaderboard. No box and no dividing line. */
+.totals { width: min(100%,520px); margin: 0 auto 18px; color: var(--gx-ink); text-align: center; }
+.totals[data-wait] { visibility: hidden; }
+.totals p { margin: 0; }
+.started { font-size: .94rem; font-weight: 850; line-height: 1.35; text-wrap: balance; }
+.started b { position: relative; display: table; margin: 0 auto; color: var(--gx-gold-text); font-size: 3.5rem; font-weight: 950; line-height: 1.08; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+/* Read aloud and measured, but not seen. */
+.final { opacity: 0; }
+.running { position: absolute; inset: 0; }
+.totals .active { display: flex; align-items: center; justify-content: center; gap: 7px; margin-top: 5px; color: var(--gx-sub); font-size: .78rem; font-weight: 750; line-height: 1.4; }
+.active i { width: 8px; height: 8px; border-radius: 50%; background: var(--gx-live); animation: live 2.4s ease-in-out infinite; }
+@keyframes live { 50% { opacity: .35; } }
+@media (max-height: 700px) { .totals { margin-bottom: 12px; } .started b { font-size: 2.8rem; } }
+@media (prefers-reduced-motion: reduce) { .active i { animation: none; } }
