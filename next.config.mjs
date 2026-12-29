@@ -5,6 +5,12 @@ import { withSentryConfig } from '@sentry/nextjs/config';
 const walletLogoLoader = fileURLToPath(
   new URL('./scripts/shrink-wallet-logo-loader.cjs', import.meta.url),
 );
+const contractBytecodeLoader = fileURLToPath(
+  new URL('./scripts/drop-contract-bytecode-loader.cjs', import.meta.url),
+);
+const unusedSocialLogin = fileURLToPath(
+  new URL('./src/lib/unusedSocialLogin.ts', import.meta.url),
+);
 
 // See src/lib/stableAssetUrls.ts. Next would put this id on every file address,
 // which makes phones download unchanged files again after each deployment. The
@@ -35,6 +41,12 @@ const nextConfig = {
       test: /[\\/]@vechain[\\/]dapp-kit-ui[\\/]dist[\\/]index\.js$/,
       use: [walletLogoLoader],
     });
+    config.module.rules.push({
+      test: /[\\/]vechain-contract-types[\\/]dist[\\/].*__factory\.js$/,
+      use: [contractBytecodeLoader],
+    });
+    // See the file: a login we do not offer, but every phone downloaded.
+    config.resolve.alias['@privy-io/react-auth$'] = unusedSocialLogin;
     return config;
   },
   poweredByHeader: false,
