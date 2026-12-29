@@ -103,17 +103,22 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const rateLimitResponse = await enforceRateLimits([
-    {
-      scope: 'network_slots_wallet',
-      subject: wallet,
-      limit: 90,
-      windowSeconds: 60,
-    },
+  // Three small independent reads: asked for together, judged in the same order as before.
+  const [rateLimitResponse, surfaceEnabled, canaryWallet] = await Promise.all([
+    enforceRateLimits([
+      {
+        scope: 'network_slots_wallet',
+        subject: wallet,
+        limit: 90,
+        windowSeconds: 60,
+      },
+    ]),
+    canUseNetworkSurface('my', wallet),
+    isNetworkCanaryWallet(wallet),
   ]);
   if (rateLimitResponse) return rateLimitResponse;
 
-  if (!(await canUseNetworkSurface('my', wallet))) {
+  if (!surfaceEnabled) {
     return NextResponse.json(
       { error: 'Network is temporarily unavailable.' },
       { status: 503, headers: { 'Cache-Control': 'no-store' } },
@@ -122,7 +127,7 @@ export async function GET(request: NextRequest) {
 
   // Test-wallet-only visual states: 2/5 in progress and 5/5 completed.
   // This endpoint performs no test-data writes.
-  if (await isNetworkCanaryWallet(wallet)) {
+  if (canaryWallet) {
     return NextResponse.json(
       {
         availableSlots: 0,

@@ -46,21 +46,26 @@ export async function GET(request: NextRequest) {
     return noStoreJson({ code: 'NETWORK_SUMMARY_FAILED', error: 'Failed to validate wallet verification.' }, 500);
   }
 
-  const rateLimitResponse = await enforceRateLimits([
-    {
-      scope: 'network_summary_wallet',
-      subject: walletAddress,
-      limit: 90,
-      windowSeconds: 60,
-    },
+  // Three small independent reads: asked for together, judged in the same order as before.
+  const [rateLimitResponse, surfaceEnabled, canaryWallet] = await Promise.all([
+    enforceRateLimits([
+      {
+        scope: 'network_summary_wallet',
+        subject: walletAddress,
+        limit: 90,
+        windowSeconds: 60,
+      },
+    ]),
+    canUseNetworkSurface('my', walletAddress),
+    isNetworkCanaryWallet(walletAddress),
   ]);
   if (rateLimitResponse) return rateLimitResponse;
 
-  if (!(await canUseNetworkSurface('my', walletAddress))) {
+  if (!surfaceEnabled) {
     return noStoreJson({ code: 'NETWORK_DISABLED', error: 'Network is temporarily unavailable.' }, 503);
   }
 
-  if (await isNetworkCanaryWallet(walletAddress)) {
+  if (canaryWallet) {
     return noStoreJson(getNetworkCanarySummary());
   }
 

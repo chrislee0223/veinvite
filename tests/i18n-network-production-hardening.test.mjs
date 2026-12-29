@@ -40,7 +40,12 @@ test('Network runtime switch fails closed before chain and recursive graph work'
   assert.match(rollout, /enabled\s*=\s*false/i);
   assert.match(runtime, /export async function canUseNetworkSurface/i);
   assert.match(runtime, /return false/i);
-  const switchCheck = route.indexOf("if (!(await canUseNetworkSurface('my', rootWallet)))");
+  // The wallet must be proven before its request budget is touched, and the switch before any graph work.
+  const sessionCheck = route.indexOf('await requireWalletSession({ request, expectedWallet: rootWallet })');
+  const switchRead = route.indexOf("canUseNetworkSurface('my', rootWallet),");
+  const switchCheck = route.indexOf('if (!surfaceEnabled) {');
+  assert.ok(sessionCheck >= 0 && switchRead > sessionCheck && switchCheck > switchRead);
+  assert.match(route, /if \(rateLimitResponse\) return rateLimitResponse;[\s\S]*if \(!surfaceEnabled\) \{\s*return networkError\(\s*'NETWORK_DISABLED'/);
   const graphRead = route.indexOf(".rpc(\n        'read_referral_network_focus_v2'");
   assert.ok(switchCheck >= 0);
   assert.ok(graphRead > switchCheck);
