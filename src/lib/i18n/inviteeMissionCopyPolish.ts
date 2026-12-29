@@ -129,7 +129,7 @@ const MISSION_COPY_POLISH: Record<string, MissionCopyPolish> = {
   te: {
     appMission: '3 వేర్వేరు dApps నుంచి B3TR పొందండి',
     ready: 'సిద్ధం',
-    autoProgress: 'మిషన్ పురోగతి ఆన్-చైన్ రికార్డుల ద్వారా ఆటోమేటిక్‌గా ధృవీకరించబడుతుంది.',
+    autoProgress: 'మిషన్ పురోగతి ఆన్‌చైన్ రికార్డుల ద్వారా ఆటోమేటిక్‌గా ధృవీకరించబడుతుంది.',
   },
   sw: {
     appMission: 'Pata B3TR kutoka dApp 3 tofauti',

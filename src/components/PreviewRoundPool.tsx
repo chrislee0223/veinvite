@@ -23,7 +23,7 @@ export function PreviewRoundPool({locale,fixture,onTab}:{locale:SupportedLocale;
   const pool=current&&amount?{...current,pool:amount}:null;
   const state=response?.retry&&current?.state!=='DELAYED'?'RETRY':current?.state;
   const why={onboarding:t.whyOnboarding,active:t.whyActive,leader:t.whyLeader};
-  const title=<span className={styles.eyebrow}>{t.pool}{current?' · '+fill(t.round,current.round):''}</span>;
+  const title=<span className={styles.eyebrow}>{t.pool}{current&&<>{'\u00a0· '}<span className={styles.round}>{fill(t.round,current.round)}</span></>}</span>;
   // This round's own new-reward pool is empty, so nothing waits for its check. Round 132 replaces this by itself.
   if(current?.sharedBefore){
     const [name,leader]=firstRoundCopy(locale);
@@ -46,7 +46,7 @@ export function PreviewRoundPool({locale,fixture,onTab}:{locale:SupportedLocale;
   }
   return <section aria-label={t.pool} className={styles.pool}>
     {title}
-    <div role="status" aria-live="polite" className={styles.amount}>
+    <div role="status" aria-live="polite" className={pool?styles.amount:`${styles.amount} ${styles.checking}`}>
       {pool?<><span>{b3trText(locale,pool.pool)}</span>{expected&&<small>{t.expected}</small>}</>:poolMessage(state,t)}</div>
     {pool&&response?.retry&&<p>{poolMessage('RETRY',t)}</p>}
     {categories.map((key,i)=>{

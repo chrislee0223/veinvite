@@ -38,7 +38,7 @@ const GUIDE_NATURALNESS_PATCHES: Partial<
   },
   tr: {
     rewardDescription:
-      'Arkadaşının daveti tamamlanıp ödüle uygun olduğunda VeInvite ödülü ödeme sürecine göre otomatik olarak gönderir. Arkadaşının kullandığı yuva yeniden açılır ve yeni birini davet edebilirsin.',
+      'Arkadaşının daveti tamamlanıp ödüle uygun olduğunda VeInvite ödülü ödeme sürecine göre otomatik olarak gönderir. Arkadaşının kullandığı yer yeniden açılır ve yeni birini davet edebilirsin.',
   },
   nl: {
     rewardDescription:

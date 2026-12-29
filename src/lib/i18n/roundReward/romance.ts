@@ -1,11 +1,11 @@
 import type { RoundRewardCopy } from './types.ts';
 
 export const es: RoundRewardCopy = {
-  onboarding: 'Recompensas por nuevas invitaciones', active: 'Recompensas por actividad de amigos', leader: 'Recompensas de líder',
+  onboarding: 'Nuevas invitaciones', active: 'Actividad de amigos', leader: 'Líder',
   round: 'Ronda {round}', level: 'Nivel {n}', thisRound: 'Esta ronda', allTime: 'Histórico', inProgress: 'En curso',
   pool: 'Fondo de recompensas de la ronda', poolChecking: 'Comprobando el fondo', poolRetry: 'Comprobando de nuevo el fondo', poolDelayed: 'La confirmación del fondo se retrasa', expected: 'Estimado',
   whyOnboarding: 'Ganas cuando un amigo invitado completa su primera misión.',
-  whyActive: 'Ganas cuando tú y los amigos conectados por invitación usáis VeBetter y votáis.',
+  whyActive: 'Ganas cuando tú y los amigos conectados por invitación usan VeBetter y votan.',
   whyLeader: 'Gana quien logra más invitaciones directas entre quienes usan VeBetter y votan en esta ronda.',
   perInvite: 'Estimación por invitación directa lograda', myNetwork: 'Ver mi red', roundRanks: 'Ver el ranking de la ronda', waiting: '{n} en espera',
   levels: 'Niveles 1–5', total: 'Total', eligible: 'Válidos', activeUsers: 'Activos', rate: 'Tasa', blocked: 'Bloqueados',
@@ -23,7 +23,7 @@ export const es: RoundRewardCopy = {
   claimBefore: 'Reclámalas antes de que termine esta ronda. Lo no reclamado vuelve al fondo común de la siguiente ronda.',
   roundChanged: 'La ronda ha cambiado. Comprobando el estado de tu reclamación.',
   claimAll: 'Reclamar todo', processing: 'Pago en proceso', paid: 'Pago completado',
-  arrived: 'Ya está en tu billetera', arrivedNote: 'La confirmación final tarda de 1 a 2 horas. Después se abre la recompensa extra de X.',
+  arrived: 'Ya está en tu cartera', arrivedNote: 'La confirmación final tarda de 1 a 2 horas. Después se abre la recompensa extra de X.',
   connectFirst: 'Primero conecta tu cuenta pública de X. Después, comparte cada recompensa en 24 horas para ganar más.',
   shareHow: 'Comparte cada recompensa en X en las 24 horas siguientes al cobro y mantenla pública 24 horas. Buscamos las publicaciones automáticamente; puede tardar medio día.',
   keepUntil: 'Mantener pública hasta', shareBy: 'Compartir antes de',
@@ -43,7 +43,7 @@ export const es: RoundRewardCopy = {
 };
 
 export const pt: RoundRewardCopy = {
-  onboarding: 'Recompensas por novos convites', active: 'Recompensas por atividade de amigos', leader: 'Recompensas de líder',
+  onboarding: 'Novos convites', active: 'Atividade de amigos', leader: 'Líder',
   round: 'Rodada {round}', level: 'Nível {n}', thisRound: 'Esta rodada', allTime: 'Geral', inProgress: 'Em andamento',
   pool: 'Fundo de recompensas da rodada', poolChecking: 'Verificando o fundo', poolRetry: 'Verificando o fundo novamente', poolDelayed: 'A confirmação do fundo está atrasada', expected: 'Estimado',
   whyOnboarding: 'Você ganha quando um amigo convidado conclui a primeira missão.',
@@ -85,7 +85,7 @@ export const pt: RoundRewardCopy = {
 };
 
 export const it: RoundRewardCopy = {
-  onboarding: 'Ricompense per nuovi inviti', active: 'Ricompense per attività degli amici', leader: 'Ricompense leader',
+  onboarding: 'Nuovi inviti', active: 'Attività degli amici', leader: 'Leader',
   round: 'Round {round}', level: 'Livello {n}', thisRound: 'Questo round', allTime: 'Totale', inProgress: 'In corso',
   pool: 'Fondo ricompense del round', poolChecking: 'Verifica del fondo in corso', poolRetry: 'Nuova verifica del fondo', poolDelayed: 'Conferma del fondo in ritardo', expected: 'Stima',
   whyOnboarding: 'Guadagni quando un amico invitato completa la prima missione.',
@@ -127,7 +127,7 @@ export const it: RoundRewardCopy = {
 };
 
 export const fr: RoundRewardCopy = {
-  onboarding: 'Récompenses nouvelles invitations', active: 'Récompenses activité des amis', leader: 'Récompenses leader',
+  onboarding: 'Nouvelles invitations', active: 'Activité des amis', leader: 'Leader',
   round: 'Round {round}', level: 'Niveau {n}', thisRound: 'Ce round', allTime: 'Global', inProgress: 'En cours',
   pool: 'Cagnotte du round', poolChecking: 'Vérification de la cagnotte', poolRetry: 'Nouvelle vérification de la cagnotte', poolDelayed: 'Confirmation de la cagnotte retardée', expected: 'Estimation',
   whyOnboarding: 'Vous gagnez quand un ami invité termine sa première mission.',
@@ -149,7 +149,7 @@ export const fr: RoundRewardCopy = {
   claimBefore: 'Réclamez avant la fin de ce round. Les récompenses non réclamées reviennent à la cagnotte commune du round suivant.',
   roundChanged: 'Le round a changé. Vérification de votre réclamation.',
   claimAll: 'Tout réclamer', processing: 'Paiement en cours', paid: 'Paiement effectué',
-  arrived: 'Arrivé dans votre portefeuille', arrivedNote: 'La confirmation finale prend 1 à 2 heures. La récompense bonus X s’ouvre ensuite.',
+  arrived: 'Arrivé dans votre wallet', arrivedNote: 'La confirmation finale prend 1 à 2 heures. La récompense bonus X s’ouvre ensuite.',
   connectFirst: 'Connectez d’abord votre compte X public. Partagez ensuite chaque récompense sous 24 heures pour gagner plus.',
   shareHow: 'Partagez chaque récompense sur X dans les 24 heures suivant la réception et gardez le post public 24 heures. Les posts sont trouvés automatiquement, ce qui peut prendre une demi-journée.',
   keepUntil: 'Garder public jusqu’au', shareBy: 'Partager avant le',
@@ -169,7 +169,7 @@ export const fr: RoundRewardCopy = {
 };
 
 export const ro: RoundRewardCopy = {
-  onboarding: 'Recompense pentru invitații noi', active: 'Recompense activitate prieteni', leader: 'Recompense de lider',
+  onboarding: 'Invitații noi', active: 'Activitatea prietenilor', leader: 'Lider',
   round: 'Runda {round}', level: 'Nivelul {n}', thisRound: 'Runda aceasta', allTime: 'Total', inProgress: 'În curs',
   pool: 'Fondul de recompense al rundei', poolChecking: 'Se verifică fondul', poolRetry: 'Se verifică din nou fondul', poolDelayed: 'Confirmarea fondului întârzie', expected: 'Estimare',
   whyOnboarding: 'Câștigi când un prieten invitat termină prima misiune.',

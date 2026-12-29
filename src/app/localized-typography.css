@@ -194,13 +194,14 @@ html:is([lang='zh'], [lang='zh-tw'], [lang='ja']) :is(
 }
 
 /* Script-aware fallback stacks. These do not ship font files; they simply
- * prefer an installed system font with suitable glyph coverage. */
+ * prefer an installed system font with suitable glyph coverage. Roboto and Helvetica Neue have no
+ * Arabic letters, so they only draw digits, addresses and B3TR like everywhere else in the app. */
 html[data-locale-typography='arabic'] body {
-  font-family: "Noto Naskh Arabic", "Noto Sans Arabic", Tahoma, Arial, sans-serif;
+  font-family: Roboto, "Helvetica Neue", "Noto Naskh Arabic", "Noto Sans Arabic", Tahoma, Arial, sans-serif;
 }
 
 html[lang='ur'] body {
-  font-family: "Noto Nastaliq Urdu", "Noto Naskh Arabic", "Noto Sans Arabic", Tahoma, Arial, sans-serif;
+  font-family: Roboto, "Helvetica Neue", "Noto Nastaliq Urdu", "Noto Naskh Arabic", "Noto Sans Arabic", Tahoma, Arial, sans-serif;
 }
 
 html:is([lang='hi'], [lang='mr']) body {

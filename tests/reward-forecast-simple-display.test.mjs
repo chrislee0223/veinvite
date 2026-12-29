@@ -44,6 +44,6 @@ test('both estimate scopes retain validated metadata and use the original locali
   assert.doesNotMatch(copy, /protectedEligibility|protectedDisclaimer/);
   assert.equal((copy.match(/eligibility: '/g)||[]).length,29);
   assert.equal((copy.match(/disclaimer: '/g)||[]).length,29);
-  assert.match(copy, /친구가 모든 미션을 완료하면 받을 수 있습니다\./);
-  assert.match(copy, /예상 보상은 할당량과 참여 현황에 따라 달라질 수 있습니다\./);
+  assert.match(copy, /친구가 모든 미션을 완료하면 받을 수 있어요\./);
+  assert.match(copy, /예상 보상은 할당량과 참여 현황에 따라 달라질 수 있어요\./);
 });

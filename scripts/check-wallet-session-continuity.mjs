@@ -235,7 +235,7 @@ if (
 
 if (
   !walletSwitchCopy.includes("ko: {") ||
-  !walletSwitchCopy.includes("title: 'VeWorld에서 지갑이 변경되었어요'") ||
+  !walletSwitchCopy.includes("title: 'VeWorld에서 지갑이 바뀌었어요'") ||
   !walletSwitchCopy.includes('Record<\n  SupportedLocale')
 ) {
   failures.push(

@@ -26,8 +26,8 @@ export const REWARD_X_PROMOTION_OAUTH_FEEDBACK_COPY: Record<
     failed: "X 帳號連結失敗，請重試。",
   },
   ja: {
-    conflict: "このXアカウントは別のウォレットに連携されています。別の公開Xアカウントを接続してください。",
-    failed: "Xアカウントの接続に失敗しました。もう一度お試しください。",
+    conflict: "このXアカウントは別のウォレットに連携されています。別の公開Xアカウントを連携してください。",
+    failed: "Xアカウントの連携に失敗しました。もう一度お試しください。",
   },
   es: {
     conflict: "Esta cuenta de X está vinculada a otra cartera. Conecta otra cuenta pública de X.",
@@ -38,7 +38,7 @@ export const REWARD_X_PROMOTION_OAUTH_FEEDBACK_COPY: Record<
     failed: "Die Verbindung mit X ist fehlgeschlagen. Bitte versuche es erneut.",
   },
   fr: {
-    conflict: "Ce compte X est lié à un autre portefeuille. Connectez un autre compte X public.",
+    conflict: "Ce compte X est lié à un autre wallet. Connectez un autre compte X public.",
     failed: "La connexion au compte X a échoué. Veuillez réessayer.",
   },
   it: {
@@ -62,7 +62,7 @@ export const REWARD_X_PROMOTION_OAUTH_FEEDBACK_COPY: Record<
     failed: "Не удалось подключить аккаунт X. Попробуйте снова.",
   },
   id: {
-    conflict: "Akun X ini terhubung ke dompet lain. Hubungkan akun X publik lainnya.",
+    conflict: "Akun X ini terhubung ke wallet lain. Hubungkan akun X publik lainnya.",
     failed: "Gagal menghubungkan akun X. Silakan coba lagi.",
   },
   vi: {
@@ -110,7 +110,7 @@ export const REWARD_X_PROMOTION_OAUTH_FEEDBACK_COPY: Record<
     failed: "X ఖాతాను కనెక్ట్ చేయలేకపోయాం. మళ్లీ ప్రయత్నించండి.",
   },
   sw: {
-    conflict: "Akaunti hii ya X imeunganishwa na pochi nyingine. Unganisha akaunti nyingine ya X ya umma.",
+    conflict: "Akaunti hii ya X imeunganishwa na wallet nyingine. Unganisha akaunti nyingine ya X ya umma.",
     failed: "Imeshindikana kuunganisha akaunti ya X. Jaribu tena.",
   },
   ha: {

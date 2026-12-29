@@ -58,7 +58,7 @@ test('external links, wallet chip, and notification bell share the same interact
 test('all header action badges switch to compact sizing at the same 560px breakpoint', () => {
   const mediumStart = headerSource.indexOf('@media (max-width:640px)');
   const compactStart = headerSource.indexOf('@media (max-width:560px)');
-  const narrowStart = headerSource.indexOf('@media (max-width:360px)');
+  const narrowStart = headerSource.indexOf('@media (max-width:340px)');
 
   assert.ok(mediumStart >= 0 && compactStart > mediumStart && narrowStart > compactStart);
 

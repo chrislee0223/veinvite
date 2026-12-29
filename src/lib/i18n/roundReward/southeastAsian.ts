@@ -1,16 +1,16 @@
 import type { RoundRewardCopy } from './types.ts';
 
 export const id: RoundRewardCopy = {
-  onboarding: 'Reward Undangan Baru', active: 'Reward Aktivitas Teman', leader: 'Reward Pemimpin',
+  onboarding: 'Undangan baru', active: 'Aktivitas teman', leader: 'Pemimpin',
   round: 'Ronde {round}', level: 'Level {n}', thisRound: 'Ronde ini', allTime: 'Semua', inProgress: 'Berjalan',
   pool: 'Dana reward ronde ini', poolChecking: 'Memeriksa dana reward', poolRetry: 'Memeriksa ulang dana reward', poolDelayed: 'Konfirmasi dana reward tertunda', expected: 'Estimasi',
   whyOnboarding: 'Dapatkan reward saat teman yang diundang menyelesaikan misi pertama.',
-  whyActive: 'Dapatkan reward saat Anda dan teman yang terhubung lewat undangan memakai VeBetter dan memberikan suara.',
-  whyLeader: 'Dapatkan reward jika undangan langsung Anda paling banyak berhasil di antara pengundang yang memakai VeBetter dan memberikan suara di ronde ini.',
+  whyActive: 'Dapatkan reward saat kamu dan teman yang terhubung lewat undangan memakai VeBetter dan memberikan suara.',
+  whyLeader: 'Dapatkan reward jika undangan langsung kamu paling banyak berhasil di antara pengundang yang memakai VeBetter dan memberikan suara di ronde ini.',
   perInvite: 'Estimasi per undangan langsung yang berhasil', myNetwork: 'Lihat jaringan saya', roundRanks: 'Lihat peringkat ronde', waiting: '{n} menunggu',
   levels: 'Level 1–5', total: 'Total', eligible: 'Valid', activeUsers: 'Aktif', rate: 'Rasio', blocked: 'Diblokir',
   estimate: 'Estimasi reward aktivitas teman',
-  unlockHint: 'Anda bisa mendapatkannya setelah menerima reward dApp dan memberikan suara di ronde ini.',
+  unlockHint: 'Kamu bisa mendapatkannya setelah menerima reward dApp dan memberikan suara di ronde ini.',
   rateHint: 'Rasio tidak menghitung pengguna yang baru bergabung di ronde ini.', estimateHint: 'Estimasi diperbarui secara berkala.',
   board: 'Peringkat', inviters: 'Pengundang', countries: 'Negara', allResults: 'Semua hasil',
   colTotal: 'Total', colOnboarding: 'Baru', colActive: 'Aktivitas', colLeader: 'Pemimpin',
@@ -21,10 +21,10 @@ export const id: RoundRewardCopy = {
   trophy: 'Pemimpin ronde lalu', previous: 'Sebelumnya', next: 'Berikutnya',
   rewards: 'Reward ronde', baseTotal: 'Total reward dasar', xExtra: 'Reward tambahan jika dibagikan di X',
   claimBefore: 'Klaim sebelum ronde ini berakhir. Reward yang tidak diklaim kembali ke dana bersama ronde berikutnya.',
-  roundChanged: 'Ronde sudah berganti. Memeriksa status klaim Anda.',
+  roundChanged: 'Ronde sudah berganti. Memeriksa status klaim kamu.',
   claimAll: 'Klaim semua', processing: 'Pembayaran diproses', paid: 'Pembayaran selesai',
-  arrived: 'Sudah masuk ke dompetmu', arrivedNote: 'Konfirmasi akhir perlu 1–2 jam. Setelah itu hadiah tambahan X terbuka.',
-  connectFirst: 'Hubungkan akun X publik Anda dulu. Lalu bagikan setiap reward dalam 24 jam untuk mendapat lebih banyak.',
+  arrived: 'Sudah masuk ke wallet kamu', arrivedNote: 'Konfirmasi akhir perlu 1–2 jam. Setelah itu reward tambahan X terbuka.',
+  connectFirst: 'Hubungkan akun X publik kamu dulu. Lalu bagikan setiap reward dalam 24 jam untuk mendapat lebih banyak.',
   shareHow: 'Bagikan setiap reward di X dalam 24 jam setelah diterima dan biarkan publik selama 24 jam. Postingan ditemukan otomatis, bisa memakan waktu sekitar setengah hari.',
   keepUntil: 'Biarkan publik sampai', shareBy: 'Bagikan sebelum',
   checkDelayed: 'Verifikasi X tertunda. Kami akan memeriksa lagi sebelum membayar atau mengembalikan reward ini.',
@@ -39,11 +39,11 @@ export const id: RoundRewardCopy = {
   history: 'Riwayat reward', viewPayment: 'Lihat pembayaran', received: 'Diterima', xShare: 'Berbagi di X', notPaid: 'Belum dibayar',
   historyLoading: 'Memuat riwayat.', historyFailed: 'Riwayat tidak dapat dimuat.', older: 'Lihat sebelumnya',
   guideTitle: 'Klaim sekaligus di ronde berikutnya',
-  guideBody: 'Reward dipastikan setelah ronde saat teman Anda selesai berakhir. Klaim semuanya sebelum ronde berikutnya berakhir.',
+  guideBody: 'Reward dipastikan setelah ronde saat teman kamu selesai berakhir. Klaim semuanya sebelum ronde berikutnya berakhir.',
 };
 
 export const vi: RoundRewardCopy = {
-  onboarding: 'Thưởng lời mời mới', active: 'Thưởng hoạt động của bạn bè', leader: 'Thưởng dẫn đầu',
+  onboarding: 'Lời mời mới', active: 'Hoạt động bạn bè', leader: 'Dẫn đầu',
   round: 'Vòng {round}', level: 'Cấp {n}', thisRound: 'Vòng này', allTime: 'Tất cả', inProgress: 'Đang diễn ra',
   pool: 'Quỹ thưởng vòng này', poolChecking: 'Đang kiểm tra quỹ thưởng', poolRetry: 'Đang kiểm tra lại quỹ thưởng', poolDelayed: 'Xác nhận quỹ thưởng bị chậm', expected: 'Ước tính',
   whyOnboarding: 'Nhận thưởng khi người bạn được mời hoàn thành nhiệm vụ đầu tiên.',

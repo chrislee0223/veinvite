@@ -19,7 +19,7 @@ export const WALLET_SWITCH_COPY: Record<
     chooseAnother: 'Choose another wallet',
   },
   ko: {
-    title: 'VeWorld에서 지갑이 변경되었어요',
+    title: 'VeWorld에서 지갑이 바뀌었어요',
     description:
       '현재 VeWorld에는 이전과 다른 지갑이 연결되어 있어요. 이 지갑으로 계속하거나 다른 지갑을 선택할 수 있어요.',
     continueCurrent: '현재 지갑으로 계속',
@@ -75,11 +75,11 @@ export const WALLET_SWITCH_COPY: Record<
     chooseAnother: 'Andere wallet kiezen',
   },
   de: {
-    title: 'Dein VeWorld-Wallet wurde gewechselt',
+    title: 'Deine VeWorld-Wallet wurde gewechselt',
     description:
-      'VeWorld ist jetzt mit einem anderen Wallet verbunden. Fahre mit diesem Wallet fort oder wähle ein anderes.',
-    continueCurrent: 'Mit aktuellem Wallet fortfahren',
-    chooseAnother: 'Anderes Wallet wählen',
+      'VeWorld ist jetzt mit einer anderen Wallet verbunden. Fahre mit dieser Wallet fort oder wähle eine andere.',
+    continueCurrent: 'Mit aktueller Wallet fortfahren',
+    chooseAnother: 'Andere Wallet wählen',
   },
   fr: {
     title: 'Le wallet VeWorld a changé',
@@ -117,11 +117,11 @@ export const WALLET_SWITCH_COPY: Record<
     chooseAnother: 'Выбрать другой кошелёк',
   },
   id: {
-    title: 'Dompet di VeWorld berubah',
+    title: 'Wallet di VeWorld berubah',
     description:
-      'VeWorld sekarang terhubung ke dompet yang berbeda. Lanjutkan dengan dompet saat ini atau pilih dompet lain.',
-    continueCurrent: 'Lanjutkan dengan dompet saat ini',
-    chooseAnother: 'Pilih dompet lain',
+      'VeWorld sekarang terhubung ke wallet yang berbeda. Lanjutkan dengan wallet saat ini atau pilih wallet lain.',
+    continueCurrent: 'Lanjutkan dengan wallet saat ini',
+    chooseAnother: 'Pilih wallet lain',
   },
   vi: {
     title: 'Ví trong VeWorld đã thay đổi',
@@ -152,11 +152,11 @@ export const WALLET_SWITCH_COPY: Record<
     chooseAnother: 'Alege alt portofel',
   },
   ur: {
-    title: 'VeWorld میں والٹ تبدیل ہو گیا ہے',
+    title: 'VeWorld میں والیٹ تبدیل ہو گیا ہے',
     description:
-      'VeWorld اب ایک مختلف والٹ سے منسلک ہے۔ موجودہ والٹ کے ساتھ جاری رکھیں یا دوسرا والٹ منتخب کریں۔',
-    continueCurrent: 'موجودہ والٹ کے ساتھ جاری رکھیں',
-    chooseAnother: 'دوسرا والٹ منتخب کریں',
+      'VeWorld اب ایک مختلف والیٹ سے منسلک ہے۔ موجودہ والیٹ کے ساتھ جاری رکھیں یا دوسرا والیٹ منتخب کریں۔',
+    continueCurrent: 'موجودہ والیٹ کے ساتھ جاری رکھیں',
+    chooseAnother: 'دوسرا والیٹ منتخب کریں',
   },
   pcm: {
     title: 'Your VeWorld wallet don change',
@@ -194,10 +194,10 @@ export const WALLET_SWITCH_COPY: Record<
     chooseAnother: 'Chagua wallet nyingine',
   },
   ha: {
-    title: 'An canza wallet a VeWorld',
+    title: 'An canza walat a VeWorld',
     description:
       'VeWorld yanzu yana haɗe da wani walat daban. Ci gaba da walat na yanzu ko zaɓi wani.',
-    continueCurrent: 'Ci gaba da wallet na yanzu',
+    continueCurrent: 'Ci gaba da walat na yanzu',
     chooseAnother: 'Zaɓi wani walat',
   },
   el: {

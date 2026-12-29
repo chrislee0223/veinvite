@@ -156,7 +156,7 @@ const NETWORK_NATIVE_REVIEW: Record<SupportedLocale, NetworkNativeReviewPatch> =
       maintenanceTitle: 'Jaringan sedang disiapkan',
       maintenanceDescription: 'Kami sedang menyiapkan pengalaman jaringan baru dengan aman. Silakan cek lagi sebentar lagi.',
     },
-    network: { title: 'Jaringan Anda akan segera tersedia' },
+    network: { title: 'Jaringan kamu akan segera tersedia' },
   },
   vi: {
     canary: { hintView: 'Nhấn và giữ một người để chỉnh sửa · kéo màn hình để di chuyển · chụm hai ngón tay để phóng to hoặc thu nhỏ' },
@@ -247,12 +247,12 @@ const NETWORK_NATIVE_REVIEW: Record<SupportedLocale, NetworkNativeReviewPatch> =
     network: { title: 'Cibiyar sadarwarka za ta kasance a shirye nan ba da jimawa ba' },
   },
   el: {
-    canary: { hintView: 'Πατήστε παρατεταμένα ένα άτομο για επεξεργασία · σύρετε την οθόνη για μετακίνηση · κάντε ζουμ με δύο δάχτυλα' },
+    canary: { hintView: 'Πάτησε παρατεταμένα ένα άτομο για επεξεργασία · σύρε την οθόνη για μετακίνηση · κάνε ζουμ με δύο δάχτυλα' },
     hub: {
       maintenanceTitle: 'Το δίκτυο προετοιμάζεται',
-      maintenanceDescription: 'Προετοιμάζουμε με ασφάλεια τη νέα εμπειρία δικτύου. Δοκιμάστε ξανά σε λίγο.',
+      maintenanceDescription: 'Προετοιμάζουμε με ασφάλεια τη νέα εμπειρία δικτύου. Δοκίμασε ξανά σε λίγο.',
     },
-    network: { title: 'Το δίκτυό σας θα είναι σύντομα διαθέσιμο' },
+    network: { title: 'Το δίκτυό σου θα είναι σύντομα διαθέσιμο' },
   },
   cs: {
     canary: { hintView: 'Podrž člověka pro úpravy · táhni obrazovku · sevřením prstů měň přiblížení' },

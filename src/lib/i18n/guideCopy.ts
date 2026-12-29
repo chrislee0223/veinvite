@@ -48,7 +48,7 @@ export const GUIDE_COPY: Record<Locale, GuideCopy> = {
     inviteStepTitle: 'एक दोस्त को आमंत्रित करें',
     eligibilityTitle: 'कौन भाग ले सकता है?',
     newTitle: 'नया उपयोगकर्ता',
-    returningTitle: 'वापसी करने वाला उपयोगकर्ता',
+    returningTitle: 'लौटने वाला उपयोगकर्ता',
     countTitle: 'सार्वजनिक आँकड़ों में क्या गिना जाता है',
   },
   es: {

@@ -1,15 +1,15 @@
 import type { RoundRewardCopy } from './types.ts';
 
 export const de: RoundRewardCopy = {
-  onboarding: 'Prämien für neue Einladungen', active: 'Prämien für Freundesaktivität', leader: 'Leader-Prämien',
+  onboarding: 'Neue Einladungen', active: 'Freundesaktivität', leader: 'Leader',
   round: 'Runde {round}', level: 'Stufe {n}', thisRound: 'Diese Runde', allTime: 'Gesamt', inProgress: 'Läuft',
-  pool: 'Prämienpool der Runde', poolChecking: 'Prämienpool wird geprüft', poolRetry: 'Prämienpool wird erneut geprüft', poolDelayed: 'Bestätigung des Prämienpools verzögert sich', expected: 'Geschätzt',
+  pool: 'Belohnungspool der Runde', poolChecking: 'Belohnungspool wird geprüft', poolRetry: 'Belohnungspool wird erneut geprüft', poolDelayed: 'Bestätigung des Belohnungspools verzögert sich', expected: 'Geschätzt',
   whyOnboarding: 'Du verdienst, wenn ein eingeladener Freund die erste Mission abschließt.',
   whyActive: 'Du verdienst, wenn du und durch Einladungen verbundene Freunde VeBetter nutzen und abstimmen.',
   whyLeader: 'Du verdienst mit den meisten erfolgreichen direkten Einladungen unter allen, die in dieser Runde VeBetter nutzen und abstimmen.',
   perInvite: 'Schätzung pro erfolgreicher direkter Einladung', myNetwork: 'Mein Netzwerk ansehen', roundRanks: 'Rangliste der Runde', waiting: '{n} warten',
   levels: 'Stufen 1–5', total: 'Gesamt', eligible: 'Gültig', activeUsers: 'Aktiv', rate: 'Quote', blocked: 'Gesperrt',
-  estimate: 'Geschätzte Prämie für Freundesaktivität',
+  estimate: 'Geschätzte Belohnung für Freundesaktivität',
   unlockHint: 'Du kannst sie erhalten, wenn du in dieser Runde eine dApp-Belohnung bekommst und abstimmst.',
   rateHint: 'Die Quote zählt neue Nutzer dieser Runde nicht mit.', estimateHint: 'Schätzungen werden regelmäßig aktualisiert.',
   board: 'Rangliste', inviters: 'Einlader', countries: 'Länder', allResults: 'Alle Ergebnisse',
@@ -17,33 +17,33 @@ export const de: RoundRewardCopy = {
   colInvited: 'Erfolge', colNewUsers: 'Neue', colActiveUsers: 'Aktiv',
   unknown: 'Unbekannt', ranksWait: 'Rangliste wird geprüft. Sie aktualisiert sich automatisch.', noResults: 'Noch keine Ergebnisse.',
   provisional: 'Vorläufig', provisionalNote: 'Vorläufig: enthält eine erfolgte Zahlung, die noch endgültig bestätigt wird.',
-  paidNote: 'Nur tatsächlich gezahlte Grundprämien. Prämien fürs Teilen auf X sind nicht enthalten.',
+  paidNote: 'Nur tatsächlich gezahlte Grundbelohnungen. Belohnungen fürs Teilen auf X sind nicht enthalten.',
   trophy: 'Leader der letzten Runde', previous: 'Zurück', next: 'Weiter',
-  rewards: 'Rundenprämien', baseTotal: 'Summe der Grundprämien', xExtra: 'Extra-Prämie fürs Teilen auf X',
-  claimBefore: 'Hol sie dir vor Ende dieser Runde. Nicht abgeholte Prämien gehen zurück in den gemeinsamen Pool der nächsten Runde.',
+  rewards: 'Rundenbelohnungen', baseTotal: 'Summe der Grundbelohnungen', xExtra: 'Extra-Belohnung fürs Teilen auf X',
+  claimBefore: 'Hol sie dir vor Ende dieser Runde. Nicht abgeholte Belohnungen gehen zurück in den gemeinsamen Pool der nächsten Runde.',
   roundChanged: 'Die Runde hat gewechselt. Dein Abholstatus wird geprüft.',
   claimAll: 'Alles abholen', processing: 'Zahlung läuft', paid: 'Zahlung abgeschlossen',
   arrived: 'In deiner Wallet angekommen', arrivedNote: 'Die endgültige Bestätigung dauert 1 bis 2 Stunden. Danach wird die X-Zusatzbelohnung freigeschaltet.',
-  connectFirst: 'Verbinde zuerst dein öffentliches X-Konto. Teile dann jede Prämie innerhalb von 24 Stunden, um mehr zu verdienen.',
-  shareHow: 'Teile jede Prämie innerhalb von 24 Stunden nach Erhalt auf X und lass den Post 24 Stunden öffentlich. Posts werden automatisch gefunden, das kann etwa einen halben Tag dauern.',
+  connectFirst: 'Verbinde zuerst dein öffentliches X-Konto. Teile dann jede Belohnung innerhalb von 24 Stunden, um mehr zu verdienen.',
+  shareHow: 'Teile jede Belohnung innerhalb von 24 Stunden nach Erhalt auf X und lass den Post 24 Stunden öffentlich. Posts werden automatisch gefunden, das kann etwa einen halben Tag dauern.',
   keepUntil: 'Öffentlich lassen bis', shareBy: 'Teilen bis',
-  checkDelayed: 'Die Prüfung auf X verzögert sich. Wir prüfen erneut, bevor wir diese Prämie zahlen oder zurückführen.',
+  checkDelayed: 'Die Prüfung auf X verzögert sich. Wir prüfen erneut, bevor wir diese Belohnung zahlen oder zurückführen.',
   postFound: 'Post gefunden · Lass ihn 24 Stunden öffentlich, dann wird automatisch gezahlt.',
   windowClosed: 'Die Frist zum Teilen ist vorbei. Rechtzeitig veröffentlichte Posts werden automatisch geprüft.',
   previewPost: 'X-Post ansehen', needLink: 'Du brauchst ein verbundenes X-Konto und einen Einladungslink.',
   failed: 'Das hat nicht geklappt. Bitte prüfe es noch einmal.',
-  shareQueued: 'X-Prämie wartet auf Zahlung', sharePaid: 'X-Prämie gezahlt', shareReturned: 'Zurück in den Prämienpool', shareReview: 'X-Prämie wird geprüft',
+  shareQueued: 'X-Belohnung wartet auf Zahlung', sharePaid: 'X-Belohnung gezahlt', shareReturned: 'Zurück in den Belohnungspool', shareReview: 'X-Belohnung wird geprüft',
   unshared: 'Nicht fristgerecht geteilt', madePrivate: 'Konto innerhalb der 24 Stunden auf privat gestellt', deleted: 'Post innerhalb der 24 Stunden gelöscht', edited: 'Pflichtangaben innerhalb der 24 Stunden geändert',
-  unavailable: 'Prämieninfos sind nicht verfügbar.', ended: 'Die Abholfrist für Runde {round} ist vorbei. Nicht abgeholte Prämien gehen zurück in den gemeinsamen Pool.',
-  noticeTitle: 'Prämien aus Runde {round} sind da', totalNow: 'Jetzt abholbar', goClaim: 'Zum Abholen',
-  history: 'Prämienverlauf', viewPayment: 'Zahlung ansehen', received: 'Erhalten', xShare: 'X-Post', notPaid: 'Noch nicht gezahlt',
+  unavailable: 'Belohnungsinfos sind nicht verfügbar.', ended: 'Die Abholfrist für Runde {round} ist vorbei. Nicht abgeholte Belohnungen gehen zurück in den gemeinsamen Pool.',
+  noticeTitle: 'Belohnungen aus Runde {round} sind da', totalNow: 'Jetzt abholbar', goClaim: 'Zum Abholen',
+  history: 'Belohnungsverlauf', viewPayment: 'Zahlung ansehen', received: 'Erhalten', xShare: 'X-Post', notPaid: 'Noch nicht gezahlt',
   historyLoading: 'Verlauf wird geladen.', historyFailed: 'Verlauf konnte nicht geladen werden.', older: 'Ältere anzeigen',
   guideTitle: 'In der nächsten Runde alles abholen',
-  guideBody: 'Prämien stehen fest, sobald die Runde endet, in der dein Freund fertig wird. Hol sie dir gemeinsam vor Ende der nächsten Runde.',
+  guideBody: 'Belohnungen stehen fest, sobald die Runde endet, in der dein Freund fertig wird. Hol sie dir gemeinsam vor Ende der nächsten Runde.',
 };
 
 export const nl: RoundRewardCopy = {
-  onboarding: 'Beloningen voor nieuwe uitnodigingen', active: 'Beloningen voor vriendenactiviteit', leader: 'Leiderbeloningen',
+  onboarding: 'Nieuwe uitnodigingen', active: 'Vriendenactiviteit', leader: 'Leider',
   round: 'Ronde {round}', level: 'Niveau {n}', thisRound: 'Deze ronde', allTime: 'Totaal', inProgress: 'Bezig',
   pool: 'Beloningspot van de ronde', poolChecking: 'Beloningspot wordt gecontroleerd', poolRetry: 'Beloningspot wordt opnieuw gecontroleerd', poolDelayed: 'Bevestiging van de pot is vertraagd', expected: 'Geschat',
   whyOnboarding: 'Je verdient als een uitgenodigde vriend de eerste missie afrondt.',
@@ -85,7 +85,7 @@ export const nl: RoundRewardCopy = {
 };
 
 export const sv: RoundRewardCopy = {
-  onboarding: 'Belöningar för nya inbjudningar', active: 'Belöningar för vänners aktivitet', leader: 'Ledarbelöningar',
+  onboarding: 'Nya inbjudningar', active: 'Vänners aktivitet', leader: 'Ledare',
   round: 'Runda {round}', level: 'Nivå {n}', thisRound: 'Denna runda', allTime: 'Totalt', inProgress: 'Pågår',
   pool: 'Rundans belöningspott', poolChecking: 'Kontrollerar potten', poolRetry: 'Kontrollerar potten igen', poolDelayed: 'Bekräftelsen av potten dröjer', expected: 'Uppskattat',
   whyOnboarding: 'Du tjänar när en inbjuden vän klarar sitt första uppdrag.',
@@ -127,7 +127,7 @@ export const sv: RoundRewardCopy = {
 };
 
 export const cs: RoundRewardCopy = {
-  onboarding: 'Odměny za nové pozvánky', active: 'Odměny za aktivitu přátel', leader: 'Odměny pro lídra',
+  onboarding: 'Nové pozvánky', active: 'Aktivita přátel', leader: 'Lídr',
   round: 'Kolo {round}', level: 'Úroveň {n}', thisRound: 'Toto kolo', allTime: 'Celkem', inProgress: 'Probíhá',
   pool: 'Fond odměn tohoto kola', poolChecking: 'Ověřujeme fond odměn', poolRetry: 'Znovu ověřujeme fond odměn', poolDelayed: 'Potvrzení fondu se zpožďuje', expected: 'Odhad',
   whyOnboarding: 'Odměnu získáš, když pozvaný přítel dokončí první misi.',
@@ -169,7 +169,7 @@ export const cs: RoundRewardCopy = {
 };
 
 export const ru: RoundRewardCopy = {
-  onboarding: 'Награды за новые приглашения', active: 'Награды за активность друзей', leader: 'Награды лидера',
+  onboarding: 'Новые приглашения', active: 'Активность друзей', leader: 'Лидер',
   round: 'Раунд {round}', level: 'Уровень {n}', thisRound: 'Этот раунд', allTime: 'Всё время', inProgress: 'Идёт',
   pool: 'Призовой фонд раунда', poolChecking: 'Проверяем фонд', poolRetry: 'Повторно проверяем фонд', poolDelayed: 'Подтверждение фонда задерживается', expected: 'Оценка',
   whyOnboarding: 'Вы получаете награду, когда приглашённый друг выполняет первую миссию.',
@@ -180,7 +180,7 @@ export const ru: RoundRewardCopy = {
   estimate: 'Оценка награды за активность друзей',
   unlockHint: 'Её можно получить, если в этом раунде вы получите награду в dApp и проголосуете.',
   rateHint: 'Доля не учитывает тех, кто пришёл в этом раунде.', estimateHint: 'Оценки регулярно обновляются.',
-  board: 'Рейтинг', inviters: 'Участники', countries: 'Страны', allResults: 'За всё время',
+  board: 'Рейтинг', inviters: 'Приглашающие', countries: 'Страны', allResults: 'За всё время',
   colTotal: 'Всего', colOnboarding: 'Новые', colActive: 'Активность', colLeader: 'Лидер',
   colInvited: 'Успешно', colNewUsers: 'Новые', colActiveUsers: 'Активны',
   unknown: 'Неизвестно', ranksWait: 'Проверяем рейтинг. Он обновится автоматически.', noResults: 'Результатов пока нет.',
@@ -193,7 +193,7 @@ export const ru: RoundRewardCopy = {
   claimAll: 'Забрать всё', processing: 'Выплата обрабатывается', paid: 'Выплачено',
   arrived: 'Уже в вашем кошельке', arrivedNote: 'Окончательное подтверждение занимает 1–2 часа. Затем откроется дополнительная награда за X.',
   connectFirst: 'Сначала подключите открытый аккаунт X. Затем поделитесь каждой наградой в течение 24 часов, чтобы получить больше.',
-  shareHow: 'Поделитесь каждой наградой в X в течение 24 часов после получения и не закрывайте публикацию 24 часа. Мы найдём её автоматически, это может занять около полудня.',
+  shareHow: 'Поделитесь каждой наградой в X в течение 24 часов после получения и не закрывайте публикацию 24 часа. Мы найдём её автоматически, это может занять примерно полдня.',
   keepUntil: 'Не закрывать до', shareBy: 'Поделиться до',
   checkDelayed: 'Проверка в X задерживается. Мы проверим ещё раз, прежде чем выплатить или вернуть эту награду.',
   postFound: 'Публикация найдена · Не закрывайте её 24 часа, и выплата придёт автоматически.',
