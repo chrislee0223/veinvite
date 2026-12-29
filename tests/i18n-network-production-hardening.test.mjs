@@ -98,7 +98,7 @@ test('Network canvas controls are localized for every supported locale and the g
   assert.match(network, /<NetworkWalletIdentity[\s\S]*address=\{currentData\.focusWallet\}[\s\S]*root[\s\S]*showLabel=\{false\}/i);
   assert.doesNotMatch(network, /focusYouLabel/i);
   assert.match(network, /className="fitButton"[^>]*[\s\S]{0,40}aria-label=\{c\.centerNetwork\}/i);
-  assert.match(network, /\{c\.expandBranch\}/i);
+  assert.match(network, /label: c\.expandBranch/);
   assert.doesNotMatch(network, /scaleX\(-1\)/i);
   assert.match(network, /className="groupsPanel"[^>]*dir=\{profileDirection\}/i);
   assert.match(network, /className="groupBuilder"[^>]*dir=\{profileDirection\}/i);

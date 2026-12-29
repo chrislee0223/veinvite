@@ -90,7 +90,7 @@ export default function QaNetworkSlotVisualPage() {
           }}
         >
           <PublicNetworkInviteSlotEdges
-              elasticScope=""
+            elasticScope=""
             slots={SLOT_PROBE}
             centerX={180}
             rootY={128}

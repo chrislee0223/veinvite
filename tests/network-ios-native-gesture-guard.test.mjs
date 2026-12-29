@@ -36,14 +36,14 @@ test('My Network and other-user Network both suppress native selection/callout o
   assert.match(publicNetwork, /onDragStart=\{\(event\) => event\.preventDefault\(\)\}/);
 });
 
-test('Network gesture hardening preserves native editing and intentional address selection', () => {
+test('Network gesture hardening preserves native editing and intentional address selection', async () => {
   assert.match(
     publicNetwork,
     /\.publicSearchBar>input\{[^}]*user-select:text[^}]*-webkit-user-select:text[^}]*-webkit-touch-callout:default/,
   );
   assert.match(
-    publicNetwork,
-    /\.profileAddress span\{[^}]*user-select:text[^}]*-webkit-user-select:text[^}]*-webkit-touch-callout:default/,
+    await readFile('src/components/NetworkFriendCard.module.css', 'utf8'),
+    /\.who a,[^}]*user-select: text;\s*-webkit-user-select: text;\s*-webkit-touch-callout: default/,
   );
   assert.match(
     myNetwork,
@@ -56,10 +56,6 @@ test('Network gesture hardening preserves native editing and intentional address
   assert.match(
     myNetwork,
     /\.groupBuilder>input\{[^}]*user-select:text[^}]*-webkit-user-select:text[^}]*-webkit-touch-callout:default/,
-  );
-  assert.match(
-    myNetwork,
-    /\.profileAddress\{[^}]*user-select:text[^}]*-webkit-user-select:text[^}]*-webkit-touch-callout:default/,
   );
 });
 

@@ -53,6 +53,11 @@ const qaFiles = await readdir('src/qa');
 
 const TEST_WALLET_LITERAL = '0xeff325935b63299e9eeda79931bed6ec119aefcb';
 
+const [friendCardSource, friendCardStyles] = await Promise.all([
+  readFile('src/components/NetworkFriendCard.tsx', 'utf8'),
+  readFile('src/components/NetworkFriendCard.module.css', 'utf8'),
+]);
+
 test('Network has exactly one production component path and no version wrapper chain', () => {
   assert.match(guideSource, /<AppNetworkHub locale=\{locale\} \/>/);
   assert.doesNotMatch(guideSource, /AppNetworkCanaryV\d+/);
@@ -90,23 +95,22 @@ test('node profile stays compact, prefers cached VET identity, and keeps wallet 
   assert.match(networkIdentitySource, /useVechainDomain\(\s*shouldResolveDomain \? address : undefined/);
   assert.match(networkIdentitySource, /getPicassoImage\(address\)/);
   assert.match(networkIdentitySource, /useGetAvatar\(shouldLoad \? domain : ''\)/);
-  assert.match(networkSource, /<NetworkWalletIdentity key=\{selectedAddress\} address=\{selectedAddress\} root size=\{34\} \/>/);
+  assert.match(networkSource, /<NetworkFriendCard\s+address=\{selectedAddress\}/);
+  assert.match(friendCardSource, /<NetworkWalletIdentity key=\{address\} address=\{address\} root showLabel=\{false\} size=\{44\} \/>/);
   assert.doesNotMatch(networkSource, /className=\{\`profileStatus/);
   assert.doesNotMatch(networkSource, /selectedStatus = selectedMember/);
   assert.doesNotMatch(networkSource, /compactSelectedPath|className="profilePath"|profilePathChevron/);
   assert.match(networkSource, /const profileDirection = getLocaleDirection\(locale\)/);
   assert.match(networkSource, /dir=\{profileDirection\}/);
-  assert.match(networkSource, /className="profileAddress" dir="ltr"/);
-  assert.match(networkSource, /getVeChainExplorerAddressUrl\(selectedAddress\)/);
+  assert.match(friendCardSource, /title=\{address\}\s+dir="ltr"/);
+  assert.match(friendCardSource, /getVeChainExplorerAddressUrl\(address\)/);
   assert.match(networkSource, /const selectedNetwork = selectedIsFocus[\s\S]*currentData\?\.summary\.network[\s\S]*selectedData\?\.summary\.network \?\? selectedMember\?\.network \?\? 0/);
   assert.match(networkSource, /const selectedDirect = selectedIsFocus[\s\S]*currentData\?\.summary\.direct[\s\S]*selectedData\?\.summary\.direct \?\? selectedMember\?\.direct \?\? 0/);
   assert.match(networkSource, /const selectedQualified = selectedIsFocus[\s\S]*currentData\?\.summary\.qualified[\s\S]*selectedData\?\.summary\.qualified \?\? selectedMember\?\.qualified \?\? 0/);
   assert.doesNotMatch(networkSource, /const selectedRound =/);
   assert.doesNotMatch(networkSource, /selectedRound === null|t\.thisRound/);
-  assert.match(networkSource, /\.profileStats\{[^}]*grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
-  assert.match(networkSource, /\.profileCard\{[^}]*inset-inline:8px[^}]*bottom:8px/);
-  assert.match(networkSource, /\.profileIdentity :global\(\.identityLabel\)\{[^}]*text-overflow:ellipsis[^}]*white-space:nowrap/);
-  assert.match(networkSource, /\.profileStats>div\{[^}]*padding:5px 6px/);
+  assert.match(friendCardStyles, /\.who strong \{[^}]*text-overflow: ellipsis[^}]*white-space: nowrap/);
+  assert.doesNotMatch(friendCardStyles, /\.stats div \{[^}]*border/);
   assert.match(networkSource, /-webkit-line-clamp:2/);
   assert.doesNotMatch(networkSource, /scaleX\(-1\)/);
 });
@@ -120,7 +124,8 @@ test('node profile remains non-blocking and desktop keeps the mobile-width Netwo
   assert.doesNotMatch(profileSource, /useVechainDomain\(/);
   assert.match(networkSource, /if \(!interactive && selectedWallet\) \{\s*setSelectedWallet\(null\);\s*\}/);
   assert.match(networkSource, /\.personNode\.selected \.nodeCircle\{[^}]*box-shadow:0 0 0 2px/);
-  assert.match(networkSource, /\.profileCard\.hasParentReturn\{bottom:52px\}/);
+  assert.match(networkSource, /raised=\{!focusIsRoot\}/);
+  assert.doesNotMatch(friendCardSource, /fetch\(|useVechainDomain\(/);
   assert.doesNotMatch(homeSource, /@media \(min-width:561px\)/);
   assert.doesNotMatch(networkSource, /@media\(max-width:560px\)/);
   assert.match(homeSource, /\.screen \{[^}]*padding:22px 16px calc\(76px \+ var\(--gx-nav-gap\)\)[^}]*background:var\(--gx-bg\)/);

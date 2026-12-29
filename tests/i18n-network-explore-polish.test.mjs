@@ -17,7 +17,7 @@ test('Public Explore maintenance action really opens the wallet for guests', () 
 
 test('Public canvas keeps read-only overlays simple and removes the legacy sibling pager', () => {
   assert.doesNotMatch(explorer, /openExplorer|explorerParent|publicSiblingExplorer|publicCluster/i);
-  assert.match(explorer, /selected \? <aside className=\{\`publicInspector/i);
+  assert.match(explorer, /selected \? \(\s*<NetworkFriendCard/);
   assert.match(explorer, /searchOpen \? \(/i);
 });
 
