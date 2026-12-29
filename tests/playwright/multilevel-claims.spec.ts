@@ -68,7 +68,7 @@ for(const locale of ['ko','en']) {
         await route.fulfill({json:{result:'RESERVED'}});return;
       }
       await route.fulfill({json:{after:null,rows:[],rounds:[{round:128,base:'54000000000000000000',
-        state,arrived,breakdown,offers:state==='CONFIRMED'?offers:[]}]}});
+        state,arrived,breakdown,offers:arrived||state==='CONFIRMED'?offers:[]}]}});
     });
     await page.goto('/qa/render?scenario=multilevel-claims&locale='+locale);
     const card=page.getByRole('region',{name:ko?'라운드 보상':'Round rewards'});
@@ -85,7 +85,9 @@ for(const locale of ['ko','en']) {
     arrived=true;
     await expect(card).toContainText(ko?'지갑에 도착했어요':'Arrived in your wallet',{timeout:12000});
     await expect(card).not.toContainText(ko?'지급 처리 중':'Payment processing');
-    await expect(card.getByRole('link')).toHaveCount(0);
+    // Sharing is open at once. It does not wait for the final confirmation.
+    await expect(card.getByRole('link',{name:ko?'X에 공유':'Share on X'})).toHaveCount(3);
+    await expect(card).not.toContainText(ko?'최종 확인':'Final confirmation');
     arrived=false; state='CONFIRMED';
     const poll=await page.waitForRequest(r=>new URL(r.url()).searchParams.get('panel')==='payments',{timeout:12000});
     expect(poll.method()).toBe('GET');

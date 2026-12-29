@@ -521,6 +521,12 @@ execFileSync('psql',[...walletArgs,'-v','emptyround='+JSON.stringify(nextEmpty)]
 execFileSync('psql',walletArgs,{input:projectionTest,stdio:['pipe','inherit','inherit']});
 console.log('Verified provisional results of a running round and payments awaiting finality');
 
+// Sharing opens on arrival. The rules for holding, returning and paying it stay as they were.
+for(const name of ['20261230_multilevel_share_on_arrival_preview_v2','20261230_multilevel_share_on_arrival_fixture_test',
+  '20261221_multilevel_x_evidence_fixture_test'])
+  execFileSync('psql',localArgs,{input:staged(name),stdio:['pipe','inherit','inherit']});
+console.log('Verified sharing opens on arrival and settles only after finality');
+
 // The final check and the application must agree on who can be the leader.
 execFileSync('psql',localArgs,{input:staged('20261227_multilevel_leader_activity_preview_v2'),stdio:['pipe','inherit','inherit']});
 assert.throws(()=>execFileSync('psql',localArgs,{input:staged('20261227_multilevel_leader_activity_preview_v2'),stdio:'pipe'}),

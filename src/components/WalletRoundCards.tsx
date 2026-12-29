@@ -11,7 +11,7 @@ import {b3trText,fill,roundRewardCopy,roundRewardTime} from '@/lib/i18n/roundRew
 import {LEADERBOARD_COPY} from '@/lib/i18n/leaderboardCopy';
 import {REWARD_X_PROMOTION_AUTO_COPY} from '@/lib/i18n/rewardXPromotionAutoCopy';
 import {rewardReceiptShareLabel} from '@/lib/rewards/rewardReceiptShare';
-import {categories,shareCopy,type WalletRound} from '@/lib/rewards/multilevelSharePolicy';
+import {categories,shareCopy,shareOpen,type WalletRound} from '@/lib/rewards/multilevelSharePolicy';
 
 const icon={onboarding:'friend',active:'network',leader:'trophy'} as const;
 const shareStatus={QUEUED:'shareQueued',PAID:'sharePaid',RETURNED:'shareReturned',REVIEW:'shareReview'} as const;
@@ -63,7 +63,7 @@ export function WalletRoundCards({rows,locale,wallet,reload,busy}:{
           <div className={styles.line}>
             <span>{t[category]}</span><b>{b3trText(locale,part.baseClaimWei)}</b>
           </div>
-          {row.state!=='CONFIRMED'&&part.xShareHeldWei&&part.xShareHeldWei!=='0'&&
+          {!(shareOpen(row)&&row.offers.length>0)&&row.state!=='CONFIRMED'&&part.xShareHeldWei&&part.xShareHeldWei!=='0'&&
             <div className={styles.share}>
               {t.xExtra} · {b3trText(locale,part.xShareHeldWei,'+')}
             </div>}
@@ -82,8 +82,9 @@ export function WalletRoundCards({rows,locale,wallet,reload,busy}:{
         <span className={row.state==='CONFIRMED'||row.arrived?styles.wayNow:undefined}><GameIcon name="wallet" size={22}/></span>
         <b>{row.state==='CONFIRMED'?t.paid:row.arrived?t.arrived:t.processing}</b>
       </div>}
-      {row.state==='RESERVED'&&row.arrived&&<p>{t.arrivedNote}</p>}
-      {row.state==='CONFIRMED'&&<>
+      {/* Only while the extra reward cannot be opened yet. */}
+      {row.state==='RESERVED'&&row.arrived&&!row.offers.length&&row.breakdown.some(p=>p.xShareHeldWei&&p.xShareHeldWei!=='0')&&<p>{t.arrivedNote}</p>}
+      {shareOpen(row)&&<>
         {row===connect?<p>{t.connectFirst}</p>:
         row.offers.some(o=>o.state==='OFFERED'&&Date.parse(o.deadline)>now)&&<p>{t.shareHow}</p>}
         {row===connect&&<a href={row.connectUrl} className={styles.connect}>{REWARD_X_PROMOTION_AUTO_COPY[locale].connectX}</a>}

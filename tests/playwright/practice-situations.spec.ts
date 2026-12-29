@@ -20,7 +20,7 @@ test('a claim goes from open to paid inside the picker',async({page})=>{
   await app.getByRole('button',{name:'보상 받으러 가기'}).click();
   await app.getByRole('button',{name:'한 번에 수령'}).click();
   await expect(app.locator('#round-rewards')).toContainText('지급 처리 중');
-  await expect(app.locator('#round-rewards')).toContainText('지급 완료',{timeout:20_000});
+  await expect(app.locator('#round-rewards')).toContainText('지갑에 도착했어요',{timeout:20_000});
   expect(sent).toEqual([]);
 });
 
