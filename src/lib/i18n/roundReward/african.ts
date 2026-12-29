@@ -85,7 +85,7 @@ export const ha: RoundRewardCopy = {
 };
 
 export const pcm: RoundRewardCopy = {
-  onboarding: 'New Invite Rewards', active: 'Friend Activity Rewards', leader: 'Leader Rewards',
+  onboarding: 'New Invites', active: 'Friend Activity', leader: 'Leader',
   round: 'Round {round}', level: 'Level {n}', thisRound: 'This round', allTime: 'All time', inProgress: 'Dey go on',
   pool: 'Reward pool for this round', poolChecking: 'We dey check the reward pool', poolRetry: 'We dey check the reward pool again', poolDelayed: 'Reward pool confirmation dey delay', expected: 'Estimate',
   whyOnboarding: 'You go earn when friend wey you invite finish the first mission.',

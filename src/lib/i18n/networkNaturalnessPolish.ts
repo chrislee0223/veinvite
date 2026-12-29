@@ -413,7 +413,7 @@ const NETWORK_USER_FACING_CANARY_POLISH: Record<SupportedLocale, NetworkUserFaci
   en: {
     hintView: 'Hold a person to edit · drag the screen · pinch to zoom',
     allCanvas: 'All on one screen',
-    available: 'Invite available',
+    available: 'Open slot',
     removed: 'Group deleted',
   },
   ko: {
@@ -575,7 +575,7 @@ const NETWORK_USER_FACING_CANARY_POLISH: Record<SupportedLocale, NetworkUserFaci
   el: {
     hintView: 'Κράτησε πατημένο ένα άτομο για επεξεργασία · σύρε την οθόνη · τσίμπησε για ζουμ',
     allCanvas: 'Όλα σε μία οθόνη',
-    available: 'Ελεύθερη θέση',
+    available: 'Ελεύθερη',
     removed: 'Η ομάδα διαγράφηκε',
   },
   cs: { hintView:'Podrž člověka pro úpravy · táhni obrazovku · sevřením prstů měň přiblížení', allCanvas:'Vše na jedné obrazovce', available:'Volné místo', removed:'Skupina odstraněna' },

@@ -1,7 +1,7 @@
 import type { RoundRewardCopy } from './types.ts';
 
 export const en: RoundRewardCopy = {
-  onboarding: 'New Invite Rewards', active: 'Friend Activity Rewards', leader: 'Leader Rewards',
+  onboarding: 'New Invites', active: 'Friend Activity', leader: 'Leader',
   round: 'Round {round}', level: 'Level {n}', thisRound: 'This round', allTime: 'All time', inProgress: 'In progress',
   pool: 'Round reward pool', poolChecking: 'Checking reward pool', poolRetry: 'Rechecking reward pool',
   poolDelayed: 'Reward pool confirmation delayed', expected: 'Estimated',
@@ -20,7 +20,7 @@ export const en: RoundRewardCopy = {
   provisional: 'Provisional', provisionalNote: 'Provisional: includes a paid reward that is waiting for final confirmation.',
   paidNote: 'Base rewards actually paid. X share rewards are not included.',
   trophy: 'Last round’s leader', previous: 'Previous', next: 'Next',
-  rewards: 'Round rewards', baseTotal: 'Total base rewards', xExtra: 'Extra reward for sharing on X',
+  rewards: 'Round rewards', baseTotal: 'Total base rewards', xExtra: 'Extra for sharing on X',
   claimBefore: 'Claim before this round ends. Unclaimed rewards return to the shared pool for the next round.',
   roundChanged: 'The round has changed. Checking your claim status.',
   claimAll: 'Claim all', processing: 'Payment processing', paid: 'Payment complete',

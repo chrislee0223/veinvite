@@ -9,7 +9,7 @@
 .amount small { color: var(--gx-sub); font-size: 14px; font-weight: 700; letter-spacing: 0; }
 .pool details { border-top: 1px solid var(--gx-line); }
 /* The amount moves below the name only where a long word leaves no room beside it. */
-.pool summary { position: relative; min-height: 50px; box-sizing: border-box; padding-block: 6px; padding-inline-end: 22px; display: flex; flex-wrap: wrap; align-items: center; align-content: center; justify-content: space-between; gap: 2px 10px; list-style: none; cursor: pointer; color: var(--gx-ink); font-size: 15px; font-weight: 700; }
+.pool summary { position: relative; min-height: 50px; box-sizing: border-box; padding-block: 6px; padding-inline-end: 18px; display: flex; flex-wrap: wrap; align-items: center; align-content: center; justify-content: space-between; gap: 2px 6px; list-style: none; cursor: pointer; color: var(--gx-ink); font-size: clamp(14px, 3.9vw, 15px); font-weight: 700; }
 .pool summary > span { flex: 1 1 0; min-width: min-content; text-wrap: balance; }
 .pool summary::after { position: absolute; inset-inline-end: 3px; top: calc(50% - 4px); }
 .pool summary small { color: var(--gx-sub); font-size: 13px; font-weight: 600; }

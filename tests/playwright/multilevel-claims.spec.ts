@@ -75,7 +75,7 @@ for(const locale of ['ko','en']) {
     await expect(card).toContainText('54.00 B3TR');
     await expect(card.getByRole('button')).toHaveCount(1);
     await expect(card).toContainText(ko?'이번 라운드가 끝나기 전에':'Claim before this round ends');
-    await expect(card).toContainText(ko?'X에 공유하면 추가 보상 · +1.00 B3TR':'Extra reward for sharing on X · +1.00 B3TR');
+    await expect(card).toContainText(ko?'X에 공유하면 추가 보상 · +1.00 B3TR':'Extra for sharing on X · +1.00 B3TR');
     await expect(card.getByRole('link')).toHaveCount(0);
     await card.getByRole('button',{name:ko?'한 번에 수령':'Claim all'}).click();
     await expect(card).toContainText(ko?'지급 처리 중':'Payment processing');
