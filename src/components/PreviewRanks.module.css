@@ -80,6 +80,7 @@
 .state { padding: 28px 18px; text-align: center; }
 .board :is(button,a):focus-visible { outline: 2px solid var(--gx-gold-edge); outline-offset: -2px; }
 @media (max-width: 370px) {
+  .bar { gap: 4px; padding-inline: 14px 10px; }
  .board .period button { padding: 0 9px; }
  .board :is(th,td):nth-child(n+3) { padding-inline: 5px; }
  .board table[data-paid] :is(th,td):nth-child(n+3) { padding-inline: 2px; }
