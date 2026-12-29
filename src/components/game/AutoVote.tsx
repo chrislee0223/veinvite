@@ -121,8 +121,7 @@ function AutoVoteSheet({ autoVote, wallet, locale, onChanged, onClose, onDecline
       }}
     >
       <div className="gx-sheet gx-auto" role="dialog" aria-modal="true" aria-labelledby="gx-auto-title">
-        <h2 id="gx-auto-title">{t.name}</h2>
-        {enabled ? null : <p>{t.starts}</p>}
+        <h2 id="gx-auto-title">{enabled ? t.name : t.title}</h2>
         {picking ? (
           <AppPicker
             apps={autoVote.apps}
@@ -134,14 +133,9 @@ function AutoVoteSheet({ autoVote, wallet, locale, onChanged, onClose, onDecline
           />
         ) : (
           <button type="button" className="gx-auto-apps" onClick={() => setPicking(true)}>
-            <bdi>{names.join(', ')}</bdi><span>{t.change}</span>
+            <bdi><small>{t.voteFor}</small>{names.join(', ')}</bdi><span>{t.change}</span>
           </button>
         )}
-        <ul className="gx-auto-facts">
-          <li><b>{t.fee(autoVote.feePercent)}</b><span>{t.feeFrom}</span></li>
-          <li><b>{t.noManual}</b></li>
-          <li><b>{t.anyTime}</b><span>{t.stops}</span></li>
-        </ul>
         {enabled && !picking ? null : (
           <button type="button" className="gx-btn" disabled={work !== null || !canSend} onClick={() => void send(main)}>
             {work === main ? vote.sign : enabled ? t.save : t.turnOn}
@@ -154,6 +148,19 @@ function AutoVoteSheet({ autoVote, wallet, locale, onChanged, onClose, onDecline
         ) : (
           <button type="button" className="gx-btn quiet" disabled={work !== null} onClick={onDecline ?? onClose}>{t.no}</button>
         )}
+        <details
+          className="gx-auto-notes"
+          open={enabled || undefined}
+          onToggle={(event) => event.currentTarget.open && event.currentTarget.scrollIntoView({ block: 'end' })}
+        >
+          <summary>{t.details} <i aria-hidden="true">⌄</i></summary>
+          <ul>
+            <li>{t.fee(autoVote.feePercent)}</li>
+            <li>{t.noManual}</li>
+            <li>{t.inactive}</li>
+            <li>{t.anyTime} ({t.applies})</li>
+          </ul>
+        </details>
         {failed ? <p className="gx-ballot-failed" role="alert">{t.failed}</p> : null}
       </div>
     </div>,

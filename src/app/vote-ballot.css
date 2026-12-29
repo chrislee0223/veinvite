@@ -17,19 +17,21 @@
 
 /* Automatic voting: the offer after the mission, its sheet and the row in Settings. */
 .gx-auto { max-width: 520px; color: var(--gx-ink); }
-.gx-auto h2 { margin: 0; font-size: 22px; font-weight: 800; }
-.gx-auto > p { margin: 6px 0 0; color: var(--gx-sub); font-size: 15px; line-height: 1.5; }
-.gx-auto-apps { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 56px; margin-top: 16px; padding: 8px 16px; border: 2px solid var(--gx-gold-edge); border-radius: 17px; background: none; color: var(--gx-ink); font: inherit; font-size: 16px; font-weight: 800; text-align: start; cursor: pointer; }
-.gx-auto-apps bdi { min-width: 0; overflow-wrap: anywhere; }
+.gx-auto h2 { margin: 0; text-wrap: balance; font-size: 22px; font-weight: 800; }
+.gx-auto-apps { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; width: 100%; min-height: 64px; margin-top: 16px; padding: 8px 16px; border: 2px solid var(--gx-gold-edge); border-radius: 17px; background: none; color: var(--gx-ink); font: inherit; font-size: 16px; font-weight: 800; text-align: start; cursor: pointer; }
+.gx-auto-apps bdi { flex: 1 1 80px; min-width: 80px; overflow-wrap: anywhere; }
 .gx-auto-apps span { flex: none; color: var(--gx-gold-text); font-size: 14px; font-weight: 700; }
-.gx-auto-facts { margin: 14px 0 0; padding: 0; list-style: none; text-align: start; }
-.gx-auto-facts li { padding: 12px 2px; }
-.gx-auto-facts li + li { border-top: 1px solid var(--gx-line); }
-.gx-auto-facts :is(b, span) { display: block; font-size: 16px; line-height: 1.4; }
-.gx-auto-facts span { margin-top: 2px; color: var(--gx-sub); font-size: 14px; }
 .gx-auto-setting { display: flex; align-items: center; justify-content: space-between; gap: 12px; box-sizing: border-box; width: 100%; min-height: 64px; margin-top: 14px; padding: 12px 18px; border: 1px solid var(--gx-line); border-radius: 26px; background: none; color: var(--gx-ink); font: inherit; text-align: start; cursor: pointer; }
 .gx-auto-setting span { min-width: 0; }
 .gx-auto-setting strong { font-size: 1.13rem; letter-spacing: -.02em; }
 .gx-auto-setting small { display: block; margin-top: 3px; color: var(--gx-sub); font-size: 14px; overflow-wrap: anywhere; }
 .gx-auto-setting i { flex: none; display: grid; place-items: center; width: 28px; height: 28px; color: var(--gx-sub); font-size: 20px; font-style: normal; }
 .gx-auto-setting i.on { border-radius: 50%; background: var(--gx-gold); color: var(--gx-on-gold); }
+.gx-auto-apps small { display: block; margin-bottom: 2px; color: var(--gx-sub); font-size: 13px; font-weight: 600; }
+.gx-auto-notes { margin: 6px 0 -8px; color: var(--gx-sub); font-size: 13px; line-height: 1.5; word-break: keep-all; }
+.gx-auto-notes summary { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; list-style: none; cursor: pointer; }
+.gx-auto-notes summary::-webkit-details-marker { display: none; }
+.gx-auto-notes i { font-size: 16px; font-style: normal; line-height: 1; }
+.gx-auto-notes[open] i { transform: rotate(180deg); }
+.gx-auto-notes ul { margin: 0; padding: 0 0 8px 16px; text-align: start; }
+.gx-auto-notes li { padding: 2px 0; }

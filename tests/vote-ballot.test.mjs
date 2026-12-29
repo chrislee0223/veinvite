@@ -81,15 +81,18 @@ test('automatic voting is encoded as the contract reads it', () => {
   );
 });
 
-test('automatic voting is offered only when it can start, and says its price before the button', () => {
+test('automatic voting is offered only when it can start, and names its fee first under the details', () => {
   const autoServer = read('src/lib/vebetter/autoVote.ts');
   const auto = read('src/components/game/AutoVote.tsx');
   assert.match(read('src/app/api/auto-vote/route.ts'), /requireWalletSession\(\{ request, expectedWallet: wallet \}\)/u);
   assert.match(autoServer, /if \(trial\.length !== 2 \|\| trial\.some\(\(\{ reverted \}\) => reverted\)\) return null/u);
   assert.match(autoServer, /getRelayerFeePercentage\(\)/u);
   const sheet = auto.slice(auto.indexOf('function AutoVoteSheet'));
-  assert.ok(sheet.indexOf('t.fee(') < sheet.indexOf('t.turnOn'));
-  assert.ok(sheet.indexOf('t.noManual') < sheet.indexOf('t.turnOn'));
+  const notes = sheet.slice(sheet.indexOf('{t.details}'));
+  assert.ok(sheet.includes('{t.details}'));
+  assert.match(notes, /<ul>\s*<li>\{t\.fee\(autoVote\.feePercent\)\}<\/li>/u);
+  assert.ok(notes.includes('{t.noManual}') && notes.includes('{t.inactive}') && notes.includes('{t.anyTime}'));
+  assert.match(sheet, /open=\{enabled \|\| undefined\}/u);
   assert.match(auto, /if \(!wallet \|\| !autoVote \|\| autoVote\.enabled \|\| declined\) return null/u);
   const rows = [...read('src/lib/i18n/game/autoVoteCopy.ts').matchAll(/^ {2}'?([a-z-]+)'?: \[.*\{n\}.*\],$/gmu)];
   assert.equal(new Set(rows.map((match) => match[1])).size, 29);
