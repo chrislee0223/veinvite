@@ -10,13 +10,19 @@ const walletLogoLoader = fileURLToPath(
 // which makes phones download unchanged files again after each deployment. The
 // config is read more than once, also in build workers, so the id is kept under
 // a name of our own before it is hidden from Next.
-if (process.env.NEXT_DEPLOYMENT_ID) {
-  process.env.NEXT_PUBLIC_ASSET_DEPLOYMENT_ID = process.env.NEXT_DEPLOYMENT_ID;
+const assetDeploymentId =
+  process.env.NEXT_DEPLOYMENT_ID ||
+  (process.env.VERCEL_SKEW_PROTECTION_ENABLED === '1' &&
+    process.env.VERCEL_DEPLOYMENT_ID);
+if (assetDeploymentId) {
+  process.env.NEXT_PUBLIC_ASSET_DEPLOYMENT_ID = assetDeploymentId;
   delete process.env.NEXT_DEPLOYMENT_ID;
 }
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Empty, not left out: Vercel's build adapter fills in a missing id.
+  deploymentId: '',
   // Reduce peak Webpack build memory on Vercel's 4-vCPU/8-GB machines.
   // Avoid changing billable build-machine tier for this rollout.
   experimental: {

@@ -79,6 +79,13 @@ test('the id is hidden from Next, kept for later downloads, and the page stays u
   try {
     process.env.NEXT_DEPLOYMENT_ID = 'dpl_test';
     const { default: config } = await import('../next.config.mjs');
+    // Vercel's build adapter fills in the id when this is null or undefined.
+    assert.equal(config.deploymentId, '');
+    delete process.env.NEXT_PUBLIC_ASSET_DEPLOYMENT_ID;
+    process.env.VERCEL_SKEW_PROTECTION_ENABLED = '1';
+    process.env.VERCEL_DEPLOYMENT_ID = 'dpl_vercel';
+    const { default: onVercel } = await import('../next.config.mjs?vercel');
+    assert.equal(onVercel.env.NEXT_PUBLIC_ASSET_DEPLOYMENT_ID, 'dpl_vercel');
     assert.equal(process.env.NEXT_DEPLOYMENT_ID, undefined);
     assert.equal(config.env.NEXT_PUBLIC_ASSET_DEPLOYMENT_ID, 'dpl_test');
     const root = (await config.headers()).find((rule) => rule.source === '/');
