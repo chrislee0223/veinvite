@@ -10,7 +10,7 @@ const publicApi = readFileSync('src/app/api/network/public/route.ts', 'utf8');
 test('private canary slots simulate 2/5 in progress and 5/5 completed', () => {
   assert.match(fixture, /slot: 1,\s*state: 'IN_PROGRESS',\s*inviteeWallet: walletFor\(10\),\s*completedSteps: 2,\s*totalSteps: 5/);
   assert.match(fixture, /slot: 2,\s*state: 'IN_PROGRESS',\s*inviteeWallet: walletFor\(3\),\s*completedSteps: 5,\s*totalSteps: 5/);
-  assert.match(ownerApi, /if \(await isNetworkCanaryWallet\(wallet\)\) \{/);
+  assert.match(ownerApi, /isNetworkCanaryWallet\(wallet\),\s*\]\);[\s\S]*if \(canaryWallet\) \{/);
   assert.match(ownerApi, /availableSlots: 0,\s*occupiedSlots: \[1, 2\],\s*slots: NETWORK_CANARY_INVITE_SLOTS/);
 });
 
