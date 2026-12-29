@@ -1,12 +1,5 @@
 .board { --card: var(--gx-bg); box-sizing: border-box; width: min(100%,520px); margin: 0 auto; padding: 6px 0 14px; overflow: hidden; border: 1px solid var(--gx-line); border-radius: 26px; background: var(--card); color: var(--gx-ink); }
 .board button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
-/* Who came through VeInvite, the same on every tab. */
-.totals { display: grid; grid-template-columns: 1fr 1fr; margin: 0; padding: 12px 8px 14px; border-bottom: 1px solid var(--gx-line); text-align: center; }
-.totals > div { min-width: 0; display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 3px; padding: 0 8px; }
-.totals > div + div { border-inline-start: 1px solid var(--gx-line); }
-.totals dt { color: var(--gx-sub); font-size: .72rem; font-weight: 850; line-height: 1.25; }
-.totals dd { height: 32px; margin: 0; color: var(--gx-gold-text); font-size: 1.75rem; font-weight: 900; line-height: 32px; font-variant-numeric: tabular-nums; }
-.totals i { display: block; width: 48px; height: 20px; margin: 6px auto; border-radius: 999px; background: var(--gx-soft); }
 /* The same underlined tabs as the current leaderboard. */
 .tabs { display: grid; grid-template-columns: 1fr 1fr; padding-inline: 14px; border-bottom: 1px solid var(--gx-line); }
 .board .tabs button { position: relative; min-height: 48px; color: var(--gx-dim); font-size: .8rem; font-weight: 900; }

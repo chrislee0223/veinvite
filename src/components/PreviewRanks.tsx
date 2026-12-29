@@ -11,8 +11,6 @@ import {COUNTRY_LEADERBOARD_COPY} from '@/lib/i18n/countryLeaderboardCopy';
 import {CountryFlag} from './CountryFlag';
 import {InfoCircleIcon} from './InfoCircleIcon';
 import {NetworkWalletIdentity} from './NetworkWalletIdentity';
-import {LEADERBOARD_TOTALS_COPY} from '@/lib/i18n/leaderboardTotalsCopy';
-import type {CommunityTotals} from '@/lib/rewards/communityTotals';
 import {ranksQuery,warmPanel} from '@/lib/rewards/previewPanelCache';
 import {usePreviewPanel} from './usePreviewPanel';
 import podium from './PodiumRank.module.css';
@@ -26,7 +24,7 @@ function countryName(code:string,locale:SupportedLocale){
   try{return new Intl.DisplayNames([locale==='arz'?'ar':locale==='pcm'?'en':locale],{type:'region'}).of(code)??code;}catch{return code;}
 }
 
-type Ranks={rows:Row[];round:number;totals?:CommunityTotals};
+type Ranks={rows:Row[];round:number};
 type View={country:boolean;all:boolean;sort:string;page:number};
 type Shown={view:View;data:Ranks};
 
@@ -47,8 +45,6 @@ export function PreviewRanks({locale,wallet}:{locale:SupportedLocale;wallet?:str
   const ask=(next:Partial<View>)=>setAsked({...asked,page:0,...next});
   // The other three tables are asked for ahead, so that the first press on them does not wait either.
   useEffect(()=>{for(const c of [false,true]) for(const a of [false,true]) void warmPanel(ranksQuery(c,a));},[]);
-  const totals=data?.totals;
-  const sum=LEADERBOARD_TOTALS_COPY[locale];
   const paid=all&&!country;
   const rows=data?.rows.slice(0,25)??[];
   const more=(data?.rows.length??0)>25;
@@ -62,9 +58,6 @@ export function PreviewRanks({locale,wallet}:{locale:SupportedLocale;wallet?:str
     <button type="button" aria-pressed={sort===metric} onClick={()=>ask({sort:metric})}>{text}</button>:text}</th>;
   const amount=(wei:string)=>wei==='0'?'–':displayB3tr(wei);
   return <section className={styles.board} data-tab-content aria-label={t.board}>
-    {(totals||data===undefined)&&<dl className={styles.totals} aria-hidden={!totals||undefined}>
-      {(['joined','active'] as const).map(k=><div key={k}><dt>{sum[k]}</dt>
-        <dd>{totals?totals[k].toLocaleString('en-US'):<i/>}</dd></div>)}</dl>}
     <div className={styles.tabs}>{[false,true].map(c=><button type="button" key={String(c)} aria-pressed={asked.country===c}
       onClick={()=>ask({country:c,sort:c?'active':'total'})}>{c?t.countries:t.inviters}</button>)}</div>
     <div className={styles.bar}>

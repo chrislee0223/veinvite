@@ -121,7 +121,7 @@ export function createPracticeServer(situation: PracticeSituation, locale: strin
     }
     if (panel === 'ranks') {
       const byCountry = url.searchParams.get('country') === '1';
-      return json({round: ROUND + 1, totals: {joined: 8, active: 1}, rows: [friend(2), friend(3), PRACTICE_WALLET, friend(4)].map((id, index) => ({
+      return json({round: ROUND + 1, rows: [friend(2), friend(3), PRACTICE_WALLET, friend(4)].map((id, index) => ({
         id: byCountry ? ['KR', 'US', 'JP', 'DE'][index] : id, rank: index + 1, invited: 4 - index, active: 35 - 8 * index,
         total: wei(12_050 - 3_000 * index), onboarding: wei(9_000 - 2_500 * index), activity: wei(2_050 - 400 * index),
         leader: wei(1_000 - 100 * index), trophy: index === 0 && !byCountry}))});
