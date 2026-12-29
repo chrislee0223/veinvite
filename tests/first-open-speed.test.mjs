@@ -8,6 +8,7 @@ import { HOME_PREFETCH_SCRIPT, takeEarlyHomeReads } from '../src/lib/homeStartup
 import { MAINNET_GENESIS_BLOCK, answerGenesisLocally } from '../src/lib/vechainGenesisFetch.ts';
 
 const WALLET = '0x1111111111111111111111111111111111111111';
+const POOL = '/api/rewards/multilevel/claims?panel=pool';
 const OTHER = '0x2222222222222222222222222222222222222222';
 
 function open({ path = '/', source = 'veworld', account = WALLET, respond } = {}) {
@@ -28,7 +29,7 @@ const good = (url) => json(url.startsWith('/api/invites') ? { invites: [] } : { 
 
 test('a returning wallet reads its invites and link early, with plain GETs, once', async () => {
   const { calls } = open({ respond: good });
-  assert.deepEqual(calls.map(([url]) => url), [`/api/invites?inviter=${WALLET}`, `/api/referral-links?inviter=${WALLET}`]);
+  assert.deepEqual(calls.map(([url]) => url), [POOL, `/api/invites?inviter=${WALLET}`, `/api/referral-links?inviter=${WALLET}`]);
   for (const [, init] of calls) {
     assert.equal(init.method, undefined);
     assert.equal(init.cache, 'no-store');
@@ -39,10 +40,11 @@ test('a returning wallet reads its invites and link early, with plain GETs, once
   assert.equal(takeEarlyHomeReads(WALLET), null);
 });
 
-test('nothing is requested for newcomers, other pages or broken storage', () => {
-  for (const options of [{ account: null }, { source: 'wallet-connect' }, { path: '/r/abc' }, { account: 'x' }]) {
-    assert.equal(open({ ...options, respond: good }).calls.length, 0);
+test('newcomers only read the public pool early, and other pages read nothing', () => {
+  for (const options of [{ account: null }, { source: 'wallet-connect' }, { account: 'x' }]) {
+    assert.deepEqual(open({ ...options, respond: good }).calls.map(([url]) => url), [POOL]);
   }
+  assert.equal(open({ path: '/r/abc', respond: good }).calls.length, 0);
 });
 
 test('another wallet, a late result or a refusal never reaches Home', async () => {
@@ -68,6 +70,35 @@ test('a wallet without a link falls back to the normal ensure-link request', asy
   assert.match(loader, /quiet \|\| manualRetry \? null : takeEarlyHomeReads\(requestWallet\)/);
   assert.match(loader, /early\.invites\.then\(\(response\) => response \?\? readInvites\(\)\)/);
   assert.match(loader, /early\.link\.then\(\(response\) => response \?\? ensureLink\(\)\)/);
+});
+
+test('the pool read early is on hand before Home asks, and is only a head start', async () => {
+  const pool = (round, ms = 60_000) => ({ round, state: 'READY', pool: '0', successes: 0,
+    sharedBefore: round === 131, closes: new Date(Date.now() + ms).toISOString() });
+  let load = 0;
+  // Each load is a freshly opened app.
+  const start = () => import(`../src/lib/rewards/previewPanelCache.ts?open=${load += 1}`);
+  const asked = [];
+  globalThis.fetch = async (url) => { asked.push(url); return json(pool(132)); };
+  const settle = () => new Promise((done) => setTimeout(done, 20));
+
+  open({ account: null, respond: () => json(pool(131)) });
+  let cache = await start();
+  await settle();
+  assert.equal(cache.keptPanel('panel=pool').data.sharedBefore, true);
+  assert.equal(asked.length, 0);
+  // The next question goes to the server, which already answers for round 132.
+  assert.equal((await cache.readPanel('panel=pool')).round, 132);
+  assert.equal(cache.keptPanel('panel=pool').data.sharedBefore, false);
+
+  // Refused: the normal request follows. Round already over: nothing is shown from it.
+  for (const [respond, expected] of [[() => json({}, 503), 132], [() => json(pool(131, -1)), undefined]]) {
+    open({ account: null, respond });
+    cache = await start();
+    await settle();
+    assert.equal(cache.keptPanel('panel=pool')?.data.round, expected);
+  }
+  delete globalThis.window;
 });
 
 test('only the mainnet genesis read is answered locally', async () => {
