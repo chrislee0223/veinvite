@@ -73,7 +73,7 @@ for(const scenario of ['reward-panels-v2','pool-states-v2','multilevel-claims'])
       // A row opens to show where its amount came from.
       await page.locator('td button[aria-expanded]').first().click();
       await expect(page.locator('td dl dt')).toHaveCount(3);
-    } else if(scenario==='pool-states-v2') await expect(page.locator('details')).toHaveCount(3);
+    } else if(scenario==='pool-states-v2') await expect(page.locator('details')).toHaveCount(6);
     else await expect(page.locator('#round-rewards article')).toHaveCount(3);
     await page.locator('details').evaluateAll(all=>all.forEach(item=>{item.removeAttribute('name');(item as HTMLDetailsElement).open=true;}));
     // This bare page sets neither the language nor the wrapper that the shared text rules look for.
