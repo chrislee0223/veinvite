@@ -14,12 +14,14 @@ import {
 export function PublicNetworkOwnerGroups({
   groups,
   groupFallback,
+  elasticScope,
   peopleCount,
   shouldIgnoreClick,
   onToggle,
 }: {
   groups: NetworkWorkspaceGroup[];
   groupFallback: string;
+  elasticScope: string;
   peopleCount: string;
   shouldIgnoreClick: () => boolean;
   onToggle: (groupId: string) => void;
@@ -44,6 +46,8 @@ export function PublicNetworkOwnerGroups({
             left: group.x,
             top: group.y,
           }}
+          data-elastic={`${elasticScope}group:${group.id}`}
+          data-elastic-parent={elasticScope}
           data-network-interactive="true"
           aria-expanded={
             group.collapsed === false

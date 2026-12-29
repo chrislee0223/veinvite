@@ -147,6 +147,7 @@
 :root body .publicNode[data-label-above][class] > small[class] { top: auto; bottom: calc(100% + 5px); }
 :root body .publicNode > small[class] svg { width: 1em; height: 1em; }
 :root body [data-label-above] .nodeMeta[class] { top: auto; bottom: calc(100% + 6px); }
+:root body :is(.slotNode, .publicSlotNode) > strong[class] { width: max-content; max-width: none; overflow: visible; color: var(--gx-dim); font-weight: 700; font-size: var(--network-label-size, 7.4px); }
 :root body .nodeMeta[class] svg { width: 1em; height: 1em; }
 
 /* The short note above the navigation lines up with the cards. */

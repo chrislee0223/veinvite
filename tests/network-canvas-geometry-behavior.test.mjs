@@ -64,7 +64,7 @@ test('zoom clamps scale to the shared Network camera bounds', () => {
   );
 });
 
-test('centered view keeps the root anchored to the visual stage center', () => {
+test('centered view keeps the root in the middle of the space below the floating tools', () => {
   const stage = { width: 520, height: 680 };
   const scale = 1.4;
   const view = networkCanvasCenteredView(stage, scale);
@@ -76,7 +76,7 @@ test('centered view keeps the root anchored to the visual stage center', () => {
   );
   assertClose(
     view.y + NETWORK_CANVAS_ROOT_Y * scale,
-    Math.max(88, stage.height * 0.5),
+    Math.max(88, stage.height * 0.5 + 24),
     'root screen y',
   );
   assert.equal(view.scale, scale);

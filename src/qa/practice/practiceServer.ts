@@ -147,7 +147,7 @@ export function createPracticeServer(situation: PracticeSituation, locale: strin
       case '/api/network': return json({rootWallet: PRACTICE_WALLET, focusWallet: PRACTICE_WALLET, focusDepth: 0, invitedBy: null,
         breadcrumb: [PRACTICE_WALLET], summary: {network: 15, direct: 3, qualified: 12, depth: 3},
         children: [2, 3, 4].map(digit => ({wallet: friend(digit), status: digit === 4 ? 'IN_PROGRESS' : 'REWARDED',
-          joinedAt: '2026-12-01T00:00:00Z', network: 0, direct: 0, qualified: 1, depth: 1})),
+          joinedAt: '2026-12-01T00:00:00Z', network: 4 - digit, direct: 4 - digit, qualified: 1, depth: 1, live: digit !== 3, friendsLive: digit === 2 ? 1 : 0})),
         searchResults: [], depthLimitReached: false, publishedLayout: null, publicLayoutPublishingEnabled: false});
       default: return unavailable();
     }

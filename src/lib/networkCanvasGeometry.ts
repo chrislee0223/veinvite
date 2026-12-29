@@ -21,8 +21,8 @@ export const NETWORK_CANVAS_NODE_ENTER_SCALE = 1.85;
 export const NETWORK_CANVAS_NODE_HIT_RADIUS = 58;
 export const NETWORK_CANVAS_WHEEL_ENTER_DISTANCE = 120;
 
-const GOLDEN_ANGLE =
-  Math.PI * (3 - Math.sqrt(5));
+/** The tools float over the top edge, so the middle of the free space is a little lower. */
+const TOOLS_SHIFT = 24;
 
 export function normalizeNetworkWallet(
   wallet: string,
@@ -108,50 +108,52 @@ function stableNetworkHash(
   return hash >>> 0;
 }
 
+/** First friends stand around the centre with even gaps. The two seats below them stay free. */
+const FIRST_RING_DEGREES = [-90, 14, 166, -142, -38];
+
+/**
+ * Where a friend stands until somebody moves them. It depends only on the order of joining, so nobody
+ * changes place when a new friend arrives. Later friends fill rings farther out, spread over the whole ring.
+ */
 export function networkCanvasChildPoint(
   wallet: string,
   index: number,
   compact: boolean,
 ): NetworkCanvasPoint {
   const jitter =
-    ((stableNetworkHash(wallet) % 101) -
-      50) /
-    800;
-  const angle =
-    -Math.PI / 2 +
-    index * GOLDEN_ANGLE +
-    jitter;
-  const radius = compact
-    ? 118 + Math.sqrt(index) * 82
-    : 208 + Math.sqrt(index) * 128;
-  const yScale = compact ? 0.86 : 0.78;
+    ((stableNetworkHash(wallet) % 101) - 50) / 1_000;
+  let ring = 0;
+  let place = index;
+  let places = FIRST_RING_DEGREES.length;
+  while (place >= places) {
+    place -= places;
+    ring += 1;
+    places = 6 + ring * 6;
+  }
+  // 5 and 7 share no factor with the ring sizes used in practice; larger rings are filled in order.
+  const stride = places % 5 !== 0 ? 5 : places % 7 !== 0 ? 7 : 1;
+  const degrees = ring === 0
+    ? FIRST_RING_DEGREES[place]
+    : -90 + ((place * stride + 0.5) / places) * 360;
+  const angle = (degrees * Math.PI) / 180 + jitter;
+  const wide = compact ? 1 : 1.25;
 
   return {
     x:
       NETWORK_CANVAS_CENTER_X +
-      Math.cos(angle) * radius,
+      Math.cos(angle) * (125 + ring * 112) * wide,
     y:
       NETWORK_CANVAS_ROOT_Y +
-      Math.sin(angle) *
-        radius *
-        yScale +
-      (compact ? 18 : 26),
+      Math.sin(angle) * (165 + ring * 118),
   };
 }
 
 export function networkCanvasInviteSlotPoint(
   index: number,
 ): NetworkCanvasPoint {
-  if (index === 0) {
-    return {
-      x: NETWORK_CANVAS_CENTER_X - 58,
-      y: NETWORK_CANVAS_ROOT_Y + 74,
-    };
-  }
-
   return {
-    x: NETWORK_CANVAS_CENTER_X + 64,
-    y: NETWORK_CANVAS_ROOT_Y + 62,
+    x: NETWORK_CANVAS_CENTER_X + (index === 0 ? -62 : 62),
+    y: NETWORK_CANVAS_ROOT_Y + 146,
   };
 }
 
@@ -177,7 +179,7 @@ export function networkCanvasCenteredView(
     y:
       Math.max(
         88,
-        stage.height * 0.5,
+        stage.height * 0.5 + TOOLS_SHIFT,
       ) -
       NETWORK_CANVAS_ROOT_Y * scale,
     scale,
@@ -278,7 +280,7 @@ export function networkCanvasRootCenteredFittedView(
     Math.max(
       NETWORK_CANVAS_CENTER_X - minX,
       maxX - NETWORK_CANVAS_CENTER_X,
-    ) + 95,
+    ) + 80,
   );
   const topExtent = Math.max(
     110,
@@ -294,7 +296,7 @@ export function networkCanvasRootCenteredFittedView(
   );
   const screenCenterY = Math.max(
     88,
-    stage.height * 0.5,
+    stage.height * 0.5 + TOOLS_SHIFT,
   );
   const minimum =
     points.length < 16
@@ -309,7 +311,7 @@ export function networkCanvasRootCenteredFittedView(
       ) / horizontalExtent,
       Math.max(
         1,
-        screenCenterY - 25,
+        screenCenterY - 50,
       ) / topExtent,
       Math.max(
         1,
