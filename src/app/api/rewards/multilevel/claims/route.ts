@@ -1,12 +1,13 @@
 import {previewV2Network,trackPreviewVisit} from '@/lib/rewards/multilevelPreviewDemand';
 import {walletRounds,observeWalletPost} from '@/lib/rewards/multilevelWalletApi';
 import {historyCursor} from '@/lib/rewards/roundRewardHistory';
-import { NextRequest, NextResponse } from 'next/server';
+import { after, NextRequest, NextResponse } from 'next/server';
 import { enforceRateLimits } from '@/lib/rateLimitServer';
 import { supabaseAdmin } from '@/lib/supabaseServer';
 import { groupedClaims, previewClaimNetwork } from '@/lib/rewards/multilevelPreviewConfig';
 import { checkPreviewXPost, linkedReferralKey } from '@/lib/rewards/multilevelPreviewX';
 import { xOAuthConfig } from '@/lib/rewards/rewardXPromotionOAuth';
+import { sendClaimNow } from '@/lib/rewards/multilevelPreviewTransfer';
 import { shownPoolState } from '@/lib/rewards/multilevelPoolWait';
 import { requireWalletSession, WalletAuthenticationError } from '@/lib/walletAuthServer';
 
@@ -134,6 +135,8 @@ export async function POST(request:NextRequest) {
         p_network:network,p_round_id:body.round,p_wallet:wallet,
       });
       if(round.error) return reply(503,'CLAIM_UNAVAILABLE');
+      // Pay now instead of at the next scheduled minute. The answer does not wait for it.
+      if(round.data==='RESERVED') after(()=>sendClaimNow(body.round));
       return ['RESERVED','ALREADY_RECORDED'].includes(round.data)?reply(200,round.data):reply(404,'UNAVAILABLE');
     }
     const key=body?.entitlementKey;
