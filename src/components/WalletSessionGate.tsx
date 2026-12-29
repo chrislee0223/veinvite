@@ -16,6 +16,7 @@ import { useWallet as useDappKitWallet } from '@vechain/dapp-kit-react';
 import { useWalletActionPending } from '@/components/WalletControl';
 import { fetchWalletSessionWithTransientRetry } from '@/lib/walletSessionReadRetry';
 import { Brand } from '@/components/Brand';
+import { WaitingScreen } from '@/components/WaitingScreen';
 import { HeldMissionProgressPanel } from '@/components/HeldMissionProgressPanel';
 import { SybilAppealForm } from '@/components/SybilAppealForm';
 import { RestrictedApprovedRewardClaims } from '@/components/RestrictedApprovedRewardClaims';
@@ -179,18 +180,9 @@ async function readWalletRestriction(wallet: string): Promise<RestrictionKind | 
 
 function WalletSessionBrandSurface() {
   return (
-    <div
-      aria-hidden="true"
-      style={{
-        minHeight: '100dvh',
-        display: 'grid',
-        placeItems: 'center',
-        background:
-          'var(--gx-bg)',
-      }}
-    >
+    <WaitingScreen>
       <Brand compact />
-    </div>
+    </WaitingScreen>
   );
 }
 

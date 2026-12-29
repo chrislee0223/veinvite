@@ -13,6 +13,7 @@ import {
   AppBottomNavigation,
   type AppTab,
 } from './AppBottomNavigation';
+import { localeAfterStartup } from '@/lib/screenStill';
 import { AppHeader } from './AppHeader';
 import { PreviewRanks } from './PreviewRanks';
 import { FriendSlot } from './game/FriendSlot';
@@ -120,7 +121,7 @@ export function HomeClient({ initialRewardForecast = null, showPreviewClaims = f
     isWalletModalOpen,
   } = useWalletLauncher();
 
-  const [locale, setLocale] = useState<SupportedLocale>('en');
+  const [locale, setLocale] = useState<SupportedLocale>(localeAfterStartup);
   const [invites, setInvites] = useState<InviteRecord[]>([]);
   const [canaryHomeDisplay, setCanaryHomeDisplay] = useState<{
     wallet: string;
