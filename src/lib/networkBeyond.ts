@@ -56,7 +56,7 @@ export function networkBeyondReach(center: Point, place: Point): Point {
 }
 
 /** The tools stand over the top edge, so everything is fitted into the room below them. */
-const TOOLS_HEIGHT = 46;
+const TOOLS_HEIGHT = 60;
 /** Room round the outermost points, for people, names and the last places. */
 const MARGIN = { x: 170, y: 148 };
 

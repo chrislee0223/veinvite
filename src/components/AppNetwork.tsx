@@ -108,7 +108,7 @@ import {
   networkDiveView,
   networkDrawnView,
 } from '@/lib/networkDive';
-import { NetworkBeyond, NetworkBeyondNote } from './NetworkBeyond';
+import { NetworkBeyond } from './NetworkBeyond';
 import { NetworkTeam } from './NetworkTeam';
 import { networkBeyondReach, networkBeyondView, showsNetworkBeyond } from '@/lib/networkBeyond';
 import { NetworkFriendCard } from './NetworkFriendCard';
@@ -3206,7 +3206,6 @@ export function AppNetwork({ locale }: { locale: Locale }) {
         ) : null}
 
       </div>
-      {beyond ? <NetworkBeyondNote locale={locale} /> : null}
 
       {dragGhost && dragGhostChild && typeof document !== 'undefined' ? createPortal(
         <div

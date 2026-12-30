@@ -1,5 +1,3 @@
-import type { Locale } from '@/lib/i18n/locales';
-import { networkBeyondCopy } from '@/lib/i18n/networkBeyondCopy';
 import { networkBeyond, NETWORK_BEYOND_CENTER } from '@/lib/networkBeyond';
 
 import styles from './NetworkBeyond.module.css';
@@ -19,10 +17,4 @@ export function NetworkBeyond({ out }: { /** From the centre of the network to t
       {seats.map((seat) => <circle key={`${seat.x}:${seat.y}`} cx={seat.x} cy={seat.y} r={seat.r} data-step={seat.step} />)}
     </svg>
   );
-}
-
-/** Says in words what the dashed places show. Goes away once a friend of a friend is there to see. */
-export function NetworkBeyondNote({ locale }: { locale: Locale }) {
-  const [title, text] = networkBeyondCopy(locale);
-  return <div className={styles.note}><strong>{title}</strong><p>{text}</p></div>;
 }
