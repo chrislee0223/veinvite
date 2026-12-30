@@ -58,3 +58,13 @@
 .received { color: var(--gx-gold-text); font-weight: 800; }
 .shareRow { margin-top: 4px; padding-top: 10px; border-top: 1px dashed var(--gx-line); }
 .shareRow small { display: block; color: var(--gx-sub); font-size: 13px; }
+
+/* The existing share action remains unchanged for a connected account. */
+.root a.connectionlessShare { border-color: var(--gx-gold); background: var(--gx-gold); color: var(--gx-on-gold); min-width: 0; overflow-wrap: anywhere; }
+.root a.connectionlessShare b { color: inherit; }
+.root .optionalConnect { display: block; text-align: center; padding: 12px 4px; color: var(--gx-sub); font-size: 14px; }
+.postForm { display: grid; grid-template-columns: minmax(0,1fr); gap: 7px; margin-block: 12px; min-width: 0; }
+.postForm label { font-size: 14px; color: var(--gx-sub); }
+.root .postForm input { box-sizing: border-box; width: 100%; min-width: 0; min-height: 48px; border: 1px solid var(--gx-edge); border-radius: 12px; padding: 8px 10px; color: var(--gx-ink); background: transparent; font: inherit; font-size: 16px; }
+.root .postForm button { width: 100%; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+.root .postForm input:focus-visible { outline: 3px solid var(--gx-gold-edge); outline-offset: 2px; }

@@ -1,5 +1,7 @@
 import 'server-only';
 import {scanShares} from './multilevelShareScan';
+import {scanConnectionlessOffer} from './multilevelConnectionlessPolicy';
+import {readOfferTokenSearch} from './multilevelConnectionlessSearch';
 import {supabaseAdmin} from '@/lib/supabaseServer';
 import {ledgerWorkerEnabled} from './multilevelPreviewConfig';
 import {previewV2Network} from './multilevelPreviewDemand';
@@ -35,7 +37,20 @@ export async function advancePreviewShares() {
   if(!due.scan) throw new Error('SHARE_QUEUE_REVIEW');
   const batch=await prepareWalletPostChecks(network,due.wallet,due.scan);
   if(!batch) return 'LINK_REQUIRED';
-  const {author,key,verify,absent}=batch;
+  const {author,key,verify,absent,mode,states}=batch;
+  if(!author&&mode!=='off'){
+    const outcomes=[];
+    for(const offer of due.offers){
+      const submitted=states.get(offer.token)?.submitted??null;
+      outcomes.push(await scanConnectionlessOffer(mode,offer.token,due.opened,offer.post,submitted,
+        ()=>readOfferTokenSearch(offer.token,due.opened),verify,()=>absent(offer.token),async()=>{
+          const {data,error}=await supabaseAdmin.rpc('multilevel_preview_share_searched_v2',
+            {p_network:network,p_scan:due.scan,p_tokens:[offer.token]});
+          return !error&&data===1;
+        }));
+    }
+    return outcomes.every(status=>status==='VERIFIED'||status==='RETURNED'||status==='HOLDING')?'CHECKED':'PENDING';
+  }
   if(!author){
     if(Date.now()<Date.parse(due.opened)+25*3600000) return 'LINK_REQUIRED';
     const states=await Promise.all(due.offers.map(o=>o.post?'RETRY':absent(o.token)));

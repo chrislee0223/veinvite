@@ -11,6 +11,7 @@ import {b3trText,fill,roundRewardCopy,roundRewardTime} from '@/lib/i18n/roundRew
 import {REWARD_OFFSET_COPY} from '@/lib/i18n/rewardOffsetCopy';
 import {LEADERBOARD_COPY} from '@/lib/i18n/leaderboardCopy';
 import {XBrowserConnect} from './XBrowserConnect';
+import {CONNECTIONLESS_SHARE_COPY} from '@/lib/i18n/connectionlessShareCopy';
 import {REWARD_X_PROMOTION_AUTO_COPY} from '@/lib/i18n/rewardXPromotionAutoCopy';
 import {rewardReceiptShareLabel} from '@/lib/rewards/rewardReceiptShare';
 import {categories,shareCopy,shareOpen,type WalletRound} from '@/lib/rewards/multilevelSharePolicy';
@@ -42,10 +43,24 @@ export function WalletRoundCards({rows,locale,wallet,reload,busy}:{
   // Accepted, until the ledger is read again: the button must not offer the claim in between.
   const [sent,setSent]=useState(false);
   useEffect(()=>setSent(false),[rows]);
-  const t=roundRewardCopy(locale);
+  const t=roundRewardCopy(locale),x=CONNECTIONLESS_SHARE_COPY[locale];
+  const [clicked,setClicked]=useState<Record<string,boolean>>({});
+  const [postUrls,setPostUrls]=useState<Record<string,string>>({});
+  useEffect(()=>{
+    const remembered:Record<string,boolean>={};
+    try {for(const row of rows) for(const offer of row.offers) if(offer.connectionless&&sessionStorage.getItem('veinvite:shared:'+wallet+':'+offer.token)==='1') remembered[offer.token]=true;} catch {}
+    setClicked(previous=>({...previous,...remembered}));
+  },[rows,wallet]);
+  function rememberShare(token:string){
+    setClicked(previous=>({...previous,[token]:true}));
+    try {sessionStorage.setItem('veinvite:shared:'+wallet+':'+token,'1');} catch {}
+  }
   const [now,setNow]=useState(()=>Date.now());
   const nextDeadline=Math.min(...rows.flatMap(r=>r.offers
-    .map(o=>Date.parse(o.state==='HOLDING'?o.checkAt??'':o.deadline)).filter(t=>t>now)));
+    .flatMap(o=>{
+      const deadline=Date.parse(o.state==='HOLDING'?o.checkAt??'':o.deadline);
+      return o.connectionless?[deadline,deadline+3600000]:[deadline];
+    }).filter(t=>t>now)));
   useEffect(()=>{
     if(!Number.isFinite(nextDeadline)) return;
     const timer=setTimeout(()=>setNow(Date.now()),Math.min(86400000,Math.max(0,nextDeadline-Date.now())));
@@ -66,6 +81,18 @@ export function WalletRoundCards({rows,locale,wallet,reload,busy}:{
       setSent(body.component==='BASE');
       reload();
     } catch {setError(true);} finally {setLoading(false);}
+  }
+  async function submitPost(token:string){
+    const postUrl=postUrls[token]?.trim();
+    if(!postUrl||busy||loading) return;
+    setLoading(true);setError(false);rememberShare(token);
+    try {
+      const response=await fetchWithin(20000,'/api/rewards/multilevel/claims',{method:'POST',
+        headers:{'Content-Type':'application/json'},body:JSON.stringify({component:'X',wallet,token,postUrl})});
+      const result=await response.json();
+      if(!response.ok&&result?.result!=='RETRY') setError(true);
+      reload();
+    } catch {setError(true);reload();} finally {setLoading(false);}
   }
   return <section aria-label={t.rewards} style={{overflowWrap:'anywhere'}}>
     {rows.map(row=><article key={row.round}>
@@ -106,10 +133,12 @@ export function WalletRoundCards({rows,locale,wallet,reload,busy}:{
         <b>{row.state==='CONFIRMED'?t.paid:row.arrived?t.arrived:t.processing}</b>
       </div>}
       {shareOpen(row)&&<>
-        {row===connect?<p>{t.connectFirst}</p>:
-        row.offers.some(o=>o.state==='OFFERED'&&Date.parse(o.deadline)>now)&&<p>{t.shareHow}</p>}
-        {row===connect&&<a href={row.connectUrl} className={styles.connect}>{REWARD_X_PROMOTION_AUTO_COPY[locale].connectX}</a>}
-        {row===connect&&connectReference&&<XBrowserConnect reference={connectReference} locale={locale} className={styles.other}/>}
+        {!row.offers.some(o=>o.connectionless)&&<>
+          {row===connect?<p>{t.connectFirst}</p>:
+          row.offers.some(o=>o.state==='OFFERED'&&Date.parse(o.deadline)>now)&&<p>{t.shareHow}</p>}
+          {row===connect&&<a href={row.connectUrl} className={styles.connect}>{REWARD_X_PROMOTION_AUTO_COPY[locale].connectX}</a>}
+          {row===connect&&connectReference&&<XBrowserConnect reference={connectReference} locale={locale} className={styles.other}/>}
+        </>}
         {row.shareResults?.map(result=><div key={result.category} className={styles.item}>
           <b>{t.xShare}{'\u00a0· '}<span className={styles.when}>{b3trText(locale,result.amount)}</span></b>
           <p role="status">{t[shareStatus[result.state]]}</p>
@@ -118,6 +147,10 @@ export function WalletRoundCards({rows,locale,wallet,reload,busy}:{
         {row.offers.map(offer=>{
           const canShare=offer.state==='OFFERED'&&Date.parse(offer.deadline)>now;
           const text=offer.link?shareCopy(row,offer.link):'';
+          const alternate=offer.connectionless;
+          const checking=!!(clicked[offer.token]||alternate?.checked||alternate?.submitted);
+          const canPaste=!!alternate&&(alternate.mode==='paste'?checking||!canShare:alternate.checked||alternate.submitted||!canShare)&&
+            (alternate.submitted||now<=Date.parse(offer.deadline)+3600000);
           return <div key={offer.token} className={styles.item}>
             {/* The button below already names the amount. */}
             {!(canShare&&text)&&<b>{t.xShare}{'\u00a0· '}<span className={styles.when}>{b3trText(locale,offer.amount)}</span></b>}
@@ -125,8 +158,25 @@ export function WalletRoundCards({rows,locale,wallet,reload,busy}:{
               {' '}<time className={styles.when} dateTime={offer.checkAt??offer.deadline}>{roundRewardTime(locale,offer.checkAt??offer.deadline)}</time></p>
             {offer.review&&<p role="status">{t.checkDelayed}</p>}
             {offer.state==='HOLDING'&&<p role="status">{t.postFound}</p>}
-            {offer.state==='OFFERED'&&!canShare&&<p>{t.windowClosed}</p>}
-            {offer.state==='OFFERED'&&text?canShare&&<>
+            {offer.state==='OFFERED'&&!canShare&&!alternate&&<p>{t.windowClosed}</p>}
+            {alternate&&text?<>
+              <p>{x.how}</p>
+              {canShare&&<a href={'https://x.com/intent/post?text='+encodeURIComponent(text)} target="_blank" rel="noopener noreferrer"
+                className={`${styles.shareAction} ${styles.connectionlessShare}`} onClick={()=>rememberShare(offer.token)}>
+                {x.share} <b>{b3trText(locale,offer.amount,'+')}</b></a>}
+              <p>{alternate.mode==='paste'?x.paste:x.search}</p>
+              {checking&&<p role="status">{x.checking}</p>}
+              {canPaste&&<form className={styles.postForm} onSubmit={event=>{event.preventDefault();void submitPost(offer.token);}}>
+                <label htmlFor={'post-'+offer.token}>{x.url}</label>
+                <input id={'post-'+offer.token} type="url" inputMode="url" dir="ltr" maxLength={2048} required
+                  placeholder="https://x.com/…/status/…" value={postUrls[offer.token]??''}
+                  onChange={event=>setPostUrls(previous=>({...previous,[offer.token]:event.target.value}))}/>
+                <button disabled={busy||loading||!postUrls[offer.token]?.trim()}>{x.check}</button>
+              </form>}
+              {row===connect&&<a href={row.connectUrl} className={styles.optionalConnect}>{x.connect}</a>}
+              {row===connect&&connectReference&&<XBrowserConnect reference={connectReference} locale={locale} className={styles.other}/>}
+              {canShare&&<details><summary>{t.previewPost}</summary><p className={styles.post} dir="ltr">{text}</p></details>}
+            </>:offer.state==='OFFERED'&&text?canShare&&<>
               <a href={'https://x.com/intent/post?text='+encodeURIComponent(text)} target="_blank" rel="noopener noreferrer"
                 className={styles.shareAction}>{rewardReceiptShareLabel(locale)} <b>{b3trText(locale,offer.amount,'+')}</b></a>
               <details><summary>{t.previewPost}</summary>
