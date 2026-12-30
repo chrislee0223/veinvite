@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { readNetworkImplementationBundle } from './helpers/network-implementation-source.mjs';
+import { networkBeyond, NETWORK_BEYOND_CENTER, showsNetworkBeyond } from '../src/lib/networkBeyond.ts';
 
 const [
   guideSource,
@@ -601,34 +602,22 @@ test('Network center intro ends as a still ring without a jump', () => {
   );
 });
 
-test('sparse root entry keeps YOU centered and uses a scene zoom-out instead of a Fit pan', () => {
-  assert.match(networkSource, /const rootEntryFitView = useMemo/);
-  assert.match(
-    networkSource,
-    /visibleChildren\.length === 0[\s\S]*visibleGroups\.length === 0[\s\S]*rootEntryFitView\.scale >= 0\.995/,
-  );
-  assert.match(
-    networkSource,
-    /if \(reducedMotion\) \{[\s\S]*if \(sparseRootIntro\) \{[\s\S]*setView\(centeredView\(stageSize, 1\)\);[\s\S]*\} else \{[\s\S]*fitNetwork\(\);/,
-  );
-  assert.match(
-    networkSource,
-    /setIntroActive\(true\);[\s\S]*if \(!sparseRootIntro\) \{[\s\S]*introFitTimerRef\.current = window\.setTimeout[\s\S]*fitNetwork\(\);/,
-  );
-  assert.ok(
-    networkSource.includes(
-      '.sparseRootIntro.introActive .worldContent.sceneReady{animation:networkSparseRootIntro ${FIT_TRANSITION_MS}ms ${INTRO_HOLD_MS}ms cubic-bezier(.18,.82,.2,1) both}',
-    ),
-  );
-  assert.match(networkSource, /@keyframes networkSparseRootIntro\{0%,100%\{scale:1\}40%\{scale:1\.04\}\}/);
-  assert.match(
-    networkSource,
-    /\.sparseRootIntro\.introActive \.focusNode::before\{animation:none\}/,
-  );
-  assert.match(
-    networkSource,
-    /@media\(prefers-reduced-motion:reduce\)[\s\S]*\.sparseRootIntro\.introActive \.worldContent\.sceneReady\{animation:none!important\}/,
-  );
+test('a network without friends of friends shows the places to come and keeps them in view', () => {
+  const data = (direct, network, focusWallet = '0xAA') => ({ focusWallet, rootWallet: '0xaa', summary: { direct, network } });
+  assert.equal(showsNetworkBeyond(data(0, 0)), true);
+  assert.equal(showsNetworkBeyond(data(3, 3)), true);
+  // Somebody's friend is there to see, too many friends to leave room, or another person's place.
+  assert.equal(showsNetworkBeyond(data(1, 2)), false);
+  assert.equal(showsNetworkBeyond(data(4, 4)), false);
+  assert.equal(showsNetworkBeyond(data(0, 0, '0xbb')), false);
+
+  const { lines, seats } = networkBeyond({ x: 0, y: 146 });
+  assert.equal(lines.length, 6);
+  assert.equal(seats.filter((seat) => seat.step === 1).length, 2);
+  assert.ok(seats.every((seat) => seat.y > NETWORK_BEYOND_CENTER));
+  // The name of a friend at the side stands below them, so the places lean up.
+  assert.ok(networkBeyond({ x: 120, y: 30 }).seats.every((seat) => seat.y < NETWORK_BEYOND_CENTER + 5));
+  assert.match(networkSource, /setView\(\(beyond \? networkBeyondView : rootCenteredFittedView\)\(stageSize, scenePoints\)\)/);
 });
 
 test('Network intro waits for the authoritative slot attempt to settle before YOU-to-fit motion', () => {
@@ -813,7 +802,7 @@ test('final Network gestures are coordinate-owned and deliberate', () => {
 
 test('one overview button returns to YOU and shows everyone, and multi-level back protects parent camera ownership', () => {
   assert.match(networkSource, /const showOverview = useCallback[\s\S]{0,420}moveToFocus\(currentData\.rootWallet, 'back'\)[\s\S]{0,60}fitNetwork\(\)/);
-  assert.match(networkSource, /setView\(rootCenteredFittedView\(stageSize, points\)\)/);
+  assert.match(networkSource, /setView\(\(beyond \? networkBeyondView : rootCenteredFittedView\)\(stageSize, scenePoints\)\)/);
   assert.match(networkSource, /const fitNetwork = useCallback/);
   assert.match(networkSource, /className="fitButton" onClick=\{showOverview\}/);
   assert.match(networkSource, /immediateParent && keyWallet\(immediateParent\) === target/);
