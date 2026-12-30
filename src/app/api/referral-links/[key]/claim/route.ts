@@ -51,6 +51,8 @@ type SlotInvitationRow = {
   activation_network: string | null;
   sybil_status: string;
   slot_released_at: string | null;
+  /** Set when the mission restarted: the friend may still finish, but holds no place. */
+  seat_freed_at: string | null;
 };
 
 type PermanentClaimResult = {
@@ -217,6 +219,7 @@ function resumeResponse(invitation: ExistingInvitationRow) {
 }
 
 function occupiesSlot(invitation: SlotInvitationRow): boolean {
+  if (invitation.seat_freed_at) return false;
   if (invitation.status === 'PENDING_ACCEPTANCE') return true;
 
   const hasActiveProof =
@@ -241,7 +244,7 @@ function occupiesSlot(invitation: SlotInvitationRow): boolean {
 async function hasFreeSlot(inviterWallet: string): Promise<boolean> {
   const { data, error } = await supabaseAdmin
     .from('invitations')
-    .select('invite_slot,status,eligibility_check_id,activation_network,sybil_status,slot_released_at')
+    .select('invite_slot,status,eligibility_check_id,activation_network,sybil_status,slot_released_at,seat_freed_at')
     .eq('inviter_wallet', normalizeAddress(inviterWallet))
     .in('status', ['PENDING_ACCEPTANCE', 'ACTIVATING', 'UNDER_REVIEW', 'COMPLETED']);
 

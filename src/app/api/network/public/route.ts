@@ -68,6 +68,8 @@ type PublicInviteSlotRow = {
   invitee_wallet: string | null;
   invite_slot: number;
   slot_released_at: string | null;
+  /** Set when the mission restarted: the friend may still finish, but holds no place. */
+  seat_freed_at: string | null;
   sybil_status: 'NOT_CHECKED' | 'CLEAR' | 'REVIEW' | 'BLOCKED';
   created_at: string;
 };
@@ -89,6 +91,7 @@ function publicSlotHasEntryProof(row: PublicInviteSlotRow): boolean {
 }
 
 function publicSlotOccupies(row: PublicInviteSlotRow): boolean {
+  if (row.seat_freed_at) return false;
   if (row.sybil_status === 'BLOCKED') return false;
   if (row.status === 'PENDING_ACCEPTANCE') return true;
   if (row.status === 'ACTIVATING' || row.status === 'UNDER_REVIEW') {
@@ -110,7 +113,7 @@ async function readPublicSlotSnapshot(wallet: string): Promise<PublicInviteSlotS
     const { data, error } = await supabaseAdmin
       .from('invitations')
       .select(
-        'status, eligibility_check_id, activation_network, invitee_wallet, invite_slot, slot_released_at, sybil_status, created_at',
+        'status, eligibility_check_id, activation_network, invitee_wallet, invite_slot, slot_released_at, seat_freed_at, sybil_status, created_at',
       )
       .eq('inviter_wallet', wallet)
       .in('status', PUBLIC_SLOT_ACTIVE_STATUSES)

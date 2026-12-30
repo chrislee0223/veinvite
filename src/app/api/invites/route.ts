@@ -41,6 +41,8 @@ type InvitationRow = {
   vote_completed: boolean | null;
   invite_slot: number;
   slot_released_at: string | null;
+  /** Set when the mission restarted: the friend may still finish, but holds no place. */
+  seat_freed_at: string | null;
   sybil_status: SybilStatus;
   referral_link_id: string | null;
 };
@@ -78,6 +80,7 @@ const invitationColumns = `
   vote_completed,
   invite_slot,
   slot_released_at,
+  seat_freed_at,
   sybil_status,
   referral_link_id
 ` as const;
@@ -170,6 +173,7 @@ function toInviteRecord(
     voteCompleted: row.vote_completed ?? false,
     inviteSlot: row.invite_slot === 2 ? 2 : 1,
     ...(row.slot_released_at ? { slotReleasedAt: row.slot_released_at } : {}),
+    ...(row.seat_freed_at ? { seatFreedAt: row.seat_freed_at } : {}),
     sybilStatus: row.sybil_status,
     ...(row.referral_link_id ? { referralLinkId: row.referral_link_id } : {}),
     ...(rewardQueue ? { rewardQueueStatus: rewardQueue.status } : {}),
@@ -221,6 +225,7 @@ function hasEntryProof(invitation: InvitationRow): boolean {
 }
 
 function isCurrentActiveInvite(invitation: InvitationRow): boolean {
+  if (invitation.seat_freed_at) return false;
   if (invitation.sybil_status === 'BLOCKED') return false;
   if (invitation.status === 'PENDING_ACCEPTANCE') return true;
   if (

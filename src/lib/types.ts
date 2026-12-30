@@ -45,6 +45,8 @@ export interface InviteRecord {
   voteCompleted?: boolean;
   inviteSlot?: 1 | 2;
   slotReleasedAt?: string;
+  /** The mission restarted, so this friend no longer holds one of the two places. */
+  seatFreedAt?: string;
   sybilStatus?: SybilStatus;
   referralLinkId?: string;
 }
