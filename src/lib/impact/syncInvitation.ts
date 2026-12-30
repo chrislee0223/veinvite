@@ -41,17 +41,17 @@ export type { InvitationEvidenceRow, InvitationSyncProgress } from '@/lib/impact
 /**
  * Reconciles one accepted invitation against chain truth.
  *
- * Mission ordering is intentionally flexible after the first verified dApp
- * reward. A user may do:
+ * Mission ordering is intentionally flexible. dApp rewards may come before or
+ * after the others; only the vote has to follow the conversion:
  *
  *   dApp #1 -> any positive B3TR amount to VOT3 -> allocation vote -> dApps #2 and #3
+ *   any positive B3TR amount to VOT3 -> dApp #1 -> allocation vote -> dApps #2 and #3
  *
- * and still complete VeInvite. The remaining dApp missions therefore never
- * invalidate an already-valid conversion/vote sequence.
+ * dApp missions therefore never invalidate a valid conversion/vote sequence.
  *
  * What is not accepted:
  * - VOT3 held before VeInvite without a new conversion;
- * - a conversion before the first qualifying dApp reward;
+ * - a conversion from before the current mission window;
  * - a non-positive B3TR conversion amount;
  * - a vote that predates the qualifying conversion.
  */

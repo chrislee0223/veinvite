@@ -24,7 +24,7 @@ export type ChainExecutionPosition = {
 };
 
 export type RewardedDappProof = {
-  /** Required for onboarding VOT3 execution-order verification. */
+  /** Required for onboarding: the exact chain position of the reward. */
   txIndex?: number;
   clauseIndex?: number;
   appId: string;
@@ -70,7 +70,7 @@ export type MissionEvidenceInput = {
   member: MemberEvidence;
   /** Immutable, trusted invitation activation position for fresh onboarding. */
   activationBlock?: number;
-  /** Strictly chain-verified paired B3TR->VOT3 conversion after the first reward. */
+  /** Strictly chain-verified paired B3TR->VOT3 conversion since activation, before or after the first reward. */
   conversion?: Vot3ConversionEvidence | null;
 };
 
@@ -144,7 +144,6 @@ export function checkMissionEvidence(input: MissionEvidenceInput): MissionEviden
     return {eligible:false,reason:'INVALID_ONBOARDING_ACTIVATION'};
   }
   const appBlocks = new Map<string,number>();
-  let earliestReward: (RewardedDappProof & Position) | null = null;
   for (const proof of input.member.rewardedDapps) {
     if (!proof || typeof proof.appId !== 'string' ||
       typeof proof.txId !== 'string' || typeof proof.rewardWei !== 'string' ||
@@ -157,9 +156,6 @@ export function checkMissionEvidence(input: MissionEvidenceInput): MissionEviden
       (input.kind==='ONBOARDING' && proof.blockNumber<(input.activationBlock ?? 0))) continue;
     if(input.kind==='ONBOARDING') {
       if(!safeIndex(proof.txIndex)||!safeIndex(proof.clauseIndex))continue;
-      if(!earliestReward || after(earliestReward,proof as RewardedDappProof & Position)) {
-        earliestReward=proof as RewardedDappProof & Position;
-      }
     }
     const app = proof.appId.toLowerCase();
     appBlocks.set(app, Math.min(appBlocks.get(app) ?? Infinity, proof.blockNumber));
@@ -172,12 +168,12 @@ export function checkMissionEvidence(input: MissionEvidenceInput): MissionEviden
   // trusted existing verifier; it cannot be inferred from the vote alone.
   const conversion=input.conversion;
   if(input.kind==='ONBOARDING') {
-    if(!conversion || !earliestReward || !TX_ID.test(conversion.txId?.toLowerCase()??'') ||
+    if(!conversion || !TX_ID.test(conversion.txId?.toLowerCase()??'') ||
        !WEI.test(conversion.amountWei??'') || BigInt(conversion.amountWei)<=0n ||
        !safeIndex(conversion.txIndex) || !safeIndex(conversion.clauseIndex) ||
        !safeBlock(conversion.blockNumber) ||
-       conversion.blockNumber>input.voteWindow.endBlock ||
-       !after(conversion,earliestReward)) {
+       conversion.blockNumber<(input.activationBlock ?? 0) ||
+       conversion.blockNumber>input.voteWindow.endBlock) {
       return {eligible:false,reason:'MISSING_VERIFIED_VOT3_CONVERSION'};
     }
   }

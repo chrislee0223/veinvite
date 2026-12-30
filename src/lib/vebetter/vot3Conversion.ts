@@ -228,11 +228,10 @@ function eventMatchKey(
  * Both events must share the same transaction and clause. Receiving VOT3 from
  * another wallet therefore cannot satisfy this mission.
  *
- * A qualifying conversion may be any positive amount, but it must happen
- * strictly after the exact first positive dApp reward already verified by the
- * activity scanner in VeChain execution order (block -> transaction -> clause).
- * Passing the exact event position avoids re-discovering a different same-block
- * reward. VeBetterDAO separately enforces its own voting-power threshold when
+ * A qualifying conversion may be any positive amount and may happen anywhere in
+ * the scanned mission window, before or after the first dApp reward. The
+ * earliest one is used, so the result never changes once it was recorded.
+ * Callers still ask only once a first dApp reward exists. VeBetterDAO separately enforces its own voting-power threshold when
  * the invitee later casts the allocation-round vote.
  */
 export async function getVeBetterVot3ConversionProgress({
@@ -464,23 +463,15 @@ export async function getVeBetterVot3ConversionProgress({
 
   matched.sort(compareChainEventPosition);
 
-  const afterFirstDapp = matched.filter(
-    (event) =>
-      isStrictlyAfter(
-        event,
-        firstRewardPosition,
-      ),
-  );
-
   const qualifyingConversion =
-    afterFirstDapp.find(
+    matched.find(
       (event) =>
         BigInt(event.amountWei) >=
           MIN_VOT3_CONVERSION_WEI,
     ) ?? null;
 
   const belowMinimumEvents =
-    afterFirstDapp.filter(
+    matched.filter(
       (event) =>
         BigInt(event.amountWei) <
           MIN_VOT3_CONVERSION_WEI,

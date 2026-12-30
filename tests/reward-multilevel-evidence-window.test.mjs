@@ -104,12 +104,15 @@ test('bad windows and invalid onboarding completion are rejected',()=>{
   })).eligible,false);
 });
 
-test('new onboarding requires two-sided VOT3 conversion evidence after first reward',()=>{
+test('new onboarding requires two-sided VOT3 conversion evidence since activation',()=>{
   assert.deepEqual(checkMissionEvidence(onboard({conversion:null})),{
     eligible:false,reason:'MISSING_VERIFIED_VOT3_CONVERSION',
   });
   assert.equal(checkMissionEvidence(onboard({
-    conversion:{txId:tx(45),blockNumber:120,txIndex:0,clauseIndex:0,amountWei:'1'},
+    conversion:{txId:tx(45),blockNumber:110,txIndex:0,clauseIndex:0,amountWei:'1'},
+  })).eligible,true);
+  assert.equal(checkMissionEvidence(onboard({
+    conversion:{txId:tx(45),blockNumber:99,txIndex:0,clauseIndex:0,amountWei:'1'},
   })).eligible,false);
   assert.equal(checkMissionEvidence(onboard({
     conversion:{txId:tx(45),blockNumber:190,txIndex:1,clauseIndex:0,amountWei:'0'},

@@ -77,7 +77,7 @@ export function verifyMissionAttemptProof(proof: MissionAttemptProof): MissionAt
     return { state: 'NEED_DAPPS', countedAppIds };
   if (!conversion) return { state: 'NEED_CONVERSION', countedAppIds };
   if (!isPosition(conversion) ||
-      positionCompare(conversion, eligible[0][1]) <= 0 ||
+      conversion.blockNumber < joined ||
       conversion.blockNumber > voteEnd) return invalid();
   if (!vote) return { state: 'NEED_NEXT_ROUND_VOTE', countedAppIds };
   if (!isPosition(vote) || !positiveSafe(vote.roundId)) return invalid();
