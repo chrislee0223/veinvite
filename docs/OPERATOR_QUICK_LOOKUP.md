@@ -11,6 +11,7 @@ Production is `upfjvkidaqtnbmmnhupz`. Everything below is read-only.
 | Who the recognised friends and leaders are | `scripts/operator-people.sql` |
 | Were friends active in earlier rounds | `node scripts/read-friend-activity.mjs <first round> <wallet> ...` (chain, about a second) |
 | Rank changes since the last round | `select * from public.get_public_lifetime_leaderboard_v2('mainnet', null, 100, <last round>, 'recognized_referrals_v3');` This list is ordered by number of friends; the order by B3TR is in `scripts/operator-people.sql` |
+| Country of a wallet, or how many are known | `select country, count(*) from veinvite_five_level.inviter_country_v2 group by 1 order by 2 desc;` First confirmed country of every wallet that logged in. A friend's own country at joining is in `public.referral_activation_country_facts` |
 | Visits by language, device or source | `select * from public.read_app_usage_dimension_breakdown(<from>, <to>, 'locale');` (or `device`, `source`) |
 | One invite or wallet | `docs/operator-data-guide.md`, "Wallet-specific investigation" |
 
