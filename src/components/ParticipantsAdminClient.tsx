@@ -36,6 +36,7 @@ type Participant = {
     rewardsRequired: number;
     vot3Converted: boolean;
     voteCompleted: boolean;
+    attemptNo: number | null;
     lastSyncedAt: string | null;
   } | null;
   reward: {
@@ -50,6 +51,7 @@ type Participant = {
   sybil: {
     status: string | null;
     riskLevel: string | null;
+    invalidatedAfterPayment: boolean;
   } | null;
 };
 
@@ -1053,7 +1055,10 @@ export function ParticipantsAdminClient() {
                         {[
                           [
                             'dApp',
-                            `${participant.mission.appsCompleted}/${participant.mission.appsRequired}`,
+                            `${participant.mission.appsCompleted}/${participant.mission.appsRequired}${
+                              (participant.mission.attemptNo ?? 1) > 1
+                                ? ` · ${participant.mission.attemptNo}번째 도전 / Try ${participant.mission.attemptNo}`
+                                : ''}`,
                           ],
                           [
                             'B3TR',
@@ -1152,10 +1157,12 @@ export function ParticipantsAdminClient() {
                         </span>
                         <br />
                         <strong>
-                          {participant.sybil?.status ?? '—'}
-                          {participant.sybil?.riskLevel
-                            ? ` · ${participant.sybil.riskLevel}`
-                            : ''}
+                          {participant.sybil?.invalidatedAfterPayment
+                            ? '지급 후 취소됨 / Invalidated after payment'
+                            : [
+                                participant.sybil?.status ?? '—',
+                                participant.sybil?.riskLevel,
+                              ].filter(Boolean).join(' · ')}
                         </strong>
                       </div>
                       <div>
