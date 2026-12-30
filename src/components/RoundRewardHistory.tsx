@@ -78,7 +78,7 @@ export function RoundRewardHistory({wallet,locale,version}:{wallet:string;locale
           <span>{t[part.category]}</span><span>{b3trText(locale,part.baseClaimWei)}</span></div>)}
         {link(row.tx)}
         {row.shares.map(share=><div key={share.category} className={styles.shareRow}>
-          <div className={styles.line}><span>{t.xShare} · {t[share.category]}</span>
+          <div className={styles.line}><span>{t.xShare}</span>
             <span>{b3trText(locale,share.amount)}</span></div>
           <small>{t[shareState[share.state]]}{share.paidAt&&' · '+time(share.paidAt)}</small>
           {link(share.tx)}

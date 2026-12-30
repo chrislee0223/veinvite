@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 import {supabaseAdmin} from '@/lib/supabaseServer';
 import {linkedReferralKey} from './multilevelPreviewX';
 import {parseXPostUrl,lookupXPromotionPost,groupedAuthorVisibility} from './rewardXPromotionXApi';
-import {isShareLink,shareLink,shareOpen,verifyShareContent,type WalletRound} from './multilevelSharePolicy';
+import {isShareLink,shareCard,shareLink,shareOpen,verifyShareContent,type WalletRound} from './multilevelSharePolicy';
 
 async function loadWallet(network:string,wallet:string) {
   const {data,error}=await supabaseAdmin.rpc('multilevel_preview_list_wallet_v2',{p_network:network,p_wallet:wallet});
@@ -18,7 +18,7 @@ async function loadWallet(network:string,wallet:string) {
   const identity=rows.some(r=>r.offers.length)?await linkedReferralKey(wallet,network):null;
   if(identity?.author) {
     for(const row of rows) for(const offer of row.offers) {
-      offer.link=shareLink(identity.key,offer.token,offer.category);
+      offer.link=shareLink(identity.key,offer.token,shareCard(row));
     }
   }
   return {rows,identity,registered};
@@ -77,8 +77,7 @@ export async function prepareWalletPostChecks(network:string,wallet:string,scan?
   return {author,key:identity.key,absent,verify:async (token:string,requested?:string)=>{
     const row=rows.find(r=>r.offers.some(o=>o.token===token));
     const offer=row?.offers.find(o=>o.token===token);
-    const part=row?.breakdown.find(b=>b.category===offer?.category);
-    if(!author||!row||!offer?.link||!part) return 'UNAVAILABLE';
+    if(!author||!row||!offer?.link) return 'UNAVAILABLE';
     const held=registered.get(token);
     const id=offer.state==='HOLDING'?held?.id:requested;
     if(!id||!/^\d{1,32}$/.test(id)||requested!==undefined&&requested!==id) return 'INVALID_POST';
@@ -108,7 +107,7 @@ export async function prepareWalletPostChecks(network:string,wallet:string,scan?
     // and check each linked edition, even when a later edit restored the content.
     const editions=post.editions;
     if(!editions?.length||held&&editions[0]!==held.id) return retry();
-    const facts={round:row.round,category:part.category,base:part.baseClaimWei,link:offer.link};
+    const facts={round:row.round,base:row.base,link:offer.link};
     let published:string|undefined;
     let last=-1;
     for(const version of editions){

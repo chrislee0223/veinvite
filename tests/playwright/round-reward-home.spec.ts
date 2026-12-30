@@ -92,7 +92,7 @@ test('the deadline removes an open notice without a new answer',async({page})=>{
   await expect(notice).toHaveCount(0,{timeout:12000});
 });
 
-test('payment history pages, separates X shares and recovers from a failed read',async({page})=>{
+test('payment history pages, shows the X share and recovers from a failed read',async({page})=>{
   await page.setViewportSize({width:320,height:700});
   const tx='0x'+'a'.repeat(64),xtx='0x'+'b'.repeat(64);
   const row=(round:number)=>({round,paidAt:'2026-12-20T03:00:00Z',base:b3(36),received:b3(36),tx,breakdown,shares:[] as unknown[]});
@@ -104,9 +104,9 @@ test('payment history pages, separates X shares and recovers from a failed read'
     asked.push(before);
     if(broken) return null;
     if(before) return {rows:[row(117)],next:null};
-    return {next:118,rows:[{...row(127),received:b3(39),shares:[
-      {category:'onboarding',amount:b3(3),state:'PAID',paidAt:'2026-12-22T03:00:00Z',tx:xtx},
-      {category:'active',amount:b3(1),state:'RETURNED',paidAt:null,tx:null}]}]};
+    return {next:118,rows:[
+      {...row(127),received:b3(40),shares:[{category:'round',amount:b3(4),state:'PAID',paidAt:'2026-12-22T03:00:00Z',tx:xtx}]},
+      {...row(126),tx:null,shares:[{category:'round',amount:b3(4),state:'RETURNED',paidAt:null,tx:null}]}]};
   }});
   await expect(page.locator('#round-rewards')).toBeVisible();
   // The first read failed. That does not prove an empty history, so the list stays.
@@ -115,13 +115,13 @@ test('payment history pages, separates X shares and recovers from a failed read'
   await expect(history).toContainText('내역을 불러오지 못했어요');
   broken=false;
   await history.getByRole('button',{name:'다시 불러오기'}).click();
-  await expect(history).toContainText('받은 금액 39.00 B3TR');
-  await expect(history).toContainText('X 공유 · 신규 초대');
+  await expect(history).toContainText('받은 금액 40.00 B3TR');
+  await expect(history).toContainText('X 공유');
   await expect(history).toContainText('보상 풀로 반환');
   await expect(history.getByRole('link')).toHaveCount(2);
   await expect(history.getByRole('link').nth(1)).toHaveAttribute('href',new RegExp(xtx));
   await history.getByRole('button',{name:'이전 내역 더 보기'}).click();
-  await expect(history.locator('article')).toHaveCount(2);
+  await expect(history.locator('article')).toHaveCount(3);
   await expect(history).toContainText('117라운드');
   await expect(history.getByRole('button',{name:'이전 내역 더 보기'})).toHaveCount(0);
   expect(asked.at(-1)).toBe('118');

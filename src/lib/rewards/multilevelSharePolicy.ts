@@ -1,13 +1,6 @@
 import type {MultilevelCategory} from './multilevelRewardPolicy.ts';
 
 export const categories = ['onboarding','active','leader'] as const;
-/** Wording used and verified in X posts. The app shows its own names from the `roundReward` copy. */
-export const labels = {
-  onboarding:['New invite','신규 초대'],
-  active:['Friend activity','친구 활동'],
-  leader:['Leader','리더'],
-} as const;
-
 export function displayB3tr(raw:string) {
   if (!/^(0|[1-9][0-9]{0,77})$/.test(raw)) throw new Error('INVALID_AMOUNT');
   const value=BigInt(raw);
@@ -20,8 +13,8 @@ export function displayB3tr(raw:string) {
 export const basePart=(total:string|bigint) => String(BigInt(total)-BigInt(total)/10n);
 
 /** The `card` part only selects the preview image on X. The token alone identifies the reward. */
-export function shareLink(key:string,token:string,category?:MultilevelCategory) {
-  return 'https://veinvite.vercel.app/s/'+encodeURIComponent(key)+'?xp='+token+(category?'&card='+category:'');
+export function shareLink(key:string,token:string,card?:MultilevelCategory|null) {
+  return 'https://veinvite.vercel.app/s/'+encodeURIComponent(key)+'?xp='+token+(card?'&card='+card:'');
 }
 
 /** X may return the same address in a slightly different form. Site, page and token must match. `card` is decoration. */
@@ -35,20 +28,45 @@ export function isShareLink(candidate:string|undefined,link:string) {
   } catch {return false}
 }
 
-export type ShareFacts = {category:MultilevelCategory;round:number;base:string;link:string};
-const messages = {
-  onboarding:'I invited a friend to VeBetterDAO through @Veinvite!',
-  active:'My friends kept using VeBetterDAO after joining through @Veinvite!',
-  leader:'I invited the most friends to VeBetterDAO through @Veinvite this round!',
-};
-/** The mention and the last line match the live app's posts. Only #B3TR and #VeBetterDAO are checked. */
-export function shareCopy(f:ShareFacts) {
-  const reward=labels[f.category][0]+' reward';
-  return [messages[f.category],reward+' · '+displayB3tr(f.base)+' #B3TR',
-    'VeBetter Round '+f.round+' #VeBetterDAO',f.link,'','#VeChain #Web3 #Crypto'].join('\n');
+export type ShareFacts = {round:number;base:string;link:string};
+/** Settled numbers of the round. `direct` are the new friends invited by this person, not by a friend. */
+export type RoundFriends = {onboarding:number;direct:number;active:number};
+type SharedRound = Pick<WalletRound,'round'|'base'|'breakdown'|'friends'>;
+
+/** Only what really arrived is mentioned. */
+export const receivedTypes=(row:Pick<WalletRound,'breakdown'>)=>
+  categories.filter(type=>row.breakdown.some(part=>part.category===type&&BigInt(part.baseClaimWei)>0n));
+
+/** The preview image: the leader's, the one of the only reward, or the general one. */
+export function shareCard(row:Pick<WalletRound,'breakdown'>):MultilevelCategory|null {
+  const types=receivedTypes(row);
+  return types.includes('leader')?'leader':types.length===1?types[0]:null;
+}
+
+const people=(count:number,kind:string)=>count+' '+kind+(count===1?' friend':' friends');
+const known=(count:number|undefined)=>Number.isSafeInteger(count)&&count!>0?count!:0;
+
+/** One post for the round, always in English. It names the rewards this person received, with their numbers. */
+export function shareCopy(row:SharedRound,link:string) {
+  const types=receivedTypes(row);
+  const amount=displayB3tr(row.base)+' #B3TR 🎉';
+  const fresh=known(row.friends?.onboarding), active=known(row.friends?.active);
+  const only=types.length===1?types[0]:null;
+  const lines=only==='onboarding'&&fresh?
+      // A friend of a friend was brought by someone else.
+      [(row.friends!.direct===fresh?'I brought '+people(fresh,'new')+' to VeBetterDAO with @Veinvite':
+        people(fresh,'new')+' joined VeBetterDAO through my @Veinvite network')+' and I earned '+amount]:
+    only==='active'&&active?
+      [people(active,'active')+' in my @Veinvite network this round and I earned '+amount]:
+      [types.includes('leader')?'Round leader on @Veinvite 🏆':'This round with @Veinvite:',
+        ...(types.includes('onboarding')?['🤝 '+(fresh?people(fresh,'new'):'New friends')]:[]),
+        ...(types.includes('active')?['🔥 '+(active?people(active,'active'):'Active friends')]:[]),
+        'I earned '+amount];
+  return [...lines,'','VeBetter Round '+row.round+' #VeBetterDAO',link,'','#VeChain #Web3 #Crypto'].join('\n');
 }
 
 // Verify only positive evidence. Unreadable or incomplete observations remain pending.
+// The words and numbers around the amount are the author's: a later correction must not cost the reward.
 export function verifyShareContent(f:ShareFacts,text:string|undefined,links:readonly string[]) {
   if (!text || !links.length) return 'RETRY';
   const visible=text.replace(/https?:\/\/\S+/gi,' ').replace(/\s+/g,' ').toLowerCase();
@@ -58,7 +76,6 @@ export function verifyShareContent(f:ShareFacts,text:string|undefined,links:read
     rounds.length===1 && rounds[0][1]===String(f.round) &&
     links.some(url=>isShareLink(url,f.link)) && /\bveinvite\b/.test(visible) &&
     /(?:^|\s)#vebetterdao\b/.test(visible) &&
-    new RegExp('\\b'+labels[f.category][0].toLowerCase()+' reward\\b').test(visible) &&
     new RegExp('(?:^|\\s)'+amount+' #b3tr\\b').test(visible);
   return ok?'VALID':'MISMATCH';
 }
@@ -71,7 +88,9 @@ export type WalletRound = {
   /** The transfer is on the chain but not final yet. */
   arrived?:boolean;
   breakdown:{category:MultilevelCategory;baseClaimWei:string;xShareHeldWei?:string;offsetWei?:string}[];
-  shareResults?:{category:MultilevelCategory;amount:string;reason?:'UNSHARED'|'PRIVATE'|'DELETED'|'EDITED'|null;state:'QUEUED'|'PAID'|'RETURNED'|'REVIEW'}[];
-  offers:{category:MultilevelCategory;token:string;amount:string;deadline:string;
+  friends?:RoundFriends;
+  /** One for the round: `category` is always 'round'. */
+  shareResults?:{category:'round';amount:string;reason?:'UNSHARED'|'PRIVATE'|'DELETED'|'EDITED'|null;state:'QUEUED'|'PAID'|'RETURNED'|'REVIEW'}[];
+  offers:{category:'round';token:string;amount:string;deadline:string;
     review?:boolean;state:'OFFERED'|'HOLDING';checkAt:string|null;link?:string}[];
 };

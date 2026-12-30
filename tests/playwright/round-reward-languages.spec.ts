@@ -19,8 +19,11 @@ async function answer(page:Page) {
     return route.fulfill({json:{rows:[],after:null,waiting:0,rounds:[
       {round:128,closes,base:amount(36000),state:'OPEN',breakdown,offers:[]},
       {round:126,closes,base:amount(36000),state:'RESERVED',arrived:true,breakdown,offers:[]},
-      {round:127,closes,base:amount(36000),state:'CONFIRMED',breakdown,shareResults:[{category:'leader',amount:amount(1300),state:'RETURNED',reason:'EDITED'}],
-        offers:[{...offer,category:'onboarding',state:'OFFERED'},{...offer,category:'active',state:'HOLDING',review:true}]}]}});
+      {round:127,closes,base:amount(36000),state:'CONFIRMED',breakdown,friends:{onboarding:120,direct:12,active:1350},
+        offers:[{...offer,category:'round',state:'OFFERED'}]},
+      {round:125,closes,base:amount(36000),state:'CONFIRMED',breakdown,offers:[{...offer,category:'round',state:'HOLDING',review:true}]},
+      {round:124,closes,base:amount(36000),state:'CONFIRMED',breakdown,offers:[],
+        shareResults:[{category:'round',amount:amount(1300),state:'RETURNED',reason:'EDITED'}]}]}});
   });
 }
 
@@ -74,7 +77,7 @@ for(const scenario of ['reward-panels-v2','pool-states-v2','multilevel-claims'])
       await page.locator('td button[aria-expanded]').first().click();
       await expect(page.locator('td dl dt')).toHaveCount(3);
     } else if(scenario==='pool-states-v2') await expect(page.locator('details')).toHaveCount(6);
-    else await expect(page.locator('#round-rewards article')).toHaveCount(3);
+    else await expect(page.locator('#round-rewards article')).toHaveCount(5);
     await page.locator('details').evaluateAll(all=>all.forEach(item=>{item.removeAttribute('name');(item as HTMLDetailsElement).open=true;}));
     // This bare page sets neither the language nor the wrapper that the shared text rules look for.
     await page.evaluate(value=>{document.body.classList.add('appShell');document.documentElement.lang=value;document.documentElement.dir=/^(ar|arz|ur)$/.test(value)?'rtl':'ltr';},locale);

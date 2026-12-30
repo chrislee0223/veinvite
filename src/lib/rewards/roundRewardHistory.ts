@@ -7,7 +7,7 @@ export type RewardPart={category:MultilevelCategory;baseClaimWei:string};
 export type RoundNotice={round:number;closes:string;base:string;breakdown:RewardPart[];seen:boolean};
 export type RoundPayment={
   round:number;paidAt:string;base:string;received:string;tx:string|null;breakdown:RewardPart[];
-  shares:{category:MultilevelCategory;amount:string;state:'PAID'|'RETURNED'|'PENDING';paidAt:string|null;tx:string|null}[];
+  shares:{category:'round';amount:string;state:'PAID'|'RETURNED'|'PENDING';paidAt:string|null;tx:string|null}[];
 };
 export type RoundPaymentPage={rows:RoundPayment[];next:number|null};
 

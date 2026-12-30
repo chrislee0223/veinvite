@@ -76,7 +76,7 @@ after(()=>{hooks.deregister();globalThis.fetch=original;delete globalThis.fixtur
  for(const key of Object.keys(env)) if(key in old) process.env[key]=old[key]; else delete process.env[key]});
 const {advanceTestnetClaim,advanceTestnetTransfers,sendClaimNow}=await import('../src/lib/rewards/multilevelPreviewTransfer.ts');
 const {advancePreviewShares}=await import('../src/lib/rewards/multilevelPreviewWorker.ts');
-const {shareCopy,categories}=await import('../src/lib/rewards/multilevelSharePolicy.ts');
+const {shareCopy}=await import('../src/lib/rewards/multilevelSharePolicy.ts');
 
 test('production and missing grouped approval cannot access the test ledger',async()=>{
  process.env.VERCEL_ENV='production';
@@ -312,17 +312,16 @@ test('v1 remains a single journal-only pass',async()=>{
    assert.equal(sent.length,0);
  } finally {Object.assign(process.env,env)}
 });
-test('three independent shares, one identity and wallet read, one timeline and three post checks',async()=>{
+test('one share for the round: one identity, wallet, timeline and post read',async()=>{
  calls.length=0;
  const opened='2026-12-01T00:00:00Z';
- const offers=categories.map((category,i)=>({category,token:'token'+i,state:'OFFERED',post:null}));
+ const offers=[{category:'round',token:'token0',state:'OFFERED',post:null}];
  due={wallet,opened,offers,scan:'sweep'};
- rows=[{round:130,offers,breakdown:categories.map(category=>({category,baseClaimWei:'9000000000000000000'}))}];
- const posts=offers.map(({category,token},i)=>{
-  const link='https://veinvite.vercel.app/s/abcdefghijklmnop?xp='+token+'&card='+category;
-  return {id:String(i+1),edit_history_tweet_ids:[String(i+1)],author_id:'42',created_at:opened,entities:{urls:[{expanded_url:link}]},
-   text:shareCopy({category,round:130,base:'9000000000000000000',link})};
- });
+ rows=[{round:130,offers,base:'27000000000000000000',friends:{onboarding:2,direct:2,active:4},
+  breakdown:['onboarding','active','leader'].map(category=>({category,baseClaimWei:'9000000000000000000'}))}];
+ const link='https://veinvite.vercel.app/s/abcdefghijklmnop?xp=token0&card=leader';
+ const posts=[{id:'1',edit_history_tweet_ids:['1'],author_id:'42',created_at:opened,entities:{urls:[{expanded_url:link}]},
+  text:shareCopy(rows[0],link)}];
  let reads=0;
  globalThis.fetch=async url=>{
   reads++;
@@ -331,25 +330,26 @@ test('three independent shares, one identity and wallet read, one timeline and t
     includes:{users:[{id:'42',protected:false}]}});
  };
  assert.equal(await advancePreviewShares(),'CHECKED');
- assert.equal(reads,4);
+ assert.equal(reads,2);
  for(const name of ['multilevel_preview_list_wallet_v2','reward_x_promotion_oauth_proofs','referral_links'])
   assert.equal(calls.filter(c=>c[0]===name).length,1);
  const writes=calls.filter(c=>c[0]==='multilevel_preview_share_check_v2').map(c=>c[1]);
- assert.deepEqual(writes.map(w=>w.p_post),['1','2','3']);
+ assert.deepEqual(writes.map(w=>w.p_post),['1']);
  assert.ok(writes.every(w=>w.p_kind==='PUBLIC'&&w.p_scan==='sweep'));
  offers.forEach((o,i)=>{o.post=String(i+1);o.state='HOLDING';o.registeredPost=o.post;o.posted=opened;o.checkAt='2000-01-01T00:00:00Z'});
  const {observeWalletPost,walletRounds}=await import('../src/lib/rewards/multilevelWalletApi.ts');
  const [card]=await walletRounds('testnet',wallet);
  assert.equal(Object.hasOwn(card.offers[0],'registeredPost'),false);
+ assert.equal(card.offers[0].link,link);
  const verify=(url)=>observeWalletPost('testnet',wallet,'token0',url);
  assert.equal(await verify('https://x.com/sample/status/321'),'INVALID_POST');
- assert.equal(reads,4);
+ assert.equal(reads,2);
  offers[0].checkAt=new Date(Date.now()+60000).toISOString();
  assert.equal(await verify(),'HOLDING');
- assert.equal(reads,4);
+ assert.equal(reads,2);
  offers[0].checkAt='2000-01-01T00:00:00Z';
  assert.equal(await verify(),'HOLDING');
- assert.equal(reads,5);
+ assert.equal(reads,3);
  assert.equal(calls.at(-1)[1].p_post,'1');
  for(const status of [403,404,429,500]){
   calls.length=0;
@@ -365,7 +365,7 @@ test('grouped X binding uses one current offer and rejects expired or unrelated 
  globalThis.fixture.noAuthor=true;
  const token='aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa';
  const offer={token,state:'OFFERED',deadline:new Date(Date.now()+60000).toISOString()};
- rows=[{round:130,state:'CONFIRMED',offers:[offer,{...offer,token:'other'}]}];
+ rows=[{round:130,state:'CONFIRMED',base:'1',breakdown:[],offers:[offer,{...offer,token:'other'}]}];
  assert.equal((await walletRounds('testnet',wallet,false))[0].connectUrl,undefined);
  const [batch]=await walletRounds('testnet',wallet,true);
  assert.equal(new URL(batch.connectUrl,'https://example.org').searchParams.get('inviteCode'),'ml:'+token);
@@ -392,9 +392,9 @@ test('grouped X binding uses one current offer and rejects expired or unrelated 
 test('automatic absence requires a complete window and a readable public account',async()=>{
  globalThis.fixture.noAuthor=false;
  const opened='2026-12-01T00:00:00Z';
- const offers=[{category:'leader',token:'leg1',post:null,state:'OFFERED'}];
+ const offers=[{category:'round',token:'leg1',post:null,state:'OFFERED'}];
  due={wallet,opened,scan:'closed-window',offers};
- rows=[{round:130,offers,breakdown:[{category:'leader',baseClaimWei:'10'}]}];
+ rows=[{round:130,offers,base:'10',breakdown:[{category:'leader',baseClaimWei:'10'}]}];
  const writes=()=>calls.filter(([name])=>name==='multilevel_preview_share_check_v2').map(([,args])=>args);
  let profile={id:'42',protected:false};
  let page;
@@ -430,10 +430,10 @@ test('automatic absence requires a complete window and a readable public account
 test('in-window account protection is distinct from a 404, a late privacy change or provider errors',async()=>{
  const opened=new Date(Date.now()-30*3600000).toISOString();
  const posted=new Date(Date.now()-13*3600000).toISOString();
- const offers=[{category:'active',token:'sharing',post:'411',registeredPost:'411',posted,
+ const offers=[{category:'round',token:'sharing',post:'411',registeredPost:'411',posted,
    state:'HOLDING',checkAt:new Date(Date.now()+11*3600000).toISOString()}];
  due={wallet,opened,scan:'during',offers};
- rows=[{round:130,offers,breakdown:[{category:'active',baseClaimWei:'100'}]}];
+ rows=[{round:130,offers,base:'100',breakdown:[{category:'active',baseClaimWei:'100'}]}];
  const kinds=()=>calls.filter(([name])=>name==='multilevel_preview_share_check_v2').map(([,args])=>args.p_kind);
  let protectedUser=false;
  globalThis.fetch=async url=>new URL(url).pathname.includes('/users/')?
@@ -447,12 +447,12 @@ test('in-window account protection is distinct from a 404, a late privacy change
 
 test('revisions are checked against the first publication even if the latest post was restored',async()=>{
  const posted=new Date(Date.now()-13*3600000).toISOString();
- const offers=[{category:'leader',token:'edit',post:'501',registeredPost:'501',posted,
+ const offers=[{category:'round',token:'edit',post:'501',registeredPost:'501',posted,
    state:'HOLDING',checkAt:new Date(Date.now()+11*3600000).toISOString()}];
  due={wallet,opened:posted,scan:'during',offers};
- rows=[{round:130,offers,breakdown:[{category:'leader',baseClaimWei:'100'}]}];
+ rows=[{round:130,offers,base:'100',breakdown:[{category:'leader',baseClaimWei:'100'}]}];
  const link='https://veinvite.vercel.app/s/abcdefghijklmnop?xp=edit&card=leader';
- const text=shareCopy({category:'leader',base:'100',round:130,link});
+ const text=shareCopy(rows[0],link);
  const editions=['501','502','503'];
  let change;
  globalThis.fetch=async raw=>{
@@ -474,12 +474,12 @@ test('revisions are checked against the first publication even if the latest pos
 test('an X API that knows only post names still confirms a share and proves an empty window',async()=>{
  const listed=new Set(['created_at','entities']);
  const opened=new Date(Date.now()-30*3600000).toISOString();
- const offers=[{category:'active',token:'named',post:null,state:'OFFERED'}];
+ const offers=[{category:'round',token:'named',post:null,state:'OFFERED'}];
  due={wallet,opened,scan:'names',offers};
- rows=[{round:130,offers,breakdown:[{category:'active',baseClaimWei:'100'}]}];
+ rows=[{round:130,offers,base:'100',breakdown:[{category:'active',baseClaimWei:'100'}]}];
  const link='https://veinvite.vercel.app/s/abcdefghijklmnop?xp=named&card=active';
  const post={id:'901',edit_history_post_ids:['901'],author_id:'42',created_at:opened,
-   text:shareCopy({category:'active',base:'100',round:130,link}),entities:{urls:[{expanded_url:link}]}};
+   text:shareCopy(rows[0],link),entities:{urls:[{expanded_url:link}]}};
  const other={...post,id:'902',edit_history_post_ids:['902'],text:'Hello',entities:{}};
  let timeline;
  globalThis.fetch=async raw=>{
@@ -498,9 +498,9 @@ test('an X API that knows only post names still confirms a share and proves an e
 
 test('an unreadable matching candidate is protected before absence can be considered',async()=>{
  const opened='2026-12-01T00:00:00Z';
- const offers=[{category:'active',token:'kept',post:null,state:'OFFERED'}];
+ const offers=[{category:'round',token:'kept',post:null,state:'OFFERED'}];
  due={wallet,opened,scan:'query',offers};
- rows=[{round:130,offers,breakdown:[{category:'active',baseClaimWei:'100'}]}];
+ rows=[{round:130,offers,base:'100',breakdown:[{category:'active',baseClaimWei:'100'}]}];
  const link='https://veinvite.vercel.app/s/abcdefghijklmnop?xp=kept';
  globalThis.fetch=async raw=>new URL(raw).pathname.endsWith('/tweets')?
    Response.json({data:[{author_id:'42',id:'811',edit_history_tweet_ids:['811'],created_at:opened,
