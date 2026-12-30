@@ -56,7 +56,6 @@ import {
   isValidNetworkWallet as validWallet,
   networkCanvasCenteredView as centeredView,
   networkCanvasChildPoint as radialChildPoint,
-  networkCanvasFittedView as fittedView,
   networkCanvasRootCenteredFittedView as rootCenteredFittedView,
   networkCanvasInviteSlotPoint as inviteSlotPoint,
   networkCanvasZoomViewAt as zoomViewAt,
@@ -109,7 +108,9 @@ import {
   networkDiveView,
   networkDrawnView,
 } from '@/lib/networkDive';
+import { NetworkBeyond, NetworkBeyondNote } from './NetworkBeyond';
 import { NetworkTeam } from './NetworkTeam';
+import { networkBeyondReach, networkBeyondView, showsNetworkBeyond } from '@/lib/networkBeyond';
 import { NetworkFriendCard } from './NetworkFriendCard';
 import { NetworkHoldHint } from './NetworkHoldHint';
 import {
@@ -501,29 +502,12 @@ export function AppNetwork({ locale }: { locale: Locale }) {
     ],
   );
 
-  const rootEntryFitView = useMemo(() => {
-    if (
-      !currentData ||
-      keyWallet(currentData.focusWallet) !== keyWallet(currentData.rootWallet) ||
-      stageSize.width <= 0 ||
-      stageSize.height <= 0
-    ) {
-      return null;
-    }
-    return fittedView(stageSize, [
-      { x: FOCUS_X, y: FOCUS_Y },
-      ...visibleChildren.map((child) => ({ x: child.x, y: child.y })),
-      ...visibleGroups.map((group) => ({ x: group.x, y: group.y })),
-      ...positionedInviteSlots.map((slot) => ({ x: slot.x, y: slot.y })),
-    ]);
-  }, [currentData, stageSize, visibleChildren, visibleGroups, positionedInviteSlots]);
-
-  const sparseRootIntro = Boolean(
-    rootEntryFitView &&
-    visibleChildren.length === 0 &&
-    visibleGroups.length === 0 &&
-    rootEntryFitView.scale >= 0.995
-  );
+  const beyond = Boolean(currentData && showsNetworkBeyond(currentData));
+  const scenePoints = useMemo((): Point[] => {
+    const center = { x: FOCUS_X, y: FOCUS_Y };
+    const open = beyond ? [...visibleChildren, ...positionedInviteSlots.filter((slot) => slot.state === 'AVAILABLE')] : [];
+    return [center, ...visibleChildren, ...visibleGroups, ...positionedInviteSlots, ...open.map((place) => networkBeyondReach(center, place))];
+  }, [beyond, visibleChildren, visibleGroups, positionedInviteSlots]);
 
   const groupMemberCanvasPoint = useCallback((
     group: (typeof activeWorkspace.groups)[number],
@@ -1367,15 +1351,9 @@ export function AppNetwork({ locale }: { locale: Locale }) {
 
   const fitNetwork = useCallback(() => {
     if (stageSize.width <= 0 || stageSize.height <= 0) return;
-    const points: Point[] = [
-      { x: FOCUS_X, y: FOCUS_Y },
-      ...visibleChildren.map((child) => ({ x: child.x, y: child.y })),
-      ...visibleGroups.map((group) => ({ x: group.x, y: group.y })),
-      ...positionedInviteSlots.map((slot) => ({ x: slot.x, y: slot.y })),
-    ];
     beginCameraTransition(FIT_TRANSITION_MS);
-    setView(rootCenteredFittedView(stageSize, points));
-  }, [stageSize, visibleChildren, visibleGroups, positionedInviteSlots, beginCameraTransition]);
+    setView((beyond ? networkBeyondView : rootCenteredFittedView)(stageSize, scenePoints));
+  }, [stageSize, beyond, scenePoints, beginCameraTransition]);
 
   // One button: back to YOU from anywhere, in the middle, with everyone in view.
   const showOverview = useCallback(() => {
@@ -1404,23 +1382,17 @@ export function AppNetwork({ locale }: { locale: Locale }) {
 
     const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
     if (reducedMotion) {
-      if (sparseRootIntro) {
-        setView(centeredView(stageSize, 1));
-      } else {
-        fitNetwork();
-      }
+      fitNetwork();
       return;
     }
 
     setView(centeredView(stageSize, 1));
     setIntroActive(true);
-    if (!sparseRootIntro) {
-      introFitTimerRef.current = window.setTimeout(() => {
-        introFitTimerRef.current = null;
-        if (introCancelledRef.current) return;
-        fitNetwork();
-      }, INTRO_HOLD_MS);
-    }
+    introFitTimerRef.current = window.setTimeout(() => {
+      introFitTimerRef.current = null;
+      if (introCancelledRef.current) return;
+      fitNetwork();
+    }, INTRO_HOLD_MS);
     introEndTimerRef.current = window.setTimeout(() => {
       introEndTimerRef.current = null;
       setIntroActive(false);
@@ -1434,7 +1406,6 @@ export function AppNetwork({ locale }: { locale: Locale }) {
     rootTopologyReady,
     inviteSlotsReady,
     fitNetwork,
-    sparseRootIntro,
   ]);
 
   const zoomAt = useCallback((screenPoint: Point, nextScale: number) => {
@@ -2608,7 +2579,7 @@ export function AppNetwork({ locale }: { locale: Locale }) {
 
   return (
     <section
-      className={`networkCard networkCanvasPage${introActive ? ' introActive' : ''}${sparseRootIntro ? ' sparseRootIntro' : ''}`}
+      className={`networkCard networkCanvasPage${introActive ? ' introActive' : ''}`}
       data-network-runtime="single"
       data-layout-editing={editingLayout ? 'true' : 'false'}
       data-camera-transition={cameraTransition ? 'true' : 'false'}
@@ -3059,6 +3030,7 @@ export function AppNetwork({ locale }: { locale: Locale }) {
                   data-label-above={child.y < FOCUS_Y && Math.abs(child.x - FOCUS_X) < 90 ? '' : undefined}
                   data-workspace-draggable={editingLayout ? 'true' : undefined}
                 >
+                  {beyond ? <NetworkBeyond out={{ x: child.x - FOCUS_X, y: child.y - FOCUS_Y }} /> : null}
                   <NetworkTeam direct={child.direct} live={child.friendsLive} out={{ x: child.x - FOCUS_X, y: child.y - FOCUS_Y }} />
                   <span className="nodeCircle"><NetworkWalletIdentity address={child.wallet} showLabel={false} /></span>
                   <span className="nodeMeta">
@@ -3136,6 +3108,7 @@ export function AppNetwork({ locale }: { locale: Locale }) {
                     data-workspace-draggable={editingLayout ? 'true' : undefined}
                     aria-label={t.inviteFriend}
                   >
+                    {beyond ? <NetworkBeyond out={{ x: slot.x - FOCUS_X, y: slot.y - FOCUS_Y }} /> : null}
                     <span className="slotCircle" aria-hidden="true">+</span>
                     <strong>{u.available}</strong>
                   </button>
@@ -3233,6 +3206,7 @@ export function AppNetwork({ locale }: { locale: Locale }) {
         ) : null}
 
       </div>
+      {beyond ? <NetworkBeyondNote locale={locale} /> : null}
 
       {dragGhost && dragGhostChild && typeof document !== 'undefined' ? createPortal(
         <div
@@ -3274,9 +3248,9 @@ export function AppNetwork({ locale }: { locale: Locale }) {
         .searchToggle{flex:0 0 auto;width:28px;height:29px;padding:0;display:grid;place-items:center;border:1px solid var(--gx-line);border-radius:8px;background:var(--gx-bg);color:var(--gx-sub);font:inherit;cursor:pointer}.searchToggle:hover,.searchToggle.active{border-color:var(--gx-line);color:var(--gx-gold-text);background:transparent}.searchToggle:disabled{opacity:.45;cursor:not-allowed}
         .networkSearchRow{position:absolute;z-index:85;top:44px;inset-inline:6px;padding:5px;box-sizing:border-box;border:1px solid var(--gx-line);border-radius:12px;background:var(--gx-bg);box-shadow:none;backdrop-filter:blur(10px)}.searchWrap{position:relative;width:100%}.searchField{width:100%;height:32px;box-sizing:border-box;padding-block:0;padding-inline:8px 3px;display:flex;align-items:center;gap:5px;border:1px solid var(--gx-line);border-radius:9px;background:var(--gx-bg);color:var(--gx-dim)}.searchField:focus-within{border-color:var(--gx-gold-edge)}.searchField input{min-width:0;width:100%;height:30px;box-sizing:border-box;padding:0;border:0;background:transparent;color:var(--gx-ink);font:inherit;font-size:16px;line-height:1.2;outline:none;user-select:text;-webkit-user-select:text;-webkit-touch-callout:default}.searchField input:disabled{opacity:.45}.searchClose{flex:0 0 25px;width:25px;height:25px;padding:0;border:0;border-radius:7px;background:transparent;color:var(--gx-dim);font:inherit;font-size:.9rem;cursor:pointer}.searchClose:hover{background:transparent;color:var(--gx-sub)}.searchResults{position:absolute;z-index:90;top:37px;inset-inline-start:0;width:100%;max-height:245px;overflow:auto;padding:5px;border:1px solid var(--gx-line);border-radius:12px;background:var(--gx-bg);box-shadow:none}.searchResults button{width:100%;padding:8px;border:0;border-radius:8px;background:transparent;color:var(--gx-ink);text-align:start;cursor:pointer}.searchResults button:hover{background:transparent}.searchResults strong{display:block;font-size:.62rem}.searchResults button span{display:block;margin-top:3px;color:var(--gx-dim);font-size:.52rem}.searchStatus{display:block;padding:11px 8px;color:var(--gx-dim);font-size:.56rem;line-height:1.45;text-align:center}
         .compactControls{flex:0 0 auto;margin-inline-start:auto;display:flex;align-items:center;gap:3px}.networkStage{position:relative;flex:1 1 auto;min-height:0;height:auto;overflow:hidden;touch-action:none;overscroll-behavior:contain;background:var(--gx-bg);cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.networkStage:active{cursor:grabbing}.networkStage.layoutEditing{box-shadow:none}
-        .world{position:absolute;top:0;left:0;will-change:transform;backface-visibility:hidden}.world.cameraTransition{transition:transform ${NAVIGATION_MS}ms cubic-bezier(.18,.82,.2,1)}.introActive .world.cameraTransition{transition-duration:${FIT_TRANSITION_MS}ms}.worldContent{position:absolute;inset:0;transform-origin:${FOCUS_X}px ${FOCUS_Y}px}.worldContent.scenePending{pointer-events:none}.worldContent.scenePending>:not(.focusNode){opacity:0}.worldContent.sceneReady{opacity:1;transition:opacity 120ms ease-out}.sparseRootIntro.introActive .worldContent.sceneReady{animation:networkSparseRootIntro ${FIT_TRANSITION_MS}ms ${INTRO_HOLD_MS}ms cubic-bezier(.18,.82,.2,1) both}
+        .world{position:absolute;top:0;left:0;will-change:transform;backface-visibility:hidden}.world.cameraTransition{transition:transform ${NAVIGATION_MS}ms cubic-bezier(.18,.82,.2,1)}.introActive .world.cameraTransition{transition-duration:${FIT_TRANSITION_MS}ms}.worldContent{position:absolute;inset:0;transform-origin:${FOCUS_X}px ${FOCUS_Y}px}.worldContent.scenePending{pointer-events:none}.worldContent.scenePending>:not(.focusNode){opacity:0}.worldContent.sceneReady{opacity:1;transition:opacity 120ms ease-out}
         .edges{position:absolute;inset:0;overflow:visible;pointer-events:none;z-index:2}.edge{fill:none;stroke:var(--gx-line);stroke-width:1.6;stroke-linecap:round;vector-effect:non-scaling-stroke}.edge.live{stroke:var(--gx-gold-edge);stroke-width:2}.edge.groupEdge{stroke:var(--gx-gold-edge);stroke-width:1.35}.groupMemberEdge{stroke:var(--gx-line);stroke-width:.82}.slotEdgeBase,.slotEdgeProgress{fill:none;stroke-linecap:round;pointer-events:none;vector-effect:non-scaling-stroke}.edge.slotEdgeBase{stroke:var(--gx-dim);stroke-width:1.2;stroke-dasharray:3 7;opacity:.5}
-        .personNode,.slotNode,.groupNode{position:absolute;z-index:6;transform:translate(-50%,-50%);font:inherit;translate:none}.personNode{min-width:0;width:52px;height:52px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--gx-ink);display:block;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;isolation:isolate}.focusNode{min-width:0;width:74px;height:74px;z-index:8}.childNode::before,.slotNode::before{content:'';position:absolute;left:50%;top:50%;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;z-index:0}.childNode::before{width:58px;height:58px;background:var(--gx-bg)}.slotNode::before{width:58px;height:58px;background:var(--gx-bg)}.nodeCircle,.slotCircle{position:absolute;inset:0;z-index:1;display:grid;place-items:center;border-radius:50%;box-sizing:border-box;background:var(--gx-bg);overflow:hidden;transition:transform 170ms ease,border-color 170ms ease,box-shadow 170ms ease}.nodeCircle{border:1.5px solid var(--gx-line);box-shadow:none;transform:scale(var(--network-node-scale,1))}.focusCircle{inset:7px;z-index:2;border-color:transparent;background:var(--gx-bg);box-shadow:none;transform:scale(var(--network-center-scale,1))}.focusNode::after{content:'';position:absolute;inset:0;z-index:0;border-radius:50%;background:var(--gx-bg);scale:var(--network-center-scale,1);transition:scale 170ms ease;pointer-events:none}.focusNode::before{content:'';position:absolute;inset:0;z-index:1;border:3px solid var(--gx-gold-edge);border-radius:50%;box-shadow:none;scale:var(--network-center-scale,1);transition:scale 170ms ease;pointer-events:none}.introActive .focusNode::before{animation:networkYouIntro .72s ease-out both}.sparseRootIntro.introActive .focusNode::before{animation:none}.personNode:hover .nodeCircle,.personNode:focus-visible .nodeCircle,.personNode.selected .nodeCircle{border-color:var(--gx-gold-edge);box-shadow:0 0 0 2px var(--gx-gold-edge);transform:scale(var(--network-node-selected-scale,1.07))}.personNode.selected .nodeCircle{border-color:var(--gx-gold-edge);box-shadow:none}.personNode.selected .nodeMeta{opacity:1}.focusNode:hover .focusCircle,.focusNode:focus-visible .focusCircle,.focusNode.selected .focusCircle{transform:scale(var(--network-center-selected-scale,1.07))}.childNode[data-live='true'] .nodeCircle{border:3px solid var(--gx-gold-edge)}.childNode[data-live='true'] .nodeMeta strong{color:var(--gx-ink)}.childNode[data-live='false']:not(.selected) .nodeCircle :global(.identity){opacity:.4}.personNode.draggable,.slotNode.draggable,.groupNode.draggable{cursor:grab}.personNode.draggable:active,.slotNode.draggable:active,.groupNode.draggable:active{cursor:grabbing}.personNode.dragging,.slotNode.dragging{z-index:14}.personNode.dragGhostSource{opacity:.12}.personNode.dragging .nodeCircle,.slotNode.dragging .slotCircle{border-color:var(--gx-gold-edge);box-shadow:none}.groupNode.dragging{z-index:14;border-color:var(--gx-gold-edge);box-shadow:none}.personNode.grouping{animation:groupDropAway ${GROUP_DROP_MS}ms ease forwards}.personNode.restoring{animation:groupNodeRestore ${GROUP_DROP_MS}ms cubic-bezier(.2,.8,.2,1) both}
+        .personNode,.slotNode,.groupNode{position:absolute;z-index:6;transform:translate(-50%,-50%);font:inherit;translate:none}.personNode{min-width:0;width:52px;height:52px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--gx-ink);display:block;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;isolation:isolate}.focusNode{min-width:0;width:74px;height:74px;z-index:8}.childNode::before,.slotNode::before{content:'';position:absolute;left:50%;top:50%;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;z-index:0}.childNode::before{width:58px;height:58px;background:var(--gx-bg)}.slotNode::before{width:58px;height:58px;background:var(--gx-bg)}.nodeCircle,.slotCircle{position:absolute;inset:0;z-index:1;display:grid;place-items:center;border-radius:50%;box-sizing:border-box;background:var(--gx-bg);overflow:hidden;transition:transform 170ms ease,border-color 170ms ease,box-shadow 170ms ease}.nodeCircle{border:1.5px solid var(--gx-line);box-shadow:none;transform:scale(var(--network-node-scale,1))}.focusCircle{inset:7px;z-index:2;border-color:transparent;background:var(--gx-bg);box-shadow:none;transform:scale(var(--network-center-scale,1))}.focusNode::after{content:'';position:absolute;inset:0;z-index:0;border-radius:50%;background:var(--gx-bg);scale:var(--network-center-scale,1);transition:scale 170ms ease;pointer-events:none}.focusNode::before{content:'';position:absolute;inset:0;z-index:1;border:3px solid var(--gx-gold-edge);border-radius:50%;box-shadow:none;scale:var(--network-center-scale,1);transition:scale 170ms ease;pointer-events:none}.introActive .focusNode::before{animation:networkYouIntro .72s ease-out both}.personNode:hover .nodeCircle,.personNode:focus-visible .nodeCircle,.personNode.selected .nodeCircle{border-color:var(--gx-gold-edge);box-shadow:0 0 0 2px var(--gx-gold-edge);transform:scale(var(--network-node-selected-scale,1.07))}.personNode.selected .nodeCircle{border-color:var(--gx-gold-edge);box-shadow:none}.personNode.selected .nodeMeta{opacity:1}.focusNode:hover .focusCircle,.focusNode:focus-visible .focusCircle,.focusNode.selected .focusCircle{transform:scale(var(--network-center-selected-scale,1.07))}.childNode[data-live='true'] .nodeCircle{border:3px solid var(--gx-gold-edge)}.childNode[data-live='true'] .nodeMeta strong{color:var(--gx-ink)}.childNode[data-live='false']:not(.selected) .nodeCircle :global(.identity){opacity:.4}.personNode.draggable,.slotNode.draggable,.groupNode.draggable{cursor:grab}.personNode.draggable:active,.slotNode.draggable:active,.groupNode.draggable:active{cursor:grabbing}.personNode.dragging,.slotNode.dragging{z-index:14}.personNode.dragGhostSource{opacity:.12}.personNode.dragging .nodeCircle,.slotNode.dragging .slotCircle{border-color:var(--gx-gold-edge);box-shadow:none}.groupNode.dragging{z-index:14;border-color:var(--gx-gold-edge);box-shadow:none}.personNode.grouping{animation:groupDropAway ${GROUP_DROP_MS}ms ease forwards}.personNode.restoring{animation:groupNodeRestore ${GROUP_DROP_MS}ms cubic-bezier(.2,.8,.2,1) both}
         .nodeCircle :global(.identity){width:100%;height:100%;display:grid;place-items:center}.nodeCircle :global(.avatarSlot){position:relative;display:grid;place-items:center}.childNode .nodeCircle :global(.avatarSlot),.childNode .nodeCircle :global(.neutralAvatar),.childNode .nodeCircle :global(.avatarSlot img){width:40px!important;height:40px!important}.focusNode .nodeCircle :global(.avatarSlot),.focusNode .nodeCircle :global(.neutralAvatar),.focusNode .nodeCircle :global(.avatarSlot img){width:56px!important;height:56px!important}.nodeCircle :global(.neutralAvatar){display:grid;place-items:center;border:0;border-radius:50%;background:var(--gx-bg);color:var(--gx-gold-text)}.nodeCircle :global(.avatarSlot img){position:absolute;inset:0;margin:auto;border-radius:50%;object-fit:cover;transition:opacity 160ms ease}.nodeMeta{position:absolute;left:50%;z-index:2;width:92px;display:grid;justify-items:center;gap:1px;transform:translateX(-50%);opacity:var(--network-label-opacity,1);pointer-events:none;transition:opacity 90ms linear}.childNode .nodeMeta{top:calc(100% + 6px)}.focusNode .nodeMeta{top:calc(100% + 7px);width:110px}.focusNode .nodeMeta.rootIdentityOnly{top:calc(100% + 8px)}.nodeMeta strong{max-width:90px;color:var(--gx-dim);font-size:.46rem;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nodeNetworkMetric{display:inline-flex;align-items:center;justify-content:center;gap:3px;color:var(--gx-gold-text);font-size:.48rem;font-weight:900;font-variant-numeric:tabular-nums;white-space:nowrap}.nodeNetworkMetric svg{flex:0 0 auto}.nodeProgressStatus{max-width:90px;overflow:hidden;text-overflow:ellipsis;color:var(--gx-gold-text)!important;font-size:.43rem!important;font-weight:900;white-space:nowrap}.focusNode .nodeMeta strong{color:var(--gx-dim);font-size:.48rem}.focusNode .nodeNetworkMetric{color:var(--gx-gold-text);font-size:.52rem}.nodeBusy{position:absolute;z-index:3;inset-inline-end:-2px;top:-2px;width:7px;height:7px;border-radius:50%;background:var(--gx-gold);box-shadow:none;animation:pulse 900ms ease-in-out infinite alternate}
         .groupNode{width:60px;height:60px;min-width:60px;max-width:60px;padding:4px 3px;box-sizing:border-box;border:1.2px solid var(--gx-gold-edge);border-radius:13px;background:var(--gx-bg);color:var(--gx-gold-text);display:grid;grid-template-columns:1fr;grid-template-rows:18px auto auto;row-gap:2px;align-content:center;justify-items:center;text-align:center;box-shadow:none;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.groupNode:hover,.groupNode.dropTarget{border-color:var(--gx-gold-edge);box-shadow:none}.groupNode.dropTarget{background:var(--gx-bg);transform:translate(-50%,-50%) scale(1.035)}.groupNode.expanded{border-color:var(--gx-gold-edge);background:var(--gx-bg)}.groupNode.expanded.dropTarget{border-color:var(--gx-gold-edge);background:var(--gx-bg);box-shadow:none}.groupNode.created{animation:groupHubIn ${GROUP_HUB_IN_MS}ms cubic-bezier(.16,.82,.2,1) both}.groupNode .groupGlyph{grid-row:1}.groupNode strong{min-width:0;max-width:52px;font-size:.44rem;line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.groupNode small{min-width:0;max-width:52px;color:var(--gx-gold-text);font-size:.31rem;line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.groupGlyph{width:18px;height:18px;display:grid;place-items:center;color:var(--gx-gold-text)}.groupGlyph svg{display:block}
         .slotNode{width:52px;height:52px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--gx-gold-text);cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;isolation:isolate}.slotCircle{border:1.3px dashed var(--gx-dim);color:var(--gx-gold-text);font-size:.9rem;background:var(--gx-bg);transform:scale(var(--network-node-scale,1))}.slotNode>strong{position:absolute;left:50%;top:calc(100% + 5px);z-index:2;width:92px;transform:translateX(-50%);overflow:hidden;text-overflow:ellipsis;color:var(--gx-gold-text);font-size:.47rem;white-space:nowrap;pointer-events:none;opacity:var(--network-label-opacity,1)}.slotNode:hover .slotCircle,.slotNode:focus-visible .slotCircle{border-style:solid;border-color:var(--gx-gold-edge);box-shadow:0 0 0 2px var(--gx-gold-edge);transform:scale(var(--network-node-selected-scale,1.07))}.pendingInviteNode .nodeCircle{border-style:dashed;border-color:var(--gx-gold-edge);background:var(--gx-bg)}.progressInviteNode::after{content:'';position:absolute;z-index:0;inset:-3px;border-radius:50%;background:var(--gx-gold);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 0);mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 0);filter:none;pointer-events:none}.progressInviteNode .nodeCircle{border-color:var(--gx-gold-edge);background:var(--gx-bg)}.progressInviteNode .nodeMeta small{color:var(--gx-gold-text)}.pendingInviteGlyph{display:grid;place-items:center;width:100%;height:100%;color:var(--gx-gold-text);font-size:.9rem;font-weight:950;letter-spacing:.08em}
@@ -3287,8 +3261,8 @@ export function AppNetwork({ locale }: { locale: Locale }) {
         .nodeDragGhost{position:fixed;z-index:220;left:0;top:0;width:52px;height:52px;pointer-events:none;touch-action:none;user-select:none;-webkit-user-select:none;filter:none;will-change:transform}.nodeDragGhost .nodeCircle{border-color:var(--gx-gold-edge);box-shadow:none}.nodeDragGhost .nodeMeta{top:calc(100% + 5px);opacity:.96}
         .workspaceNotice{position:absolute;z-index:96;left:50%;bottom:56px;transform:translateX(-50%);max-width:calc(100% - 28px);box-sizing:border-box;padding:7px 11px;border:1px solid var(--gx-line);border-radius:10px;background:var(--gx-bg);color:var(--gx-gold-text);font-size:.53rem;font-weight:850;line-height:1.25;text-align:center;white-space:normal;overflow-wrap:anywhere;box-shadow:none}
         .inlineError{position:absolute;z-index:90;left:50%;bottom:54px;transform:translateX(-50%);max-width:calc(100% - 28px);padding-block:8px;padding-inline:11px 9px;display:flex;align-items:center;gap:8px;border:1px solid var(--gx-line);border-radius:10px;background:var(--gx-bg);color:var(--gx-bad);font-size:.53rem;box-shadow:none}.inlineError span{min-width:0;overflow-wrap:anywhere}.inlineError button{border:0;background:transparent;color:var(--gx-dim);font-size:.8rem;cursor:pointer}
-        @keyframes networkPanelIn{from{opacity:0;translate:0 4px}to{opacity:1;translate:0 0}}@keyframes networkSparseRootIntro{0%,100%{scale:1}40%{scale:1.04}}@keyframes networkYouIntro{0%{opacity:.25;transform:scale(.78)}58%{opacity:1;transform:scale(1.14)}100%{opacity:1;transform:scale(1)}}@keyframes pulse{to{opacity:.38;transform:scale(.82)}}@keyframes groupDropAway{to{opacity:0;scale:.82}}@keyframes groupNodeRestore{0%{opacity:0;scale:.86}100%{opacity:1;scale:1}}@keyframes groupHubIn{0%{opacity:0;scale:.82}65%{opacity:1;scale:1.04}100%{opacity:1;scale:1}}@keyframes groupMemberIn{0%{opacity:0;translate:0 5px}100%{opacity:1;translate:0 0}}@keyframes groupCountPop{0%{scale:.8;opacity:.45}60%{scale:1.12;opacity:1}100%{scale:1;opacity:1}}
-        @media(prefers-reduced-motion:reduce){.world.cameraTransition{transition:none}.worldContent.sceneReady{transition:none}.sparseRootIntro.introActive .worldContent.sceneReady{animation:none!important}.groupDropZone,.createFirstGroup,.nodeCircle,.focusNode::after,.focusNode::before,.nodeMeta{transition:none}.personNode:hover .nodeCircle,.personNode:focus-visible .nodeCircle,.personNode.selected .nodeCircle,.slotNode:hover .slotCircle,.slotNode:focus-visible .slotCircle{transform:scale(var(--network-node-scale,1))!important}.focusNode:hover .focusCircle,.focusNode:focus-visible .focusCircle,.focusNode.selected .focusCircle{transform:scale(var(--network-center-scale,1))!important}.groupDropZone.active,.createFirstGroup.dropActive{transform:none!important}.groupsPanel,.groupBuilder,.nodeBusy,.personNode.grouping,.personNode.restoring,.groupNode.created,.groupDraftMembers button,.groupDropZone.memberAdded small,.focusNode::before{animation:none!important}}
+        @keyframes networkPanelIn{from{opacity:0;translate:0 4px}to{opacity:1;translate:0 0}}@keyframes networkYouIntro{0%{opacity:.25;transform:scale(.78)}58%{opacity:1;transform:scale(1.14)}100%{opacity:1;transform:scale(1)}}@keyframes pulse{to{opacity:.38;transform:scale(.82)}}@keyframes groupDropAway{to{opacity:0;scale:.82}}@keyframes groupNodeRestore{0%{opacity:0;scale:.86}100%{opacity:1;scale:1}}@keyframes groupHubIn{0%{opacity:0;scale:.82}65%{opacity:1;scale:1.04}100%{opacity:1;scale:1}}@keyframes groupMemberIn{0%{opacity:0;translate:0 5px}100%{opacity:1;translate:0 0}}@keyframes groupCountPop{0%{scale:.8;opacity:.45}60%{scale:1.12;opacity:1}100%{scale:1;opacity:1}}
+        @media(prefers-reduced-motion:reduce){.world.cameraTransition{transition:none}.worldContent.sceneReady{transition:none}.groupDropZone,.createFirstGroup,.nodeCircle,.focusNode::after,.focusNode::before,.nodeMeta{transition:none}.personNode:hover .nodeCircle,.personNode:focus-visible .nodeCircle,.personNode.selected .nodeCircle,.slotNode:hover .slotCircle,.slotNode:focus-visible .slotCircle{transform:scale(var(--network-node-scale,1))!important}.focusNode:hover .focusCircle,.focusNode:focus-visible .focusCircle,.focusNode.selected .focusCircle{transform:scale(var(--network-center-scale,1))!important}.groupDropZone.active,.createFirstGroup.dropActive{transform:none!important}.groupsPanel,.groupBuilder,.nodeBusy,.personNode.grouping,.personNode.restoring,.groupNode.created,.groupDraftMembers button,.groupDropZone.memberAdded small,.focusNode::before{animation:none!important}}
       `}</style>
     </section>
   );
