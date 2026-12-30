@@ -1,7 +1,8 @@
 'use client';
 
 import styles from './RoundPanels.module.css';
-import type {Locale} from '@/lib/i18n/locales';
+import type {Locale,SupportedLocale} from '@/lib/i18n/locales';
+import {NETWORK_EXPERIENCE_COPY} from '@/lib/i18n/networkExperienceCopy';
 import {b3trText,fill,roundRewardCopy} from '@/lib/i18n/roundRewardCopy';
 
 import {usePreviewPanel,poolMessage,type PoolState} from './usePreviewPanel';
@@ -23,15 +24,17 @@ export function PreviewNetworkStats({wallet,root,locale}:{wallet:string;root:str
   const known=!data.sharedBefore&&data.levels.length>0&&data.levels.every(l=>
     typeof l.estimate==='string'&&/^(0|[1-9]\d{0,77})$/.test(l.estimate));
   const estimate=known?data.levels.reduce((a,l)=>a+BigInt(basePart(l.estimate!)),0n):null;
-  const counts=[[t.total,total],[t.eligible,total-blocked],[t.activeUsers,active],
-    [t.rate,percentage],[t.blocked,blocked]];
+  // The three that say how big a network is stay in sight. Blocked people are not part of its size.
+  const main=[[t.total,total-blocked],[NETWORK_EXPERIENCE_COPY[locale as SupportedLocale].direct,(data.levels[0]?.total??0)-(data.levels[0]?.blocked??0)],[t.activeUsers,active]];
+  const more=[[t.rate,percentage],[t.blocked,blocked]];
   return <details className={styles.stats}>
     <summary>
       <span className={styles.statsTitle}>{fill(t.round,data.round)+' · '+t.levels}</span>
-      <dl className={styles.counts}>{counts.map(([name,value])=><div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
+      <dl className={styles.main}>{main.map(([name,value])=><div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
       {self&&!data.sharedBefore&&<div className={styles.mine}><span>{!data.qualified?'🔒 ':''}{t.estimate}</span>
         <b>{estimate===null?poolMessage(response?.retry?'RETRY':data.poolState,t):b3trText(locale,String(estimate))}</b></div>}
     </summary>
+    <dl className={styles.counts}>{more.map(([name,value])=><div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
     {data.levels.map(l=><div key={l.depth} className={styles.level}><b>{fill(t.level,l.depth)}</b>
       <span>{t.activeUsers} {l.active}/{l.total}</span>
       <span>{self&&known&&l.estimate!==null?b3trText(locale,basePart(l.estimate)):''}</span></div>)}

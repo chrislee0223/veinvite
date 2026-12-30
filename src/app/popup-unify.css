@@ -146,6 +146,10 @@
 :root body .publicNode[data-label-above][class] > strong[class] { top: auto; bottom: calc(100% + 6px + var(--network-label-size, 7.4px) * 1.35); }
 :root body .publicNode[data-label-above][class] > small[class] { top: auto; bottom: calc(100% + 5px); }
 :root body .publicNode > small[class] svg { width: 1em; height: 1em; }
+/* Who takes part in this round, the same in other people's networks as in one's own. */
+:root body .publicNode[data-live=true] .publicAvatar { border: 3px solid var(--gx-gold-edge); }
+:root body .publicNode[data-live=true] > strong[class] { color: var(--gx-ink); }
+:root body .publicNode[data-live=false]:not(.selected) .publicAvatar .identity { opacity: .4; }
 :root body [data-label-above] .nodeMeta[class] { top: auto; bottom: calc(100% + 6px); }
 :root body :is(.slotNode, .publicSlotNode)[class][class] > strong { width: max-content; max-width: none; overflow: visible; color: var(--gx-dim); font-weight: 700; font-size: var(--network-label-size, 7.4px); }
 /* The map moves by itself; a browser must never scroll the frame around it. */

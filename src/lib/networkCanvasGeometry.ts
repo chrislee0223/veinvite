@@ -110,6 +110,8 @@ function stableNetworkHash(
 
 /** First friends stand around the centre with even gaps. The two seats below them stay free. */
 const FIRST_RING_DEGREES = [-90, 14, 166, -142, -38];
+/** The next twelve look through the gaps of the first ring, by turns on opposite sides. */
+const SECOND_RING_DEGREES = [-12, -168, 90, -64, -116, 64, 116, 40, 140, -90, -38, -142];
 
 /**
  * Where a friend stands until somebody moves them. It depends only on the order of joining, so nobody
@@ -134,6 +136,7 @@ export function networkCanvasChildPoint(
   const stride = places % 5 !== 0 ? 5 : places % 7 !== 0 ? 7 : 1;
   const degrees = ring === 0
     ? FIRST_RING_DEGREES[place]
+    : ring === 1 ? SECOND_RING_DEGREES[place]
     : -90 + ((place * stride + 0.5) / places) * 360;
   const angle = (degrees * Math.PI) / 180 + jitter;
   const wide = compact ? 1 : 1.25;
@@ -141,10 +144,10 @@ export function networkCanvasChildPoint(
   return {
     x:
       NETWORK_CANVAS_CENTER_X +
-      Math.cos(angle) * (125 + ring * 112) * wide,
+      Math.cos(angle) * (ring === 1 ? 232 : 125 + ring * 112) * wide,
     y:
       NETWORK_CANVAS_ROOT_Y +
-      Math.sin(angle) * (165 + ring * 118),
+      Math.sin(angle) * (ring === 1 ? 265 : 165 + ring * 118),
   };
 }
 

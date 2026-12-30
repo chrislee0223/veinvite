@@ -1,0 +1,11 @@
+.team { position: absolute; z-index: 0; left: 50%; top: 50%; width: 116px; height: 116px; transform: translate(-50%, -50%) scale(var(--network-node-scale, 1)); overflow: visible; pointer-events: none; }
+.ground { fill: var(--gx-bg); }
+.ring { fill: none; stroke: var(--gx-line); stroke-width: 1.2; }
+.dot, .live { stroke: var(--gx-bg); stroke-width: 2; }
+.dot { fill: var(--gx-line); }
+.live { fill: var(--gx-gold-edge); }
+/* The name stands clear of the ring. */
+.team[data-team='1'] ~ :is(:global(.nodeMeta), strong, small) { translate: 0 calc(17px * var(--network-node-scale, 1)); }
+.team[data-team='2'] ~ :is(:global(.nodeMeta), strong, small) { translate: 0 calc(30px * var(--network-node-scale, 1)); }
+:global([data-label-above]) > .team[data-team='1'] ~ :is(:global(.nodeMeta), strong, small) { translate: 0 calc(-17px * var(--network-node-scale, 1)); }
+:global([data-label-above]) > .team[data-team='2'] ~ :is(:global(.nodeMeta), strong, small) { translate: 0 calc(-30px * var(--network-node-scale, 1)); }

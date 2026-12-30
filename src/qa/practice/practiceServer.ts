@@ -1,9 +1,10 @@
+import {PRACTICE_WALLET, practiceLevels, practiceNetwork} from './practiceNetworks';
 import type {InviteNotificationHistoryItem} from '@/lib/notifications/inviteNotificationHistory';
 import type {WalletRound} from '@/lib/rewards/multilevelSharePolicy';
 import type {RoundPayment} from '@/lib/rewards/roundRewardHistory';
 import type {PracticeSituation} from './situations';
 
-export const PRACTICE_WALLET = '0x' + '1'.repeat(40);
+export {PRACTICE_WALLET};
 const HOUR = 3_600_000;
 const PAYMENT_MS = 5_000;
 const ROUND = 128;
@@ -117,13 +118,13 @@ export function createPracticeServer(situation: PracticeSituation, locale: strin
     if (panel === 'stats') {
       return json({round: ROUND + 1, closes: later(4 * 24 * HOUR), poolState: 'READY', qualified: true,
         ...(situation === 'pool-first' ? {sharedBefore: true} : {}),
-        levels: [1, 2, 3, 4, 5].map(depth => ({depth, total: 16 - 3 * depth, active: 12 - 2 * depth, blocked: 0,
-          eligible: 12 - 2 * depth, estimate: wei(1_500 - 200 * depth)}))});
+        levels: practiceLevels(url.searchParams.get('root') ?? PRACTICE_WALLET).map((level, index) => ({...level, blocked: 0,
+          eligible: level.total, estimate: wei(1_500 - 200 * index)}))});
     }
     if (panel === 'ranks') {
       const byCountry = url.searchParams.get('country') === '1';
       return json({round: ROUND + 1, totals: {joined: 8, active: 1}, rows: [friend(2), friend(3), PRACTICE_WALLET, friend(4)].map((id, index) => ({
-        id: byCountry ? ['KR', 'US', 'JP', 'DE'][index] : id, rank: index + 1, invited: 4 - index, active: 35 - 8 * index,
+        id: byCountry ? ['KR', 'US', 'JP', 'DE'][index] : id, rank: index + 1, invited: 4 - index, active: [28, 8, 5, 1][index],
         total: wei(12_050 - 3_000 * index), onboarding: wei(9_000 - 2_500 * index), activity: wei(2_050 - 400 * index),
         leader: wei(1_000 - 100 * index), trophy: index === 0 && !byCountry}))});
     }
@@ -146,29 +147,15 @@ export function createPracticeServer(situation: PracticeSituation, locale: strin
       case '/api/referral-links': return json({referralLink: {key: 'abcdefghijklmnop', createdAt: '2026-12-01T00:00:00Z', slotsAvailable: 2}});
       case '/api/network/slots': return json({slots: [1, 2].map(slot => ({slot, state: 'AVAILABLE', inviteeWallet: null, completedSteps: 0, totalSteps: 5}))});
       case '/api/network/public': {
-        // Somebody from the leaderboard. Everybody in the practice app has the same three friends.
+        // The first of the leaderboard has a large network, the last one a small one.
         const root = url.searchParams.get('wallet')?.toLowerCase() ?? friend(2);
         const focus = url.searchParams.get('focus')?.toLowerCase() ?? root;
-        const inside = focus !== root;
-        return json({rootWallet: root, focusWallet: focus, focusDepth: inside ? 1 : 0, invitedBy: inside ? root : null,
-          breadcrumb: inside ? [root, focus] : [root], summary: {network: inside ? 0 : 4, direct: inside ? 0 : 3, qualified: 0, depth: 1},
-          children: inside ? [] : [5, 6, 7].map(digit => ({wallet: friend(digit), status: 'REWARDED', joinedAt: '2026-12-05T00:00:00Z',
-            network: 0, direct: 0, qualified: 1, depth: 1})),
-          searchResults: [], depthLimitReached: false, publishedLayout: null});
+        return json({...practiceNetwork(root, focus), depthLimitReached: false, publishedLayout: null});
       }
       case '/api/network': {
-        // A friend's own network, to try going in and out.
-        const focus = [2, 3].find(digit => url.searchParams.get('focus')?.toLowerCase() === friend(digit));
-        if (focus) return json({rootWallet: PRACTICE_WALLET, focusWallet: friend(focus), focusDepth: 1, invitedBy: PRACTICE_WALLET,
-          breadcrumb: [PRACTICE_WALLET, friend(focus)], summary: {network: 4 - focus, direct: 4 - focus, qualified: 1, depth: 1},
-          children: (focus === 2 ? [5, 6] : [7]).map(digit => ({wallet: friend(digit), status: 'REWARDED', joinedAt: '2026-12-05T00:00:00Z',
-            network: 0, direct: 0, qualified: 1, depth: 1, live: digit === 5, friendsLive: 0})),
-          searchResults: [], depthLimitReached: false, publishedLayout: null, publicLayoutPublishingEnabled: false});
-        return json({rootWallet: PRACTICE_WALLET, focusWallet: PRACTICE_WALLET, focusDepth: 0, invitedBy: null,
-        breadcrumb: [PRACTICE_WALLET], summary: {network: 15, direct: 3, qualified: 12, depth: 3},
-        children: [2, 3, 4].map(digit => ({wallet: friend(digit), status: digit === 4 ? 'IN_PROGRESS' : 'REWARDED',
-          joinedAt: '2026-12-01T00:00:00Z', network: 4 - digit, direct: 4 - digit, qualified: 1, depth: 1, live: digit !== 3, friendsLive: digit === 2 ? 1 : 0})),
-        searchResults: [], depthLimitReached: false, publishedLayout: null, publicLayoutPublishingEnabled: false});
+        const focus = url.searchParams.get('focus')?.toLowerCase() ?? PRACTICE_WALLET;
+        return json({...practiceNetwork(PRACTICE_WALLET, focus), searchResults: [], depthLimitReached: false,
+          publishedLayout: null, publicLayoutPublishingEnabled: false});
       }
       default: return unavailable();
     }
