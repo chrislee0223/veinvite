@@ -467,7 +467,7 @@ export function HomeClient({ initialRewardForecast = null, showPreviewClaims = f
   const slotOccupyingInvites = useMemo(
     () => invites
       .filter((invite) => {
-        if (invite.sybilStatus === 'BLOCKED') return false;
+        if (invite.sybilStatus === 'BLOCKED' || invite.seatFreedAt) return false;
         if (ACTIVE_STATUSES.has(invite.status)) return true;
         return (
           invite.status === 'COMPLETED' &&
