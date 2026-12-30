@@ -127,7 +127,7 @@
 :root body .networkUtilityRow :is(.searchToggle, .viewControls button, .publicControls button, .layoutControls > button, .groupMenuAnchor > button) { width: 44px !important; min-width: 0 !important; max-width: none !important; height: 40px !important; border: 0 !important; border-radius: 20px !important; background: transparent; color: var(--gx-ink); }
 :root body .publicNode.root[class][class] { z-index: 12; }
 :root body .networkUtilityRow :is(.searchToggle.active, .editLayoutButton.active, .groupsButton.active)[class] { background: var(--gx-nav-mark); color: var(--gx-gold-text); }
-:root body .otherNetworkBadge[class] { position: absolute; z-index: 70; top: 14px; inset-inline-start: 12px; height: 36px; padding: 0 12px; border: 1px solid var(--gx-nav-rim); border-radius: 18px; background: var(--gx-nav-solid); font-size: 12px; }
+:root body .otherNetworkBadge[class] { gap: 7px; max-width: calc(100% - 140px); font-family: inherit; cursor: pointer; position: absolute; z-index: 70; top: 14px; inset-inline-start: 12px; height: 36px; padding: 0 12px; border: 1px solid var(--gx-nav-rim); border-radius: 18px; background: var(--gx-nav-solid); font-size: 12px; }
 :root body .breadcrumbs[class] { top: 14px; inset-inline-start: 12px; max-width: calc(100% - 172px); min-height: 36px; box-sizing: border-box; border-color: var(--gx-nav-rim); border-radius: 18px; background: var(--gx-nav-solid); }
 :root body :is(.groupsPanelHead, .groupBuilderHead, .groupManageHead)[class][class] > button[class] { width: 40px; height: 40px; font-size: 20px; }
 :root body :is(.groupsPanel, .groupBuilder)[class] { right: 0; left: auto; width: min(260px, calc(100vw - 48px)); padding: 12px; border-radius: 18px; }
@@ -146,6 +146,10 @@
 :root body .publicNode[data-label-above][class] > strong[class] { top: auto; bottom: calc(100% + 6px + var(--network-label-size, 7.4px) * 1.35); }
 :root body .publicNode[data-label-above][class] > small[class] { top: auto; bottom: calc(100% + 5px); }
 :root body .publicNode > small[class] svg { width: 1em; height: 1em; }
+/* Who takes part in this round, the same in other people's networks as in one's own. */
+:root body .publicNode[data-live=true] .publicAvatar { border: 3px solid var(--gx-gold-edge); }
+:root body .publicNode[data-live=true] > strong[class] { color: var(--gx-ink); }
+:root body .publicNode[data-live=false]:not(.selected) .publicAvatar .identity { opacity: .4; }
 :root body [data-label-above] .nodeMeta[class] { top: auto; bottom: calc(100% + 6px); }
 :root body :is(.slotNode, .publicSlotNode)[class][class] > strong { width: max-content; max-width: none; overflow: visible; color: var(--gx-dim); font-weight: 700; font-size: var(--network-label-size, 7.4px); }
 /* The map moves by itself; a browser must never scroll the frame around it. */

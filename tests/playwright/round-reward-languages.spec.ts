@@ -61,7 +61,7 @@ for(const scenario of ['reward-panels-v2','pool-states-v2','multilevel-claims'])
     await page.goto('/qa/render?scenario='+scenario+'&locale='+locale);
     if(scenario==='reward-panels-v2') {
       await expect(page.locator('table')).toBeVisible();
-      await expect(page.locator('dl')).toBeVisible();
+      await expect(page.locator('dl').first()).toBeVisible();
       await page.locator('button[aria-pressed]').nth(3).click();
       await expect(page.locator('button[aria-pressed]').nth(3),locale).toHaveAttribute('aria-pressed','true');
       // The explanation stays closed until someone asks for it.

@@ -40,9 +40,14 @@
 .board :is(th,td):nth-child(n+3) { width: 27%; }
 .board table[data-paid] :is(th,td):nth-child(n+3) { width: 19%; }
 .board table[data-paid] :is(th,td):nth-child(3) { width: 26%; }
-/* A row that opens says so with the same small arrow as Home and Network. */
-.board table[data-paid] tr { cursor: pointer; }
+/* A row that opens says so with the same small arrow as Home and Network: down for more here, sideways for the network. */
+.board table[data-people] tbody tr { cursor: pointer; }
 .board td button { min-height: 44px; padding: 0 6px; }
+.board td .who { padding: 0; }
+.board .parts .visit { width: 100%; margin-top: 8px; border: 1px solid var(--gx-line); border-radius: 13px; color: var(--gx-gold-text); font-size: .74rem; font-weight: 850; }
+.board table[data-people]:not([data-paid]) :is(th,td):nth-child(4) { position: relative; padding-inline: 2px 22px; }
+.board table[data-people]:not([data-paid]) td:nth-child(4)::after { content: ''; position: absolute; inset-inline-end: 14px; top: calc(50% - 3px); width: 6px; height: 6px; border: solid var(--gx-gold-text); border-width: 2px 2px 0 0; transform: rotate(45deg); }
+:global([dir=rtl]) .board table[data-people]:not([data-paid]) td:nth-child(4)::after { transform: rotate(-135deg); }
 .board table[data-paid] :is(th,td):nth-child(5) { position: relative; width: 23%; padding-inline: 2px 22px; }
 .board table[data-paid] td:nth-child(5)::after { content: ''; position: absolute; inset-inline-end: 12px; top: calc(50% - 4px); width: 6px; height: 6px; border: solid var(--gx-gold-text); border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); }
 .board table[data-paid] tr[data-open] td:nth-child(5)::after { transform: translateY(2px) rotate(225deg); }

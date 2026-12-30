@@ -24,6 +24,8 @@ export type PublicLayoutChild = {
   network: number;
   direct: number;
   depth: number;
+  live?: boolean;
+  friendsLive?: number;
 };
 
 export type PublicSlotState =

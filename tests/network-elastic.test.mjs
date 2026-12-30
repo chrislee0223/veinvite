@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { elasticPullPoint, stepElastic } from '../src/lib/networkElastic.ts';
-import { friendDots, withFriendActivity } from '../src/lib/networkFriendActivity.ts';
+import { NETWORK_TEAM_CENTER, NETWORK_TEAM_DOT, networkTeam, withFriendActivity } from '../src/lib/networkFriendActivity.ts';
 import { networkCanvasChildPoint, networkCanvasInviteSlotPoint, NETWORK_CANVAS_CENTER_X as X, NETWORK_CANVAS_ROOT_Y as Y } from '../src/lib/networkCanvasGeometry.ts';
 
 import { networkDiveView } from '../src/lib/networkDive.ts';
@@ -45,14 +45,20 @@ test('unknown activity stays unknown and numbers never pass the friends there ar
     [{ wallet: '0xAB', direct: 2, live: true, friendsLive: 2 }, { wallet: '0xcd', direct: 0 }]);
 });
 
-test('dots stay beside the friend, clear of the name, and at most five', () => {
-  for (const [x, y] of [[0, -160], [120, 40], [-120, 40], [60, 150], [-90, -100]]) {
-    const dots = friendDots({ wallet: 'w', direct: 12, friendsLive: 1, x, y }, { x: 0, y: 0 });
-    assert.equal(dots.length, 5);
-    assert.equal(dots.filter((dot) => dot.live).length, 1);
-    for (const dot of dots) assert.ok(Math.abs(dot.x - x) > 20 && Math.abs(dot.x) > Math.abs(x));
+test('everybody invited is one dot on the ring, clear of the picture and of each other', () => {
+  assert.deepEqual(networkTeam(0, 0, 0), { rings: [], dots: [] });
+  for (const [direct, live, dots, active] of [[1, 1, 1, 1], [9, 7, 9, 7], [18, 0, 18, 0], [30, 12, 30, 12], [86, 43, 43, 22]]) {
+    const team = networkTeam(direct, live, -1.2);
+    assert.equal(team.dots.length, dots);
+    assert.equal(team.dots.filter((dot) => dot.live).length, active);
+    assert.equal(team.rings.length, dots > 18 ? 2 : 1);
+    for (const [index, dot] of team.dots.entries()) {
+      assert.ok(Math.hypot(dot.x - NETWORK_TEAM_CENTER, dot.y - NETWORK_TEAM_CENTER) > 26 + NETWORK_TEAM_DOT);
+      for (const other of team.dots.slice(index + 1)) {
+        assert.ok(Math.hypot(dot.x - other.x, dot.y - other.y) > NETWORK_TEAM_DOT * 2);
+      }
+    }
   }
-  assert.deepEqual(friendDots({ wallet: 'w', direct: 0, x: 1, y: 1 }, { x: 0, y: 0 }), []);
 });
 
 test('friends and seats never stand on each other', () => {

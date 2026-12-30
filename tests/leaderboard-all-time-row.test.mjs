@@ -12,6 +12,13 @@ test('the all-time table shows one amount and opens where it came from under the
   assert.match(ranks, /amount\(r\[k\]\)\}\{r\[k\]!=='0'&&<small> B3TR<\/small>\}/u);
 });
 
-test('pressing the wallet still opens the explorer, not the row', () => {
-  assert.match(ranks, /if\(!\(e\.target as Element\)\.closest\('a'\)\) setOpen/u);
+test('pressing a person opens their network, and the way back leads to the same table', () => {
+  assert.match(ranks, /className=\{styles\.who\}[^\n]*e\.stopPropagation\(\);visit\(r\.id\)/u);
+  assert.match(ranks, /paid\?\(\)=>setOpen\(open===r\.id\?'':r\.id\):\(\)=>visit\(r\.id\)/u);
+  assert.match(ranks, /className=\{styles\.visit\} onClick=\{\(\)=>visit\(r\.id\)\}/u);
+  assert.match(ranks, /leaderboardPlace\(\)\?\.view/u);
+  const hub = readFileSync('src/components/AppNetworkHub.tsx', 'utf8');
+  assert.match(hub, /if \(visitedFromLeaderboard\(publicRootWallet\)\) return returnToLeaderboard\(\);/u);
+  const home = readFileSync('src/components/HomeClient.tsx', 'utf8');
+  assert.match(home, /addEventListener\(OPEN_LEADERBOARD_EVENT, openLeaderboard\)/u);
 });

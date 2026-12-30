@@ -109,7 +109,7 @@ import {
   networkDiveView,
   networkDrawnView,
 } from '@/lib/networkDive';
-import { NetworkFriendDotLines, NetworkFriendDots } from './NetworkFriendDots';
+import { NetworkTeam } from './NetworkTeam';
 import { NetworkFriendCard } from './NetworkFriendCard';
 import { NetworkHoldHint } from './NetworkHoldHint';
 import {
@@ -2585,7 +2585,6 @@ export function AppNetwork({ locale }: { locale: Locale }) {
   const rootSceneReady = rootTopologyReady && inviteSlotsReady;
   const firstFriend = visibleChildren.find((child) => !groupByMember.has(keyWallet(child.wallet)));
 
-  const dottedFriends = visibleChildren.filter((child) => !groupByMember.has(keyWallet(child.wallet)));
   const elasticScope = `${focusKey}>`;
 
   const worldStyle: CSSProperties = {
@@ -2978,7 +2977,6 @@ export function AppNetwork({ locale }: { locale: Locale }) {
                   data-elastic-line={elasticScope + slot.key}
                 />
               ))}
-              <NetworkFriendDotLines friends={dottedFriends} center={{ x: FOCUS_X, y: FOCUS_Y }} scope={elasticScope} />
             </svg>
 
             <button
@@ -3061,6 +3059,7 @@ export function AppNetwork({ locale }: { locale: Locale }) {
                   data-label-above={child.y < FOCUS_Y && Math.abs(child.x - FOCUS_X) < 90 ? '' : undefined}
                   data-workspace-draggable={editingLayout ? 'true' : undefined}
                 >
+                  <NetworkTeam direct={child.direct} live={child.friendsLive} out={{ x: child.x - FOCUS_X, y: child.y - FOCUS_Y }} />
                   <span className="nodeCircle"><NetworkWalletIdentity address={child.wallet} showLabel={false} /></span>
                   <span className="nodeMeta">
                     <strong><NetworkWalletLabel address={child.wallet} /></strong>
@@ -3074,7 +3073,6 @@ export function AppNetwork({ locale }: { locale: Locale }) {
             })}
 
             <ElasticNetwork ready={rootSceneReady} still={editingLayout} scale={view.scale} cameFrom={cameFrom} />
-            <NetworkFriendDots keep={dive?.key} friends={dottedFriends} center={{ x: FOCUS_X, y: FOCUS_Y }} scope={elasticScope} />
             {rootSceneReady && !introActive && !editingLayout && firstFriend ? (
               <NetworkHoldHint x={firstFriend.x} y={firstFriend.y} scale={view.scale} />
             ) : null}

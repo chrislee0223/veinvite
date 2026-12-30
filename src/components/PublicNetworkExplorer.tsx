@@ -25,6 +25,8 @@ import { NETWORK_EXPLORE_COPY } from '@/lib/i18n/networkExploreCopy';
 import { NETWORK_HUB_COPY } from '@/lib/i18n/networkHubCopy';
 import { NETWORK_WORKSPACE_COPY } from '@/lib/i18n/networkWorkspaceCopy';
 import { getLocaleDirection } from '@/lib/i18n/locales';
+import { NetworkTeam } from './NetworkTeam';
+import { NAV_COPY } from '@/lib/i18n/navCopy';
 import type { Locale, SupportedLocale } from '@/lib/i18n/locales';
 import {
   NETWORK_CANVAS_CENTER_X as CENTER_X,
@@ -80,6 +82,8 @@ type PublicChild = {
   network: number;
   direct: number;
   depth: number;
+  live?: boolean;
+  friendsLive?: number;
 };
 
 type PublicNetworkData = {
@@ -181,11 +185,14 @@ export function PublicNetworkExplorer({
   locale,
   hasWallet,
   onBack,
+  fromLeaderboard = false,
   initialRootWallet = null,
 }: {
   locale: Locale;
   hasWallet: boolean;
   onBack: () => void;
+  /** The way back leads to the leaderboard instead of the own network. */
+  fromLeaderboard?: boolean;
   initialRootWallet?: string | null;
 }) {
   const e = NETWORK_EXPLORE_COPY[locale as SupportedLocale];
@@ -256,6 +263,7 @@ export function PublicNetworkExplorer({
       <PublicNetworkCanvas
         locale={locale}
         rootWallet={selectedRoot}
+        backLabel={fromLeaderboard ? NAV_COPY[locale].leaderboard : e.myNetwork}
         onBack={
           normalizedInitialRoot
             ? onBack
@@ -322,10 +330,12 @@ function PublicNetworkCanvas({
   locale,
   rootWallet,
   onBack,
+  backLabel,
 }: {
   locale: Locale;
   rootWallet: string;
   onBack: () => void;
+  backLabel: string;
 }) {
   const e = NETWORK_EXPLORE_COPY[locale as SupportedLocale];
   const h = NETWORK_HUB_COPY[locale as SupportedLocale];
@@ -1240,7 +1250,7 @@ function PublicNetworkCanvas({
 
   if (state === 'error' || !rootData) {
     const maintenance = errorCode === 'PUBLIC_NETWORK_DISABLED';
-    return <section className="publicState networkCard"><div className="stateGlyph"><NetworkGlyph size={34} /></div><h1>{maintenance ? h.maintenanceTitle : e.exploreTitle}</h1><p>{maintenance ? h.maintenanceDescription : e.maintenance}</p><div className="stateActions"><button type="button" onClick={onBack}>{e.exploreNetwork}</button>{maintenance ? null : <button type="button" onClick={() => void loadRoot()}>{t.retry}</button>}</div><PublicStateStyles /><style jsx>{`.stateActions{width:min(100%,320px);margin:18px auto 0;display:grid;grid-template-columns:1fr 1fr;gap:8px}.stateActions button{min-height:43px;border:1px solid var(--gx-line);border-radius:12px;background:transparent;color:var(--gx-gold-text);font:inherit;font-size:.66rem;font-weight:900;cursor:pointer}.stateActions button:only-child{grid-column:1/-1}`}</style></section>;
+    return <section className="publicState networkCard"><div className="stateGlyph"><NetworkGlyph size={34} /></div><h1>{maintenance ? h.maintenanceTitle : e.exploreTitle}</h1><p>{maintenance ? h.maintenanceDescription : e.maintenance}</p><div className="stateActions"><button type="button" onClick={onBack}>{backLabel}</button>{maintenance ? null : <button type="button" onClick={() => void loadRoot()}>{t.retry}</button>}</div><PublicStateStyles /><style jsx>{`.stateActions{width:min(100%,320px);margin:18px auto 0;display:grid;grid-template-columns:1fr 1fr;gap:8px}.stateActions button{min-height:43px;border:1px solid var(--gx-line);border-radius:12px;background:transparent;color:var(--gx-gold-text);font:inherit;font-size:.66rem;font-weight:900;cursor:pointer}.stateActions button:only-child{grid-column:1/-1}`}</style></section>;
   }
 
   const elasticScope = `${keyWallet(focusWallet)}>`;
@@ -1250,9 +1260,9 @@ function PublicNetworkCanvas({
 
   return (
     <section className="publicCanvasPage networkCard">
-      <span className="otherNetworkBadge" title={rootWallet} aria-label={e.visibleNetwork}>
-        <NetworkWalletLabel address={root} />
-      </span>
+      <button type="button" className="otherNetworkBadge" data-no-pan="true" data-network-interactive="true" onClick={onBack}>
+        <span aria-hidden="true">{profileDirection === 'rtl' ? '›' : '‹'}</span><span>{backLabel}</span>
+      </button>
       <div className="networkUtilityRow" data-no-pan="true">
         <div className="networkIdentity">
           <button
@@ -1356,7 +1366,7 @@ function PublicNetworkCanvas({
             {layout.edges.map((edge) => (
               <path
                 key={edge.key}
-                className={edge.active || (selected ? edge.key.endsWith('->' + selected) : false) ? 'active' : ''}
+                className={edge.active || memberByWallet.get(edge.key.split('->')[1])?.live || (selected ? edge.key.endsWith('->' + selected) : false) ? 'active' : ''}
                 d={publicEdgePath(edge.x1, edge.y1, edge.x2, edge.y2)}
                 data-elastic-line={elasticScope + edge.key.split('->')[1]}
               />
@@ -1378,7 +1388,7 @@ function PublicNetworkCanvas({
             const isViewedRoot = visual.root && keyWallet(focusWallet) === root;
             const isActive = activePath.includes(visual.wallet);
             const isSelected = selected === visual.wallet;
-            return <button key={visual.wallet} type="button" className={`publicNode ${visual.root ? 'root' : ''} ${isViewedRoot ? 'rootIdentityOnly' : ''} ${isActive ? 'active' : ''} ${isSelected ? 'selected' : ''} ${bloomWallet === visual.wallet ? 'bloom' : ''}`} data-label-above={!visual.root && visual.y < ROOT_Y && Math.abs(visual.x - CENTER_X) < 90 ? '' : undefined} style={{ left: visual.x, top: visual.y } as CSSProperties} data-elastic={visual.root ? elasticScope : elasticScope + visual.wallet} data-elastic-parent={visual.root ? undefined : elasticScope + (elasticGroup.get(visual.wallet) ?? '')} data-network-interactive="true" onContextMenu={(event) => event.preventDefault()} onDragStart={(event) => event.preventDefault()} onClick={(event) => { event.stopPropagation(); if (dragDistanceRef.current > 6) return; setSelected(visual.wallet); }}><span className="publicAvatar"><NetworkWalletIdentity address={visual.wallet} root={visual.root} showLabel={false} size={visual.root ? 56 : 40} /></span><strong><NetworkWalletLabel address={visual.wallet} /></strong>{visual.root && !isViewedRoot ? <small className="nodeNetworkMetric"><NetworkCountGlyph /><span>{branchCount.toLocaleString()}</span></small> : null}</button>;
+            return <button key={visual.wallet} type="button" className={`publicNode ${visual.root ? 'root' : ''} ${isViewedRoot ? 'rootIdentityOnly' : ''} ${isActive ? 'active' : ''} ${isSelected ? 'selected' : ''} ${bloomWallet === visual.wallet ? 'bloom' : ''}`} data-label-above={!visual.root && visual.y < ROOT_Y && Math.abs(visual.x - CENTER_X) < 90 ? '' : undefined} style={{ left: visual.x, top: visual.y } as CSSProperties} data-elastic={visual.root ? elasticScope : elasticScope + visual.wallet} data-elastic-parent={visual.root ? undefined : elasticScope + (elasticGroup.get(visual.wallet) ?? '')} data-network-interactive="true" onContextMenu={(event) => event.preventDefault()} onDragStart={(event) => event.preventDefault()} onClick={(event) => { event.stopPropagation(); if (dragDistanceRef.current > 6) return; setSelected(visual.wallet); }} data-live={visual.root ? undefined : member?.live}>{visual.root ? null : <NetworkTeam direct={member?.direct ?? 0} live={member?.friendsLive} out={{ x: visual.x - CENTER_X, y: visual.y - ROOT_Y }} />}<span className="publicAvatar"><NetworkWalletIdentity address={visual.wallet} root={visual.root} showLabel={false} size={visual.root ? 56 : 40} /></span><strong><NetworkWalletLabel address={visual.wallet} /></strong>{visual.root && !isViewedRoot ? <small className="nodeNetworkMetric"><NetworkCountGlyph /><span>{branchCount.toLocaleString()}</span></small> : null}</button>;
           })}
           <ElasticNetwork ready still={false} scale={view.scale} />
           <PublicNetworkOwnerGroups
@@ -1410,7 +1420,7 @@ function PublicNetworkCanvas({
         {selected ? (
           <NetworkFriendCard
             address={selected}
-            live={selected === focusWallet}
+            live={selected === focusWallet || selectedMember?.live === true}
             raised={activePath.length > 1}
             dir={profileDirection}
             closeLabel={c.close}

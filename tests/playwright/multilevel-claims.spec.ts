@@ -136,11 +136,16 @@ for (const locale of ['ko','en']) {
     await expect(pool).toContainText('189.00 B3TR');
     await pool.locator('summary').nth(1).click();
     await expect(pool.locator('details[open]')).toHaveCount(1);
-    const counts=page.locator('dl');
-    await expect(counts).toContainText('120');
+    // Size and active people lead; the rate and the blocked ones open with the explanation.
+    const lead=page.locator('dl').first();
+    await expect(lead).toContainText('120');
+    await expect(lead).toContainText('40');
+    const counts=page.locator('details > dl');
+    await expect(counts).toBeHidden();
     // 40 of the 100 users who were already here; the 20 new ones are explained, not counted.
+    await page.locator('details',{has:page.locator('dl')}).locator('summary').click();
+    await expect(counts).toBeVisible();
     await expect(counts).toContainText('40%');
-    await page.locator('details',{has:counts}).locator('summary').click();
     await expect(page.getByText(ko?'새로 들어온 유저를 빼고':'leaves out users who joined')).toBeVisible();
     await page.getByRole('button',{name:ko?'전체 기간':'All time'}).click();
     await expect(page.locator('tbody')).toContainText('9.00');

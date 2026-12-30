@@ -663,7 +663,7 @@ test('friends carry their own friends as dots, not as a number, while active inv
   assert.match(childMarkup, /child\.status === 'IN_PROGRESS'/);
   assert.match(childMarkup, /nodeProgressStatus/);
   assert.doesNotMatch(childMarkup, /<NetworkCountGlyph \/>/);
-  assert.match(networkSource, /<NetworkFriendDots keep=\{dive\?\.key\} friends=\{dottedFriends\}/);
+  assert.match(childMarkup, /<NetworkTeam direct=\{child\.direct\} live=\{child\.friendsLive\}/);
   assert.match(childMarkup, /<span className="nodeCircle"><NetworkWalletIdentity address=\{child\.wallet\} showLabel=\{false\} \/><\/span>/);
   assert.match(childMarkup, /<span className="nodeMeta">[\s\S]*<strong><NetworkWalletLabel address=\{child\.wallet\} \/><\/strong>/);
   assert.doesNotMatch(childMarkup, /NetworkNodeIdentity/);

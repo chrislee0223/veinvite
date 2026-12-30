@@ -5,6 +5,8 @@ import {
   isNetworkCanaryWallet,
   readNetworkRuntimeMode,
 } from '@/lib/networkRuntimeServer';
+import { withFriendActivity } from '@/lib/networkFriendActivity';
+import { readFriendActivity } from '@/lib/networkFriendActivityServer';
 import {
   readPublishedNetworkLayout,
 } from '@/lib/networkPublishedLayoutServer';
@@ -245,6 +247,7 @@ export async function GET(request: NextRequest) {
   // serial wait. Invitee identity is used only server-side to avoid rendering
   // the same in-progress referral twice; it never enters the browser payload.
   const slotSnapshotPromise = readPublicSlotSnapshot(focusWallet);
+  const activityRead = readFriendActivity(focusWallet);
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), PUBLIC_NETWORK_RPC_TIMEOUT_MS);
@@ -310,6 +313,10 @@ export async function GET(request: NextRequest) {
     }
   }
 
+  if (payload.children?.length) {
+    payload.children = withFriendActivity(payload.children, await activityRead);
+  }
+
   if (await canUseNetworkPublicLayout(rootWallet)) {
     try {
       payload.publishedLayout =
@@ -332,8 +339,8 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  // This endpoint exposes referral-graph structure plus only anonymous slot
-  // state needed to mirror the owner's two-slot layout. Mission progress,
+  // This endpoint exposes referral-graph structure, who takes part in the running round (the counts
+  // are on the leaderboard already), plus only anonymous slot state needed to mirror the owner's two-slot layout. Mission progress,
   // reward, anti-Sybil detail, invitee identity, invitation detail, and signing
   // data never enter the browser payload.
   return noStoreJson(payload as Record<string, unknown>);
