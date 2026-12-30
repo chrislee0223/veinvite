@@ -31,8 +31,6 @@ export const GAME_COPY_OTHER: GameCopyPack = {
     resume: 'متابعة',
     homeTitle: 'ادعُ أصدقاءك واحصل على B3TR',
     doInvite: 'ادعُ صديقًا',
-    doMission: 'مهمة الصديق',
-    doGet: 'احصل على B3TR',
   },
   arz: {
     wallet: 'المحفظة',
@@ -64,8 +62,6 @@ export const GAME_COPY_OTHER: GameCopyPack = {
     resume: 'كمّل',
     homeTitle: 'ادعي صحابك وخد B3TR',
     doInvite: 'ادعي صاحبك',
-    doMission: 'مهمة صاحبك',
-    doGet: 'خد B3TR',
   },
   ur: {
     wallet: 'والیٹ',
@@ -97,8 +93,6 @@ export const GAME_COPY_OTHER: GameCopyPack = {
     resume: 'جاری رکھیں',
     homeTitle: 'دوستوں کو بلائیں، B3TR پائیں',
     doInvite: 'دوست بلائیں',
-    doMission: 'دوست کا مشن',
-    doGet: 'B3TR پائیں',
   },
   id: {
     wallet: 'Wallet',
@@ -130,8 +124,6 @@ export const GAME_COPY_OTHER: GameCopyPack = {
     resume: 'Lanjutkan',
     homeTitle: 'Undang teman, dapatkan B3TR',
     doInvite: 'Undang',
-    doMission: 'Misi teman',
-    doGet: 'Dapat B3TR',
   },
   vi: {
     wallet: 'Ví',
@@ -163,8 +155,6 @@ export const GAME_COPY_OTHER: GameCopyPack = {
     resume: 'Tiếp tục',
     homeTitle: 'Mời bạn bè, nhận B3TR',
     doInvite: 'Mời bạn',
-    doMission: 'Bạn làm nhiệm vụ',
-    doGet: 'Nhận B3TR',
   },
   pcm: {
     wallet: 'Wallet',
@@ -196,8 +186,6 @@ export const GAME_COPY_OTHER: GameCopyPack = {
     resume: 'Continue',
     homeTitle: 'Invite friends, collect B3TR',
     doInvite: 'Invite friend',
-    doMission: 'Friend do mission',
-    doGet: 'Collect B3TR',
   },
   sw: {
     wallet: 'Wallet',
@@ -229,8 +217,6 @@ export const GAME_COPY_OTHER: GameCopyPack = {
     resume: 'Endelea',
     homeTitle: 'Alika marafiki, pata B3TR',
     doInvite: 'Alika',
-    doMission: 'Misheni ya rafiki',
-    doGet: 'Pata B3TR',
   },
   ha: {
     wallet: 'Walat',
@@ -262,7 +248,5 @@ export const GAME_COPY_OTHER: GameCopyPack = {
     resume: 'Ci gaba',
     homeTitle: 'Gayyaci abokai, ka samu B3TR',
     doInvite: 'Gayyata',
-    doMission: 'Aikin aboki',
-    doGet: 'Samu B3TR',
   },
 };

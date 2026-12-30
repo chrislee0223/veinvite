@@ -47,6 +47,7 @@ import { NOTIFICATION_COPY } from '@/lib/i18n/notificationCopy';
 import { rewardAdjustedCopy } from '@/lib/i18n/rewardAdjustedCopy';
 import { PROGRESS_CLAIM_COPY } from '@/lib/i18n/progressClaimCopy';
 import { REFERRAL_LINK_COPY } from '@/lib/i18n/referralLinkCopy';
+import { firstScreenCopy } from '@/lib/i18n/game/firstScreenCopy';
 import { gameCopy } from '@/lib/i18n/game/gameCopy';
 import { fill, roundRewardCopy } from '@/lib/i18n/roundRewardCopy';
 import {
@@ -1008,7 +1009,7 @@ export function HomeClient({ initialRewardForecast = null, showPreviewClaims = f
 
           <div className="inviteCard">
             <div className="missionCopy">
-              <h1>{gameCopy(locale).homeTitle}</h1>
+              <h1>{wallet ? gameCopy(locale).homeTitle : firstScreenCopy(locale)[0]}</h1>
             </div>
             {!wallet ? (
               <>
