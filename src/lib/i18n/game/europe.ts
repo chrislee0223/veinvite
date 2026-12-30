@@ -31,8 +31,6 @@ export const GAME_COPY_EUROPE: GameCopyPack = {
     resume: 'Continue',
     homeTitle: 'Invite friends, earn B3TR',
     doInvite: 'Invite',
-    doMission: 'Friend’s mission',
-    doGet: 'Get B3TR',
   },
   es: {
     wallet: 'Cartera',
@@ -64,8 +62,6 @@ export const GAME_COPY_EUROPE: GameCopyPack = {
     resume: 'Continuar',
     homeTitle: 'Invita a amigos y gana B3TR',
     doInvite: 'Invitar',
-    doMission: 'Misión del amigo',
-    doGet: 'Recibir B3TR',
   },
   it: {
     wallet: 'Wallet',
@@ -97,8 +93,6 @@ export const GAME_COPY_EUROPE: GameCopyPack = {
     resume: 'Continua',
     homeTitle: 'Invita amici e ricevi B3TR',
     doInvite: 'Invita',
-    doMission: 'Missione dell’amico',
-    doGet: 'Ricevi B3TR',
   },
   nl: {
     wallet: 'Wallet',
@@ -130,8 +124,6 @@ export const GAME_COPY_EUROPE: GameCopyPack = {
     resume: 'Verdergaan',
     homeTitle: 'Nodig vrienden uit, krijg B3TR',
     doInvite: 'Uitnodigen',
-    doMission: 'Missie van je vriend',
-    doGet: 'Ontvang B3TR',
   },
   de: {
     wallet: 'Wallet',
@@ -163,8 +155,6 @@ export const GAME_COPY_EUROPE: GameCopyPack = {
     resume: 'Weitermachen',
     homeTitle: 'Freunde einladen, B3TR erhalten',
     doInvite: 'Einladen',
-    doMission: 'Mission des Freundes',
-    doGet: 'B3TR erhalten',
   },
   fr: {
     wallet: 'Wallet',
@@ -196,8 +186,6 @@ export const GAME_COPY_EUROPE: GameCopyPack = {
     resume: 'Continuer',
     homeTitle: 'Invitez des amis, gagnez des B3TR',
     doInvite: 'Inviter',
-    doMission: 'Mission de l’ami',
-    doGet: 'Recevoir B3TR',
   },
   pt: {
     wallet: 'Carteira',
@@ -229,8 +217,6 @@ export const GAME_COPY_EUROPE: GameCopyPack = {
     resume: 'Continuar',
     homeTitle: 'Convide amigos e ganhe B3TR',
     doInvite: 'Convidar',
-    doMission: 'Missão do amigo',
-    doGet: 'Receber B3TR',
   },
   ro: {
     wallet: 'Portofel',
@@ -262,8 +248,6 @@ export const GAME_COPY_EUROPE: GameCopyPack = {
     resume: 'Continuă',
     homeTitle: 'Invită prieteni, primește B3TR',
     doInvite: 'Invită',
-    doMission: 'Misiunea prietenului',
-    doGet: 'Primește B3TR',
   },
   sv: {
     wallet: 'Plånbok',
@@ -295,8 +279,6 @@ export const GAME_COPY_EUROPE: GameCopyPack = {
     resume: 'Fortsätt',
     homeTitle: 'Bjud in vänner, få B3TR',
     doInvite: 'Bjud in',
-    doMission: 'Vännens uppdrag',
-    doGet: 'Få B3TR',
   },
   cs: {
     wallet: 'Peněženka',
@@ -328,8 +310,6 @@ export const GAME_COPY_EUROPE: GameCopyPack = {
     resume: 'Pokračovat',
     homeTitle: 'Pozvi přátele, získej B3TR',
     doInvite: 'Pozvat',
-    doMission: 'Mise přítele',
-    doGet: 'Získat B3TR',
   },
   el: {
     wallet: 'Πορτοφόλι',
@@ -361,8 +341,6 @@ export const GAME_COPY_EUROPE: GameCopyPack = {
     resume: 'Συνέχεια',
     homeTitle: 'Κάλεσε φίλους, πάρε B3TR',
     doInvite: 'Κάλεσε',
-    doMission: 'Αποστολή φίλου',
-    doGet: 'Πάρε B3TR',
   },
   ru: {
     wallet: 'Кошелёк',
@@ -394,8 +372,6 @@ export const GAME_COPY_EUROPE: GameCopyPack = {
     resume: 'Продолжить',
     homeTitle: 'Приглашайте друзей, получайте B3TR',
     doInvite: 'Пригласить',
-    doMission: 'Миссия друга',
-    doGet: 'Получить B3TR',
   },
   tr: {
     wallet: 'Cüzdan',
@@ -427,7 +403,5 @@ export const GAME_COPY_EUROPE: GameCopyPack = {
     resume: 'Devam et',
     homeTitle: 'Arkadaşını davet et, B3TR kazan',
     doInvite: 'Davet et',
-    doMission: 'Arkadaşının görevi',
-    doGet: 'B3TR al',
   },
 };
