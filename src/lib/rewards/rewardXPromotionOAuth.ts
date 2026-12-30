@@ -111,6 +111,28 @@ export function readXConnectState(cookie: string | undefined, secret: string): X
   }
 }
 
+/** The token request for both a real connection and the check of our own X keys. */
+export function xTokenRequest(config: { clientId: string; callbackUri: string }, code: string, verifier: string) {
+  const form = new URLSearchParams({
+    code, grant_type: 'authorization_code',
+    redirect_uri: config.callbackUri,
+    code_verifier: verifier,
+  });
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/x-www-form-urlencoded',
+    Accept: 'application/json',
+  };
+  const clientSecret = process.env.X_OAUTH_CLIENT_SECRET?.trim();
+  if (clientSecret) {
+    const basic = Buffer.from(`${config.clientId}:${clientSecret}`).toString('base64');
+    headers.Authorization = `Basic ${basic}`;
+  } else {
+    // Public OAuth clients MUST submit their client id with PKCE.
+    form.set('client_id', config.clientId);
+  }
+  return { method: 'POST', headers, body: form.toString() };
+}
+
 export function equalXState(left: string, right: string) {
   if (!STATE.test(left) || !STATE.test(right)) return false;
   const a = Buffer.from(left);

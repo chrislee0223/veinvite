@@ -4,12 +4,13 @@ import {
   createXConnectState, isXConnectReference, signXConnectState, xAuthorizationUrl,
   xConnectCookieOptions, xOAuthConfig, X_OAUTH_COOKIE,
 } from '@/lib/rewards/rewardXPromotionOAuth';
+import { recordXConnect } from '@/lib/rewards/rewardXConnectRecord';
 import { supabaseAdmin } from '@/lib/supabaseServer';
 import { requireWalletSession, WalletAuthenticationError } from '@/lib/walletAuthServer';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET(request: NextRequest) {
+async function start(request: NextRequest) {
   const config = xOAuthConfig(request.nextUrl.origin);
   if (!config) return NextResponse.json(
     { error: 'X account connection has not been configured.' },
@@ -67,6 +68,7 @@ export async function GET(request: NextRequest) {
     );
     response.headers.set('Cache-Control', 'no-store');
     response.headers.set('Referrer-Policy', 'no-referrer');
+    await recordXConnect(request, 'x_connect_started', 'sent_to_x', 'none', state.state);
     return response;
   } catch (error) {
     if (error instanceof WalletAuthenticationError) return NextResponse.json(
@@ -78,4 +80,17 @@ export async function GET(request: NextRequest) {
       status: 500, headers: { 'Cache-Control': 'no-store' },
     });
   }
+}
+
+export async function GET(request: NextRequest) {
+  const response = await start(request);
+  if (response.status < 400) return response;
+  await recordXConnect(request, 'x_connect_started', 'refused', `http_${response.status}`, null);
+  // This address is opened as a page. A person must land in the app with a message, not on raw data.
+  if (!request.headers.get('accept')?.includes('text/html')) return response;
+  const home = new URL('/', request.nextUrl.origin);
+  home.searchParams.set('xConnect', response.status === 409 ? 'offer' : response.status === 401 ? 'wallet' : 'unavailable');
+  const back = NextResponse.redirect(home);
+  back.headers.set('Cache-Control', 'no-store');
+  return back;
 }
