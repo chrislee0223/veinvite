@@ -70,11 +70,14 @@ export function WalletRoundCards({rows,locale,wallet,reload,busy}:{
       </div>
       {categories.map(category=>{
         const part=row.breakdown.find(p=>p.category===category);
-        if(!part||part.baseClaimWei==='0') return null;
+        if(!part) return null;
+        // Before the offset, so that the rows and the offset below add up to the total that arrives.
+        const before=String(BigInt(part.baseClaimWei)+BigInt(part.offsetWei??'0'));
+        if(before==='0') return null;
         return <div key={category} className={styles.part}>
           <GameIcon name={icon[category]} size={24}/>
           <div className={styles.line}>
-            <span>{t[category]}</span><b>{b3trText(locale,part.baseClaimWei)}</b>
+            <span>{t[category]}</span><b>{b3trText(locale,before)}</b>
           </div>
           {!(shareOpen(row)&&row.offers.length>0)&&row.state!=='CONFIRMED'&&part.xShareHeldWei&&part.xShareHeldWei!=='0'&&
             <div className={styles.share}>
