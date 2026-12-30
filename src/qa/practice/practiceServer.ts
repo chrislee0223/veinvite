@@ -1,4 +1,4 @@
-import {PRACTICE_WALLET, practiceLevels, practiceNetwork} from './practiceNetworks';
+import {PRACTICE_WALLET, practiceLevels, practiceNetwork, setPracticeSize} from './practiceNetworks';
 import type {InviteNotificationHistoryItem} from '@/lib/notifications/inviteNotificationHistory';
 import type {WalletRound} from '@/lib/rewards/multilevelSharePolicy';
 import type {RoundPayment} from '@/lib/rewards/roundRewardHistory';
@@ -75,6 +75,7 @@ function friendNews(): InviteNotificationHistoryItem[] {
  */
 export function createPracticeServer(situation: PracticeSituation, locale: string) {
   const closes = later(situation === 'ending' ? 20_000 : 4 * 24 * HOUR);
+  setPracticeSize(situation === 'network-empty' ? 0 : situation === 'network-one' ? 1 : null);
   let rounds = startingRounds(situation, closes, locale);
   let seen = false;
   let refuseClaim = situation === 'claim-error';
@@ -119,7 +120,7 @@ export function createPracticeServer(situation: PracticeSituation, locale: strin
       return json({round: ROUND + 1, closes: later(4 * 24 * HOUR), poolState: 'READY', qualified: true,
         ...(situation === 'pool-first' ? {sharedBefore: true} : {}),
         levels: practiceLevels(url.searchParams.get('root') ?? PRACTICE_WALLET).map((level, index) => ({...level, blocked: 0,
-          eligible: level.total, estimate: wei(1_500 - 200 * index)}))});
+          eligible: level.total, estimate: level.active ? wei(1_500 - 200 * index) : '0'}))});
     }
     if (panel === 'ranks') {
       const byCountry = url.searchParams.get('country') === '1';

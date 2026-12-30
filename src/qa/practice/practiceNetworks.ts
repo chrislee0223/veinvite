@@ -19,6 +19,11 @@ const NETWORKS: Record<string, Person[]> = {
   [digit('4')]: [[true, []]],
 };
 
+/** One's own network before and right after the first invitation. */
+export function setPracticeSize(size: number | null) {
+  if (size !== null) NETWORKS[PRACTICE_WALLET.toLowerCase()] = team(size, 0);
+}
+
 const count = (people: Person[]): number => people.reduce((sum, [, below]) => sum + 1 + count(below), 0);
 
 const walletBelow = (parent: string, index: number) => {

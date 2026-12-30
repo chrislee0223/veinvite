@@ -1,0 +1,20 @@
+.beyond { position: absolute; z-index: 0; left: 50%; top: 50%; width: 240px; height: 240px; transform: translate(-50%, -50%) scale(var(--network-node-scale, 1)); overflow: visible; pointer-events: none; }
+.beyond path, .beyond circle { fill: none; stroke: var(--gx-dim); stroke-width: 1.4; stroke-linecap: round; animation: come 420ms ease-out both; }
+.beyond path { stroke-dasharray: 2 5; }
+.beyond circle { fill: var(--gx-bg); stroke-dasharray: 3 4; }
+.beyond [data-step='1'] { opacity: .85; animation-delay: 250ms; }
+.beyond [data-step='2'] { opacity: .5; animation-delay: 520ms; }
+@keyframes come { from { opacity: 0; } }
+/* A free seat says its name to screen readers; on the picture its place belongs to the people to come. */
+:global(.slotNode) > .beyond ~ strong { display: none; }
+/* The friend above the centre has people to come above them, so the name stands beside the picture. */
+:global([data-label-above]) > .beyond ~ :global(.nodeMeta) { width: max-content; max-width: none; translate: calc(50% + 30px * var(--network-node-scale, 1)) calc(38px * var(--network-node-scale, 1)); }
+.note { flex: 0 0 auto; padding: 4px 18px 18px; text-align: center; }
+.note strong { display: block; color: var(--gx-ink); font-size: 17px; font-weight: 800; line-height: 1.35; letter-spacing: -.3px; text-wrap: balance; }
+.note p { margin: 4px 0 0; color: var(--gx-sub); font-size: 14px; line-height: 1.5; text-wrap: balance; }
+.note:lang(ko) { word-break: keep-all; }
+.note:lang(ja) :is(strong, p) { word-break: auto-phrase; }
+.note:is(:lang(ar), :lang(arz), :lang(ur), :lang(hi), :lang(mr), :lang(bn), :lang(te)) strong { letter-spacing: 0; }
+@media (prefers-reduced-motion: reduce) { .beyond path, .beyond circle { animation: none; } }
+/* On a short phone the picture needs the room more than the second sentence does. */
+@media (max-height: 720px) { .note { padding: 0 14px 12px; } .note p { display: none; } }
