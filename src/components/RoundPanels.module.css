@@ -30,8 +30,8 @@
 .main { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; margin: 0; text-align: center; }
 .main > div { display: flex; flex-direction: column-reverse; }
 .main dt { color: var(--gx-sub); font-size: .66rem; line-height: 1.25; }
-.main dd { display: flex; align-items: flex-end; justify-content: center; height: 2.3rem; margin: 0 0 2px; font-size: 1.45rem; font-weight: 900; line-height: 1.2; font-variant-numeric: tabular-nums; }
-.main > div:first-child dd { color: var(--gx-gold-text); font-size: 2.3rem; line-height: 1; }
+.main dd { display: flex; align-items: flex-end; justify-content: center; height: 2.3rem; margin: 0 0 2px; font-size: min(1.45rem, calc(7.4rem / var(--digits))); font-weight: 900; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.main > div:first-child dd { color: var(--gx-gold-text); font-size: min(2.3rem, calc(7.4rem / var(--digits))); line-height: 1; }
 .stats > .counts { margin: 12px 0 8px; }
 .counts { display: flex; justify-content: space-between; gap: 4px; margin: 0; text-align: center; }
 .counts > div { flex: 1 0 auto; }
