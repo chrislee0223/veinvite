@@ -1,5 +1,7 @@
 # VeInvite Operator Data Guide
 
+For everyday questions about the app's status, start with `docs/OPERATOR_QUICK_LOOKUP.md`.
+
 This document defines the operator-facing data surfaces used to answer questions about suspicious referrals, wallet history, referral performance, and reward history.
 
 ## Environment rule
