@@ -14,6 +14,12 @@ import {
   type InviteNotificationReadStateV2,
   type RewardReadyEvidence,
 } from '@/lib/notifications/inviteNotificationStateV2';
+import {
+  readsCurrentAttempt,
+  withCurrentAttempt,
+  withoutProgress,
+} from '@/lib/notifications/currentAttemptProgress';
+import { readMissionAttemptDisplays } from '@/lib/rewards/missionAutoResetDisplay';
 import { supabaseAdmin } from '@/lib/supabaseServer';
 import {
   requireWalletSession,
@@ -168,6 +174,26 @@ async function loadRewardReadyEvidence(
   return (queueResult.data ?? []) as RewardReadyEvidence[];
 }
 
+// A restarted mission must not announce steps from an earlier try. If the
+// current try cannot be read, stay silent about progress, but keep delivering
+// reward and invitation notices.
+async function withCurrentProgress(
+  invitations: InvitationRow[],
+): Promise<InvitationRow[]> {
+  const open = invitations.filter(readsCurrentAttempt);
+  if (open.length === 0) return invitations;
+
+  try {
+    const attempts = await readMissionAttemptDisplays(open);
+    return invitations.map((invitation) =>
+      withCurrentAttempt(invitation, attempts.get(invitation.invite_code)),
+    );
+  } catch (error) {
+    console.error('Notification mission progress is unavailable:', error);
+    return invitations.map(withoutProgress);
+  }
+}
+
 async function loadUnreadNotifications(
   wallet: string,
 ): Promise<LoadedNotificationSet> {
@@ -212,7 +238,12 @@ async function loadUnreadNotifications(
     .filter((invitation) => invitation.reward_status === 'ELIGIBLE')
     .map((invitation) => invitation.invite_code);
 
-  const [stateResult, rewardReadyEvidence, paidRewards] = await Promise.all([
+  const [
+    stateResult,
+    rewardReadyEvidence,
+    paidRewards,
+    currentInvitations,
+  ] = await Promise.all([
     supabaseAdmin
       .from('invite_notification_state')
       .select(
@@ -222,6 +253,7 @@ async function loadUnreadNotifications(
       .in('invite_code', inviteCodes),
     loadRewardReadyEvidence(eligibleInviteCodes),
     loadPaidRewards(paidInviteCodes),
+    withCurrentProgress(invitations),
   ]);
 
   if (stateResult.error) {
@@ -251,7 +283,7 @@ async function loadUnreadNotifications(
     paidRewards.map((entry) => [entry.invite_code, entry]),
   );
 
-  const unread = invitations
+  const unread = currentInvitations
     .map((invitation) =>
       // The security decision already creates a durable recipient-aware alert.
       // Do not produce a second, generic ineligible notice for the same block.
