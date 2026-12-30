@@ -18,6 +18,8 @@ import { fetchWalletSessionWithTransientRetry } from '@/lib/walletSessionReadRet
 import { Brand } from '@/components/Brand';
 import { WaitingScreen } from '@/components/WaitingScreen';
 import { HeldMissionProgressPanel } from '@/components/HeldMissionProgressPanel';
+import { RestrictionReason, TelegramContact } from '@/components/RestrictionReason';
+import type { RestrictionCause } from '@/lib/sybil/v2/restrictionCause';
 import { SybilAppealForm } from '@/components/SybilAppealForm';
 import { RestrictedApprovedRewardClaims } from '@/components/RestrictedApprovedRewardClaims';
 import {
@@ -450,16 +452,18 @@ function WalletSessionSurface({
   );
 }
 
-function WalletRestrictionSurface({
+export function WalletRestrictionSurface({
   locale,
   walletAddress,
   restrictionKind,
   isDisconnecting,
   onChooseAnother,
   onDisconnect,
+  previewCause = null,
 }: {
   locale: Locale;
   walletAddress: string;
+  previewCause?: RestrictionCause | null;
   restrictionKind: RestrictionKind;
   isDisconnecting: boolean;
   onChooseAnother: () => void;
@@ -548,6 +552,14 @@ function WalletRestrictionSurface({
               : security.reviewBody}
         </span>
         {permanent ? (
+          <RestrictionReason
+            key={walletAddress}
+            walletAddress={walletAddress}
+            locale={supportedLocale}
+            preview={previewCause}
+          />
+        ) : null}
+        {permanent ? (
           <RestrictedApprovedRewardClaims
             locale={supportedLocale}
           />
@@ -566,6 +578,7 @@ function WalletRestrictionSurface({
             locale={supportedLocale}
           />
         ) : null}
+        {permanent ? <TelegramContact locale={supportedLocale} /> : null}
         <div
           style={{
             display: 'grid',

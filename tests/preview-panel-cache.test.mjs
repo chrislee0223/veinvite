@@ -46,9 +46,9 @@ test('two wallets never share an answer', () => {
 test('a claim answer is kept for its own wallet only, for five minutes, and never after sign-out', () => {
   const claims = readFileSync('src/components/MultilevelClaims.tsx', 'utf8');
   assert.match(claims, /const KEEP_MS=300000;/u);
-  assert.match(claims, /return kept\?\.wallet===wallet&&age>=0&&age<KEEP_MS\?kept\.rounds:undefined;/u);
+  assert.match(claims, /return kept\?\.wallet===wallet&&age>=0&&age<KEEP_MS\?kept:undefined;/u);
   assert.match(claims, /pending=false;\n\s+kept=null;\n\s+signedOut=/u);
   // The buttons start locked, whatever is on the screen. Only a first server read of this very start may open them.
-  assert.match(claims, /const \[early\]=useState\(\(\)=>peekOwnPanel<Page>\('rounds',wallet\)\?\.rounds\);/u);
+  assert.match(claims, /const \[first\]=useState\(\(\)=>peekOwnPanel<Page>\('rounds',wallet\)\);\n\s+const early=first\?\.rounds;/u);
   assert.match(claims, /const \[busy,setBusy\]=useState\(!early\);/u);
 });

@@ -4,6 +4,7 @@ import {
   enforceRateLimits,
   getClientIpSubject,
 } from '@/lib/rateLimitServer';
+import { notifyOperator } from '@/lib/monitoring/operatorAlert';
 import { supabaseAdmin } from '@/lib/supabaseServer';
 import { loadActiveSybilV2Restriction } from '@/lib/sybil/v2/restrictions';
 import { getVeBetterNetwork } from '@/lib/vebetter/network';
@@ -21,6 +22,7 @@ const VALID_CATEGORIES = new Set([
   'DISTINCT_PERSON_SHARED_DEVICE',
   'INCORRECT_IDENTITY_LINK',
   'MISSING_ACTIVITY',
+  'COINS',
   'OTHER',
 ]);
 
@@ -110,6 +112,11 @@ export async function POST(request: NextRequest) {
       return reply({ error: 'Invalid review details.' }, 400);
     }
 
+    // The database knows four reasons. This one is kept as a note for the reviewer, whenever it fits.
+    const text = explanation.trim();
+    const noted = '[코인을 보낸 이유] ' + text;
+    const coins = category === 'COINS';
+
     const network = getVeBetterNetwork();
     const restriction = await loadActiveSybilV2Restriction({
       walletAddress: session.walletAddress,
@@ -137,12 +144,18 @@ export async function POST(request: NextRequest) {
     if (assessmentError) {
       throw new Error('Appeal assessment lookup failed.');
     }
+    // A wallet judged after its reward was paid keeps its old assessment. The database checks the same record again.
+    const paid = restriction.restriction_kind === 'BLACKLIST' && assessment?.state !== 'RESTRICTED'
+      ? await supabaseAdmin.from('sybil_v2_referral_invalidations').select('id')
+        .eq('invite_code', code).eq('network', network).eq('status', 'ACTIVE').maybeSingle()
+      : null;
+    if (paid?.error) throw new Error('Appeal invalidation lookup failed.');
     const revision = Number(assessment?.revision);
     if (
       !Number.isSafeInteger(revision) ||
       revision < 1 ||
       (restriction.restriction_kind === 'BLACKLIST' &&
-        assessment?.state !== 'RESTRICTED') ||
+        assessment?.state !== 'RESTRICTED' && !paid?.data) ||
       (restriction.restriction_kind === 'PRE_CLAIM_HOLD' &&
         assessment?.state !== 'HOLD')
     ) {
@@ -158,8 +171,8 @@ export async function POST(request: NextRequest) {
         p_network: network,
         p_wallet_address: session.walletAddress,
         p_expected_revision: revision,
-        p_category: category,
-        p_explanation: explanation.trim(),
+        p_category: coins ? 'OTHER' : category,
+        p_explanation: coins && noted.length <= 600 ? noted : text,
       },
     );
 
@@ -182,6 +195,7 @@ export async function POST(request: NextRequest) {
       throw new Error('Appeal result was malformed.');
     }
 
+    if (row.submitted) await notifyOperator(['SYBIL_APPEAL']);
     return reply({
       received: true,
       status: 'PENDING',

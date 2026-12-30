@@ -9,6 +9,7 @@ type AppealCategory =
   | 'DISTINCT_PERSON_SHARED_DEVICE'
   | 'INCORRECT_IDENTITY_LINK'
   | 'MISSING_ACTIVITY'
+  | 'COINS'
   | 'OTHER';
 type FormState = 'idle' | 'sending' | 'submitted' | 'duplicate' | 'failed';
 
@@ -139,6 +140,7 @@ export function SybilAppealForm({
               <option value="DISTINCT_PERSON_SHARED_DEVICE">{copy.sharedDevice}</option>
               <option value="INCORRECT_IDENTITY_LINK">{copy.identityLink}</option>
               <option value="MISSING_ACTIVITY">{copy.missingActivity}</option>
+              <option value="COINS">{copy.coins}</option>
               <option value="OTHER">{copy.other}</option>
             </select>
           </label>

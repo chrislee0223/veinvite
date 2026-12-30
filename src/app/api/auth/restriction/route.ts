@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 
+import { restrictionCause } from '@/lib/sybil/v2/restrictionCause';
 import { loadActiveSybilV2Restriction } from '@/lib/sybil/v2/restrictions';
 import { getVeBetterNetwork } from '@/lib/vebetter/network';
 import { getWalletSession } from '@/lib/walletAuthServer';
@@ -64,6 +65,7 @@ export async function GET(request: NextRequest) {
       restricted: true,
       restrictionKind: restriction.restriction_kind,
       reviewPending: !blacklisted,
+      cause: blacklisted ? restrictionCause(restriction.evidence_summary) : null,
     });
   } catch (error) {
     console.error('Failed to read VeInvite wallet restriction:', error);

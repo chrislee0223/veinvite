@@ -4,6 +4,7 @@ import { enforceRateLimits } from '@/lib/rateLimitServer';
 import { canOperateVeInviteRewards, readVeInviteRewardPoolStatus } from '@/lib/rewards/onchainPool';
 import { supabaseAdmin } from '@/lib/supabaseServer';
 import { FAMILY_DEPTH } from '@/lib/sybil/v2/familyMoneyRules';
+import { confirmRefund, keepAutomaticCase, loadAutomaticCases, loadRefunds, undoAutomaticCase } from '@/lib/sybil/v2/automaticCases';
 import { loadPausedInviters, resumeInviter } from '@/lib/sybil/v2/inviterPause';
 import { groupCases, type HeldReferral } from '@/lib/sybil/v2/reviewCases';
 import { requireWalletSession, WalletAuthenticationError } from '@/lib/walletAuthServer';
@@ -56,8 +57,9 @@ export async function GET(request: NextRequest) {
       .eq('network', owner.network).order('updated_at', { ascending: true }).limit(100);
     if (held.error) throw held.error;
     const rows = held.data ?? [];
-    const paused = await loadPausedInviters(owner.network);
-    if (!rows.length) return reply({ cases: [], paused });
+    const [paused, automatic, refunds] = await Promise.all([
+      loadPausedInviters(owner.network), loadAutomaticCases(owner.network), loadRefunds()]);
+    if (!rows.length) return reply({ cases: [], paused, automatic, refunds });
 
     const invites = await db.from('invitations').select('invite_code,invitee_wallet,inviter_wallet')
       .in('invite_code', rows.map(row => row.invite_code));
@@ -89,7 +91,33 @@ export async function GET(request: NextRequest) {
         confirmedNearby: confirmed.get(String(invite.inviter_wallet).toLowerCase())?.size ?? 0,
         canClear: list(row.required_checks).every(check => check === 'CHAIN_FINALITY' || done.has(check)) }];
     });
-    return reply({ cases: groupCases(items), paused });
+    return reply({ cases: groupCases(items), paused, automatic, refunds });
+  } catch (error) {
+    return failed(error);
+  }
+}
+
+/** Take back or keep one automatic judgement, or note that its money was sent back. */
+async function decideAutomatic(request: NextRequest, body: Record<string, unknown>) {
+  const code = typeof body.code === 'string' ? body.code : '';
+  if (!/^[A-HJ-NP-Z2-9]{7}$/u.test(code)) return reply({ error: '요청을 확인하지 못했어요.' }, 400);
+  try {
+    const owner = await operator(request);
+    if (!owner) return reply({ error: 'Operator wallet required.' }, 403);
+    const limited = await enforceRateLimits([{ scope: 'sybil_automatic_decision', subject: owner.wallet,
+      limit: 120, windowSeconds: 3600 }]);
+    if (limited) return limited;
+    if (body.intent === 'REFUND_SENT') {
+      return await confirmRefund(code) ? reply({ done: true })
+        : reply({ error: '상태가 바뀌었어요. 새로고침해 주세요.' }, 409);
+    }
+    const current = (await loadAutomaticCases(owner.network)).find(item => item.code === code && item.automatic);
+    if (!current || (body.intent === 'KEEP_AUTOMATIC' && current.request?.id !== body.requestId)) {
+      return reply({ error: '상태가 바뀌었어요. 새로고침해 주세요.' }, 409);
+    }
+    const problem = body.intent === 'UNDO_AUTOMATIC' ? await undoAutomaticCase(code, owner.wallet)
+      : await keepAutomaticCase(current.request!, owner.network, owner.wallet);
+    return problem ? reply({ error: problem }, 409) : reply({ done: true });
   } catch (error) {
     return failed(error);
   }
@@ -104,6 +132,8 @@ export async function POST(request: NextRequest) {
   } catch {
     return reply({ error: 'Invalid JSON.' }, 400);
   }
+  if (body?.intent === 'UNDO_AUTOMATIC' || body?.intent === 'KEEP_AUTOMATIC' ||
+      body?.intent === 'REFUND_SENT') return decideAutomatic(request, body);
   const wallet = typeof body?.wallet === 'string' ? body.wallet.toLowerCase() : '';
   const reason = typeof body?.reason === 'string' ? body.reason.trim() : '';
   if (body?.intent !== 'RESUME_INVITER' || !/^0x[0-9a-f]{40}$/u.test(wallet) ||
