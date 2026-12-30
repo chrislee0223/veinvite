@@ -30,7 +30,13 @@ test('vote must be from next round and strictly later than conversion',()=>{
   assert.equal(check({...R,vote:{...R.vote,roundId:126}}).state,'INVALID');
   assert.equal(check({...R,vote:{...R.vote,blockNumber:300}}).state,'INVALID');
   assert.equal(check({...R,vote:{...R.vote,blockNumber:115}}).state,'INVALID');
-  assert.equal(check({...R,conversion:{blockNumber:110,txIndex:0,clauseIndex:0}}).state,'INVALID');
+});
+test('a conversion before the first dApp counts, one from before the attempt or after the vote does not',()=>{
+  const at=(blockNumber)=>check({...R,allowDappsThroughVoteRound:true,conversion:{blockNumber,txIndex:0,clauseIndex:0}});
+  assert.equal(at(100).state,'COMPLETE');
+  assert.deepEqual(at(110).completionPosition,{blockNumber:220,txIndex:0,clauseIndex:0});
+  assert.equal(at(99).state,'INVALID');
+  assert.equal(at(221).state,'INVALID');
 });
 test('avoid a false completed state for missing conversion or vote',()=>{
   assert.equal(check({...R,conversion:null}).state,'NEED_CONVERSION');
@@ -78,7 +84,7 @@ test('two-round policy: third dApp after next-round vote completes at the third 
 test('two-round policy keeps conversion order, exact vote round and distinct dApps',()=>{
   const proof={...R,allowDappsThroughVoteRound:true};
   assert.equal(check({...proof,vote:{...R.vote,roundId:126}}).state,'INVALID');
-  assert.equal(check({...proof,conversion:{blockNumber:110,txIndex:0,clauseIndex:0}}).state,'INVALID');
+  assert.equal(check({...proof,conversion:{blockNumber:220,txIndex:0,clauseIndex:0}}).state,'INVALID');
   assert.equal(check({...proof,dappRewards:[R.dappRewards[0],R.dappRewards[1],{...R.dappRewards[0],blockNumber:230}]}).state,'NEED_DAPPS');
   assert.equal(check({...proof,dappRewards:[{...R.dappRewards[0],blockNumber:99},...R.dappRewards.slice(1)]}).state,'NEED_DAPPS');
   assert.deepEqual(check(proof).completionPosition,{blockNumber:220,txIndex:0,clauseIndex:0});
