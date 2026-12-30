@@ -5,7 +5,8 @@ Production is `upfjvkidaqtnbmmnhupz`. Everything below is read-only.
 
 | Question | Source |
 | --- | --- |
-| Overall status, mission steps, sybil counts, visitors of the last 7 days, rewards paid | `scripts/operator-status.sql` |
+| Overall status, mission steps, sybil counts, visitors of the last 7 days, rewards paid | `select public.read_operator_status_v1();` (or `scripts/operator-status.sql`, the same query) |
+| How an earlier day looked, or what changed since | `select day, status from public.operator_status_daily order by day desc limit 7;` One saved answer a day, about 09:47 Seoul, from 2026-12-30 |
 | Only the basic counts, or the visitors of one day | `select public.read_operator_fast_status('YYYY-MM-DD');` (no argument = today, Seoul) |
 | Who the recognised friends and leaders are | `scripts/operator-people.sql` |
 | Were friends active in earlier rounds | `node scripts/read-friend-activity.mjs <first round> <wallet> ...` (chain, about a second) |
@@ -28,6 +29,8 @@ Run the SQL files as they are, in one call. Each returns one short JSON row.
 ## Traps
 
 - `invitations.status = 'COMPLETED'`, `reward_status = 'PAID'` and `sybil_status = 'CLEAR'` still include friends found to be fake after payment. Leave out active rows of `sybil_v2_referral_invalidations`.
-- For the same reason do not use `completed_referrals` of `operator_analytics_overview` or `get_operator_cumulative_overview`, nor `allMissionsComplete`, as the number of real friends. On 2026-12-30 they gave 50, 50 and 75; the real number was 9.
+- For the same reason do not use `completed_referrals` of `operator_analytics_overview` or `get_operator_cumulative_overview`, nor `allMissionsComplete`, as the number of real friends. On 2026-12-30 they gave 50, 50 and 75; the real number was 9. `docs/staged-sql/20261230_operator_records_v1.sql` corrects `get_operator_cumulative_overview`, `get_operator_round_overview` and `get_operator_new_user_growth`; the other two stay as they are.
 - `invitations.apps_completed`, `vot3_converted` and `vote_completed` keep the first try. After a restart use `read_mission_auto_reset_progress_v1`, as the status file does. On 2026-12-30 the raw column showed 14 of 27 friends with at least one app; in the current try it was 2.
 - `veinvite_five_level.live_activity_v2` starts at round 131. A missing earlier round means "not recorded", not "inactive".
+- `read_operator_status_v1` and `operator_status_daily` come with that same file. If they are missing, it has not been run yet: use the SQL file above.
+- `invitation_lifecycle_audit_log` records changes only. From that file on, an update that only moves the last check time is not logged.
