@@ -35,7 +35,7 @@ test('wallet-language privacy disclosure covers every supported locale', () => {
   assert.match(walletLanguageCopy, /browser-local storage/i);
   assert.match(walletLanguageCopy, /explicit selection/i);
   assert.match(walletLanguageCopy, /separately from anonymous usage analytics/i);
-  assert.match(walletLanguageCopy, /not treated as a user’s country or nationality/i);
+  assert.match(walletLanguageCopy, /not treated as a user’s confirmed country or nationality/i);
 });
 
 test('privacy page renders wallet-language disclosure separately from anonymous analytics', () => {

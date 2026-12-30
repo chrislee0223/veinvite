@@ -42,7 +42,7 @@ const CZECH_NETWORK_ENGAGEMENT_COPY = {
 const CZECH_WALLET_LANGUAGE_COPY = {
   updated: 'Poslední aktualizace: 4. září 2026',
   heading: 'Nastavení jazyka peněženky',
-  body: 'Při aktivní ověřené relaci peněženky může VeInvite uložit výslovně zvolenou jazykovou předvolbu této peněženky a aktuálně zobrazovaný jazyk spolu s informací, zda byl jazyk zobrazení určen podle prohlížeče, místního úložiště prohlížeče, uložené předvolby peněženky nebo výslovné volby uživatele. Tento provozní stav jazyka peněženky je veden odděleně od anonymních statistik používání. Jazyk zjištěný prohlížečem nebo uložený pouze lokálně se nestane předvolbou peněženky sdílenou mezi zařízeními, dokud uživatel při ověřené relaci jazyk výslovně nezmění. Jazyk zobrazení se nepovažuje za údaj o zemi ani státní příslušnosti uživatele.',
+  body: 'Při aktivní ověřené relaci peněženky může VeInvite uložit výslovně zvolenou jazykovou předvolbu této peněženky a aktuálně zobrazovaný jazyk spolu s informací, zda byl jazyk zobrazení určen podle prohlížeče, místního úložiště prohlížeče, uložené předvolby peněženky nebo výslovné volby uživatele. Tento provozní stav jazyka peněženky je veden odděleně od anonymních statistik používání. Jazyk zjištěný prohlížečem nebo uložený pouze lokálně se nestane předvolbou peněženky sdílenou mezi zařízeními, dokud uživatel při ověřené relaci jazyk výslovně nezmění. Jazyk zobrazení se nepovažuje za potvrzenou zemi ani údaj o státní příslušnosti uživatele.',
 } satisfies PrivacyWalletLanguageCopy;
 
 const CZECH_USAGE_ANALYTICS_CONTROL_COPY = {
