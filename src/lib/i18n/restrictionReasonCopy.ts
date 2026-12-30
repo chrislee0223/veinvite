@@ -38,9 +38,9 @@ export const RESTRICTION_REASON_COPY: Record<Locale, Record<RestrictionCause | '
   hi: {
     COINS: 'आपको आमंत्रित करने वाले या उससे ऊपर के व्यक्ति को कॉइन भेजे गए थे।',
     FUNDED: 'आपको आमंत्रित करने वाले से कॉइन मिले थे।',
-    GATHERING: 'किसी अन्य प्रतिभागी वाले ही वॉलेट में B3TR भेजे गए थे।',
+    GATHERING: 'B3TR उसी वॉलेट में भेजे गए, जिसमें किसी अन्य प्रतिभागी ने भी भेजे थे।',
     BROWSER: 'किसी अन्य प्रतिभागी ने भी यही ब्राउज़र इस्तेमाल किया था।',
-    TOGETHER: 'यह वॉलेट किसी अन्य प्रतिभागी के वॉलेट के साथ-साथ चला।',
+    TOGETHER: 'इस वॉलेट और किसी अन्य प्रतिभागी के वॉलेट की गतिविधि एक साथ हुई।',
     ask: 'Telegram पर पूछें',
   },
   es: {
@@ -48,7 +48,7 @@ export const RESTRICTION_REASON_COPY: Record<Locale, Record<RestrictionCause | '
     FUNDED: 'Se recibieron monedas de quien te invitó.',
     GATHERING: 'Se enviaron B3TR a la misma cartera que otro participante.',
     BROWSER: 'Otro participante usó el mismo navegador.',
-    TOGETHER: 'Esta cartera se movió a la par que la de otro participante.',
+    TOGETHER: 'Esta cartera actuó a la par que la de otro participante.',
     ask: 'Preguntar en Telegram',
   },
   ja: {
@@ -64,7 +64,7 @@ export const RESTRICTION_REASON_COPY: Record<Locale, Record<RestrictionCause | '
     FUNDED: 'Sono state ricevute monete da chi ti ha invitato.',
     GATHERING: 'Sono stati inviati B3TR allo stesso wallet di un altro partecipante.',
     BROWSER: 'Un altro partecipante ha usato lo stesso browser.',
-    TOGETHER: 'Questo wallet si è mosso insieme a quello di un altro partecipante.',
+    TOGETHER: 'Questo wallet ha agito insieme a quello di un altro partecipante.',
     ask: 'Chiedi su Telegram',
   },
   tr: {
@@ -80,7 +80,7 @@ export const RESTRICTION_REASON_COPY: Record<Locale, Record<RestrictionCause | '
     FUNDED: 'Er zijn munten ontvangen van wie jou uitnodigde.',
     GATHERING: 'Er is B3TR gestuurd naar dezelfde wallet als een andere deelnemer.',
     BROWSER: 'Een andere deelnemer gebruikte dezelfde browser.',
-    TOGETHER: 'Deze wallet bewoog samen met die van een andere deelnemer.',
+    TOGETHER: 'Deze wallet was samen met die van een andere deelnemer actief.',
     ask: 'Vraag het op Telegram',
   },
   de: {
@@ -104,7 +104,7 @@ export const RESTRICTION_REASON_COPY: Record<Locale, Record<RestrictionCause | '
     FUNDED: 'تم استلام عملات ممن دعاك.',
     GATHERING: 'أُرسل B3TR إلى المحفظة نفسها التي أرسل إليها مشارك آخر.',
     BROWSER: 'استخدم مشارك آخر المتصفح نفسه.',
-    TOGETHER: 'تحركت هذه المحفظة مع محفظة مشارك آخر.',
+    TOGETHER: 'تزامن نشاط هذه المحفظة مع نشاط محفظة مشارك آخر.',
     ask: 'اسأل على Telegram',
   },
   arz: {
@@ -112,15 +112,15 @@ export const RESTRICTION_REASON_COPY: Record<Locale, Record<RestrictionCause | '
     FUNDED: 'وصلت عملات من اللي دعاك.',
     GATHERING: 'اتبعت B3TR لنفس المحفظة اللي بعت لها مشارك تاني.',
     BROWSER: 'مشارك تاني استخدم نفس المتصفح.',
-    TOGETHER: 'المحفظة دي اتحركت مع محفظة مشارك تاني.',
+    TOGETHER: 'نشاط المحفظة دي ماشي مع نشاط محفظة مشارك تاني.',
     ask: 'اسأل على Telegram',
   },
   bn: {
     COINS: 'আপনার আমন্ত্রণকারী বা তাঁর উপরের কাউকে কয়েন পাঠানো হয়েছে।',
     FUNDED: 'আপনার আমন্ত্রণকারীর কাছ থেকে কয়েন এসেছে।',
-    GATHERING: 'অন্য অংশগ্রহণকারীর মতো একই ওয়ালেটে B3TR পাঠানো হয়েছে।',
+    GATHERING: 'অন্য একজন অংশগ্রহণকারী যে ওয়ালেটে B3TR পাঠিয়েছেন, সেখানেই পাঠানো হয়েছে।',
     BROWSER: 'অন্য একজন অংশগ্রহণকারী একই ব্রাউজার ব্যবহার করেছেন।',
-    TOGETHER: 'এই ওয়ালেট অন্য অংশগ্রহণকারীর ওয়ালেটের সঙ্গে একসাথে চলেছে।',
+    TOGETHER: 'এই ওয়ালেট ও অন্য অংশগ্রহণকারীর ওয়ালেট একসঙ্গে সক্রিয় ছিল।',
     ask: 'Telegram-এ জিজ্ঞাসা করুন',
   },
   pt: {
@@ -144,7 +144,7 @@ export const RESTRICTION_REASON_COPY: Record<Locale, Record<RestrictionCause | '
     FUNDED: 'Ada koin yang diterima dari pengundangmu.',
     GATHERING: 'Ada B3TR yang dikirim ke wallet yang sama dengan peserta lain.',
     BROWSER: 'Peserta lain memakai browser yang sama.',
-    TOGETHER: 'Wallet ini bergerak bersama wallet peserta lain.',
+    TOGETHER: 'Wallet ini aktif bersama wallet peserta lain.',
     ask: 'Tanya di Telegram',
   },
   vi: {
@@ -160,7 +160,7 @@ export const RESTRICTION_REASON_COPY: Record<Locale, Record<RestrictionCause | '
     FUNDED: 'Mynt har tagits emot från den som bjöd in dig.',
     GATHERING: 'B3TR har skickats till samma plånbok som en annan deltagares.',
     BROWSER: 'En annan deltagare har använt samma webbläsare.',
-    TOGETHER: 'Plånboken har rört sig tillsammans med en annan deltagares.',
+    TOGETHER: 'Plånboken har varit aktiv tillsammans med en annan deltagares.',
     ask: 'Fråga på Telegram',
   },
   ro: {
@@ -168,7 +168,7 @@ export const RESTRICTION_REASON_COPY: Record<Locale, Record<RestrictionCause | '
     FUNDED: 'S-au primit monede de la cel care te-a invitat.',
     GATHERING: 'S-au trimis B3TR în același portofel ca ale altui participant.',
     BROWSER: 'Alt participant a folosit același browser.',
-    TOGETHER: 'Portofelul s-a mișcat împreună cu al altui participant.',
+    TOGETHER: 'Portofelul a fost activ împreună cu al altui participant.',
     ask: 'Întreabă pe Telegram',
   },
   ur: {
@@ -176,7 +176,7 @@ export const RESTRICTION_REASON_COPY: Record<Locale, Record<RestrictionCause | '
     FUNDED: 'آپ کو دعوت دینے والے سے کوائن وصول ہوئے تھے۔',
     GATHERING: 'B3TR اسی والیٹ میں بھیجے گئے جس میں ایک اور شریک نے بھیجے۔',
     BROWSER: 'ایک اور شریک نے یہی براؤزر استعمال کیا تھا۔',
-    TOGETHER: 'یہ والیٹ ایک اور شریک کے والیٹ کے ساتھ ساتھ چلا۔',
+    TOGETHER: 'اس والیٹ اور ایک اور شریک کے والیٹ کی سرگرمی ایک ساتھ ہوئی۔',
     ask: 'Telegram پر پوچھیں',
   },
   pcm: {
@@ -190,9 +190,9 @@ export const RESTRICTION_REASON_COPY: Record<Locale, Record<RestrictionCause | '
   mr: {
     COINS: 'तुम्हाला आमंत्रित करणाऱ्याला किंवा त्यांच्या वरच्या व्यक्तीला कॉइन पाठवले गेले.',
     FUNDED: 'तुम्हाला आमंत्रित करणाऱ्याकडून कॉइन मिळाले आहेत.',
-    GATHERING: 'दुसऱ्या सहभागीप्रमाणे त्याच वॉलेटमध्ये B3TR पाठवले गेले.',
+    GATHERING: 'दुसऱ्या सहभागीने पाठवले त्याच वॉलेटमध्ये B3TR पाठवले गेले.',
     BROWSER: 'दुसऱ्या सहभागीने हाच ब्राउझर वापरला आहे.',
-    TOGETHER: 'हे वॉलेट दुसऱ्या सहभागीच्या वॉलेटसोबत एकत्र चालले.',
+    TOGETHER: 'हे वॉलेट आणि दुसऱ्या सहभागीचे वॉलेट एकाच वेळी सक्रिय होते.',
     ask: 'Telegram वर विचारा',
   },
   te: {
@@ -200,7 +200,7 @@ export const RESTRICTION_REASON_COPY: Record<Locale, Record<RestrictionCause | '
     FUNDED: 'మిమ్మల్ని ఆహ్వానించిన వారి నుంచి కాయిన్లు అందాయి.',
     GATHERING: 'మరో పాల్గొనేవారు పంపిన వాలెట్‌కే B3TR పంపినట్లు ఉంది.',
     BROWSER: 'మరో పాల్గొనేవారు ఇదే బ్రౌజర్‌ను వాడారు.',
-    TOGETHER: 'ఈ వాలెట్ మరో పాల్గొనేవారి వాలెట్‌తో కలిసి కదిలింది.',
+    TOGETHER: 'ఈ వాలెట్, మరో పాల్గొనేవారి వాలెట్ కలిసి పనిచేశాయి.',
     ask: 'Telegramలో అడగండి',
   },
   sw: {
@@ -224,7 +224,7 @@ export const RESTRICTION_REASON_COPY: Record<Locale, Record<RestrictionCause | '
     FUNDED: 'Λήφθηκαν νομίσματα από όποιον σε προσκάλεσε.',
     GATHERING: 'Στάλθηκαν B3TR στο ίδιο πορτοφόλι με άλλον συμμετέχοντα.',
     BROWSER: 'Άλλος συμμετέχων χρησιμοποίησε το ίδιο πρόγραμμα περιήγησης.',
-    TOGETHER: 'Αυτό το πορτοφόλι κινήθηκε μαζί με άλλου συμμετέχοντα.',
+    TOGETHER: 'Αυτό το πορτοφόλι ήταν ενεργό μαζί με το πορτοφόλι άλλου συμμετέχοντα.',
     ask: 'Ρώτησε στο Telegram',
   },
   cs: {
@@ -232,7 +232,7 @@ export const RESTRICTION_REASON_COPY: Record<Locale, Record<RestrictionCause | '
     FUNDED: 'Byly přijaty mince od toho, kdo tě pozval.',
     GATHERING: 'B3TR byly odeslány do stejné peněženky jako u jiného účastníka.',
     BROWSER: 'Stejný prohlížeč použil i jiný účastník.',
-    TOGETHER: 'Peněženka se pohybovala společně s peněženkou jiného účastníka.',
+    TOGETHER: 'Peněženka byla aktivní společně s peněženkou jiného účastníka.',
     ask: 'Zeptat se na Telegramu',
   },
 };
