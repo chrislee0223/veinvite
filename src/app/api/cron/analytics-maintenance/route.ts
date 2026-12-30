@@ -142,6 +142,17 @@ export async function GET(request: NextRequest) {
       );
     }
 
+    // One saved status answer a day, for comparing days. Never fails the job.
+    const { error: dailyStatusError } = await supabaseAdmin.rpc(
+      'save_operator_status_daily_v1',
+    );
+    if (dailyStatusError) {
+      console.error(
+        'Daily operator status could not be saved:',
+        dailyStatusError.message,
+      );
+    }
+
     const hasArchiveWarning =
       Number(health?.overdue_usage_days_without_verified_archive ?? 0) > 0 ||
       Number(health?.overdue_product_days_without_verified_archive ?? 0) > 0 ||
