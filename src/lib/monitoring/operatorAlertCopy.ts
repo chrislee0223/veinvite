@@ -1,6 +1,8 @@
 /** What each five-level alarm means and what the operator should do. Shown in the alert e-mail. */
 export const OPERATOR_ALERTS = {
   SETTLEMENT_REVIEW: ['정산 보류: 확인이 필요한 사람이 있어요', '관리자 화면의 시빌 검토에서 정상 또는 제한을 결정해 주세요. 결정하면 정산이 자동으로 이어져요.'],
+  SYBIL_AUTOMATIC: ['시빌 자동 판정이 있었어요', '관리자 화면의 시빌 검토에서 누가 왜 판정됐는지 볼 수 있어요. 잘못된 판정이면 되돌리기를 눌러 주세요.'],
+  SYBIL_APPEAL: ['재검토 요청이 들어왔어요', '관리자 화면의 시빌 검토에서 요청 내용을 보고 되돌리기 또는 그대로 두기를 눌러 주세요.'],
   SETTLEMENT_DELAY: ['정산 지연: 라운드가 끝난 지 3시간이 넘었어요', '자동으로 다시 시도하고 있어요. 다음 확인에도 남아 있으면 점검이 필요해요.'],
   SETTLEMENT_UNFUNDED: ['정산 중단: 끝난 라운드의 보상 풀 기록이 없어요', '해당 라운드의 보상 풀 입금 기록을 점검해 주세요.'],
   ROUND_NOT_OPEN: ['수령 시작 전: 지난 라운드 보상이 아직 열리지 않았어요', '정산이나 입금을 기다리는 중일 수 있어요. 같은 시각의 다른 알림을 함께 확인해 주세요.'],

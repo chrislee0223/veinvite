@@ -59,7 +59,7 @@ test('language picker pins the selected language, then search, then sorted alter
     /\.sort\(compareLanguageOptions\)/,
   );
   assert.match(
-    appSettingsSource,
+    languageSearchSource,
     /left\.nativeName\.localeCompare\(/,
   );
 });

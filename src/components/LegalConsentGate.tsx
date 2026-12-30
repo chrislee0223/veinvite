@@ -9,6 +9,7 @@ import {
 } from 'react';
 
 import { Brand } from './Brand';
+import { FairPlayNotice } from './FairPlayNotice';
 import { WaitingScreen } from './WaitingScreen';
 import { PreviewV2 } from './PreviewV2';
 import {
@@ -788,7 +789,7 @@ export function LegalConsentGate({
   }
 
   if (state === 'accepted') {
-    return children;
+    return <>{children}<FairPlayNotice locale={locale} /></>;
   }
 
   if (state === 'checking') {

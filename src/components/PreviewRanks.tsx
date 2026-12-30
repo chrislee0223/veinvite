@@ -1,12 +1,12 @@
 'use client';
 
-import {Fragment,useEffect,useState} from 'react';
-import {getVeChainExplorerAddressUrl} from '@/lib/vechainExplorer';
+import {Fragment,useEffect,useLayoutEffect,useState} from 'react';
 import {displayB3tr} from '@/lib/rewards/multilevelSharePolicy';
-import {rewardNetwork} from '@/lib/rewards/roundRewardNetwork';
 import type {SupportedLocale} from '@/lib/i18n/locales';
 import {fill,roundRewardCopy} from '@/lib/i18n/roundRewardCopy';
 import {LEADERBOARD_COPY} from '@/lib/i18n/leaderboardCopy';
+import {NETWORK_EXPLORE_COPY} from '@/lib/i18n/networkExploreCopy';
+import {forgetLeaderboardPlace,leaderboardPlace,visitNetworkFromLeaderboard} from '@/lib/networkVisit';
 import {COUNTRY_LEADERBOARD_COPY} from '@/lib/i18n/countryLeaderboardCopy';
 import {CommunityTotals} from './CommunityTotals';
 import {CountryFlag} from './CountryFlag';
@@ -37,7 +37,10 @@ export function PreviewRanks({locale,wallet}:{locale:SupportedLocale;wallet?:str
   const parts={onboarding:t.colOnboarding,activity:t.colActive,leader:t.colLeader};
   const [open,setOpen]=useState('');
   // What was asked for. The table keeps the last answer, with its own columns, until the next one is here.
-  const [asked,setAsked]=useState<View>({country:false,all:false,sort:'total',page:0});
+  const [asked,setAsked]=useState<View>(()=>(leaderboardPlace()?.view as View|undefined)??{country:false,all:false,sort:'total',page:0});
+  // Back from somebody's network: the same table at the same height.
+  useLayoutEffect(()=>{const place=leaderboardPlace();if(place) window.scrollTo(0,place.scroll);},[]);
+  useEffect(()=>{const timer=setTimeout(forgetLeaderboardPlace);return ()=>clearTimeout(timer);},[]);
   const [held,setHeld]=useState<Shown|null>(null);
   const [about,setAbout]=useState(false);
   const answer=usePreviewPanel<Ranks>(ranksQuery(asked.country,asked.all,asked.sort,asked.page))?.data;
@@ -67,6 +70,8 @@ export function PreviewRanks({locale,wallet}:{locale:SupportedLocale;wallet?:str
   const head=(metric:string,text:string)=><th data-ranked={ranked(metric)}>{country?
     <button type="button" aria-pressed={sort===metric} onClick={()=>ask({sort:metric})}>{text}</button>:text}</th>;
   const amount=(wei:string)=>wei==='0'?'–':displayB3tr(wei);
+  const visit=(id:string)=>visitNetworkFromLeaderboard(id,asked);
+  const seeNetwork=NETWORK_EXPLORE_COPY[locale].openNetwork;
   const totals=data?.totals;
   return <>
   {(totals||data===undefined)&&<CommunityTotals totals={totals} locale={locale}/>}
@@ -83,22 +88,23 @@ export function PreviewRanks({locale,wallet}:{locale:SupportedLocale;wallet?:str
     {data===null?<p className={styles.state} role="status">{t.ranksWait}</p>:
       !data?<div className={styles.waiting} aria-hidden="true">{[0,1,2,3,4].map(i=><i key={i}/>)}</div>:
       !rows.length?<p className={styles.state}>{t.noResults}</p>:
-      <div className={styles.frame} aria-busy={!answer||undefined}><div className={styles.scroll}><table data-paid={paid||undefined}><thead><tr>
+      <div className={styles.frame} aria-busy={!answer||undefined}><div className={styles.scroll}><table data-paid={paid||undefined} data-people={!country||undefined}><thead><tr>
         <th>{LEADERBOARD_COPY[locale].rank}</th><th><span className={styles.name}>{country?COUNTRY_LEADERBOARD_COPY[locale].country:LEADERBOARD_COPY[locale].wallet}</span></th>
         {paid&&head('total',t.colTotal+' (B3TR)')}
         {head('invited',country?t.colNewUsers:t.colInvited)}
         {head('active',t.colActiveUsers)}
       </tr></thead><tbody>{rows.map(r=><Fragment key={r.id}><tr data-me={!country&&r.id.toLowerCase()===wallet?.toLowerCase()||undefined} data-open={paid&&open===r.id||undefined}
-        onClick={paid?e=>{if(!(e.target as Element).closest('a')) setOpen(open===r.id?'':r.id);}:undefined}>
+        onClick={country?undefined:paid?()=>setOpen(open===r.id?'':r.id):()=>visit(r.id)}>
         <td><b className={podium.rank+' '+podium.laurel} data-rank={r.rank<=3&&result(r)?r.rank:undefined}>{r.rank}</b></td>
         <td>{country?<span className={styles.who}><CountryFlag countryCode={r.id}/><span className={styles.country}>{countryName(r.id,locale)}</span></span>:
-          <a className={styles.who} href={getVeChainExplorerAddressUrl(r.id,rewardNetwork)} target="_blank" rel="noreferrer" title={r.id}>
-            <NetworkWalletIdentity address={r.id} size={24}/>{r.trophy&&<span role="img" aria-label={t.trophy}>🏆</span>}</a>}</td>
+          <button type="button" className={styles.who} title={seeNetwork} onClick={e=>{e.stopPropagation();visit(r.id);}}>
+            <NetworkWalletIdentity address={r.id} size={24}/>{r.trophy&&<span role="img" aria-label={t.trophy}>🏆</span>}</button>}</td>
         {paid&&<td data-ranked><button type="button" aria-expanded={open===r.id}>{amount(r.total)}</button>
           {r.pending&&<small>{t.provisional}</small>}</td>}
         <td data-ranked={ranked('invited')}>{r.invited}</td><td data-ranked={ranked('active')}>{r.active}</td>
       </tr>{paid&&open===r.id&&<tr className={styles.parts}><td colSpan={5}><dl>{(Object.keys(parts) as (keyof typeof parts)[]).map(k=>
-        <div key={k}><dt>{parts[k]}</dt><dd>{amount(r[k])}{r[k]!=='0'&&<small> B3TR</small>}</dd></div>)}</dl></td></tr>}</Fragment>)}</tbody></table></div></div>}
+        <div key={k}><dt>{parts[k]}</dt><dd>{amount(r[k])}{r[k]!=='0'&&<small> B3TR</small>}</dd></div>)}</dl>
+          <button type="button" className={styles.visit} onClick={()=>visit(r.id)}>{seeNetwork}</button></td></tr>}</Fragment>)}</tbody></table></div></div>}
     {(page>0||more)&&<div className={styles.pager}>
       <button type="button" disabled={!page} onClick={()=>ask({sort,page:page-1})}>{t.previous}</button>
       <button type="button" disabled={!more} onClick={()=>ask({sort,page:page+1})}>{t.next}</button></div>}

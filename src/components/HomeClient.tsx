@@ -33,6 +33,7 @@ import {
 } from './TransientSnackbar';
 import { useWalletLauncher } from './WalletControl';
 import { MultilevelClaims } from './MultilevelClaims';
+import { OPEN_LEADERBOARD_EVENT } from '@/lib/networkVisit';
 import { useOpenRoundRewards } from '@/hooks/useRoundRewardNotice';
 import {
   publishHomeStartupState,
@@ -315,6 +316,15 @@ export function HomeClient({ initialRewardForecast = null, showPreviewClaims = f
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
   useOpenRoundRewards(() => changeTab('home'));
+
+  useEffect(() => {
+    const openLeaderboard = () => {
+      setActiveTab('leaderboard');
+      window.dispatchEvent(new CustomEvent('veinvite-analytics-view', { detail: 'leaderboard' }));
+    };
+    window.addEventListener(OPEN_LEADERBOARD_EVENT, openLeaderboard);
+    return () => window.removeEventListener(OPEN_LEADERBOARD_EVENT, openLeaderboard);
+  }, []);
 
   useEffect(() => {
     const openPublicNetwork = (event: Event) => {

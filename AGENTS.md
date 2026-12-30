@@ -27,3 +27,7 @@ For reward changes, check first completion, incomplete and expired/restarted att
 ## Release discipline
 
 Use small coherent changes, existing regression suites and SQL integration tests for financial/schema changes. Verify exact production target and migration history. Stage and rehearse DB changes before applying; apply only reviewed compatible migrations. Require CI on the exact head, relevant browser/multilingual tests, then actual Vercel production alias and endpoint checks. For each change, document the root cause, affected consumers, test evidence, deployment and remaining limitations. Keep this checklist current when authority or policy changes. Read `docs/rolling-immediate-reward-rollout.md` for historical design context, but do not mistake its draft rollout prose for current production activation; verify current DB settings and source.
+
+## Questions about users and records
+
+Start with `docs/OPERATOR_QUICK_LOOKUP.md`. It names the one source for each question and the columns that mislead.

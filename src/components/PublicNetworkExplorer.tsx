@@ -25,6 +25,7 @@ import { NETWORK_EXPLORE_COPY } from '@/lib/i18n/networkExploreCopy';
 import { NETWORK_HUB_COPY } from '@/lib/i18n/networkHubCopy';
 import { NETWORK_WORKSPACE_COPY } from '@/lib/i18n/networkWorkspaceCopy';
 import { getLocaleDirection } from '@/lib/i18n/locales';
+import { NAV_COPY } from '@/lib/i18n/navCopy';
 import type { Locale, SupportedLocale } from '@/lib/i18n/locales';
 import {
   NETWORK_CANVAS_CENTER_X as CENTER_X,
@@ -181,11 +182,14 @@ export function PublicNetworkExplorer({
   locale,
   hasWallet,
   onBack,
+  fromLeaderboard = false,
   initialRootWallet = null,
 }: {
   locale: Locale;
   hasWallet: boolean;
   onBack: () => void;
+  /** The way back leads to the leaderboard instead of the own network. */
+  fromLeaderboard?: boolean;
   initialRootWallet?: string | null;
 }) {
   const e = NETWORK_EXPLORE_COPY[locale as SupportedLocale];
@@ -256,6 +260,7 @@ export function PublicNetworkExplorer({
       <PublicNetworkCanvas
         locale={locale}
         rootWallet={selectedRoot}
+        backLabel={fromLeaderboard ? NAV_COPY[locale].leaderboard : e.myNetwork}
         onBack={
           normalizedInitialRoot
             ? onBack
@@ -322,10 +327,12 @@ function PublicNetworkCanvas({
   locale,
   rootWallet,
   onBack,
+  backLabel,
 }: {
   locale: Locale;
   rootWallet: string;
   onBack: () => void;
+  backLabel: string;
 }) {
   const e = NETWORK_EXPLORE_COPY[locale as SupportedLocale];
   const h = NETWORK_HUB_COPY[locale as SupportedLocale];
@@ -1240,7 +1247,7 @@ function PublicNetworkCanvas({
 
   if (state === 'error' || !rootData) {
     const maintenance = errorCode === 'PUBLIC_NETWORK_DISABLED';
-    return <section className="publicState networkCard"><div className="stateGlyph"><NetworkGlyph size={34} /></div><h1>{maintenance ? h.maintenanceTitle : e.exploreTitle}</h1><p>{maintenance ? h.maintenanceDescription : e.maintenance}</p><div className="stateActions"><button type="button" onClick={onBack}>{e.exploreNetwork}</button>{maintenance ? null : <button type="button" onClick={() => void loadRoot()}>{t.retry}</button>}</div><PublicStateStyles /><style jsx>{`.stateActions{width:min(100%,320px);margin:18px auto 0;display:grid;grid-template-columns:1fr 1fr;gap:8px}.stateActions button{min-height:43px;border:1px solid var(--gx-line);border-radius:12px;background:transparent;color:var(--gx-gold-text);font:inherit;font-size:.66rem;font-weight:900;cursor:pointer}.stateActions button:only-child{grid-column:1/-1}`}</style></section>;
+    return <section className="publicState networkCard"><div className="stateGlyph"><NetworkGlyph size={34} /></div><h1>{maintenance ? h.maintenanceTitle : e.exploreTitle}</h1><p>{maintenance ? h.maintenanceDescription : e.maintenance}</p><div className="stateActions"><button type="button" onClick={onBack}>{backLabel}</button>{maintenance ? null : <button type="button" onClick={() => void loadRoot()}>{t.retry}</button>}</div><PublicStateStyles /><style jsx>{`.stateActions{width:min(100%,320px);margin:18px auto 0;display:grid;grid-template-columns:1fr 1fr;gap:8px}.stateActions button{min-height:43px;border:1px solid var(--gx-line);border-radius:12px;background:transparent;color:var(--gx-gold-text);font:inherit;font-size:.66rem;font-weight:900;cursor:pointer}.stateActions button:only-child{grid-column:1/-1}`}</style></section>;
   }
 
   const elasticScope = `${keyWallet(focusWallet)}>`;
@@ -1250,9 +1257,9 @@ function PublicNetworkCanvas({
 
   return (
     <section className="publicCanvasPage networkCard">
-      <span className="otherNetworkBadge" title={rootWallet} aria-label={e.visibleNetwork}>
-        <NetworkWalletLabel address={root} />
-      </span>
+      <button type="button" className="otherNetworkBadge" data-no-pan="true" data-network-interactive="true" onClick={onBack}>
+        <span aria-hidden="true">{profileDirection === 'rtl' ? '›' : '‹'}</span><span>{backLabel}</span>
+      </button>
       <div className="networkUtilityRow" data-no-pan="true">
         <div className="networkIdentity">
           <button

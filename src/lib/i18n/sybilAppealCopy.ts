@@ -1,4 +1,6 @@
 import type { SupportedLocale } from './locales';
+import { latin } from './sybilAppeal/latin';
+import { scripts } from './sybilAppeal/scripts';
 
 export type SybilAppealCopy = {
   title: string;
@@ -7,6 +9,7 @@ export type SybilAppealCopy = {
   sharedDevice: string;
   identityLink: string;
   missingActivity: string;
+  coins: string;
   other: string;
   details: string;
   placeholder: string;
@@ -25,6 +28,7 @@ const english: SybilAppealCopy = {
   sharedDevice: 'Different people sharing a device',
   identityLink: 'Incorrect wallet association',
   missingActivity: 'Missing mission activity',
+  coins: 'There was a reason for the coins',
   other: 'Other concern',
   details: 'Additional context (25–600 characters)',
   placeholder: 'Explain what may have been misidentified. Include relevant public transaction details, not secrets.',
@@ -37,6 +41,8 @@ const english: SybilAppealCopy = {
 };
 
 const translations: Partial<Record<SupportedLocale, Partial<SybilAppealCopy>>> = {
+  ...latin,
+  ...scripts,
   ko: {
     title: '재검토 요청',
     explanation: '현재 판정에 대해 운영팀의 추가 검토를 요청할 수 있습니다.',
@@ -44,6 +50,7 @@ const translations: Partial<Record<SupportedLocale, Partial<SybilAppealCopy>>> =
     sharedDevice: '서로 다른 사람이 같은 기기 사용',
     identityLink: '지갑 연관 관계가 잘못 판단됨',
     missingActivity: '미션 활동 누락',
+    coins: '코인을 보낸 이유가 따로 있음',
     other: '기타 사유',
     details: '추가 설명 (25~600자)',
     placeholder: '오판이라고 생각하는 이유를 설명하세요. 공개 거래 내역은 가능하지만 비밀 정보는 입력하지 마세요.',
@@ -61,6 +68,7 @@ const translations: Partial<Record<SupportedLocale, Partial<SybilAppealCopy>>> =
     sharedDevice: 'Farklı kişiler aynı cihazı kullandı',
     identityLink: 'Yanlış cüzdan bağlantısı',
     missingActivity: 'Eksik görev etkinliği',
+    coins: 'Coin göndermenin bir nedeni vardı',
     other: 'Diğer',
     details: 'Ek açıklama (25–600 karakter)',
     placeholder: 'Hangi bilginin yanlış değerlendirildiğini açıklayın. Gizli bilgilerinizi paylaşmayın.',
@@ -78,6 +86,7 @@ const translations: Partial<Record<SupportedLocale, Partial<SybilAppealCopy>>> =
     sharedDevice: 'Nhiều người dùng chung thiết bị',
     identityLink: 'Liên kết ví không chính xác',
     missingActivity: 'Thiếu hoạt động nhiệm vụ',
+    coins: 'Có lý do cho việc gửi coin',
     other: 'Lý do khác',
     details: 'Giải thích thêm (25–600 ký tự)',
     placeholder: 'Hãy giải thích điều có thể bị xác định nhầm. Không gửi thông tin bí mật.',
@@ -95,6 +104,7 @@ const translations: Partial<Record<SupportedLocale, Partial<SybilAppealCopy>>> =
     sharedDevice: 'Personas distintas que comparten dispositivo',
     identityLink: 'Asociación incorrecta de carteras',
     missingActivity: 'Actividad de misión no registrada',
+    coins: 'Hubo un motivo para las monedas',
     other: 'Otro motivo',
     details: 'Explicación (25–600 caracteres)',
     placeholder: 'Explica qué pudo identificarse mal. No compartas datos secretos.',
@@ -112,6 +122,7 @@ const translations: Partial<Record<SupportedLocale, Partial<SybilAppealCopy>>> =
     sharedDevice: 'Appareil partagé entre plusieurs personnes',
     identityLink: 'Association de portefeuilles incorrecte',
     missingActivity: 'Activité de mission manquante',
+    coins: 'Il y avait une raison pour les jetons',
     other: 'Autre raison',
     details: 'Explication (25 à 600 caractères)',
     placeholder: 'Expliquez les éléments potentiellement erronés. Ne partagez aucun secret.',
@@ -129,6 +140,7 @@ const translations: Partial<Record<SupportedLocale, Partial<SybilAppealCopy>>> =
     sharedDevice: '不同人员共用设备',
     identityLink: '钱包关联判断错误',
     missingActivity: '任务活动遗漏',
+    coins: '发送代币另有原因',
     other: '其他原因',
     details: '补充说明（25–600 字符）',
     placeholder: '说明可能被误判的情况，不要提供任何秘密信息。',
@@ -146,6 +158,7 @@ const translations: Partial<Record<SupportedLocale, Partial<SybilAppealCopy>>> =
     sharedDevice: 'अलग लोगों द्वारा एक डिवाइस का उपयोग',
     identityLink: 'गलत वॉलेट संबंध',
     missingActivity: 'मिशन गतिविधि दर्ज नहीं हुई',
+    coins: 'कॉइन भेजने का कारण था',
     other: 'अन्य कारण',
     details: 'अतिरिक्त जानकारी (25–600 अक्षर)',
     placeholder: 'बताएँ कि कौन सी बात गलत पहचानी गई। गुप्त जानकारी साझा न करें।',
@@ -159,7 +172,6 @@ const translations: Partial<Record<SupportedLocale, Partial<SybilAppealCopy>>> =
 };
 
 export function sybilAppealCopy(locale: SupportedLocale): SybilAppealCopy {
-  // Explicit English fallback avoids blank/security-incomplete strings in
-  // lower-volume locales until reviewed translations become available.
+  // English stands in for any missing text, so nothing on this screen is ever blank.
   return { ...english, ...(translations[locale] ?? {}) };
 }

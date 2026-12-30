@@ -38,6 +38,14 @@ export async function walletRounds(network:string,wallet:string,oauthReady=false
   return rows;
 }
 
+/** What later rewards are still reduced by. Zero until the database file has been run. The claim never waits for it. */
+export async function openOffset(wallet:string):Promise<string> {
+  const {data,error}=await supabaseAdmin.rpc('read_sybil_reward_debt',{p_wallet:wallet});
+  if(error&&error.code!=='PGRST202') console.error('Reward offset could not be read:',error.message);
+  const wei=error?undefined:data?.outstandingWei;
+  return typeof wei==='string'&&/^\d{1,78}$/.test(wei)?wei:'0';
+}
+
 export async function observeWalletPost(network:string,wallet:string,token:unknown,url:unknown) {
   if(typeof token!=='string'||!token||token.length>64) return 'INVALID_POST';
   const id=typeof url==='string'&&url.length<=2048?parseXPostUrl(url)?.postId:undefined;

@@ -36,6 +36,8 @@ import {
   enqueueSybilV2EvidenceBacklogBatch,
   enqueueSybilV2PaidBackfillBatch,
 } from '@/lib/sybil/v2/evidenceQueue';
+import { applyAutomaticRules } from '@/lib/sybil/v2/automaticRules';
+import { drainBatches } from '@/lib/sybil/v2/batchDrain';
 import {
   runSybilV2AssessmentBatch,
   runSybilV2PolicyReassessmentBatch,
@@ -1107,10 +1109,10 @@ export async function GET(
     }
 
     try {
-      sybilV2Assessment =
-        await runSybilV2AssessmentBatch(
-          3,
-        );
+      sybilV2Assessment = await drainBatches(
+        async () => await runSybilV2AssessmentBatch(3), 3, 4, 40_000,
+      );
+      await applyAutomaticRules(supabaseAdmin);
     } catch (error) {
       recoveryFailure = error;
       console.error(

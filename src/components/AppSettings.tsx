@@ -9,6 +9,7 @@ import {
 } from 'react';
 import Link from 'next/link';
 
+import { AutoVoteSetting } from './game/AutoVote';
 import { LanguageFlag } from './LanguageFlag';
 import { ThemeSetting } from './ThemeSetting';
 import {
@@ -22,6 +23,7 @@ import {
 import { getLanguagePickerCopy } from '@/lib/i18n/languagePickerCopy';
 import {
   buildLocalizedLanguageNames,
+  compareLanguageOptions,
   matchesLanguageSearch,
   normalizeLanguageSearch,
   type LocalizedLanguageNames,
@@ -32,33 +34,11 @@ import { nodeWallet } from '@/lib/networkAppViewHelpers';
 import {
   LANGUAGE_OPTIONS,
   getLanguageOption,
-  type LanguageOption,
   type Locale,
   type SupportedLocale,
 } from '@/lib/i18n/locales';
 
 const LANGUAGE_MODAL_CLOSE_FALLBACK_MS = 280;
-
-function compareLanguageOptions(
-  left: LanguageOption,
-  right: LanguageOption,
-): number {
-  const byNativeName = left.nativeName.localeCompare(
-    right.nativeName,
-    'en',
-    { sensitivity: 'base' },
-  );
-
-  if (byNativeName !== 0) {
-    return byNativeName;
-  }
-
-  return left.englishName.localeCompare(
-    right.englishName,
-    'en',
-    { sensitivity: 'base' },
-  );
-}
 
 type WalletConfirmation = 'switch' | 'disconnect' | null;
 
@@ -501,6 +481,8 @@ export function AppSettings({
           <span className="languageChevron" aria-hidden="true">›</span>
         </button>
       </section>
+
+      <AutoVoteSetting wallet={wallet} locale={locale} />
 
       <section className="settingsCard legalCard">
         <h2>{t.legalTitle}</h2>

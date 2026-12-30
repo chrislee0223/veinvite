@@ -1,10 +1,12 @@
 'use client';
 
+import { FairPlayRules } from './FairPlayNotice';
 import { GameIcon } from './game/GameUi';
 import { AppNetworkComingSoon } from './AppNetworkComingSoon';
 import {useContext} from 'react';
 import {PreviewV2} from './PreviewV2';
 import { AppNetworkHub } from './AppNetworkHub';
+import { FAIR_PLAY_COPY } from '@/lib/i18n/fairPlayCopy';
 import { GUIDE_COPY } from '@/lib/i18n/guideCopy';
 import { GUIDE_ELIGIBILITY_COPY } from '@/lib/i18n/guideEligibilityCopy';
 import { GUIDE_FLOW_COPY } from '@/lib/i18n/guideFlowCopy';
@@ -71,6 +73,14 @@ export function InviteGuideContent({ locale }: { locale: Locale }) {
         </div>
       ))}
 
+      <details name="guide-step">
+        <summary>
+          <span className="guideIcon"><GameIcon name="check" /></span>
+          <strong>{FAIR_PLAY_COPY[locale][0]}</strong>
+        </summary>
+        <div className="guideRules"><FairPlayRules locale={locale} /></div>
+      </details>
+
       <style jsx>{`
         .guidePage { width:min(100%,560px); margin:0 auto; }
         h2 { margin:0 0 12px; font-size:21px; line-height:1.3; letter-spacing:-.3px; text-align:center; text-wrap:balance; }
@@ -82,6 +92,7 @@ export function InviteGuideContent({ locale }: { locale: Locale }) {
         details[open] summary::after { transform:translateY(2px) rotate(225deg); }
         .guideIcon { flex:none; width:50px; height:50px; display:grid; place-items:center; border:1px solid var(--gx-line); border-radius:16px; color:var(--gx-gold-text); }
         strong { min-width:0; font-size:16px; font-weight:800; line-height:1.35; overflow-wrap:anywhere; }
+        .guideRules { padding-block:4px 16px; }
         p { margin:0 0 16px; padding-inline-start:64px; color:var(--gx-sub); font-size:14px; line-height:1.55; overflow-wrap:anywhere; }
       `}</style>
     </section>

@@ -205,5 +205,5 @@ test('invalidated referral notification explains recognized-performance removal'
   assert.match(state, /SECURITY_REFERRAL_INVALIDATED/u);
   assert.match(history, /REFERRAL_INVALIDATED_COPY/u);
   assert.match(copy, /리더보드 보상 실적/u);
-  assert.match(copy, /이미 온체인으로 지급된 B3TR은 변경되지 않아요/u);
+  assert.match(copy, /이미 받은 보상은 앞으로 받을 보상에서 빠져요/u);
 });

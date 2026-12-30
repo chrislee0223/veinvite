@@ -37,6 +37,7 @@ function startingRounds(situation: PracticeSituation, closes: string, locale: st
     ({round, closes, base, state, breakdown, offers: [], shareResults: [], ...change});
   switch (situation) {
     case 'claim': case 'ending': case 'claim-error': case 'load-error': return [row('OPEN')];
+    case 'offset': return [row('OPEN', {breakdown: breakdown.map(part => ({...part, offsetWei: wei(500)}))})];
     case 'processing': return [row('RESERVED')];
     case 'share': return [row('CONFIRMED', {offers: offers()})];
     case 'connect': return [row('CONFIRMED', {offers: offers({link: undefined}), connectUrl: '/qa/practice?situation=share&locale=' + locale})];
@@ -127,7 +128,7 @@ export function createPracticeServer(situation: PracticeSituation, locale: strin
         leader: wei(1_000 - 100 * index), trophy: index === 0 && !byCountry}))});
     }
     if (loadFailures > 0) { loadFailures -= 1; return unavailable(); }
-    return json({rows: [], after: null, waiting: 12, rounds: current()});
+    return json({rows: [], after: null, waiting: 12, rounds: current(), owedWei: situation === 'offset' ? wei(3_089) : '0'});
   }
 
   function answer(url: URL, body: {component?: string} | null): Response {
@@ -144,6 +145,17 @@ export function createPracticeServer(situation: PracticeSituation, locale: strin
       case '/api/invites/mine': return json({mission: null});
       case '/api/referral-links': return json({referralLink: {key: 'abcdefghijklmnop', createdAt: '2026-12-01T00:00:00Z', slotsAvailable: 2}});
       case '/api/network/slots': return json({slots: [1, 2].map(slot => ({slot, state: 'AVAILABLE', inviteeWallet: null, completedSteps: 0, totalSteps: 5}))});
+      case '/api/network/public': {
+        // Somebody from the leaderboard. Everybody in the practice app has the same three friends.
+        const root = url.searchParams.get('wallet')?.toLowerCase() ?? friend(2);
+        const focus = url.searchParams.get('focus')?.toLowerCase() ?? root;
+        const inside = focus !== root;
+        return json({rootWallet: root, focusWallet: focus, focusDepth: inside ? 1 : 0, invitedBy: inside ? root : null,
+          breadcrumb: inside ? [root, focus] : [root], summary: {network: inside ? 0 : 4, direct: inside ? 0 : 3, qualified: 0, depth: 1},
+          children: inside ? [] : [5, 6, 7].map(digit => ({wallet: friend(digit), status: 'REWARDED', joinedAt: '2026-12-05T00:00:00Z',
+            network: 0, direct: 0, qualified: 1, depth: 1})),
+          searchResults: [], depthLimitReached: false, publishedLayout: null});
+      }
       case '/api/network': {
         // A friend's own network, to try going in and out.
         const focus = [2, 3].find(digit => url.searchParams.get('focus')?.toLowerCase() === friend(digit));

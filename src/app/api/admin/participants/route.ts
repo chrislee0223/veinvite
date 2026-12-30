@@ -7,6 +7,14 @@ import {
   canOperateVeInviteRewards,
   readVeInviteRewardPoolStatus,
 } from '@/lib/rewards/onchainPool';
+import {
+  readsCurrentAttempt,
+  withCurrentAttempt,
+} from '@/lib/notifications/currentAttemptProgress';
+import {
+  readMissionAttemptDisplays,
+  type MissionAttemptDisplay,
+} from '@/lib/rewards/missionAutoResetDisplay';
 import { loadRoundGrowthReportingConfig } from '@/lib/reporting/roundGrowthSnapshots';
 import { supabaseAdmin } from '@/lib/supabaseServer';
 import {
@@ -45,6 +53,7 @@ type InvitationRow = {
   impact_last_synced_at: string | null;
   activated_at: string | null;
   updated_at: string;
+  activation_network: string | null;
   eligibility_check_id: string | number | null;
 };
 
@@ -184,7 +193,7 @@ async function loadInvitations(): Promise<InvitationRow[]> {
     const { data, error } = await supabaseAdmin
       .from('invitations')
       .select(
-        'invite_code, inviter_wallet, invitee_wallet, status, reward_status, apps_completed, rewards_received, vot3_converted, vote_completed, reward_eligible_at, reward_paid_at, sybil_status, sybil_risk_level, impact_last_synced_at, activated_at, updated_at, eligibility_check_id',
+        'invite_code, inviter_wallet, invitee_wallet, status, reward_status, apps_completed, rewards_received, vot3_converted, vote_completed, reward_eligible_at, reward_paid_at, sybil_status, sybil_risk_level, impact_last_synced_at, activated_at, updated_at, activation_network, eligibility_check_id',
       )
       .order('created_at', { ascending: false })
       .range(from, from + ADMIN_PAGE_SIZE - 1);
@@ -204,6 +213,56 @@ async function loadInvitations(): Promise<InvitationRow[]> {
   }
 
   return rows;
+}
+
+// Friends whose reward was paid before they were found to be fake. Their
+// invitation row still says COMPLETED, PAID and CLEAR.
+async function loadInvalidatedInviteCodes(
+  network: string,
+): Promise<Set<string>> {
+  const codes = new Set<string>();
+
+  for (let from = 0; ; from += ADMIN_PAGE_SIZE) {
+    const { data, error } = await supabaseAdmin
+      .from('sybil_v2_referral_invalidations')
+      .select('invite_code')
+      .eq('network', network)
+      .eq('status', 'ACTIVE')
+      .order('invite_code')
+      .range(from, from + ADMIN_PAGE_SIZE - 1);
+
+    if (error) {
+      throw new Error(
+        `Invalidated referrals could not be loaded: ${error.message}`,
+      );
+    }
+
+    for (const row of data ?? []) codes.add(row.invite_code);
+    if ((data ?? []).length < ADMIN_PAGE_SIZE) return codes;
+  }
+}
+
+async function loadCurrentInvitations(): Promise<{
+  invitations: InvitationRow[];
+  attempts: Map<string, MissionAttemptDisplay>;
+}> {
+  const rows = await loadInvitations();
+  const attempts = await readMissionAttemptDisplays(
+    rows.filter(readsCurrentAttempt),
+  );
+
+  return {
+    invitations: rows.map((row) => {
+      const attempt = attempts.get(row.invite_code);
+      return attempt
+        ? {
+            ...withCurrentAttempt(row, attempt),
+            rewards_received: attempt.appsCompleted,
+          }
+        : row;
+    }),
+    attempts,
+  };
 }
 
 async function loadRewardQueue(
@@ -311,13 +370,15 @@ export async function GET(request: NextRequest) {
 
     const [
       eligibilityChecks,
-      invitations,
+      { invitations, attempts },
+      invalidatedInviteCodes,
       queueEntries,
       growthTrend,
       publicGrowthTrend,
     ] = await Promise.all([
       loadEligibilityChecks(pool.network),
-      loadInvitations(),
+      loadCurrentInvitations(),
+      loadInvalidatedInviteCodes(pool.network),
       loadRewardQueue(pool.network),
       loadGrowth(
         pool.network,
@@ -426,6 +487,9 @@ export async function GET(request: NextRequest) {
                   invitation.vot3_converted,
                 voteCompleted:
                   invitation.vote_completed,
+                attemptNo:
+                  attempts.get(invitation.invite_code)
+                    ?.attemptNo ?? null,
                 lastSyncedAt:
                   invitation.impact_last_synced_at,
               }
@@ -457,6 +521,10 @@ export async function GET(request: NextRequest) {
                   invitation.sybil_status,
                 riskLevel:
                   invitation.sybil_risk_level,
+                invalidatedAfterPayment:
+                  invalidatedInviteCodes.has(
+                    invitation.invite_code,
+                  ),
               }
             : null,
         };

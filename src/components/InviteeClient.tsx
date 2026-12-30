@@ -681,6 +681,7 @@ export function InviteeClient({ code }: { code: string }) {
               flowKey: 'legacy_invite',
             });
           }}
+          onVoted={() => void loadInviteProgress('sync').catch(() => undefined)}
         />
         {!completed && demoMode ? (
           <button type="button" className="gx-btn quiet" onClick={() => void completeMissions()}>{t.demoComplete}</button>

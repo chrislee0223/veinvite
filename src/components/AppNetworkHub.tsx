@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { NETWORK_EXPERIENCE_COPY } from '@/lib/i18n/networkExperienceCopy';
 import { NETWORK_HUB_COPY } from '@/lib/i18n/networkHubCopy';
 import type { Locale, SupportedLocale } from '@/lib/i18n/locales';
+import { endVisit, returnToLeaderboard, visitedFromLeaderboard } from '@/lib/networkVisit';
 import {
   getCachedNetworkSummary,
   rememberNetworkSummary,
@@ -147,6 +148,8 @@ export function AppNetworkHub({ locale }: { locale: Locale }) {
   }, [wallet]);
 
   useEffect(() => {
+    // A person chosen before the wallet is connected is kept until it is.
+    if (!wallet) return;
     const openPublicRoot = (candidate: unknown) => {
       const normalized =
         typeof candidate === 'string'
@@ -177,6 +180,10 @@ export function AppNetworkHub({ locale }: { locale: Locale }) {
     const handleOpenPublicNetwork = (event: Event) => {
       const detail = (event as CustomEvent<{ wallet?: unknown }>).detail;
       openPublicRoot(detail?.wallet);
+      // Already open here: the hand-off must not open it again on a later visit to this tab.
+      queueMicrotask(() => {
+        try { window.sessionStorage.removeItem(PUBLIC_NETWORK_TARGET_STORAGE_KEY); } catch { /* Optional hand-off. */ }
+      });
     };
     window.addEventListener(
       'veinvite-open-public-network',
@@ -231,7 +238,12 @@ export function AppNetworkHub({ locale }: { locale: Locale }) {
           locale={locale}
           hasWallet
           initialRootWallet={publicRootWallet}
-          onBack={() => setPublicRootWallet(null)}
+          fromLeaderboard={visitedFromLeaderboard(publicRootWallet)}
+          onBack={() => {
+            if (visitedFromLeaderboard(publicRootWallet)) return returnToLeaderboard();
+            endVisit();
+            setPublicRootWallet(null);
+          }}
         />
       ) : (
         <AppNetwork locale={locale} />
