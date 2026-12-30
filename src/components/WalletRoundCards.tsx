@@ -18,7 +18,10 @@ const icon={onboarding:'friend',active:'network',leader:'trophy'} as const;
 const shareStatus={QUEUED:'shareQueued',PAID:'sharePaid',RETURNED:'shareReturned',REVIEW:'shareReview'} as const;
 const returnReason={UNSHARED:'unshared',PRIVATE:'madePrivate',DELETED:'deleted',EDITED:'edited'} as const;
 
-const offsetOf=(row:WalletRound)=>String(row.breakdown.reduce((sum,part)=>sum+BigInt(part.offsetWei??'0'),0n));
+const sumOf=(row:WalletRound,part:'offsetWei'|'xShareHeldWei')=>
+  String(row.breakdown.reduce((sum,item)=>sum+BigInt(item[part]??'0'),0n));
+const offsetOf=(row:WalletRound)=>sumOf(row,'offsetWei');
+const extraOf=(row:WalletRound)=>sumOf(row,'xShareHeldWei');
 
 /** What was taken for invites judged later, or what is still open. */
 export function RewardOffset({locale,wei,sign='',note}:{locale:SupportedLocale;wei:string;sign?:string;note?:string}) {
@@ -79,13 +82,14 @@ export function WalletRoundCards({rows,locale,wallet,reload,busy}:{
           <div className={styles.line}>
             <span>{t[category]}</span><b>{b3trText(locale,before)}</b>
           </div>
-          {!(shareOpen(row)&&row.offers.length>0)&&row.state!=='CONFIRMED'&&part.xShareHeldWei&&part.xShareHeldWei!=='0'&&
-            <div className={styles.share}>
-              {t.xExtra}{'\u00a0· '}<span className={styles.when}>{b3trText(locale,part.xShareHeldWei,'+')}</span>
-            </div>}
         </div>;
       })}
       <RewardOffset locale={locale} wei={offsetOf(row)} sign="−"/>
+      {/* One extra for the round. It is not part of the total above, and gives way to the share button. */}
+      {row.state!=='CONFIRMED'&&!row.offers.length&&extraOf(row)!=='0'&&<div className={styles.part}>
+        <GameIcon name="gift" size={24}/>
+        <div className={styles.line}><span>{t.xExtra}</span><b>{b3trText(locale,extraOf(row),'+')}</b></div>
+      </div>}
       {row.state==='OPEN'&&!row.closing&&<p className={styles.deadline}><GameIcon name="clock" size={20}/><span>{t.claimBefore}</span></p>}
       {row.state==='OPEN'&&row.closing?
         <p role="status">{t.roundChanged}</p>:
@@ -99,26 +103,21 @@ export function WalletRoundCards({rows,locale,wallet,reload,busy}:{
         <span className={row.state==='CONFIRMED'||row.arrived?styles.wayNow:undefined}><GameIcon name="wallet" size={22}/></span>
         <b>{row.state==='CONFIRMED'?t.paid:row.arrived?t.arrived:t.processing}</b>
       </div>}
-      {/* Only while the extra reward cannot be opened yet. */}
-      {row.state==='RESERVED'&&row.arrived&&!row.offers.length&&row.breakdown.some(p=>p.xShareHeldWei&&p.xShareHeldWei!=='0')&&<p>{t.arrivedNote}</p>}
       {shareOpen(row)&&<>
         {row===connect?<p>{t.connectFirst}</p>:
         row.offers.some(o=>o.state==='OFFERED'&&Date.parse(o.deadline)>now)&&<p>{t.shareHow}</p>}
         {row===connect&&<a href={row.connectUrl} className={styles.connect}>{REWARD_X_PROMOTION_AUTO_COPY[locale].connectX}</a>}
-        {categories.map(category=>{
-          const result=row.shareResults?.find(o=>o.category===category);
-          if(result) return <div key={category} className={styles.item}>
-            <b>{t[category]}{'\u00a0· '}<span className={styles.when}>{b3trText(locale,result.amount)}</span></b>
-            <p role="status">{t[shareStatus[result.state]]}</p>
-            {result.state==='RETURNED'&&result.reason&&<p>{t[returnReason[result.reason]]}</p>}
-          </div>;
-          const offer=row.offers.find(o=>o.category===category);
-          const part=row.breakdown.find(p=>p.category===category);
-          if(!offer||!part) return null;
+        {row.shareResults?.map(result=><div key={result.category} className={styles.item}>
+          <b>{t.xShare}{'\u00a0· '}<span className={styles.when}>{b3trText(locale,result.amount)}</span></b>
+          <p role="status">{t[shareStatus[result.state]]}</p>
+          {result.state==='RETURNED'&&result.reason&&<p>{t[returnReason[result.reason]]}</p>}
+        </div>)}
+        {row.offers.map(offer=>{
           const canShare=offer.state==='OFFERED'&&Date.parse(offer.deadline)>now;
-          const text=offer.link?shareCopy({category,round:row.round,base:part.baseClaimWei,link:offer.link}):'';
+          const text=offer.link?shareCopy(row,offer.link):'';
           return <div key={offer.token} className={styles.item}>
-            <b>{t[category]}{'\u00a0· '}<span className={styles.when}>{b3trText(locale,offer.amount)}</span></b>
+            {/* The button below already names the amount. */}
+            {!(canShare&&text)&&<b>{t.xShare}{'\u00a0· '}<span className={styles.when}>{b3trText(locale,offer.amount)}</span></b>}
             <p>{offer.state==='HOLDING'?t.keepUntil:t.shareBy}
               {' '}<time className={styles.when} dateTime={offer.checkAt??offer.deadline}>{roundRewardTime(locale,offer.checkAt??offer.deadline)}</time></p>
             {offer.review&&<p role="status">{t.checkDelayed}</p>}

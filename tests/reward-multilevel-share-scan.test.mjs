@@ -5,7 +5,7 @@ const opened='2026-12-20T12:00:00Z';
 const offers=['a','b','c'].map(token=>({token,post:null}));
 const post=(id,token,ms=0)=>({id,author_id:'42',created_at:new Date(Date.parse(opened)+ms).toISOString(),
  entities:{urls:[{expanded_url:'https://veinvite.vercel.app/s/key?xp='+token}]}});
-test('one author read for three separate rewards, valid even when discovered late',async()=>{
+test('one author read for several offers, valid even when discovered late',async()=>{
  let calls=0;
  const checked=[];
  const state=await scanShares({opened,offers},'42','key',async()=>{
@@ -27,7 +27,7 @@ test('holding posts use exact ID without another timeline read and failures rema
    status==='READY'?'PENDING':status);
  }
 });
-test('each reward type has its own link and card, and the search finds a share with or without the card part',async()=>{
+test('a link may carry a reward card, and the search finds a share with or without the card part',async()=>{
  const {shareLink}=await import('../src/lib/rewards/multilevelSharePolicy.ts');
  const {rewardTypeCard}=await import('../src/lib/socialShareCard.ts');
  const {existsSync}=await import('node:fs');

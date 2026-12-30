@@ -21,21 +21,21 @@ const breakdown: WalletRound['breakdown'] = [
   {category: 'active', baseClaimWei: wei(900), xShareHeldWei: wei(100)},
 ];
 const base = wei(3_600);
-const extra = {onboarding: wei(300), active: wei(100), leader: wei(50)};
+const extra = wei(400);
+const friends = {onboarding: 3, direct: 3, active: 5};
 
 function offers(change: Partial<Offer> = {}): Offer[] {
-  return breakdown.map(({category}, index) => ({
-    category, token: 'practice' + index, amount: extra[category], deadline: later(20 * HOUR), state: 'OFFERED', checkAt: null,
-    link: 'https://veinvite.vercel.app/s/abcdefghijklmnop?xp=practice' + index + '&card=' + category, ...change,
-  }));
+  return [{
+    category: 'round', token: 'practice0', amount: extra, deadline: later(20 * HOUR), state: 'OFFERED', checkAt: null,
+    link: 'https://veinvite.vercel.app/s/abcdefghijklmnop?xp=practice0', ...change,
+  }];
 }
 
-const result = (category: Result['category'], state: Result['state'], reason?: Result['reason']): Result =>
-  ({category, state, amount: extra[category], reason});
+const result = (state: Result['state'], reason?: Result['reason']): Result => ({category: 'round', state, amount: extra, reason});
 
 function startingRounds(situation: PracticeSituation, closes: string, locale: string): WalletRound[] {
   const row = (state: WalletRound['state'], change: Partial<WalletRound> = {}, round = ROUND): WalletRound =>
-    ({round, closes, base, state, breakdown, offers: [], shareResults: [], ...change});
+    ({round, closes, base, state, breakdown, friends, offers: [], shareResults: [], ...change});
   switch (situation) {
     case 'claim': case 'ending': case 'claim-error': case 'load-error': return [row('OPEN')];
     case 'offset': return [row('OPEN', {breakdown: breakdown.map(part => ({...part, offsetWei: wei(500)}))})];
@@ -45,20 +45,20 @@ function startingRounds(situation: PracticeSituation, closes: string, locale: st
     case 'holding': return [row('CONFIRMED', {offers: offers({state: 'HOLDING', checkAt: later(15 * HOUR)})})];
     case 'review': return [row('CONFIRMED', {offers: offers({state: 'HOLDING', checkAt: later(15 * HOUR), review: true})})];
     case 'missed': return [row('CONFIRMED', {offers: offers({deadline: later(-HOUR)})})];
-    case 'results': return [row('CONFIRMED', {shareResults: [result('onboarding', 'QUEUED'), result('active', 'PAID')]}),
-      row('CONFIRMED', {shareResults: [result('onboarding', 'PAID'), result('active', 'REVIEW')]}, ROUND - 1)];
-    case 'returned': return [row('CONFIRMED', {shareResults: [result('onboarding', 'RETURNED', 'UNSHARED'), result('active', 'RETURNED', 'DELETED')]}),
-      row('CONFIRMED', {shareResults: [result('onboarding', 'RETURNED', 'PRIVATE'), result('active', 'RETURNED', 'EDITED')]}, ROUND - 1)];
+    case 'results': return [row('CONFIRMED', {shareResults: [result('QUEUED')]}), row('CONFIRMED', {shareResults: [result('PAID')]}, ROUND - 1),
+      row('CONFIRMED', {shareResults: [result('REVIEW')]}, ROUND - 2)];
+    case 'returned': return (['UNSHARED', 'DELETED', 'PRIVATE', 'EDITED'] as const).map((reason, index) =>
+      row('CONFIRMED', {shareResults: [result('RETURNED', reason)]}, ROUND - index));
     default: return [];
   }
 }
 
 const history: RoundPayment[] = [{
-  round: ROUND - 2, paidAt: '2026-12-10T03:20:00Z', base, received: wei(3_900), tx, breakdown,
-  shares: [
-    {category: 'onboarding', amount: extra.onboarding, state: 'PAID', paidAt: '2026-12-12T05:10:00Z', tx},
-    {category: 'active', amount: extra.active, state: 'RETURNED', paidAt: null, tx: null},
-  ],
+  round: ROUND - 2, paidAt: '2026-12-10T03:20:00Z', base, received: wei(4_000), tx, breakdown,
+  shares: [{category: 'round', amount: extra, state: 'PAID', paidAt: '2026-12-12T05:10:00Z', tx}],
+}, {
+  round: ROUND - 3, paidAt: '2026-12-03T03:20:00Z', base, received: base, tx, breakdown,
+  shares: [{category: 'round', amount: extra, state: 'RETURNED', paidAt: null, tx: null}],
 }];
 
 function friendNews(): InviteNotificationHistoryItem[] {
