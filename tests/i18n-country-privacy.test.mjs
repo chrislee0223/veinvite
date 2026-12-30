@@ -37,7 +37,8 @@ test('coarse-country privacy copy covers every supported locale', () => {
 });
 
 test('country privacy disclosure states the non-invasive data boundary', () => {
-  assert.match(privacySource, /does not infer country from the selected app language/i);
+  assert.match(privacySource, /app language a person chose may count as an estimate[^.]*until a location is confirmed/i);
+  assert.doesNotMatch(privacySource, /does not infer country/i);
   assert.match(privacySource, /does not store raw IP addresses/i);
   assert.match(privacySource, /does not publish wallet-to-country mappings/i);
   assert.match(privacySource, /not treated as nationality or precise location/i);
