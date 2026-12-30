@@ -414,7 +414,7 @@ RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS
    WHERE NOT p_country
    UNION ALL
    SELECT region,count(*) FILTER(WHERE inviter IS NOT NULL AND (p_all OR first_round=round_id)),
-    count(*) FILTER(WHERE CASE WHEN p_all THEN ever_active ELSE current_active END),0,0,0,false
+    count(*) FILTER(WHERE inviter IS NOT NULL AND CASE WHEN p_all THEN ever_active ELSE current_active END),0,0,0,false
    FROM members WHERE p_country GROUP BY region
  ), ranked AS (
    SELECT *,rank() OVER(ORDER BY CASE
