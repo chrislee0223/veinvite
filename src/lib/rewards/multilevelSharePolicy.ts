@@ -70,7 +70,7 @@ export type WalletRound = {
   round:number; closes?:string; closing?:boolean; base:string; connectUrl?:string; state:'OPEN'|'RESERVED'|'CONFIRMED';
   /** The transfer is on the chain but not final yet. */
   arrived?:boolean;
-  breakdown:{category:MultilevelCategory;baseClaimWei:string;xShareHeldWei?:string}[];
+  breakdown:{category:MultilevelCategory;baseClaimWei:string;xShareHeldWei?:string;offsetWei?:string}[];
   shareResults?:{category:MultilevelCategory;amount:string;reason?:'UNSHARED'|'PRIVATE'|'DELETED'|'EDITED'|null;state:'QUEUED'|'PAID'|'RETURNED'|'REVIEW'}[];
   offers:{category:MultilevelCategory;token:string;amount:string;deadline:string;
     review?:boolean;state:'OFFERED'|'HOLDING';checkAt:string|null;link?:string}[];

@@ -8,6 +8,7 @@ import {fetchWithin} from '@/lib/fetchWithin';
 import {rewardNetwork} from '@/lib/rewards/roundRewardNetwork';
 import type {SupportedLocale} from '@/lib/i18n/locales';
 import {b3trText,fill,roundRewardCopy,roundRewardTime} from '@/lib/i18n/roundRewardCopy';
+import {REWARD_OFFSET_COPY} from '@/lib/i18n/rewardOffsetCopy';
 import {LEADERBOARD_COPY} from '@/lib/i18n/leaderboardCopy';
 import {REWARD_X_PROMOTION_AUTO_COPY} from '@/lib/i18n/rewardXPromotionAutoCopy';
 import {rewardReceiptShareLabel} from '@/lib/rewards/rewardReceiptShare';
@@ -16,6 +17,18 @@ import {categories,shareCopy,shareOpen,type WalletRound} from '@/lib/rewards/mul
 const icon={onboarding:'friend',active:'network',leader:'trophy'} as const;
 const shareStatus={QUEUED:'shareQueued',PAID:'sharePaid',RETURNED:'shareReturned',REVIEW:'shareReview'} as const;
 const returnReason={UNSHARED:'unshared',PRIVATE:'madePrivate',DELETED:'deleted',EDITED:'edited'} as const;
+
+const offsetOf=(row:WalletRound)=>String(row.breakdown.reduce((sum,part)=>sum+BigInt(part.offsetWei??'0'),0n));
+
+/** What was taken for invites judged later, or what is still open. */
+export function RewardOffset({locale,wei,sign='',note}:{locale:SupportedLocale;wei:string;sign?:string;note?:string}) {
+  if(BigInt(wei)<=0n) return null;
+  return <div className={styles.part} data-reward-offset>
+    <GameIcon name="swap" size={24}/>
+    <div className={styles.line}><span>{REWARD_OFFSET_COPY[locale].label}</span><b>{b3trText(locale,wei,sign)}</b></div>
+    {note&&<div className={styles.share}>{note}</div>}
+  </div>;
+}
 
 export function WalletRoundCards({rows,locale,wallet,reload,busy}:{
   rows:WalletRound[];locale:SupportedLocale;wallet:string;reload:()=>void;busy:boolean;
@@ -69,6 +82,7 @@ export function WalletRoundCards({rows,locale,wallet,reload,busy}:{
             </div>}
         </div>;
       })}
+      <RewardOffset locale={locale} wei={offsetOf(row)} sign="−"/>
       {row.state==='OPEN'&&!row.closing&&<p className={styles.deadline}><GameIcon name="clock" size={20}/><span>{t.claimBefore}</span></p>}
       {row.state==='OPEN'&&row.closing?
         <p role="status">{t.roundChanged}</p>:

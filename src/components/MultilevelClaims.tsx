@@ -1,11 +1,12 @@
 'use client';
 
-import {WalletRoundCards} from './WalletRoundCards';
+import {RewardOffset,WalletRoundCards} from './WalletRoundCards';
 import styles from './RoundRewards.module.css';
 import {RoundRewardHistory} from './RoundRewardHistory';
 import {ROUND_REWARDS_ID} from '@/lib/rewards/roundRewardHistory';
 import type {SupportedLocale} from '@/lib/i18n/locales';
 import {fill,roundRewardCopy} from '@/lib/i18n/roundRewardCopy';
+import {REWARD_OFFSET_COPY} from '@/lib/i18n/rewardOffsetCopy';
 import {LEADERBOARD_COPY} from '@/lib/i18n/leaderboardCopy';
 import {fetchWithin} from '@/lib/fetchWithin';
 import {peekOwnPanel,takeOwnPanel} from '@/lib/homeOwnPanels';
@@ -22,12 +23,12 @@ type Claim = {
 // The buttons stay locked until the ledger has been read again, and an answer older than the usual five minutes
 // between two reads is not shown.
 const KEEP_MS=300000;
-let kept:{wallet:string;rounds:WalletRound[];at:number}|null=null;
-function lastRounds(wallet:string) {
+let kept:{wallet:string;rounds:WalletRound[];owed:string;at:number}|null=null;
+function lastAnswer(wallet:string) {
   const age=kept?Date.now()-kept.at:-1;
-  return kept?.wallet===wallet&&age>=0&&age<KEEP_MS?kept.rounds:undefined;
+  return kept?.wallet===wallet&&age>=0&&age<KEEP_MS?kept:undefined;
 }
-type Page={waiting?:number|null;rounds?:WalletRound[];rows:Claim[];after:string|null};
+type Page={waiting?:number|null;rounds?:WalletRound[];owedWei?:string;rows:Claim[];after:string|null};
 const endpoint='/api/rewards/multilevel/claims';
 
 function b3tr(wei:string) {
@@ -51,8 +52,10 @@ export function MultilevelClaims({wallet,locale,onDemand}:{wallet:string;locale:
   // The older per-reward list below exists for testing only and stays in two languages.
   const korean=locale==='ko';
   // An answer that came in while the app was starting is the first read itself, so its buttons work at once.
-  const [early]=useState(()=>peekOwnPanel<Page>('rounds',wallet)?.rounds);
-  const [rounds,setRounds]=useState<WalletRound[]|undefined>(()=>early??lastRounds(wallet));
+  const [first]=useState(()=>peekOwnPanel<Page>('rounds',wallet));
+  const early=first?.rounds;
+  const [rounds,setRounds]=useState<WalletRound[]|undefined>(()=>early??lastAnswer(wallet)?.rounds);
+  const [owed,setOwed]=useState(()=>(early?first?.owedWei:lastAnswer(wallet)?.owed)??'0');
   const [rows,setRows]=useState<Claim[]>([]);
   const [after,setAfter]=useState<string|null>(null);
   const [busy,setBusy]=useState(!early);
@@ -104,7 +107,8 @@ export function MultilevelClaims({wallet,locale,onDemand}:{wallet:string;locale:
           else if(page.rounds.some(row=>row.state==='OPEN')) setEnded(null);
         }
         shown.current=page.rounds;
-        kept=page.rounds?{wallet,rounds:page.rounds,at:Date.now()}:null;
+        kept=page.rounds?{wallet,rounds:page.rounds,owed:page.owedWei??'0',at:Date.now()}:null;
+        setOwed(page.owedWei??'0');
         setRounds(page.rounds); setRows(page.rows); setAfter(page.after); setFailed(false);
         unread=false;
         pending=!!page.rounds?.some(row=>row.state==='RESERVED'||
@@ -176,6 +180,9 @@ export function MultilevelClaims({wallet,locale,onDemand}:{wallet:string;locale:
   if (rounds) return <div id={ROUND_REWARDS_ID} tabIndex={-1} className={styles.root}>
     {ended!==null&&<p role="status">{fill(t.ended,ended)}</p>}
     {rounds.length>0&&<WalletRoundCards rows={rounds} locale={locale} wallet={wallet} busy={busy} reload={()=>setReload(n=>n+1)}/>}
+    {BigInt(owed)>0n&&<article className={styles.owed}>
+      <RewardOffset locale={locale} wei={owed} note={REWARD_OFFSET_COPY[locale].note}/>
+    </article>}
     <RoundRewardHistory key={wallet} wallet={wallet} locale={locale} version={JSON.stringify(rounds.map(row=>
       [row.round,row.state,row.shareResults?.map(share=>share.state)]))}/>
   </div>;

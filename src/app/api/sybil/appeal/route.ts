@@ -4,6 +4,7 @@ import {
   enforceRateLimits,
   getClientIpSubject,
 } from '@/lib/rateLimitServer';
+import { notifyOperator } from '@/lib/monitoring/operatorAlert';
 import { supabaseAdmin } from '@/lib/supabaseServer';
 import { loadActiveSybilV2Restriction } from '@/lib/sybil/v2/restrictions';
 import { getVeBetterNetwork } from '@/lib/vebetter/network';
@@ -137,12 +138,18 @@ export async function POST(request: NextRequest) {
     if (assessmentError) {
       throw new Error('Appeal assessment lookup failed.');
     }
+    // A wallet judged after its reward was paid keeps its old assessment. The database checks the same record again.
+    const paid = restriction.restriction_kind === 'BLACKLIST' && assessment?.state !== 'RESTRICTED'
+      ? await supabaseAdmin.from('sybil_v2_referral_invalidations').select('id')
+        .eq('invite_code', code).eq('network', network).eq('status', 'ACTIVE').maybeSingle()
+      : null;
+    if (paid?.error) throw new Error('Appeal invalidation lookup failed.');
     const revision = Number(assessment?.revision);
     if (
       !Number.isSafeInteger(revision) ||
       revision < 1 ||
       (restriction.restriction_kind === 'BLACKLIST' &&
-        assessment?.state !== 'RESTRICTED') ||
+        assessment?.state !== 'RESTRICTED' && !paid?.data) ||
       (restriction.restriction_kind === 'PRE_CLAIM_HOLD' &&
         assessment?.state !== 'HOLD')
     ) {
@@ -182,6 +189,7 @@ export async function POST(request: NextRequest) {
       throw new Error('Appeal result was malformed.');
     }
 
+    if (row.submitted) await notifyOperator(['SYBIL_APPEAL']);
     return reply({
       received: true,
       status: 'PENDING',

@@ -1,5 +1,5 @@
 import {previewV2Network,trackPreviewVisit} from '@/lib/rewards/multilevelPreviewDemand';
-import {walletRounds,observeWalletPost} from '@/lib/rewards/multilevelWalletApi';
+import {walletRounds,observeWalletPost,openOffset} from '@/lib/rewards/multilevelWalletApi';
 import {readCountryRanks} from '@/lib/rewards/countryRanks';
 import {communityTotals} from '@/lib/rewards/communityTotals';
 import {historyCursor} from '@/lib/rewards/roundRewardHistory';
@@ -74,11 +74,12 @@ export async function GET(request:NextRequest) {
     }
     if(groupedClaims()) {
       const address=session.walletAddress.toLowerCase();
-      const [rounds,waiting]=await Promise.all([
+      const [rounds,waiting,owedWei]=await Promise.all([
         walletRounds(network,address,Boolean(xOAuthConfig(request.nextUrl.origin))),
         query.get('panel')==='payments'?null:trackPreviewVisit(address,'VISIT'),
+        network==='mainnet'?openOffset(address):'0',
       ]);
-      return NextResponse.json({rows:[],after:null,rounds,waiting},
+      return NextResponse.json({rows:[],after:null,rounds,waiting,owedWei},
         {headers:{'Cache-Control':'private, no-store'}});
     }
     const after=request.nextUrl.searchParams.get('after');

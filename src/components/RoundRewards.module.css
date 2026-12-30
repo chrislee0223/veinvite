@@ -34,6 +34,9 @@
 .way > .wayDone + span::before { background: var(--gx-gold); }
 .way > .wayNow { border: 2px solid var(--gx-gold-edge); color: var(--gx-gold-text); }
 .way > b { grid-column: 1 / -1; font-weight: 800; }
+/* Still to be taken from later rewards. */
+.root .owed { padding: 4px 18px; }
+.owed > .part { border-top: 0; }
 .item { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--gx-line); }
 .root a:is(.shareAction,.connect) { box-sizing: border-box; width: 100%; min-height: 52px; margin-block: 8px; padding: 8px 12px; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 2px 7px; border: 1px solid var(--gx-edge); border-radius: 16px; color: var(--gx-ink); font-size: 15px; font-weight: 800; text-align: center; text-decoration: none; }
 .root a.shareAction b { color: var(--gx-gold-text); }

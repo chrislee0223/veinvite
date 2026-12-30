@@ -45,19 +45,21 @@ test('a family is limited to five steps', () => {
 
 test('gathering needs two different wallets inside the window', () => {
   const row = (wallet, second, sink = w(90)) => ({ wallet, sink, second });
-  assert.deepEqual(gatheringSinks(w(1), [row(w(1), 0), row(w(2), 1800)]), [w(90)]);
-  assert.deepEqual(gatheringSinks(w(1), [row(w(1), 0), row(w(2), 1801)]), []);
-  assert.deepEqual(gatheringSinks(w(1), [row(w(1), 0), row(w(1), 5)]), []);
-  assert.deepEqual(gatheringSinks(w(4), [row(w(1), 0), row(w(2), 1)]), []);
+  assert.deepEqual(gatheringSinks(w(1), [row(w(1), 0), row(w(2), 1800)], 2), [w(90)]);
+  assert.deepEqual(gatheringSinks(w(1), [row(w(1), 0), row(w(2), 1801)], 2), []);
+  assert.deepEqual(gatheringSinks(w(1), [row(w(1), 0), row(w(1), 5)], 2), []);
+  assert.deepEqual(gatheringSinks(w(4), [row(w(1), 0), row(w(2), 1)], 2), []);
 });
 
-test('friends paid within a day count only when three of them also vote within an hour', () => {
+test('friends paid close together count only when enough of them also vote together', () => {
+  // Example limits. The real ones are kept in the database.
+  const limits = { friends: 3, paidBlocks: 7000, voteBlocks: 400 };
   const row = (code, block, vote) => ({ code, vote, blocks: [block, block] });
-  assert.deepEqual(fundedTogether('A', [row('A', 0, 9000), row('B', 50, 9100), row('C', 8640, 9360)]), ['B', 'C']);
-  assert.deepEqual(fundedTogether('A', [row('A', 0, 9000), row('B', 50, 9100), row('C', 8641, 9360)]), []);
-  assert.deepEqual(fundedTogether('A', [row('A', 0, 9000), row('B', 50, 9100), row('C', 100, 9361)]), []);
-  assert.deepEqual(fundedTogether('A', [row('A', 0, 9000), row('B', 50, 9100)]), []);
-  assert.deepEqual(fundedTogether('D', [row('A', 0, 9000), row('B', 1, 9000), row('C', 2, 9000), row('D', 3, 20000)]), []);
+  assert.deepEqual(fundedTogether('A', [row('A', 0, 9000), row('B', 50, 9100), row('C', 7000, 9400)], limits), ['B', 'C']);
+  assert.deepEqual(fundedTogether('A', [row('A', 0, 9000), row('B', 50, 9100), row('C', 7001, 9400)], limits), []);
+  assert.deepEqual(fundedTogether('A', [row('A', 0, 9000), row('B', 50, 9100), row('C', 100, 9401)], limits), []);
+  assert.deepEqual(fundedTogether('A', [row('A', 0, 9000), row('B', 50, 9100)], limits), []);
+  assert.deepEqual(fundedTogether('D', [row('A', 0, 9000), row('B', 1, 9000), row('C', 2, 9000), row('D', 3, 20000)], limits), []);
 });
 
 test('a wallet change is quick when two known visits are ten minutes apart at most', () => {

@@ -37,6 +37,7 @@ function startingRounds(situation: PracticeSituation, closes: string, locale: st
     ({round, closes, base, state, breakdown, offers: [], shareResults: [], ...change});
   switch (situation) {
     case 'claim': case 'ending': case 'claim-error': case 'load-error': return [row('OPEN')];
+    case 'offset': return [row('OPEN', {breakdown: breakdown.map(part => ({...part, offsetWei: wei(500)}))})];
     case 'processing': return [row('RESERVED')];
     case 'share': return [row('CONFIRMED', {offers: offers()})];
     case 'connect': return [row('CONFIRMED', {offers: offers({link: undefined}), connectUrl: '/qa/practice?situation=share&locale=' + locale})];
@@ -127,7 +128,7 @@ export function createPracticeServer(situation: PracticeSituation, locale: strin
         leader: wei(1_000 - 100 * index), trophy: index === 0 && !byCountry}))});
     }
     if (loadFailures > 0) { loadFailures -= 1; return unavailable(); }
-    return json({rows: [], after: null, waiting: 12, rounds: current()});
+    return json({rows: [], after: null, waiting: 12, rounds: current(), owedWei: situation === 'offset' ? wei(3_089) : '0'});
   }
 
   function answer(url: URL, body: {component?: string} | null): Response {
