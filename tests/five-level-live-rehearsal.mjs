@@ -2,7 +2,7 @@
 // systems share one on-chain balance. Local disposable server only.
 import assert from 'node:assert/strict';
 import {readFileSync, readdirSync} from 'node:fs';
-import {buildLiveSql} from '../scripts/build-five-level-live-sql.mjs';
+import {buildLiveSql, buildLiveChange} from '../scripts/build-five-level-live-sql.mjs';
 import {buildMultilevelSettlementManifest} from '../src/lib/rewards/multilevelSettlementManifest.ts';
 import {createLegacyShell} from './support/legacy-mission-shell.mjs';
 
@@ -75,6 +75,11 @@ run(['calculate_reward_policy_aware_quote_v1', 'reward_admission_bridge.read_rol
   'commit_reward_vote_window_rolling_v2'].map(real).join('\n'));
 
 const live = buildLiveSql();
+const connectionlessChange = buildLiveChange(['20270104_multilevel_connectionless_share_preview_v2']);
+assert.match(connectionlessChange, /IF NOT veinvite_five_level\.enabled_v2\('mainnet'\) OR veinvite_five_level\.enabled_v2\('testnet'\)/);
+assert.match(connectionlessChange, /CREATE FUNCTION public\.multilevel_preview_connectionless_state_v1/);
+assert.match(connectionlessChange, /CREATE FUNCTION public\.multilevel_preview_connectionless_check_v1/);
+assert.doesNotMatch(connectionlessChange, /veinvite_multilevel_staging/);
 const liability = () => run(`SELECT public.read_outstanding_reward_liability('mainnet','${APP}');`);
 const oldQuote = (code, balance) => {
   const r = JSON.parse(run(`SELECT public.commit_reward_vote_window_rolling_v2('${code}','mainnet',${balance},now(),99999);`));
