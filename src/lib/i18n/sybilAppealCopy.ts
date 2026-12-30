@@ -47,7 +47,7 @@ const translations: Partial<Record<SupportedLocale, Partial<SybilAppealCopy>>> =
     title: '재검토 요청',
     explanation: '운영팀에 다시 확인해 달라고 요청할 수 있어요.',
     category: '재검토 사유',
-    sharedDevice: '서로 다른 사람이 같은 기기를 사용함',
+    sharedDevice: '다른 사람과 기기를 같이 씀',
     identityLink: '다른 지갑과 잘못 연결됨',
     missingActivity: '미션 활동이 빠져 있음',
     coins: '코인을 보낸 이유가 따로 있음',
