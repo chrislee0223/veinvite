@@ -200,6 +200,7 @@ jobs:
           tests/network-top-controls.test.mjs
           tests/network-public-readonly-navigation.test.mjs
           tests/notification-ack-batch-atomicity.test.mjs
+          tests/notification-current-attempt.test.mjs
           tests/notification-history-fast-open.test.mjs
           tests/operator-fast-invitation-projection-privilege.test.mjs
           tests/referral-link-ensure-serialization.test.mjs

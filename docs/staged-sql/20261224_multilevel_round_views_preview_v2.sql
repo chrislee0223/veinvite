@@ -22,8 +22,10 @@ RETURNS boolean LANGUAGE sql STABLE SET search_path=pg_catalog AS $$
  SELECT EXISTS(SELECT FROM veinvite_multilevel_staging.facts_rounds_v2 WHERE network=net AND round_id=r);
 $$;
 
+-- Nested loops re-read the member source once per member, which passes the 8 s
+-- API limit as members grow. Every later version must keep this setting.
 CREATE OR REPLACE FUNCTION veinvite_multilevel_staging.refresh_facts_v2()
-RETURNS void LANGUAGE plpgsql SET search_path=pg_catalog AS $$
+RETURNS void LANGUAGE plpgsql SET search_path=pg_catalog SET enable_nestloop=off AS $$
 DECLARE covered jsonb;
 BEGIN
  -- One refresh at a time. Read the windows first: a window added later is not claimed as covered.
