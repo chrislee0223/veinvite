@@ -22,6 +22,7 @@ const VALID_CATEGORIES = new Set([
   'DISTINCT_PERSON_SHARED_DEVICE',
   'INCORRECT_IDENTITY_LINK',
   'MISSING_ACTIVITY',
+  'COINS',
   'OTHER',
 ]);
 
@@ -111,6 +112,11 @@ export async function POST(request: NextRequest) {
       return reply({ error: 'Invalid review details.' }, 400);
     }
 
+    // The database knows four reasons. This one is kept as a note for the reviewer, whenever it fits.
+    const text = explanation.trim();
+    const noted = '[코인을 보낸 이유] ' + text;
+    const coins = category === 'COINS';
+
     const network = getVeBetterNetwork();
     const restriction = await loadActiveSybilV2Restriction({
       walletAddress: session.walletAddress,
@@ -165,8 +171,8 @@ export async function POST(request: NextRequest) {
         p_network: network,
         p_wallet_address: session.walletAddress,
         p_expected_revision: revision,
-        p_category: category,
-        p_explanation: explanation.trim(),
+        p_category: coins ? 'OTHER' : category,
+        p_explanation: coins && noted.length <= 600 ? noted : text,
       },
     );
 

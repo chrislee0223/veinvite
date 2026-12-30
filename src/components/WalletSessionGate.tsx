@@ -18,7 +18,7 @@ import { fetchWalletSessionWithTransientRetry } from '@/lib/walletSessionReadRet
 import { Brand } from '@/components/Brand';
 import { WaitingScreen } from '@/components/WaitingScreen';
 import { HeldMissionProgressPanel } from '@/components/HeldMissionProgressPanel';
-import { RestrictionReason } from '@/components/RestrictionReason';
+import { RestrictionReason, TelegramContact } from '@/components/RestrictionReason';
 import type { RestrictionCause } from '@/lib/sybil/v2/restrictionCause';
 import { SybilAppealForm } from '@/components/SybilAppealForm';
 import { RestrictedApprovedRewardClaims } from '@/components/RestrictedApprovedRewardClaims';
@@ -578,6 +578,7 @@ export function WalletRestrictionSurface({
             locale={supportedLocale}
           />
         ) : null}
+        {permanent ? <TelegramContact locale={supportedLocale} /> : null}
         <div
           style={{
             display: 'grid',

@@ -6,9 +6,9 @@ import { RESTRICTION_REASON_COPY } from '@/lib/i18n/restrictionReasonCopy';
 import type { Locale } from '@/lib/i18n/locales';
 import type { RestrictionCause } from '@/lib/sybil/v2/restrictionCause';
 
-export const TELEGRAM_URL = 'https://t.me/Veinvite_vet';
+const TELEGRAM_URL = 'https://t.me/Veinvite_vet';
 
-/** Why the announced rules restricted this wallet, and where to ask. */
+/** Why the announced rules restricted this wallet. */
 export function RestrictionReason({ walletAddress, locale, preview = null }: {
   walletAddress: string; locale: Locale; preview?: RestrictionCause | null;
 }) {
@@ -27,12 +27,23 @@ export function RestrictionReason({ walletAddress, locale, preview = null }: {
     return () => controller.abort();
   }, [walletAddress, preview]);
 
+  if (!cause) return null;
   return (
     <>
-      {cause ? <p>{copy[cause]}</p> : null}
-      <a href={TELEGRAM_URL} target="_blank" rel="noopener noreferrer">{copy.ask}</a>
+      <p>{copy[cause]}</p>
       <style jsx>{`
         p { margin:0; padding:12px 14px; border:1px solid var(--gx-line); border-radius:16px; font-size:15px; font-weight:700; line-height:1.5; overflow-wrap:anywhere; }
+      `}</style>
+    </>
+  );
+}
+
+/** The other way to ask, below the review request. */
+export function TelegramContact({ locale }: { locale: Locale }) {
+  return (
+    <>
+      <a href={TELEGRAM_URL} target="_blank" rel="noopener noreferrer">{RESTRICTION_REASON_COPY[locale].ask}</a>
+      <style jsx>{`
         a { min-height:44px; display:grid; place-items:center; color:var(--gx-gold-text); font-size:15px; font-weight:700; }
       `}</style>
     </>

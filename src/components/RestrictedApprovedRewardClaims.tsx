@@ -210,6 +210,7 @@ export function RestrictedApprovedRewardClaims({
       <div
         style={{
           display: 'flex',
+                flexWrap: 'wrap',
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: '10px',
@@ -382,6 +383,7 @@ export function RestrictedApprovedRewardClaims({
           role="alert"
           style={{
             display: 'flex',
+                flexWrap: 'wrap',
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: '10px',
