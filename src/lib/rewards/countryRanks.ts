@@ -7,14 +7,18 @@ const MAX_PAGES = 11;
 
 export const isKnownCountry = (id: string) => /^[A-Z]{2}$/.test(id) && id !== 'ZZ';
 
-/** People whose country is not known are not a country: they take no place, and the places close up. */
+/**
+ * People whose country is not known are not a country: they take no place, and the places close up.
+ * Countries that are equal in the chosen column are ordered by the other one, and share a place only when both are equal.
+ */
 export function rankKnownCountries<Row extends CountryRankRow>(rows: Row[], sort: string): Row[] {
-  const value = (row: Row) => sort === 'invited' ? row.invited : row.active;
+  const ahead = (a: Row, b: Row) => sort === 'invited'
+    ? b.invited - a.invited || b.active - a.active
+    : b.active - a.active || b.invited - a.invited;
   const known = rows.filter((row) => isKnownCountry(row.id));
-  return known.map((row) => ({
-    ...row,
-    rank: 1 + known.filter((other) => value(other) > value(row)).length,
-  }));
+  return known
+    .map((row) => ({ ...row, rank: 1 + known.filter((other) => ahead(other, row) < 0).length }))
+    .sort((a, b) => a.rank - b.rank || (a.id < b.id ? -1 : 1));
 }
 
 /** Reads the whole country table, because the row that is left out moves every page after it. */
