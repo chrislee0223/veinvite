@@ -95,6 +95,7 @@ function harness({
         return { network: 'mainnet', ready: true, status: 'READY' };
       },
     },
+    '@/lib/rewards/rewardXShareSearchTest': { runXShareSearchTest: async () => { throw new Error('must not matter'); } },
     '@/lib/rewards/rewardXConnectKeyCheck': {
       checkXConnectKeys: async () => { keyChecks++; return keys; },
     },
