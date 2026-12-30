@@ -27,11 +27,11 @@
 .stats summary { list-style: none; cursor: pointer; }
 .statsTitle { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; color: var(--gx-gold-text); font-size: .7rem; font-weight: 850; }
 /* How big the network is and how much of it is active: the same large gold number as on the leaderboard. */
-.main { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; margin: 0; text-align: center; }
+.main { display: grid; grid-template-columns: repeat(3, minmax(min-content, 1fr)); align-items: start; margin: 0; text-align: center; }
 .main > div { display: flex; flex-direction: column-reverse; }
 .main dt { color: var(--gx-sub); font-size: .66rem; line-height: 1.25; }
-.main dd { display: flex; align-items: flex-end; justify-content: center; height: 2.3rem; margin: 0 0 2px; font-size: min(1.45rem, calc(7.4rem / var(--digits))); font-weight: 900; line-height: 1.2; font-variant-numeric: tabular-nums; }
-.main > div:first-child dd { color: var(--gx-gold-text); font-size: min(2.3rem, calc(7.4rem / var(--digits))); line-height: 1; }
+.main dd { display: flex; align-items: flex-end; justify-content: center; height: 2.3rem; margin: 0 0 2px; font-size: min(1.45rem, calc(6.4rem / var(--digits))); font-weight: 900; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.main > div:first-child dd { color: var(--gx-gold-text); font-size: min(2.3rem, calc(6.4rem / var(--digits))); line-height: 1; }
 .stats > .counts { margin: 12px 0 8px; }
 .counts { display: flex; justify-content: space-between; gap: 4px; margin: 0; text-align: center; }
 .counts > div { flex: 1 0 auto; }
