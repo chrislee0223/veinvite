@@ -283,9 +283,11 @@ export async function POST(
     }
   }
 
-  // This signal exists only to resolve the privacy-safe anonymous visitor after
-  // wallet authentication. Non-admin wallets do not create an analytics row.
-  if (kind === 'wallet_authenticated') {
+  // Someone who connects during the visit and stays on one screen sends only
+  // heartbeats afterwards, and those do not look at the wallet session. This
+  // signal is what marks the visit as connected. The wallet itself is not kept.
+  const connectedNow = kind === 'wallet_authenticated';
+  if (connectedNow && !walletConnected) {
     return noStore();
   }
 
@@ -296,13 +298,14 @@ export async function POST(
         p_session_id:
           sessionId.toLowerCase(),
         p_visitor_key: hashedVisitor,
-        p_kind: kind,
+        // It adds neither a view nor time.
+        p_kind: connectedNow ? 'heartbeat' : kind,
         p_view_name: view,
         p_locale: locale,
         p_device_bucket: device,
         p_acquisition_source: source,
         p_active_delta_seconds:
-          activeDeltaSeconds,
+          connectedNow ? 0 : activeDeltaSeconds,
         p_wallet_connected:
           walletConnected,
         p_returning_visitor:
@@ -317,6 +320,8 @@ export async function POST(
     );
     return noStore(503);
   }
+
+  if (connectedNow) return noStore();
 
   await capturePostHogEvent({
     distinctId: hashedVisitor,

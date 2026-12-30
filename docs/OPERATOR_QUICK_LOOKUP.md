@@ -22,7 +22,7 @@ Run the SQL files as they are, in one call. Each returns one short JSON row.
 - `accepted_by_result` adds up to `accepted`. Real finished friends are `recognised` only.
 - `recognised` can be higher than `recognised_friends.joined`: a friend whose inviter has not claimed the old reward yet is not in the new leaderboard.
 - `in_progress` shows the current try. `started_an_app_before_restart` = did at least one app in the first try, nothing in the current one.
-- `visitors_by_day` is `[visitors, with a connected wallet]`, Seoul days, today still running. The same person on two days counts twice, so never add days up to people.
+- `visitors_by_day` is `[visitors, with a connected wallet]`, Seoul days, today still running. The same person on two days counts twice, so never add days up to people. Before the evening of 2026-12-30 the connected number is too low: someone who connected and stayed on one screen was missed.
 - `wallets_logged_in.today` counts new logins; a visitor with an older session still counts as "with a connected wallet".
 - `numbers_check` is the daily comparison of the fast tables with the source tables. If `ok` is not true, or it is older than two days, say so and use `public.compute_operator_raw_status()`.
 - The operator's own wallets are left out.
