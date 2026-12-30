@@ -26,6 +26,8 @@ export type XConnectState = {
   inviteCode: string;
   wallet: string;
   expiresAt: number;
+  /** Set when the connection runs in a browser without the wallet login. See rewardXConnectLink.ts. */
+  browserLink?: string;
 };
 
 export function xOAuthConfig(expectedOrigin: string) {
@@ -48,7 +50,7 @@ export function xOAuthConfig(expectedOrigin: string) {
   }
 }
 
-export function createXConnectState(wallet: string, inviteCode: string): XConnectState {
+export function createXConnectState(wallet: string, inviteCode: string, browserLink?: string): XConnectState {
   if (!WALLET.test(wallet) || !isXConnectReference(inviteCode)) {
     throw new Error('Invalid wallet or invite code for X connection.');
   }
@@ -58,6 +60,7 @@ export function createXConnectState(wallet: string, inviteCode: string): XConnec
     inviteCode,
     wallet: wallet.toLowerCase(),
     expiresAt: Date.now() + LIFETIME_MS,
+    ...(browserLink ? { browserLink } : {}),
   };
 }
 
@@ -103,7 +106,8 @@ export function readXConnectState(cookie: string | undefined, secret: string): X
       typeof value.expiresAt !== 'number' ||
       !Number.isSafeInteger(value.expiresAt) ||
       value.expiresAt <= Date.now() ||
-      value.expiresAt > Date.now() + LIFETIME_MS
+      value.expiresAt > Date.now() + LIFETIME_MS ||
+      (value.browserLink !== undefined && typeof value.browserLink !== 'string')
     ) return null;
     return value as XConnectState;
   } catch {

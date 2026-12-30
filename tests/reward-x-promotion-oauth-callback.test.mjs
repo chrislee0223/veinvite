@@ -25,7 +25,7 @@ function setup({
   sessionWallet = WALLET, stateOverride = null,
   privateAccount = false, missingPrivacy = false, existingAuthor = null,
   returnedAuthor = '1234567890', noSession = false,
-  insertConflict = false, provider = null, cookieGone = false, tokenFailure = null, proofConflict = false, proofAuthor = null, offerWallet = WALLET,
+  insertConflict = false, provider = null, cookieGone = false, browserLink = undefined, tokenFailure = null, proofConflict = false, proofAuthor = null, offerWallet = WALLET,
   preflightReady = true, preflightError = false,
 } = {}) {
   const env = {
@@ -43,7 +43,7 @@ function setup({
     },
   });
 
-  const flow = oauth.createXConnectState(WALLET, INVITE);
+  const flow = oauth.createXConnectState(WALLET, INVITE, browserLink);
   const cookie = oauth.signXConnectState(flow, env.X_OAUTH_STATE_SECRET);
   const records = [];
   class WalletAuthenticationError extends Error {}
@@ -296,5 +296,23 @@ test('every ending is recorded once with the reason, and nothing about the perso
     assert.equal(x.records[0].result, result);
     assert.equal(x.records[0].detail, detail);
     assert.doesNotMatch(JSON.stringify(x.records), /0x1111|ABCDEFG|OAuth-code|temporary/u);
+  }
+});
+
+test('a connection begun from a browser link needs no wallet login and returns to that page', async () => {
+  const x = setup({ noSession: true, browserLink: 'signed.link' });
+  const url = new URL((await x.run()).redirectUrl);
+  assert.equal(url.pathname, '/x-connect');
+  assert.equal(url.searchParams.get('t'), 'signed.link');
+  assert.equal(url.searchParams.get('xConnect'), 'connected');
+  assert.equal(x.stats.proofWrites, 1);
+});
+
+test('a browser link still needs the cookie of the same browser and the owner of the reward', async () => {
+  for (const [options, result] of [[{ cookieGone: true }, 'invalid'], [{ stateOverride: 'x'.repeat(43) }, 'invalid'],
+    [{ offerWallet: SECOND }, 'offer'], [{ existingAuthor: '99999999' }, 'conflict']]) {
+    const x = setup({ noSession: true, browserLink: 'signed.link', ...options });
+    assert.equal(new URL((await x.run()).redirectUrl).searchParams.get('xConnect'), result);
+    assert.equal(x.stats.proofWrites, 0);
   }
 });

@@ -4,6 +4,7 @@ import {
   createXConnectState, isXConnectReference, signXConnectState, xAuthorizationUrl,
   xConnectCookieOptions, xOAuthConfig, X_OAUTH_COOKIE,
 } from '@/lib/rewards/rewardXPromotionOAuth';
+import { readXBrowserLink } from '@/lib/rewards/rewardXConnectLink';
 import { recordXConnect } from '@/lib/rewards/rewardXConnectRecord';
 import { supabaseAdmin } from '@/lib/supabaseServer';
 import { requireWalletSession, WalletAuthenticationError } from '@/lib/walletAuthServer';
@@ -16,7 +17,14 @@ async function start(request: NextRequest) {
     { error: 'X account connection has not been configured.' },
     { status: 503, headers: { 'Cache-Control': 'no-store' } },
   );
-  const reference = request.nextUrl.searchParams.get('inviteCode')?.trim() ?? '';
+  // From the page opened in another browser: the signed link stands in for the wallet login.
+  const browserLink = request.nextUrl.searchParams.get('t');
+  const linked = readXBrowserLink(browserLink, config.stateSecret);
+  if (browserLink !== null && !linked) return NextResponse.json(
+    { error: 'This link has expired.' },
+    { status: 401, headers: { 'Cache-Control': 'no-store' } },
+  );
+  const reference = linked?.reference ?? request.nextUrl.searchParams.get('inviteCode')?.trim() ?? '';
   const inviteCode = reference.startsWith('ml:') ? reference : reference.toUpperCase();
   if (!isXConnectReference(inviteCode)) return NextResponse.json(
     { error: 'Invalid invite code.' },
@@ -24,8 +32,7 @@ async function start(request: NextRequest) {
   );
 
   try {
-    const session = await requireWalletSession({ request });
-    const wallet = session.walletAddress.toLowerCase();
+    const wallet = linked?.wallet ?? (await requireWalletSession({ request })).walletAddress.toLowerCase();
     const blocked = await enforceRateLimits([
       { scope: 'x_promotion_oauth_start_wallet', subject: wallet, limit: 5, windowSeconds: 600 },
       { scope: 'x_promotion_oauth_start_invite', subject: inviteCode, limit: 5, windowSeconds: 600 },
@@ -61,7 +68,7 @@ async function start(request: NextRequest) {
       );
     }
 
-    const state = createXConnectState(wallet, inviteCode);
+    const state = createXConnectState(wallet, inviteCode, linked && browserLink ? browserLink : undefined);
     const response = NextResponse.redirect(xAuthorizationUrl(config, state));
     response.cookies.set(
       X_OAUTH_COOKIE, signXConnectState(state, config.stateSecret), xConnectCookieOptions(),
@@ -88,7 +95,9 @@ export async function GET(request: NextRequest) {
   await recordXConnect(request, 'x_connect_started', 'refused', `http_${response.status}`, null);
   // This address is opened as a page. A person must land in the app with a message, not on raw data.
   if (!request.headers.get('accept')?.includes('text/html')) return response;
-  const home = new URL('/', request.nextUrl.origin);
+  const link = request.nextUrl.searchParams.get('t');
+  const home = new URL(link ? '/x-connect' : '/', request.nextUrl.origin);
+  if (link) home.searchParams.set('t', link);
   home.searchParams.set('xConnect', response.status === 409 ? 'offer' : response.status === 401 ? 'wallet' : 'unavailable');
   const back = NextResponse.redirect(home);
   back.headers.set('Cache-Control', 'no-store');

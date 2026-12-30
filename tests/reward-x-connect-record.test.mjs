@@ -63,6 +63,7 @@ test('a refused start lands in the app for a person and stays JSON for a program
     'next/server': { NextResponse },
     '@/lib/rateLimitServer': {}, '@/lib/supabaseServer': {},
     '@/lib/walletAuthServer': { WalletAuthenticationError: class extends Error {} },
+    '@/lib/rewards/rewardXConnectLink': { readXBrowserLink: () => null },
     '@/lib/rewards/rewardXConnectRecord': { recordXConnect: async (...args) => { records.push(args.slice(1)); } },
     '@/lib/rewards/rewardXPromotionOAuth': { xOAuthConfig: () => null },
   });
@@ -72,4 +73,33 @@ test('a refused start lands in the app for a person and stays JSON for a program
   const program = await route.GET({ nextUrl, headers: headers({ accept: 'application/json' }) });
   assert.equal(program.status, 503);
   assert.deepEqual(records[0], ['x_connect_started', 'refused', 'http_503', null]);
+});
+
+const SECRET = 'a-random-long-secret-with-32-characters-and-more';
+const oauthModule = () => load('lib/rewards/rewardXPromotionOAuth.ts', {});
+const linkModule = () => load('lib/rewards/rewardXConnectLink.ts', { './rewardXPromotionOAuth': oauthModule() });
+
+test('a browser link holds one wallet and reward, ends after 30 minutes and cannot be altered', () => {
+  const link = linkModule();
+  const wallet = '0x1111111111111111111111111111111111111111';
+  const now = Date.now();
+  for (const reference of ['ABCDEFG', 'ml:12345678-1234-4321-a123-123456789012']) {
+    const token = link.createXBrowserLink({ wallet, reference }, SECRET, now);
+    assert.equal(JSON.stringify(link.readXBrowserLink(token, SECRET, now)), JSON.stringify({ wallet, reference }));
+    assert.equal(link.readXBrowserLink(token, SECRET, now + 30 * 60_000), null);
+    assert.equal(link.readXBrowserLink(token, 'another-secret-with-32-characters-and-more', now), null);
+    const [, mac] = token.split('.');
+    const other = Buffer.from(JSON.stringify(['0x2222222222222222222222222222222222222222', reference, now + 60_000])).toString('base64url');
+    assert.equal(link.readXBrowserLink(`${other}.${mac}`, SECRET, now), null);
+  }
+  for (const bad of [null, '', 'x', 'a.b', 'a.b.c', 'a'.repeat(700)]) assert.equal(link.readXBrowserLink(bad, SECRET), null);
+});
+
+test('the login cookie and the browser link cannot stand in for each other', () => {
+  const link = linkModule();
+  const oauth = oauthModule();
+  const wallet = '0x1111111111111111111111111111111111111111';
+  const cookie = oauth.signXConnectState(oauth.createXConnectState(wallet, 'ABCDEFG'), SECRET);
+  assert.equal(link.readXBrowserLink(cookie, SECRET), null);
+  assert.equal(oauth.readXConnectState(link.createXBrowserLink({ wallet, reference: 'ABCDEFG' }, SECRET), SECRET), null);
 });

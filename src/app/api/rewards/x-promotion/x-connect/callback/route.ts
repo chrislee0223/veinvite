@@ -21,7 +21,12 @@ type UserResponse = { data?: { id?: string; protected?: boolean } };
 async function finish(request: NextRequest, status: string, detail = 'none') {
   await recordXConnect(request, 'x_connect_finished', status, detail,
     request.nextUrl.searchParams.get('state'));
-  const url = new URL('/', request.nextUrl.origin);
+  // Back to where it began: the app, or the page opened in another browser.
+  const config = xOAuthConfig(request.nextUrl.origin);
+  const link = config && readXConnectState(
+    request.cookies.get(X_OAUTH_COOKIE)?.value, config.stateSecret)?.browserLink;
+  const url = new URL(link ? '/x-connect' : '/', request.nextUrl.origin);
+  if (link) url.searchParams.set('t', link);
   url.searchParams.set('xConnect', status);
   const response = NextResponse.redirect(url);
   // One-time verifier: remove even if token exchange or DB binding failed.
@@ -73,9 +78,13 @@ export async function GET(request: NextRequest) {
     !equalXState(pending.state, state) ? 'other_attempt' : 'bad_code');
 
   try {
-    const session = await requireWalletSession({ request });
-    if (session.walletAddress.toLowerCase() !== pending.wallet) {
-      return finish(request, 'wallet');
+    // With a browser link the wallet login was proven when the link was made. The signed cookie,
+    // set in this same browser, already ties this return to that wallet.
+    if (!pending.browserLink) {
+      const session = await requireWalletSession({ request });
+      if (session.walletAddress.toLowerCase() !== pending.wallet) {
+        return finish(request, 'wallet');
+      }
     }
     const { network } = getVeBetterNetworkConfig();
     const verifiedOffer = pending.inviteCode.startsWith('ml:')
