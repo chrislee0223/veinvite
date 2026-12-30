@@ -49,7 +49,7 @@ export function LegalDocumentSheet({
     kind === 'privacy' ? PRIVACY_NETWORK_ENGAGEMENT_COPY[locale] : null;
   const countryObservationCopy =
     kind === 'privacy' ? PRIVACY_COUNTRY_OBSERVATION_COPY[locale] : null;
-  const updated = networkEngagementCopy ? '2026-11-18' :
+  const updated = networkEngagementCopy ? '2026-12-30' :
     countryObservationCopy?.updated ??
     securityClientCopy?.updated ??
     productAnalyticsCopy?.updated ??

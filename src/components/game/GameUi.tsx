@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 
 import { Brand } from '@/components/Brand';
+import { firstScreenCopy } from '@/lib/i18n/game/firstScreenCopy';
 import { gameCopy } from '@/lib/i18n/game/gameCopy';
 import { INVITE_LANDING_COPY } from '@/lib/i18n/inviteLandingCopy';
 import {
@@ -153,14 +154,18 @@ export function GameScreen({ children, locale, onLocaleChange }: {
   );
 }
 
-/** What inviting is, in three pictures, for someone who has not started. */
+/** Why inviting pays off again and again, for someone who has not started. */
 export function InviteSteps({ locale }: { locale: Locale }) {
-  const copy = gameCopy(locale);
+  const [, earn, own, week] = firstScreenCopy(locale);
   return (
-    <ol className="gx-three">
-      <li><span className="gx-tile"><GameIcon name="friend" /></span>{copy.doInvite}</li>
-      <li><span className="gx-tile"><GameIcon name="flag" /></span>{copy.doMission}</li>
-      <li><span className="gx-tile"><GameIcon name="gift" /></span>{copy.doGet}</li>
-    </ol>
+    <>
+      <ol className="gx-weeks">
+        <li><span className="gx-tile"><GameIcon name="friend" /></span>{gameCopy(locale).doInvite}</li>
+        {[1, 2, 3].map((n) => (
+          <li key={n}><span className="gx-coin" dir="ltr">B3TR</span>{week.replace('{n}', String(n))}</li>
+        ))}
+      </ol>
+      <p className="gx-why"><span>{earn}</span> <span>{own}</span></p>
+    </>
   );
 }

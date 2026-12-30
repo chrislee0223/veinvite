@@ -31,8 +31,6 @@ export const GAME_COPY_ASIA: GameCopyPack = {
     resume: '이어서 하기',
     homeTitle: '친구 초대하고 B3TR 받기',
     doInvite: '친구 초대',
-    doMission: '친구가 미션',
-    doGet: 'B3TR 받기',
   },
   zh: {
     wallet: '钱包',
@@ -64,8 +62,6 @@ export const GAME_COPY_ASIA: GameCopyPack = {
     resume: '继续',
     homeTitle: '邀请好友，领取 B3TR',
     doInvite: '邀请好友',
-    doMission: '好友做任务',
-    doGet: '领取 B3TR',
   },
   'zh-tw': {
     wallet: '錢包',
@@ -97,8 +93,6 @@ export const GAME_COPY_ASIA: GameCopyPack = {
     resume: '繼續',
     homeTitle: '邀請好友，領取 B3TR',
     doInvite: '邀請好友',
-    doMission: '好友做任務',
-    doGet: '領取 B3TR',
   },
   ja: {
     wallet: 'ウォレット',
@@ -130,8 +124,6 @@ export const GAME_COPY_ASIA: GameCopyPack = {
     resume: '続ける',
     homeTitle: '友だちを招待して B3TR を獲得',
     doInvite: '友だちを招待',
-    doMission: '友だちが挑戦',
-    doGet: 'B3TR を獲得',
   },
   hi: {
     wallet: 'वॉलेट',
@@ -163,8 +155,6 @@ export const GAME_COPY_ASIA: GameCopyPack = {
     resume: 'जारी रखें',
     homeTitle: 'दोस्तों को बुलाएँ, B3TR पाएँ',
     doInvite: 'दोस्त बुलाएँ',
-    doMission: 'दोस्त का मिशन',
-    doGet: 'B3TR पाएँ',
   },
   mr: {
     wallet: 'वॉलेट',
@@ -196,8 +186,6 @@ export const GAME_COPY_ASIA: GameCopyPack = {
     resume: 'पुढे सुरू ठेवा',
     homeTitle: 'मित्रांना बोलवा, B3TR मिळवा',
     doInvite: 'मित्राला बोलवा',
-    doMission: 'मित्राचे मिशन',
-    doGet: 'B3TR मिळवा',
   },
   bn: {
     wallet: 'ওয়ালেট',
@@ -229,8 +217,6 @@ export const GAME_COPY_ASIA: GameCopyPack = {
     resume: 'চালিয়ে যান',
     homeTitle: 'বন্ধুদের আমন্ত্রণ জানান, B3TR পান',
     doInvite: 'আমন্ত্রণ',
-    doMission: 'বন্ধুর মিশন',
-    doGet: 'B3TR পান',
   },
   te: {
     wallet: 'వాలెట్',
@@ -262,7 +248,5 @@ export const GAME_COPY_ASIA: GameCopyPack = {
     resume: 'కొనసాగించండి',
     homeTitle: 'స్నేహితులను ఆహ్వానించి B3TR పొందండి',
     doInvite: 'ఆహ్వానించండి',
-    doMission: 'స్నేహితుని మిషన్',
-    doGet: 'B3TR పొందండి',
   },
 };

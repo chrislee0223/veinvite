@@ -11,6 +11,7 @@ Production is `upfjvkidaqtnbmmnhupz`. Everything below is read-only.
 | Who the recognised friends and leaders are | `scripts/operator-people.sql` |
 | Were friends active in earlier rounds | `node scripts/read-friend-activity.mjs <first round> <wallet> ...` (chain, about a second) |
 | Rank changes since the last round | `select * from public.get_public_lifetime_leaderboard_v2('mainnet', null, 100, <last round>, 'recognized_referrals_v3');` This list is ordered by number of friends; the order by B3TR is in `scripts/operator-people.sql` |
+| Countries of inviters and friends: confirmed, guessed from the chosen language, or unknown | `scripts/operator-countries.sql` |
 | Visits by language, device or source | `select * from public.read_app_usage_dimension_breakdown(<from>, <to>, 'locale');` (or `device`, `source`) |
 | One invite or wallet | `docs/operator-data-guide.md`, "Wallet-specific investigation" |
 
@@ -21,7 +22,7 @@ Run the SQL files as they are, in one call. Each returns one short JSON row.
 - `accepted_by_result` adds up to `accepted`. Real finished friends are `recognised` only.
 - `recognised` can be higher than `recognised_friends.joined`: a friend whose inviter has not claimed the old reward yet is not in the new leaderboard.
 - `in_progress` shows the current try. `started_an_app_before_restart` = did at least one app in the first try, nothing in the current one.
-- `visitors_by_day` is `[visitors, with a connected wallet]`, Seoul days, today still running. The same person on two days counts twice, so never add days up to people.
+- `visitors_by_day` is `[visitors, with a connected wallet]`, Seoul days, today still running. The same person on two days counts twice, so never add days up to people. Before the evening of 2026-12-30 the connected number is too low: someone who connected and stayed on one screen was missed.
 - `wallets_logged_in.today` counts new logins; a visitor with an older session still counts as "with a connected wallet".
 - `numbers_check` is the daily comparison of the fast tables with the source tables. If `ok` is not true, or it is older than two days, say so and use `public.compute_operator_raw_status()`.
 - The operator's own wallets are left out.

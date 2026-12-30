@@ -1,5 +1,6 @@
 'use client';
 
+import type {CSSProperties} from 'react';
 import styles from './RoundPanels.module.css';
 import type {Locale,SupportedLocale} from '@/lib/i18n/locales';
 import {NETWORK_EXPERIENCE_COPY} from '@/lib/i18n/networkExperienceCopy';
@@ -30,7 +31,7 @@ export function PreviewNetworkStats({wallet,root,locale}:{wallet:string;root:str
   return <details className={styles.stats}>
     <summary>
       <span className={styles.statsTitle}>{fill(t.round,data.round)+' · '+t.levels}</span>
-      <dl className={styles.main}>{main.map(([name,value])=><div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
+      <dl className={styles.main}>{main.map(([name,value])=><div key={name}><dt>{name}</dt><dd style={{'--digits':String(value).length} as CSSProperties}>{value}</dd></div>)}</dl>
       {self&&!data.sharedBefore&&<div className={styles.mine}><span>{!data.qualified?'🔒 ':''}{t.estimate}</span>
         <b>{estimate===null?poolMessage(response?.retry?'RETRY':data.poolState,t):b3trText(locale,String(estimate))}</b></div>}
     </summary>

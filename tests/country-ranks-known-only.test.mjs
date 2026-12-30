@@ -11,6 +11,14 @@ test('people without a known country take no place and the places close up', () 
     .map((r) => [r.id, r.rank]), [['AT', 1], ['KR', 2]]);
 });
 
+test('countries without active friends are ordered by new users and share a place only when both are equal', () => {
+  const rows = [row('NG', 0, 1), row('PK', 0, 1), row('RO', 0, 4), row('TR', 2, 1), row('KR', 2, 3)];
+  assert.deepEqual(rankKnownCountries(rows, 'active').map((r) => [r.id, r.rank]),
+    [['KR', 1], ['TR', 2], ['RO', 3], ['NG', 4], ['PK', 4]]);
+  assert.deepEqual(rankKnownCountries(rows, 'invited').map((r) => [r.id, r.rank]),
+    [['RO', 1], ['KR', 2], ['TR', 3], ['NG', 4], ['PK', 4]]);
+});
+
 test('pages stay complete when the unknown row stood on an earlier page', async () => {
   const codes = Array.from({ length: 40 }, (_, i) => 'A' + String.fromCharCode(65 + (i % 26))).map((c, i) => i < 26 ? c : 'B' + c[1]);
   const all = [row('Unknown', 99, 0, 1), ...codes.map((id, i) => row(id, 90 - i, 0, i + 2))];

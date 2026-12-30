@@ -302,3 +302,12 @@ test(
     assert.match(migration, /to service_role/);
   },
 );
+
+test('connecting a wallet during a visit marks the visit, without a view or time', () => {
+  assert.match(ingestion, /const connectedNow = kind === 'wallet_authenticated';/);
+  assert.match(ingestion, /connectedNow && !walletConnected/);
+  assert.match(ingestion, /p_kind: connectedNow \? 'heartbeat' : kind/);
+  assert.match(ingestion, /connectedNow \? 0 : activeDeltaSeconds/);
+  // The admin check comes first, so an operator's own visit is still left out.
+  assert.ok(ingestion.indexOf('excludeAdminVisitor(') < ingestion.indexOf('const connectedNow'));
+});

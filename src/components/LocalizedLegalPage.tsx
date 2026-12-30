@@ -120,7 +120,7 @@ export function LocalizedLegalPage({
       <header className="legalHeader">
         <span>{copy.eyebrow}</span>
         <h1>{copy.title}</h1>
-        <p>{networkEngagementCopy ? '2026-11-18' : countryObservationCopy?.updated ?? securityClientCopy?.updated ?? productAnalyticsCopy?.updated ?? walletLanguageCopy?.updated ?? usageAnalyticsCopy?.updated ?? copy.updated}</p>
+        <p>{networkEngagementCopy ? '2026-12-30' : countryObservationCopy?.updated ?? securityClientCopy?.updated ?? productAnalyticsCopy?.updated ?? walletLanguageCopy?.updated ?? usageAnalyticsCopy?.updated ?? copy.updated}</p>
       </header>
 
       <p className="legalIntro">{copy.intro}</p>

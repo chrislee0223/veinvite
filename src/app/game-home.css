@@ -21,9 +21,26 @@
 .gh .linkActions { display: grid; grid-template-columns: minmax(0, 1fr) 62px; gap: 10px; margin-top: 16px; }
 .gh .linkErrorCard { margin: 14px 0 0; color: var(--gx-sub); font-size: 15px; line-height: 1.5; }
 
-.gx-three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 18px 0 0; padding: 0; list-style: none; }
-.gx-three li { display: grid; justify-items: center; align-content: start; gap: 8px; font-size: 13px; font-weight: 700; line-height: 1.25; text-align: center; overflow-wrap: break-word; }
-.gx-three .gx-tile { color: var(--gx-gold-text); }
+/* Without a wallet: one friend, then a coin for every week. */
+.gh .missionCopy h1 { white-space: pre-line; }
+.gx-weeks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 20px 0 0; padding: 0; list-style: none; }
+.gx-weeks li { position: relative; display: grid; justify-items: center; align-content: start; gap: 8px; font-size: 13px; font-weight: 700; line-height: 1.25; text-align: center; overflow-wrap: break-word; }
+.gx-weeks li + li::before { content: ''; position: absolute; top: 26px; inset-inline-end: calc(50% + 30px); width: calc(100% - 60px); border-top: 2px solid var(--gx-line); }
+.gx-coin { display: grid; place-items: center; width: 54px; height: 54px; border-radius: 50%; background: var(--gx-gold); color: var(--gx-on-gold); font-size: 12px; font-weight: 900; letter-spacing: -.3px; animation: gx-coin 320ms cubic-bezier(.2,.9,.3,1.25) both; }
+.gx-weeks li:nth-child(2) .gx-coin { animation-delay: 150ms; }
+.gx-weeks li:nth-child(3) .gx-coin { animation-delay: 370ms; }
+.gx-weeks li:nth-child(4) .gx-coin { animation-delay: 590ms; }
+@keyframes gx-coin { from { opacity: 0; transform: scale(.4); } }
+.gx-why { margin: 14px 0 0; color: var(--gx-sub); font-size: 14px; line-height: 1.5; text-align: center; }
+.gx-why span { display: block; text-wrap: balance; }
+.gx-why:lang(ko) { word-break: keep-all; }
+.gx-why:lang(ja) { word-break: auto-phrase; }
+@media (max-width: 359px) {
+  .gx-weeks li { font-size: 12px; }
+  .gx-coin { width: 48px; height: 48px; font-size: 11px; }
+  .gx-weeks li + li::before { top: 23px; inset-inline-end: calc(50% + 27px); width: calc(100% - 54px); }
+}
+@media (prefers-reduced-motion: reduce) { .gx-coin { animation: none; } }
 
 .gh .slotsBlock { display: grid; gap: 10px; }
 .gh .slotsHeading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
