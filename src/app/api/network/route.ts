@@ -14,7 +14,7 @@ import type {
 } from '@/lib/networkPublishedLayout';
 import { withFriendActivity } from '@/lib/networkFriendActivity';
 import { enforceRateLimits } from '@/lib/rateLimitServer';
-import { previewV2Network } from '@/lib/rewards/multilevelPreviewDemand';
+import { readFriendActivity } from '@/lib/networkFriendActivityServer';
 import { normalizeAddress } from '@/lib/serverStore';
 import { supabaseAdmin } from '@/lib/supabaseServer';
 import {
@@ -75,21 +75,6 @@ type NetworkPayload = {
 };
 
 const NETWORK_RPC_TIMEOUT_MS = 5_000;
-const ACTIVITY_TIMEOUT_MS = 1_500;
-
-/** Only colours the picture, so the network never waits long for it and never fails because of it. */
-async function readFriendActivity(wallet: string): Promise<unknown> {
-  const network = previewV2Network();
-  if (!network) return null;
-  try {
-    const { data, error } = await supabaseAdmin
-      .rpc('multilevel_preview_friends_v2', { p_network: network, p_wallet: wallet.toLowerCase() })
-      .abortSignal(AbortSignal.timeout(ACTIVITY_TIMEOUT_MS));
-    return error ? null : data;
-  } catch {
-    return null;
-  }
-}
 
 function walletAuthResponse(error: unknown): NextResponse | null {
   if (!(error instanceof WalletAuthenticationError)) return null;

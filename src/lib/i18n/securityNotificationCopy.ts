@@ -25,7 +25,7 @@ export const SECURITY_NOTIFICATION_COPY: Record<
       '이 초대는 보상 확정 전에 추가 확인이 필요해요. 검토가 끝나면 알려드릴게요.',
     restrictionTitle: 'VeInvite 참여 제한',
     restrictionBody:
-      '보안 검토 결과 참여가 제한됐어요. 이의가 있다면 이의신청을 제출해 주세요.',
+      '보안 검토 결과 참여가 제한됐어요. 잘못된 것 같다면 재검토를 요청해 주세요.',
   },
   zh: {
     reviewTitle: '正在进行额外核验',

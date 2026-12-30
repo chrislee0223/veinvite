@@ -147,7 +147,7 @@ test('security history events remain warm-cache compatible and directly QA-rende
 test('restriction copy is concise, appeal-ready, and independent of past payouts', () => {
   assert.equal(
     SECURITY_NOTIFICATION_COPY.ko.restrictionBody,
-    '보안 검토 결과 참여가 제한됐어요. 이의가 있다면 이의신청을 제출해 주세요.',
+    '보안 검토 결과 참여가 제한됐어요. 잘못된 것 같다면 재검토를 요청해 주세요.',
   );
   assert.equal(
     SECURITY_NOTIFICATION_COPY.en.restrictionBody,

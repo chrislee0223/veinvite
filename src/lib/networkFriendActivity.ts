@@ -15,35 +15,37 @@ export function withFriendActivity<Child extends { wallet: string; direct: numbe
   });
 }
 
-const MAX_DOTS = 5;
-const DOT_GAP = 0.5;
-const DOT_REACH = 45;
-/** The name stands below or above the picture, so the dots stay beside it. */
-const DOT_STEEPEST = 0.62;
+/** Half the side of the square the ring is drawn in, the same scale as the 52 px picture in its middle. */
+export const NETWORK_TEAM_CENTER = 58;
+export const NETWORK_TEAM_DOT = 5.4;
+const RINGS = [{ radius: 36, places: 18 }, { radius: 49, places: 25 }];
+const PLACES = RINGS.reduce((sum, ring) => sum + ring.places, 0);
 
-export type FriendDot = { key: string; x: number; y: number; live: boolean };
+export type TeamDot = { key: string; x: number; y: number; live: boolean };
 
-/** A friend's own friends as small dots on the side that faces away from the centre. */
-export function friendDots(
-  child: { wallet: string; direct: number; friendsLive?: number; x: number; y: number },
-  center: { x: number; y: number },
-): FriendDot[] {
-  const count = Math.min(MAX_DOTS, Math.max(0, child.direct));
-  if (count === 0) return [];
-  const below = child.friendsLive ?? 0;
-  const live = child.direct <= MAX_DOTS ? below : Math.ceil((below / child.direct) * MAX_DOTS);
-  const dx = child.x - center.x;
-  const side = dx < 0 ? -1 : 1;
-  const half = ((count - 1) / 2) * DOT_GAP;
-  const limit = Math.max(0, DOT_STEEPEST - half);
-  const angle = Math.max(-limit, Math.min(limit, Math.atan2(child.y - center.y, Math.abs(dx))));
-  return Array.from({ length: count }, (_, index) => {
-    const at = angle + (index * DOT_GAP - half);
-    return {
-      key: `${child.wallet}:${index}`,
-      x: child.x + side * Math.cos(at) * DOT_REACH,
-      y: child.y + Math.sin(at) * DOT_REACH,
-      live: index < live,
-    };
-  });
+/**
+ * One dot for everybody this person invited, on the side that faces away from the centre first. The active
+ * ones stand together, so that their share is seen without counting. Beyond the last place the share stays true.
+ */
+export function networkTeam(direct: number, live: number, out: number): { rings: number[]; dots: TeamDot[] } {
+  const count = Math.min(PLACES, Math.max(0, direct));
+  const active = direct <= PLACES ? live : Math.round((live / direct) * PLACES);
+  const dots: TeamDot[] = [];
+  const rings: number[] = [];
+  for (const { radius, places } of RINGS) {
+    const here = Math.min(places, count - dots.length);
+    if (here <= 0) break;
+    rings.push(radius);
+    const step = (NETWORK_TEAM_DOT * 2 + 1.2) / radius;
+    for (let index = 0; index < here; index += 1) {
+      const at = out + (index - (here - 1) / 2) * step;
+      dots.push({
+        key: `${radius}:${index}`,
+        x: NETWORK_TEAM_CENTER + Math.cos(at) * radius,
+        y: NETWORK_TEAM_CENTER + Math.sin(at) * radius,
+        live: dots.length < active,
+      });
+    }
+  }
+  return { rings, dots };
 }

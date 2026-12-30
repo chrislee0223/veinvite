@@ -25,6 +25,7 @@ import { NETWORK_EXPLORE_COPY } from '@/lib/i18n/networkExploreCopy';
 import { NETWORK_HUB_COPY } from '@/lib/i18n/networkHubCopy';
 import { NETWORK_WORKSPACE_COPY } from '@/lib/i18n/networkWorkspaceCopy';
 import { getLocaleDirection } from '@/lib/i18n/locales';
+import { NetworkTeam } from './NetworkTeam';
 import { NAV_COPY } from '@/lib/i18n/navCopy';
 import type { Locale, SupportedLocale } from '@/lib/i18n/locales';
 import {
@@ -81,6 +82,8 @@ type PublicChild = {
   network: number;
   direct: number;
   depth: number;
+  live?: boolean;
+  friendsLive?: number;
 };
 
 type PublicNetworkData = {
@@ -1363,7 +1366,7 @@ function PublicNetworkCanvas({
             {layout.edges.map((edge) => (
               <path
                 key={edge.key}
-                className={edge.active || (selected ? edge.key.endsWith('->' + selected) : false) ? 'active' : ''}
+                className={edge.active || memberByWallet.get(edge.key.split('->')[1])?.live || (selected ? edge.key.endsWith('->' + selected) : false) ? 'active' : ''}
                 d={publicEdgePath(edge.x1, edge.y1, edge.x2, edge.y2)}
                 data-elastic-line={elasticScope + edge.key.split('->')[1]}
               />
@@ -1385,7 +1388,7 @@ function PublicNetworkCanvas({
             const isViewedRoot = visual.root && keyWallet(focusWallet) === root;
             const isActive = activePath.includes(visual.wallet);
             const isSelected = selected === visual.wallet;
-            return <button key={visual.wallet} type="button" className={`publicNode ${visual.root ? 'root' : ''} ${isViewedRoot ? 'rootIdentityOnly' : ''} ${isActive ? 'active' : ''} ${isSelected ? 'selected' : ''} ${bloomWallet === visual.wallet ? 'bloom' : ''}`} data-label-above={!visual.root && visual.y < ROOT_Y && Math.abs(visual.x - CENTER_X) < 90 ? '' : undefined} style={{ left: visual.x, top: visual.y } as CSSProperties} data-elastic={visual.root ? elasticScope : elasticScope + visual.wallet} data-elastic-parent={visual.root ? undefined : elasticScope + (elasticGroup.get(visual.wallet) ?? '')} data-network-interactive="true" onContextMenu={(event) => event.preventDefault()} onDragStart={(event) => event.preventDefault()} onClick={(event) => { event.stopPropagation(); if (dragDistanceRef.current > 6) return; setSelected(visual.wallet); }}><span className="publicAvatar"><NetworkWalletIdentity address={visual.wallet} root={visual.root} showLabel={false} size={visual.root ? 56 : 40} /></span><strong><NetworkWalletLabel address={visual.wallet} /></strong>{visual.root && !isViewedRoot ? <small className="nodeNetworkMetric"><NetworkCountGlyph /><span>{branchCount.toLocaleString()}</span></small> : null}</button>;
+            return <button key={visual.wallet} type="button" className={`publicNode ${visual.root ? 'root' : ''} ${isViewedRoot ? 'rootIdentityOnly' : ''} ${isActive ? 'active' : ''} ${isSelected ? 'selected' : ''} ${bloomWallet === visual.wallet ? 'bloom' : ''}`} data-label-above={!visual.root && visual.y < ROOT_Y && Math.abs(visual.x - CENTER_X) < 90 ? '' : undefined} style={{ left: visual.x, top: visual.y } as CSSProperties} data-elastic={visual.root ? elasticScope : elasticScope + visual.wallet} data-elastic-parent={visual.root ? undefined : elasticScope + (elasticGroup.get(visual.wallet) ?? '')} data-network-interactive="true" onContextMenu={(event) => event.preventDefault()} onDragStart={(event) => event.preventDefault()} onClick={(event) => { event.stopPropagation(); if (dragDistanceRef.current > 6) return; setSelected(visual.wallet); }} data-live={visual.root ? undefined : member?.live}>{visual.root ? null : <NetworkTeam direct={member?.direct ?? 0} live={member?.friendsLive} out={{ x: visual.x - CENTER_X, y: visual.y - ROOT_Y }} />}<span className="publicAvatar"><NetworkWalletIdentity address={visual.wallet} root={visual.root} showLabel={false} size={visual.root ? 56 : 40} /></span><strong><NetworkWalletLabel address={visual.wallet} /></strong>{visual.root && !isViewedRoot ? <small className="nodeNetworkMetric"><NetworkCountGlyph /><span>{branchCount.toLocaleString()}</span></small> : null}</button>;
           })}
           <ElasticNetwork ready still={false} scale={view.scale} />
           <PublicNetworkOwnerGroups
@@ -1417,7 +1420,7 @@ function PublicNetworkCanvas({
         {selected ? (
           <NetworkFriendCard
             address={selected}
-            live={selected === focusWallet}
+            live={selected === focusWallet || selectedMember?.live === true}
             raised={activePath.length > 1}
             dir={profileDirection}
             closeLabel={c.close}
