@@ -12,6 +12,7 @@ const claimRoute = read('src/app/api/rewards/claims/route.ts');
 const invitesRoute = read('src/app/api/invites/route.ts');
 const page = read('src/app/page.tsx');
 const home = read('src/components/HomeClient.tsx');
+const claimClient = read('src/lib/rewards/rewardClaimClient.ts');
 const rewardPaidTransient = read('src/hooks/useRewardPaidTransientFeedback.ts');
 const activeReceipt = read('src/components/ActiveWalletRewardReceiptNotice.tsx');
 const paidSync = read('src/components/PaidActivationLiveSync.tsx');
@@ -38,14 +39,17 @@ test('reward action API stays wallet scoped while Claim UI has one Home owner', 
   );
   assert.match(actionsRoute, /'Cache-Control': 'no-store'/);
 
-  assert.match(home, /fetch\('\/api\/rewards\/claims'/);
+  assert.match(home, /await submitLegacyRewardClaim\(/);
+  assert.match(claimClient, /fetchWithin\(LEGACY_CLAIM_TIMEOUT_MS, '\/api\/rewards\/claims'/);
+  assert.match(claimClient, /method: 'POST'/);
   assert.match(home, /className="claimButton"/);
   assert.match(claimRoute, /request_reward_claim/);
   assert.match(claimRoute, /runImmediateClaimRewardPayout/);
 
   assert.doesNotMatch(center, /\/api\/notifications\/reward-actions/);
   assert.doesNotMatch(center, /notificationClaimButton/);
-  assert.doesNotMatch(center, /fetch\('\/api\/rewards\/claims'/);
+  assert.doesNotMatch(center, /\/api\/rewards\/claims|submitLegacyRewardClaim/);
+  assert.doesNotMatch(facade, /\/api\/rewards\/claims|submitLegacyRewardClaim/);
   assert.doesNotMatch(facade, /\/api\/notifications\/reward-actions/);
   assert.doesNotMatch(facade, /notificationRewardAttentionDot/);
 });
