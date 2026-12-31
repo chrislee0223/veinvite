@@ -260,6 +260,17 @@ async function processTransfer(item:Transfer,context:Context,execution:string) {
     }
     if (error.code==='TX_RECEIPT_NOT_FOUND' || error.code==='TX_NOT_FINALIZED') return 'WAITING_FINALITY';
     if (error.code!=='TX_NOT_FOUND') throw error;
+    // An expired transaction cannot be included at the known best head. It still
+    // needs the existing two finalized observations before it may be replaced.
+    // A failed head read is not evidence: retain the original rebroadcast path.
+    try {
+      const best=await thor.blocks.getBestBlockCompressed();
+      const now=Date.now();
+      if(best&&Number.isSafeInteger(best.number)&&Number.isSafeInteger(best.timestamp)&&
+         best.timestamp*1000>=now-120_000&&best.timestamp*1000<=now+30_000&&
+         best.number>transactionExpiry(signed.body)) return 'WAITING_FINALITY';
+    } catch {}
+
     // Reconcile already-finalized receipts even after rotation, but never broadcast
     // an unsigned-off old journal entry under a different configured operator.
     if (signerAddress(network)!==item.operator)

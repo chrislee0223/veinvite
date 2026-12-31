@@ -618,3 +618,40 @@ test('only the recovery ledger can authorize replacement; a prior successful rec
   assert.equal(sent.length,2);
  } finally {item=oldItem;globalThis.fetch=oldFetch;delete tx.body;delete f.observe;delete f.retry;delete f.alerts}
 });
+
+test('known expired bytes wait without rebroadcast and the CHECK pass continues to other members',async()=>{
+ const f=globalThis.fixture,oldItem=item,oldFetch=globalThis.fetch;
+ const blocks=f.thor.blocks,oldBest=blocks.getBestBlockCompressed,oldSend=f.thor.transactions.sendTransaction;
+ const ready=Array.from({length:3},(_,i)=>({component:'BASE',round:133,wallet:'0x'+String(i+5).repeat(40),
+   key:'expired-'+i,created:'2026-12-01T00:00:00Z',amount:'100',outstanding:'300',state:'READY'}));
+ const jobs=[];
+ try {
+  Object.assign(process.env,env);calls.length=sent.length=0;delete f.receipt;
+  for(const job of ready){
+   item=job;await advanceTestnetClaim();
+   const j=calls.filter(([name])=>name==='multilevel_preview_commit_send_v2').at(-1)[1];
+   jobs.push({...job,state:'SUBMITTED',tx:j.p_tx,raw:j.p_raw,operator,hash:j.p_hash,checkpoint:j.p_checkpoint,recovery:1,priorAttempts:[]});
+  }
+  tx.body={blockRef:'0x0000000a00000000',expiration:32};
+  globalThis.fetch=async()=>{throw Error('No finalized proof')};
+  f.failure='TX_NOT_FOUND';
+  blocks.getBestBlockCompressed=async()=>({number:43,timestamp:Math.floor(Date.now()/1000)});
+  f.thor.transactions.sendTransaction=async()=>{throw Error('expired transaction rejected')};
+  calls.length=sent.length=0;
+  f.lanes={SEND:[],CHECK:[...jobs]};
+  assert.equal(await advanceTestnetTransfers(),'WAITING_FINALITY');
+  assert.deepEqual(calls.filter(([name])=>name==='multilevel_preview_release_transfer_v2').map(([,a])=>a.p_key).sort(),jobs.map(x=>x.key));
+  assert.equal(calls.some(([name])=>name==='multilevel_preview_payout_retry_v2'),false);
+  assert.equal(sent.length,0);
+  delete f.lanes;item=jobs[0];f.thor.transactions.sendTransaction=oldSend;
+  // At the exact expiry block, and with an unknown head, retain existing behavior.
+  blocks.getBestBlockCompressed=async()=>({number:42,timestamp:Math.floor(Date.now()/1000)});
+  assert.equal(await advanceTestnetClaim('CHECK'),'WAITING_FINALITY');
+  blocks.getBestBlockCompressed=async()=>{throw Error('Head unavailable')};
+  assert.equal(await advanceTestnetClaim('CHECK'),'WAITING_FINALITY');
+  assert.equal(sent.length,2);
+ } finally {
+  item=oldItem;globalThis.fetch=oldFetch;blocks.getBestBlockCompressed=oldBest;f.thor.transactions.sendTransaction=oldSend;
+  delete f.lanes;delete tx.body;
+ }
+});
