@@ -47,7 +47,7 @@ function roundOffer(alternate:boolean,offerDeadline=deadline,offerLink:string|un
   return {category:'round',token,amount:'3000000000000000000',deadline:offerDeadline,state:'OFFERED',
     link:offerLink,...(alternate?{connectionless:{mode:'paste',checked:false,submitted:false}}:{})};
 }
-function round(offer:ReturnType<typeof roundOffer>){
+function round(offer:Omit<ReturnType<typeof roundOffer>,'link'> & {link?:string}){
   return {round:135,base,state:'CONFIRMED',breakdown:[{category:'active',baseClaimWei:base,
     xShareHeldWei:'3000000000000000000'}],offers:[offer]};
 }
