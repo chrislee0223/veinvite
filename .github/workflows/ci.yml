@@ -451,6 +451,8 @@ jobs:
       - name: Localization completeness gate
         run: npm run test:i18n
 
+      - name: Member screen recovery and related regressions
+        run: node --experimental-strip-types --test tests/member-screen-recovery.test.mjs tests/wallet-auth-*.test.mjs tests/invite-*.test.mjs tests/legacy-invite-*.test.mjs tests/referral-*.test.mjs tests/my-mission-*.test.mjs tests/vote-ballot*.test.mjs
       - name: Reward accounting regression tests
         run: npm run test:rewards
 

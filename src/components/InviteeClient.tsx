@@ -16,6 +16,8 @@ import {
   useCurrentLanguage,
 } from '@vechain/vechain-kit';
 
+import { fetchWithin } from '@/lib/fetchWithin';
+import { ClaimBodyUnreadable, claimWithLostAnswerRetry, createProgressReconciler } from '@/lib/memberScreenRecovery';
 import { takeEarlyInvite } from '@/lib/invitePagePrefetch';
 import { Brand } from './Brand';
 import { GameIcon, GameScreen } from './game/GameUi';
@@ -27,6 +29,7 @@ import { useActiveWallet } from './WalletControl';
 import { INVITEE_COPY } from '@/lib/i18n/inviteeCopy';
 import {
   LANGUAGE_STORAGE_KEY,
+  getLocaleDirection,
   isLocale,
   localeFromLanguageTag,
   resolveBrowserLocale,
@@ -182,6 +185,11 @@ export function InviteeClient({ code }: { code: string }) {
   const [initialInviteResolved, setInitialInviteResolved] = useState(false);
   const [initialReadFailed, setInitialReadFailed] = useState(false);
   const walletRef = useRef<string | null>(wallet);
+  const claimController = useRef<AbortController | null>(null);
+  const syncRequest = useRef<(afterVote?: boolean) => void>(() => {});
+  const [syncState, setSyncState] = useState({ busy: false, failed: false });
+  const [claimRetryable, setClaimRetryable] = useState(false);
+  useEffect(() => () => claimController.current?.abort(), [code, wallet]);
 
   walletRef.current = wallet;
 
@@ -191,6 +199,7 @@ export function InviteeClient({ code }: { code: string }) {
 
   const loadInviteProgress = useCallback(async (
     mode: ProgressReadMode = 'read',
+    signal?: AbortSignal,
   ) => {
     try {
       const early = mode === 'read' ? await takeEarlyInvite(`/api/invites/${code}`) : null;
@@ -202,21 +211,22 @@ export function InviteeClient({ code }: { code: string }) {
         setProgress(earlyData.progress!);
         return earlyData;
       }
-      let response = await fetch(`/api/invites/${code}`, {
+      let response = await fetchWithin(mode === 'sync' ? 15_000 : 10_000, `/api/invites/${code}`, {
         method: mode === 'sync' ? 'POST' : 'GET',
         cache: 'no-store',
-        signal: AbortSignal.timeout(mode === 'sync' ? 15_000 : 10_000),
+        signal,
       });
       if (mode === 'sync' && response.status === 409) {
         // Another device or the vote worker already owns the verifier.
         // A bounded read updates progress without launching another scan.
-        response = await fetch(`/api/invites/${code}`, {
+        response = await fetchWithin(10_000, `/api/invites/${code}`, {
           method: 'GET',
           cache: 'no-store',
-          signal: AbortSignal.timeout(10_000),
+          signal,
         });
       }
       const data = await readInviteResponse(response);
+      if (signal?.aborted) throw new DOMException('Cancelled', 'AbortError');
       setInvite(data.invite!);
       setProgress(data.progress!);
       return data;
@@ -324,6 +334,18 @@ export function InviteeClient({ code }: { code: string }) {
   }, [invite, step, wallet]);
 
   useEffect(() => {
+    const controller = new AbortController();
+    setSyncState({ busy: false, failed: false });
+    syncRequest.current = createProgressReconciler({
+      sync: () => loadInviteProgress('sync', controller.signal),
+      onState: setSyncState,
+      cooldownMs: RESUME_SYNC_COOLDOWN_MS,
+      signal: controller.signal,
+    });
+    return () => controller.abort();
+  }, [loadInviteProgress, wallet]);
+
+  useEffect(() => {
     const shouldPollMissions =
       step === 'missions' &&
       invite?.status !== 'COMPLETED' &&
@@ -346,31 +368,13 @@ export function InviteeClient({ code }: { code: string }) {
     // Preserve the existing one-shot recovery even if the page was opened in
     // the background. Active/review polling below is visibility-aware.
     if (shouldRecoverCompleted) {
-      void loadInviteProgress('sync').catch(() => undefined);
+      syncRequest.current();
       return;
     }
 
-    let syncInFlight = false;
-    let lastSyncAt = 0;
-
     const reconcile = () => {
       if (document.visibilityState !== 'visible') return;
-
-      const now = Date.now();
-      if (
-        syncInFlight ||
-        now - lastSyncAt < RESUME_SYNC_COOLDOWN_MS
-      ) {
-        return;
-      }
-
-      syncInFlight = true;
-      lastSyncAt = now;
-      void loadInviteProgress('sync')
-        .catch(() => undefined)
-        .finally(() => {
-          syncInFlight = false;
-        });
+      syncRequest.current();
     };
 
     const reconcileOnResume = () => {
@@ -431,117 +435,134 @@ export function InviteeClient({ code }: { code: string }) {
       return;
     }
 
-    reportProductAnalyticsEvent({
-      eventName: 'invite_accept_started',
-      flowKey: 'legacy_invite',
-    });
-    setStep('checking');
-
-    let response: Response;
+    if (claimController.current && !claimController.current.signal.aborted) return;
+    const controller = new AbortController();
+    claimController.current = controller;
+    setClaimRetryable(false);
     try {
-      response = await fetch(`/api/invites/${code}/claim`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          inviteeAddress: wallet,
-          demoOutcome: demoOutcome === 'success' ? undefined : demoOutcome,
-        }),
-      });
-    } catch (error) {
-      console.error('Failed to claim invite:', error);
       reportProductAnalyticsEvent({
-        eventName: 'invite_accept_failed',
-        outcome: 'failure',
-        failureCode: 'network',
+        eventName: 'invite_accept_started',
         flowKey: 'legacy_invite',
       });
-      setErrorCode('eligibility');
-      setStep('error');
-      return;
-    }
+      setStep('checking');
 
-    if (response.status === 401) {
+      let response: Response;
+      try {
+        response = await claimWithLostAnswerRetry(`/api/invites/${code}/claim`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            inviteeAddress: wallet,
+            demoOutcome: demoOutcome === 'success' ? undefined : demoOutcome,
+          }),
+          signal: controller.signal,
+        });
+        if (controller.signal.aborted) return;
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        setClaimRetryable(true);
+        console.error('Failed to claim invite:', error);
+        reportProductAnalyticsEvent({
+          eventName: 'invite_accept_failed',
+          outcome: 'failure',
+          failureCode: error instanceof ClaimBodyUnreadable ? 'malformed_response' : 'network',
+          flowKey: 'legacy_invite',
+        });
+        setErrorCode('eligibility');
+        setStep('error');
+        return;
+      }
+
+      if (response.status === 401) {
+        reportProductAnalyticsEvent({
+          eventName: 'invite_accept_failed',
+          outcome: 'failure',
+          failureCode: 'wallet_auth',
+          flowKey: 'legacy_invite',
+        });
+        setStep('wallet');
+        requestInviteWalletSessionRecovery();
+        return;
+      }
+
+      let data: InviteApiResponse;
+      try {
+        data = (await response.json()) as InviteApiResponse;
+        if (!data || typeof data !== 'object') throw new Error('Invalid claim response.');
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        setClaimRetryable(true);
+        console.error('Failed to parse invite claim response:', error);
+        reportProductAnalyticsEvent({
+          eventName: 'invite_accept_failed',
+          outcome: 'failure',
+          failureCode: 'malformed_response',
+          flowKey: 'legacy_invite',
+        });
+        setErrorCode('eligibility');
+        setStep('error');
+        return;
+      }
+
+      if (controller.signal.aborted) return;
+      if (response.status === 202 || data.outcome === 'review') {
+        reportProductAnalyticsEvent({
+          eventName: 'invite_accept_review',
+          outcome: 'review',
+          flowKey: 'legacy_invite',
+        });
+        setStep('review');
+        return;
+      }
+
+      if (!response.ok) {
+        reportProductAnalyticsEvent({
+          eventName: 'invite_accept_failed',
+          outcome: 'failure',
+          failureCode: claimFailureCode(response, data.outcome),
+          flowKey: 'legacy_invite',
+        });
+        if (response.status === 404) setErrorCode('invalidLink');
+        else if (response.status === 409 || data.outcome === 'already_used') setErrorCode('used');
+        else if (data.outcome === 'active_existing_user') setErrorCode('existing');
+        else if (data.outcome === 'self_referral') setErrorCode('selfReferral');
+        else if (data.outcome === 'already_referred') setErrorCode('other');
+        else if (demoOutcome === 'existing') setErrorCode('existing');
+        else if (demoOutcome === 'other') setErrorCode('other');
+        else { setErrorCode('eligibility'); setClaimRetryable(true); }
+        setStep('error');
+        return;
+      }
+
+      if (
+        !data.invite ||
+        (data.entryClass !== 'new_user' &&
+          data.entryClass !== 'returning_user')
+      ) {
+        reportProductAnalyticsEvent({
+          eventName: 'invite_accept_failed',
+          outcome: 'failure',
+          failureCode: 'malformed_response',
+          flowKey: 'legacy_invite',
+        });
+        setClaimRetryable(true);
+        setErrorCode('eligibility');
+        setStep('error');
+        return;
+      }
+
       reportProductAnalyticsEvent({
-        eventName: 'invite_accept_failed',
-        outcome: 'failure',
-        failureCode: 'wallet_auth',
+        eventName: 'invite_accept_succeeded',
+        outcome: 'success',
         flowKey: 'legacy_invite',
+        entryClass: data.entryClass,
       });
-      setStep('wallet');
-      requestInviteWalletSessionRecovery();
-      return;
+      setInvite(data.invite);
+      setProgress(DEFAULT_PROGRESS);
+      setStep('missions');
+    } finally {
+      if (claimController.current === controller) claimController.current = null;
     }
-
-    let data: InviteApiResponse;
-    try {
-      data = (await response.json()) as InviteApiResponse;
-    } catch (error) {
-      console.error('Failed to parse invite claim response:', error);
-      reportProductAnalyticsEvent({
-        eventName: 'invite_accept_failed',
-        outcome: 'failure',
-        failureCode: 'malformed_response',
-        flowKey: 'legacy_invite',
-      });
-      setErrorCode('eligibility');
-      setStep('error');
-      return;
-    }
-
-    if (response.status === 202 || data.outcome === 'review') {
-      reportProductAnalyticsEvent({
-        eventName: 'invite_accept_review',
-        outcome: 'review',
-        flowKey: 'legacy_invite',
-      });
-      setStep('review');
-      return;
-    }
-
-    if (!response.ok) {
-      reportProductAnalyticsEvent({
-        eventName: 'invite_accept_failed',
-        outcome: 'failure',
-        failureCode: claimFailureCode(response, data.outcome),
-        flowKey: 'legacy_invite',
-      });
-      if (response.status === 404) setErrorCode('invalidLink');
-      else if (response.status === 409 || data.outcome === 'already_used') setErrorCode('used');
-      else if (data.outcome === 'active_existing_user') setErrorCode('existing');
-      else if (data.outcome === 'self_referral') setErrorCode('selfReferral');
-      else if (data.outcome === 'already_referred') setErrorCode('other');
-      else if (demoOutcome === 'existing') setErrorCode('existing');
-      else if (demoOutcome === 'other') setErrorCode('other');
-      else setErrorCode('eligibility');
-      setStep('error');
-      return;
-    }
-
-    if (
-      !data.invite ||
-      (data.entryClass !== 'new_user' &&
-        data.entryClass !== 'returning_user')
-    ) {
-      reportProductAnalyticsEvent({
-        eventName: 'invite_accept_failed',
-        outcome: 'failure',
-        failureCode: 'malformed_response',
-        flowKey: 'legacy_invite',
-      });
-      setErrorCode('eligibility');
-      setStep('error');
-      return;
-    }
-
-    reportProductAnalyticsEvent({
-      eventName: 'invite_accept_succeeded',
-      outcome: 'success',
-      flowKey: 'legacy_invite',
-      entryClass: data.entryClass,
-    });
-    setInvite(data.invite);
-    setProgress(DEFAULT_PROGRESS);
-    setStep('missions');
   };
 
   const completeMissions = async () => {
@@ -587,7 +608,7 @@ export function InviteeClient({ code }: { code: string }) {
     return (
       <Centered key={step} locale={locale} onLocaleChange={saveLocale}>
         <div className="gx-badge plain"><GameIcon name="cross" size={48} /></div>
-        <h1>{withoutFinalStop(t.errors[errorCode])}</h1>
+        <h1 role="alert" dir={getLocaleDirection(locale)}>{withoutFinalStop(t.errors[errorCode])}</h1>
         <p>
           {errorCode === 'invalidLink' || errorCode === 'used'
             ? t.requestNewLink
@@ -607,6 +628,9 @@ export function InviteeClient({ code }: { code: string }) {
           >
             {t.tryAgain}
           </button>
+        )}
+        {!initialReadFailed && claimRetryable && errorCode === 'eligibility' && (
+          <button type="button" className="gx-btn" onClick={() => void claim()}>{t.tryAgain}</button>
         )}
         <Link className="gx-btn quiet" href="/">{t.home}</Link>
       </Centered>
@@ -681,7 +705,10 @@ export function InviteeClient({ code }: { code: string }) {
               flowKey: 'legacy_invite',
             });
           }}
-          onVoted={() => void loadInviteProgress('sync').catch(() => undefined)}
+          onVoted={() => syncRequest.current(true)}
+          syncFailed={syncState.failed}
+          syncBusy={syncState.busy}
+          onRecheck={() => syncRequest.current(true)}
         />
         {!completed && demoMode ? (
           <button type="button" className="gx-btn quiet" onClick={() => void completeMissions()}>{t.demoComplete}</button>

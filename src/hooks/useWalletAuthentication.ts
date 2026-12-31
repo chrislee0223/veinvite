@@ -22,6 +22,7 @@ import {
   getActiveWalletAuthentication,
   isWalletAuthenticationGenerationCurrent,
   setActiveWalletAuthentication,
+  setWalletSigning,
   waitForWalletProviderReconciliation,
 } from '@/lib/walletAuthenticationCoordinator';
 import {
@@ -31,9 +32,12 @@ import { USAGE_ANALYTICS_WALLET_AUTH_EVENT } from '@/lib/usageAnalyticsPreferenc
 import { walletAuthFailureBucket } from '@/lib/walletAuthAnalyticsFailure';
 import {
   submitWalletProofOnce,
+  fetchWalletProof,
+  readWalletSessionAfterProof,
   WalletProofDeliveryInterrupted,
   walletVerificationDiagnostic,
 } from '@/lib/walletPostSign';
+import { fetchWithin } from '@/lib/fetchWithin';
 import { fetchWalletSessionWithTransientRetry } from '@/lib/walletSessionReadRetry';
 
 const WALLET_PATTERN =
@@ -152,7 +156,8 @@ async function readJson<T>(
 ): Promise<T> {
   try {
     return (await response.json()) as T;
-  } catch {
+  } catch (error) {
+    if (error instanceof Error && error.name === 'AbortError') throw error;
     throw new Error(
       `VeInvite returned an invalid response (${response.status}).`,
     );
@@ -308,7 +313,7 @@ export function useWalletAuthentication() {
           // signing prompt or an unsuccessful cryptographic proof.
           const response = await fetchWalletSessionWithTransientRetry({
             signal: controller.signal,
-            fetchSession: () => fetch(
+            fetchSession: () => fetchWithin(10_000,
               '/api/auth/session',
               {
                 method: 'GET',
@@ -369,7 +374,7 @@ export function useWalletAuthentication() {
 
             failureStage = 'AUTH_CHALLENGE_REQUEST';
             const challengeResponse =
-              await fetch(
+              await fetchWithin(15_000,
                 '/api/auth/challenge',
                 {
                   method: 'POST',
@@ -457,47 +462,52 @@ export function useWalletAuthentication() {
 
               const signCertificateProof =
                 async () => {
-                  const certResponse =
-                    await requestCertificate(
-                      {
-                        purpose:
-                          'agreement',
-                        payload: {
-                          type:
-                            'text',
-                          content:
-                            challenge.message!,
+                  setWalletSigning(generation, true);
+                  try {
+                    const certResponse =
+                      await requestCertificate(
+                        {
+                          purpose:
+                            'agreement',
+                          payload: {
+                            type:
+                              'text',
+                            content:
+                              challenge.message!,
+                          },
                         },
-                      },
-                      {
-                        signer,
-                      },
-                    );
+                        {
+                          signer,
+                        },
+                      );
 
-                  assertStillCurrent();
+                    assertStillCurrent();
 
-                  signature =
-                    certResponse.signature;
-                  certificate = {
-                    purpose:
-                      'agreement',
-                    payload: {
-                      type:
-                        'text',
-                      content:
-                        challenge.message!,
-                    },
-                    domain:
-                      certResponse.annex.domain,
-                    timestamp:
-                      certResponse.annex.timestamp,
-                    signer:
-                      certResponse.annex.signer,
-                    signature:
-                      certResponse.signature,
-                  };
-                  proofType =
-                    'certificate';
+                    signature =
+                      certResponse.signature;
+                    certificate = {
+                      purpose:
+                        'agreement',
+                      payload: {
+                        type:
+                          'text',
+                        content:
+                          challenge.message!,
+                      },
+                      domain:
+                        certResponse.annex.domain,
+                      timestamp:
+                        certResponse.annex.timestamp,
+                      signer:
+                        certResponse.annex.signer,
+                      signature:
+                        certResponse.signature,
+                    };
+                    proofType =
+                      'certificate';
+                  } finally {
+                    setWalletSigning(generation, false);
+                  }
                 };
 
               // Native VeChain certificates remain the single DAppKit proof.
@@ -516,9 +526,14 @@ export function useWalletAuthentication() {
               // Keep the lock until the original prompt settles.
               assertWalletUnchanged(true);
               const { signMessage } = providerRef.current;
-              signature = await signMessage(
-                challenge.message,
-              );
+              setWalletSigning(generation, true);
+              try {
+                signature = await signMessage(
+                  challenge.message,
+                );
+              } finally {
+                setWalletSigning(generation, false);
+              }
               assertStillCurrent();
               proofType =
                 'message';
@@ -541,45 +556,24 @@ export function useWalletAuthentication() {
               async () => {
                 return submitWalletProofOnce({
                   wallet: walletAddress,
-                  readSession: readCurrentSession,
+                  readSession: () => readWalletSessionAfterProof<SessionResponse>(controller.signal),
                   assertCurrent: () => {
                     assertStillCurrent();
                     assertWalletUnchanged();
                   },
                   send: async () => {
-                    const response = await fetch(
-                      '/api/auth/verify',
-                      {
-                        method: 'POST',
-                        credentials: 'include',
-                        headers: {
-                          'Content-Type':
-                            'application/json',
-                        },
-                        body: JSON.stringify({
-                          walletAddress,
-                          nonce:
-                            challenge.nonce,
-                          signature,
-                          proofType,
-                          certificate,
-                        }),
-                        signal:
-                          controller.signal,
-                      },
-                      ).catch((error: unknown) => {
-                      if (controller.signal.aborted || !(error instanceof TypeError)) throw error;
-                      throw new WalletProofDeliveryInterrupted();
-                    });
-                    const body = await readJson<VerifyResponse>(response).catch(() => {
-                      if (response.ok) throw new WalletProofDeliveryInterrupted();
-                      throw new WalletAuthenticationFailure(
-                        'Invalid wallet verification response.', 'AUTH_VERIFY_RESPONSE',
-                      );
-                    });
+                    const result = await fetchWalletProof<VerifyResponse>({
+                      method: 'POST',
+                      credentials: 'include',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ walletAddress, nonce: challenge.nonce, signature, proofType, certificate }),
+                      signal: controller.signal,
+                    }, () => new WalletAuthenticationFailure(
+                      'Invalid wallet verification response.', 'AUTH_VERIFY_RESPONSE',
+                    ));
                     assertStillCurrent();
                     assertWalletUnchanged();
-                    return { response, body };
+                    return result;
                   },
                 });
               };
@@ -681,6 +675,10 @@ export function useWalletAuthentication() {
             flowKey: walletAuthAnalyticsFlow(),
           });
         } catch (error) {
+          if (!controller.signal.aborted && failureStage !== 'AUTH_WALLET_SIGNATURE' &&
+              error instanceof Error && error.name === 'AbortError') {
+            error = new Error('VeInvite did not answer in time. Please try again.');
+          }
           if (isCancelledAuthentication(error, failureStage)) {
             // Cancellation is not a failed proof and must not be counted as
             // a security rejection. Still tell the user which action occurred.

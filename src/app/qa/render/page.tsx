@@ -6,6 +6,8 @@ import {PreviewNetworkStats} from '@/components/PreviewRewardPanels';
 import {PreviewRanks} from '@/components/PreviewRanks';
 import { QaScenarioRenderer } from '@/qa/QaScenarioRenderer';
 import { QaRoundRewardHome } from '@/qa/QaRoundRewardHome';
+import { QaVoteRecovery } from '@/qa/QaVoteRecovery';
+import { QaLegacyInviteStateHarness } from '@/qa/QaLegacyInviteStateHarness';
 import { MultilevelClaims } from '@/components/MultilevelClaims';
 
 export const dynamic = 'force-dynamic';
@@ -20,6 +22,12 @@ type QaRenderPageProps = {
 export default async function QaRenderPage({ searchParams }: QaRenderPageProps) {
   const params = await searchParams;
   const locale = params.locale && isLocale(params.locale) ? params.locale : 'en';
+  if (process.env.VEINVITE_QA_STUDIO === 'true') {
+    if (params.scenario === 'member-recovery-vote') return <QaVoteRecovery locale={locale} />;
+    if (params.scenario === 'member-recovery-sync') return <QaLegacyInviteStateHarness locale={locale} stateId="LEG-MISSION-0-3" recovery="sync" />;
+    if (params.scenario === 'member-recovery-ballot') return <QaLegacyInviteStateHarness locale={locale} stateId="LEG-VOTE-READY" recovery="ballot" />;
+    if (params.scenario === 'member-recovery-claim') return <QaLegacyInviteStateHarness locale={locale} stateId="LEG-ELIGIBILITY-CHECKING" recovery="claim" />;
+  }
   if(process.env.VEINVITE_QA_STUDIO==='true' && params.scenario==='pool-watch-v2'){
     const wallet='0x'+'1'.repeat(40);
     return <main style={{maxWidth:420}}>
