@@ -12,6 +12,10 @@
 
 No user OAuth access token or refresh token is stored. The original Post remains visible only via X, and no automatic posting permission is requested.
 
+### Connecting in another browser (2026-12-31)
+
+Inside a wallet app X asks for a fresh login. `POST /x-connect/link` (wallet login required) therefore returns a signed link that ends after 30 minutes. `/x-connect` opened with it starts the same OAuth flow without the wallet login, for that wallet and reward only, and then offers the prepared post. The CSRF cookie, the offer check, the one-to-one wallet and X binding and the read budget are unchanged. How attempts end is in PostHog: `x_connect_started`, `x_connect_finished` (`status`, `detail`, `browser`), `x_connect_key_check`.
+
 ## Environment (server-only; configure in Vercel after approved X Developer setup)
 
 - `X_OAUTH_CLIENT_ID` — registered X OAuth 2.0 client ID.

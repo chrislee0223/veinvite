@@ -10,6 +10,7 @@ import type {SupportedLocale} from '@/lib/i18n/locales';
 import {b3trText,fill,roundRewardCopy,roundRewardTime} from '@/lib/i18n/roundRewardCopy';
 import {REWARD_OFFSET_COPY} from '@/lib/i18n/rewardOffsetCopy';
 import {LEADERBOARD_COPY} from '@/lib/i18n/leaderboardCopy';
+import {XBrowserConnect} from './XBrowserConnect';
 import {REWARD_X_PROMOTION_AUTO_COPY} from '@/lib/i18n/rewardXPromotionAutoCopy';
 import {rewardReceiptShareLabel} from '@/lib/rewards/rewardReceiptShare';
 import {categories,shareCopy,shareOpen,type WalletRound} from '@/lib/rewards/multilevelSharePolicy';
@@ -51,6 +52,7 @@ export function WalletRoundCards({rows,locale,wallet,reload,busy}:{
     return ()=>clearTimeout(timer);
   },[nextDeadline,now]);
   const connect=rows.find(r=>r.connectUrl&&r.offers.some(o=>o.state==='OFFERED'&&Date.parse(o.deadline)>now));
+  const connectReference=connect?.connectUrl?new URL(connect.connectUrl,'https://veinvite.vercel.app').searchParams.get('inviteCode'):null;
   async function submit(body:Record<string,unknown>) {
     if(busy||loading) return;
     setError(false);setLoading(true);
@@ -107,6 +109,7 @@ export function WalletRoundCards({rows,locale,wallet,reload,busy}:{
         {row===connect?<p>{t.connectFirst}</p>:
         row.offers.some(o=>o.state==='OFFERED'&&Date.parse(o.deadline)>now)&&<p>{t.shareHow}</p>}
         {row===connect&&<a href={row.connectUrl} className={styles.connect}>{REWARD_X_PROMOTION_AUTO_COPY[locale].connectX}</a>}
+        {row===connect&&connectReference&&<XBrowserConnect reference={connectReference} locale={locale} className={styles.other}/>}
         {row.shareResults?.map(result=><div key={result.category} className={styles.item}>
           <b>{t.xShare}{'\u00a0· '}<span className={styles.when}>{b3trText(locale,result.amount)}</span></b>
           <p role="status">{t[shareStatus[result.state]]}</p>

@@ -25,7 +25,7 @@ function setup({
   sessionWallet = WALLET, stateOverride = null,
   privateAccount = false, missingPrivacy = false, existingAuthor = null,
   returnedAuthor = '1234567890', noSession = false,
-  insertConflict = false, proofConflict = false, proofAuthor = null, offerWallet = WALLET,
+  insertConflict = false, provider = null, cookieGone = false, browserLink = undefined, tokenFailure = null, proofConflict = false, proofAuthor = null, offerWallet = WALLET,
   preflightReady = true, preflightError = false,
 } = {}) {
   const env = {
@@ -35,7 +35,7 @@ function setup({
   };
   const oauth = {};
   vm.runInNewContext(oauthCompiled, {
-    exports: oauth, Buffer, Date, URL,
+    exports: oauth, Buffer, Date, URL, URLSearchParams,
     process: { env }, require(id) {
       if (id === 'server-only') return {};
       if (id === 'node:crypto') return require('node:crypto');
@@ -43,11 +43,14 @@ function setup({
     },
   });
 
-  const flow = oauth.createXConnectState(WALLET, INVITE);
+  const flow = oauth.createXConnectState(WALLET, INVITE, browserLink);
   const cookie = oauth.signXConnectState(flow, env.X_OAUTH_STATE_SECRET);
+  const records = [];
+  class WalletAuthenticationError extends Error {}
   const url = new URL(CALLBACK);
   url.searchParams.set('state', stateOverride ?? flow.state);
   url.searchParams.set('code', 'OAuth-code-from-X-12345');
+  if (provider) url.searchParams.set('error', provider);
   const stats = { tokenCalls: 0, meCalls: 0, insertCount: 0, proofWrites: 0, preflightCalls: 0 };
   const supabaseAdmin = {
     async rpc(name) {
@@ -114,6 +117,9 @@ function setup({
         },
       };
       if (id === '@/lib/rewards/rewardXPromotionOAuth') return oauth;
+      if (id === '@/lib/rewards/rewardXConnectRecord') return {
+        async recordXConnect(_request, event, result, detail, state) { records.push({ event, result, detail, state }); },
+      };
       if (id === '@/lib/rewards/rewardXPromotionApiBudget') return {
         async reserveXApiReadBudget(kind) { assert.equal(kind,'OAUTH_USER'); return true; },
       };
@@ -122,8 +128,9 @@ function setup({
       };
       if (id === '@/lib/supabaseServer') return { supabaseAdmin };
       if (id === '@/lib/walletAuthServer') return {
+        WalletAuthenticationError,
         async requireWalletSession() {
-          if (noSession) throw new Error('no session');
+          if (noSession) throw new WalletAuthenticationError('no session');
           return { walletAddress: sessionWallet };
         },
       };
@@ -134,6 +141,7 @@ function setup({
         stats.tokenCalls++;
         assert.equal(init.method, 'POST');
         assert.ok(init.body.includes('code_verifier='));
+        if (tokenFailure) return { ok: false, status: tokenFailure.status, async json() { return { error: tokenFailure.error }; } };
         return { ok: true, async json() { return { access_token: 'temporary-oauth-token', token_type: 'bearer' }; } };
       }
       assert.match(String(resource), /\/2\/users\/me\?/);
@@ -146,10 +154,10 @@ function setup({
     nextUrl: url,
     cookies: { get(name) {
       assert.match(name, /x_connect/);
-      return { value: cookie };
+      return cookieGone ? undefined : { value: cookie };
     } },
   };
-  return { run: () => exports.GET(request), stats };
+  return { run: () => exports.GET(request), stats, records };
 }
 
 function status(response) {
@@ -187,7 +195,8 @@ test('wallet change during OAuth callback prevents binding', async () => {
 
 test('expired or revoked wallet session prevents binding', async () => {
   const x = setup({ noSession: true });
-  assert.equal(status(await x.run()), 'error');
+  assert.equal(status(await x.run()), 'wallet');
+  assert.equal(x.records[0].detail, 'no_wallet_login');
   assert.equal(x.stats.tokenCalls, 0);
   assert.equal(x.stats.insertCount, 0);
 });
@@ -272,4 +281,38 @@ test('database preflight RPC failure also fails closed without paid X calls', as
   assert.equal(x.stats.tokenCalls, 0);
   assert.equal(x.stats.meCalls, 0);
   assert.equal(x.stats.proofWrites, 0);
+});
+
+test('every ending is recorded once with the reason, and nothing about the person', async () => {
+  for (const [options, result, detail] of [
+    [{}, 'connected', 'none'],
+    [{ provider: 'access_denied' }, 'invalid', 'x_access_denied'],
+    [{ cookieGone: true }, 'invalid', 'no_cookie'],
+    [{ tokenFailure: { status: 401, error: 'unauthorized_client' } }, 'provider', 'token_http_401_unauthorized_client'],
+  ]) {
+    const x = setup(options);
+    assert.equal(status(await x.run()), result);
+    assert.equal(x.records.length, 1);
+    assert.equal(x.records[0].result, result);
+    assert.equal(x.records[0].detail, detail);
+    assert.doesNotMatch(JSON.stringify(x.records), /0x1111|ABCDEFG|OAuth-code|temporary/u);
+  }
+});
+
+test('a connection begun from a browser link needs no wallet login and returns to that page', async () => {
+  const x = setup({ noSession: true, browserLink: 'signed.link' });
+  const url = new URL((await x.run()).redirectUrl);
+  assert.equal(url.pathname, '/x-connect');
+  assert.equal(url.searchParams.get('t'), 'signed.link');
+  assert.equal(url.searchParams.get('xConnect'), 'connected');
+  assert.equal(x.stats.proofWrites, 1);
+});
+
+test('a browser link still needs the cookie of the same browser and the owner of the reward', async () => {
+  for (const [options, result] of [[{ cookieGone: true }, 'invalid'], [{ stateOverride: 'x'.repeat(43) }, 'invalid'],
+    [{ offerWallet: SECOND }, 'offer'], [{ existingAuthor: '99999999' }, 'conflict']]) {
+    const x = setup({ noSession: true, browserLink: 'signed.link', ...options });
+    assert.equal(new URL((await x.run()).redirectUrl).searchParams.get('xConnect'), result);
+    assert.equal(x.stats.proofWrites, 0);
+  }
 });

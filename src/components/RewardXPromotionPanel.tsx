@@ -19,6 +19,7 @@ import {
   rewardReceiptXIntentUrl,
   rewardXPromotionShareUrl,
 } from '@/lib/rewards/rewardReceiptShare';
+import { XBrowserConnect } from '@/components/XBrowserConnect';
 import {
   notifyRewardClaimSessionInvalid,
 } from '@/lib/rewards/rewardClaimClient';
@@ -434,6 +435,7 @@ export function RewardXPromotionPanel({
             {autoCopy.autoConnectedX}
           </p>
         ) : (
+          <>
           <button
             type="button"
             className="promotionConnect"
@@ -445,6 +447,8 @@ export function RewardXPromotionPanel({
           >
             {autoCopy.connectX}
           </button>
+          <XBrowserConnect reference={inviteCode} locale={locale} className="promotionOther" />
+          </>
         )
       ) : null}
 
@@ -457,6 +461,7 @@ export function RewardXPromotionPanel({
         .promotionShare{width:100%;min-width:0;min-height:44px;margin-top:12px;padding:10px 14px;border:1px solid var(--gx-line);border-radius:12px;background:var(--gx-ink);color:var(--gx-on-gold);font:inherit;font-size:.72rem;font-weight:950;line-height:1.35;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:3px 6px;white-space:normal;text-align:center;overflow-wrap:anywhere}
         .promotionShare b{font:inherit;font-weight:950;white-space:nowrap;unicode-bidi:isolate}
         .promotionConnect{width:100%;min-width:0;min-height:42px;margin-top:10px;padding:9px 12px;border:1px solid var(--gx-gold-edge);border-radius:11px;background:transparent;color:var(--gx-gold-text);font:inherit;font-size:.7rem;font-weight:900;line-height:1.35;white-space:normal;overflow-wrap:anywhere;text-align:center;cursor:pointer}
+        .promotionPanel :global(.promotionOther){width:100%;min-width:0;min-height:42px;margin-top:4px;padding:9px 12px;border:0;background:transparent;color:var(--gx-sub);font:inherit;font-size:.68rem;font-weight:800;line-height:1.35;white-space:normal;overflow-wrap:anywhere;text-align:center;cursor:pointer}
         .promotionConnectState{margin-top:10px;color:var(--gx-gold-text)!important;overflow-wrap:break-word}
         .promotionConnect:focus-visible{outline:2px solid var(--gx-gold-edge);outline-offset:2px}
         .promotionShare:focus-visible{outline:2px solid var(--gx-gold-edge);outline-offset:2px}

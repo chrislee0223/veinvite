@@ -26,6 +26,8 @@ export type XConnectState = {
   inviteCode: string;
   wallet: string;
   expiresAt: number;
+  /** Set when the connection runs in a browser without the wallet login. See rewardXConnectLink.ts. */
+  browserLink?: string;
 };
 
 export function xOAuthConfig(expectedOrigin: string) {
@@ -48,7 +50,7 @@ export function xOAuthConfig(expectedOrigin: string) {
   }
 }
 
-export function createXConnectState(wallet: string, inviteCode: string): XConnectState {
+export function createXConnectState(wallet: string, inviteCode: string, browserLink?: string): XConnectState {
   if (!WALLET.test(wallet) || !isXConnectReference(inviteCode)) {
     throw new Error('Invalid wallet or invite code for X connection.');
   }
@@ -58,6 +60,7 @@ export function createXConnectState(wallet: string, inviteCode: string): XConnec
     inviteCode,
     wallet: wallet.toLowerCase(),
     expiresAt: Date.now() + LIFETIME_MS,
+    ...(browserLink ? { browserLink } : {}),
   };
 }
 
@@ -103,12 +106,35 @@ export function readXConnectState(cookie: string | undefined, secret: string): X
       typeof value.expiresAt !== 'number' ||
       !Number.isSafeInteger(value.expiresAt) ||
       value.expiresAt <= Date.now() ||
-      value.expiresAt > Date.now() + LIFETIME_MS
+      value.expiresAt > Date.now() + LIFETIME_MS ||
+      (value.browserLink !== undefined && typeof value.browserLink !== 'string')
     ) return null;
     return value as XConnectState;
   } catch {
     return null;
   }
+}
+
+/** The token request for both a real connection and the check of our own X keys. */
+export function xTokenRequest(config: { clientId: string; callbackUri: string }, code: string, verifier: string) {
+  const form = new URLSearchParams({
+    code, grant_type: 'authorization_code',
+    redirect_uri: config.callbackUri,
+    code_verifier: verifier,
+  });
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/x-www-form-urlencoded',
+    Accept: 'application/json',
+  };
+  const clientSecret = process.env.X_OAUTH_CLIENT_SECRET?.trim();
+  if (clientSecret) {
+    const basic = Buffer.from(`${config.clientId}:${clientSecret}`).toString('base64');
+    headers.Authorization = `Basic ${basic}`;
+  } else {
+    // Public OAuth clients MUST submit their client id with PKCE.
+    form.set('client_id', config.clientId);
+  }
+  return { method: 'POST', headers, body: form.toString() };
 }
 
 export function equalXState(left: string, right: string) {

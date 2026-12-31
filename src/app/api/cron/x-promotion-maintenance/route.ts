@@ -16,6 +16,9 @@ import {
 import {
   runRewardXPromotionExternalReadinessCheck,
 } from '@/lib/rewards/rewardXPromotionExternalReadiness';
+import { notifyOperator } from '@/lib/monitoring/operatorAlert';
+import { runXShareSearchTest } from '@/lib/rewards/rewardXShareSearchTest';
+import { checkXConnectKeys } from '@/lib/rewards/rewardXConnectKeyCheck';
 import { getVeBetterNetworkConfig } from '@/lib/vebetter/network';
 import { supabaseAdmin } from '@/lib/supabaseServer';
 import { readRewardXPromotionPayoutRuntimeReadiness } from '@/lib/rewards/rewardXPromotionPayoutRuntime';
@@ -199,6 +202,11 @@ Promise<JobResult> {
     await markCronJobStarted(EXTERNAL_READINESS_JOB_NAME);
     const result = await runRewardXPromotionExternalReadinessCheck();
     await markCronJobSucceeded(EXTERNAL_READINESS_JOB_NAME);
+    // Separate from the result above: posts can be read with other keys than people connect with.
+    if (await checkXConnectKeys().catch(() => 'UNKNOWN') === 'REFUSED') {
+      await notifyOperator(['X_CONNECT_KEYS_REFUSED']);
+    }
+    await runXShareSearchTest().catch(() => undefined);
     return { ok: true, skipped: false, result };
   } catch (error) {
     console.error('X promotion external readiness check failed:', error);

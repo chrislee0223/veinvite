@@ -22,10 +22,13 @@ function harness({
   probeStatus = 'READY',
   forceClaim = null,
   signerReady = true,
+  keys = 'ACCEPTED',
 } = {}) {
   const now = Date.parse('2026-10-25T00:00:00.000Z');
   const cacheInserts = [];
   const claims = [];
+  const alerts = [];
+  let keyChecks = 0;
   let actualProbes = 0;
   let payouts = 0;
   let lifecycles = 0;
@@ -92,6 +95,13 @@ function harness({
         return { network: 'mainnet', ready: true, status: 'READY' };
       },
     },
+    '@/lib/rewards/rewardXShareSearchTest': { runXShareSearchTest: async () => { throw new Error('must not matter'); } },
+    '@/lib/rewards/rewardXConnectKeyCheck': {
+      checkXConnectKeys: async () => { keyChecks++; return keys; },
+    },
+    '@/lib/monitoring/operatorAlert': {
+      notifyOperator: async (codes) => { alerts.push(...codes); },
+    },
     '@/lib/vebetter/network': {
       getVeBetterNetworkConfig: () => ({ network: 'mainnet' }),
     },
@@ -134,6 +144,8 @@ function harness({
     }),
     claims,
     cacheInserts,
+    alerts,
+    get keyChecks() { return keyChecks; },
     get actualProbes() { return actualProbes; },
     get payouts() { return payouts; },
     get lifecycles() { return lifecycles; },
@@ -196,4 +208,16 @@ test('a non-ready latest check or signer cannot be turned into READY by the cach
     assert.equal(result.body.jobs.externalReadiness.reason, 'NOT_DUE_OR_ALREADY_RUNNING');
     assert.equal(h.cacheInserts.length, 0);
   }
+});
+
+test('our X connection keys are checked with the probe and only a refusal warns the operator', async () => {
+  for (const [keys, expected] of [['ACCEPTED', []], ['UNKNOWN', []], ['REFUSED', ['X_CONNECT_KEYS_REFUSED']]]) {
+    const h = harness({ elapsedMinutes: 345, providerAgeMinutes: 345, keys });
+    assert.equal((await h.execute()).status, 200);
+    assert.equal(h.keyChecks, 1);
+    assert.deepEqual(h.alerts, expected);
+  }
+  const waiting = harness({ elapsedMinutes: 100 });
+  await waiting.execute();
+  assert.equal(waiting.keyChecks, 0);
 });
