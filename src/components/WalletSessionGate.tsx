@@ -563,6 +563,7 @@ export function WalletRestrictionSurface({
         ) : null}
         {permanent ? (
           <RestrictedApprovedRewardClaims
+            key={walletAddress}
             locale={supportedLocale}
           />
         ) : null}
