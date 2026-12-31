@@ -9,6 +9,7 @@ import {fill,roundRewardCopy} from '@/lib/i18n/roundRewardCopy';
 import {REWARD_OFFSET_COPY} from '@/lib/i18n/rewardOffsetCopy';
 import {LEADERBOARD_COPY} from '@/lib/i18n/leaderboardCopy';
 import {fetchWithin} from '@/lib/fetchWithin';
+import {BOUNDARY_REFRESH_MS} from '@/lib/memberScreenWaits';
 import {peekOwnPanel,takeOwnPanel} from '@/lib/homeOwnPanels';
 import type {WalletRound} from '@/lib/rewards/multilevelSharePolicy';
 import {useEffect, useRef, useState} from 'react';
@@ -87,11 +88,13 @@ export function MultilevelClaims({wallet,locale,onDemand}:{wallet:string;locale:
       clearTimeout(timer);
       if(stopped()||document.hidden||signedOut||!(pending||unread||shown.current)) return;
       let wait=300000;
-      if(pending||unread||shown.current?.some(closed)) {
+      if(pending||unread||shown.current?.some(row=>closed(row)&&!row.awaitingBoundary)) {
         wait=delay;
         // Someone who just claimed is watching the screen. The payment itself takes about a minute.
         const watching=shown.current?.some(row=>row.state==='RESERVED'&&!row.arrived);
         delay=Math.min(watching&&Date.now()-started<300000?10000:60000,delay*2);
+      } else if(shown.current?.some(row=>closed(row)&&row.awaitingBoundary)) {
+        wait=BOUNDARY_REFRESH_MS;
       }
       for(const row of shown.current??[]) {
         const left=row.state==='OPEN'&&row.closes?Date.parse(row.closes)-Date.now():0;
