@@ -92,4 +92,28 @@ BEGIN
  OR (SELECT sum(base+held+deducted) FROM veinvite_multilevel_staging.wallet_claims_v2 WHERE network=net AND round_id=r)<>202
  THEN RAISE EXCEPTION 'INCORRECT_CONFIRMED_EXPIRY'; END IF;
 END $expiry$;
+DO $target$
+DECLARE net text:='testnet'; r bigint:=992720; a text:='0x'||repeat('c',40);
+ b text:='0x'||repeat('d',40); job jsonb; k uuid; ticket uuid; tx text:='0x'||repeat('7',64);
+BEGIN
+ INSERT INTO veinvite_multilevel_staging.wallet_rounds_v2 VALUES(net,r,now()-interval '1 hour',now()+interval '7 days');
+ INSERT INTO veinvite_multilevel_staging.wallet_claims_v2(network,round_id,wallet,gross,deducted,base,held,breakdown)
+ SELECT net,r,w,101,0,91,10,'[{"category":"onboarding","baseClaimWei":"91","xShareHeldWei":"10"}]'::jsonb FROM unnest(ARRAY[a,b]) w;
+ UPDATE veinvite_multilevel_staging.wallet_claims_v2 SET requested=now()-interval '1 minute' WHERE network=net AND round_id=r;
+ job:=public.multilevel_preview_take_claim_transfer_v2(net,'SEND',r,b);
+ k:=(job->>'key')::uuid; ticket:=(job->>'lease')::uuid;
+ IF job->>'wallet' IS DISTINCT FROM b OR job->>'component' IS DISTINCT FROM 'BASE'
+ OR job->>'recovery' IS DISTINCT FROM '1' OR job->'priorAttempts' IS DISTINCT FROM '[]'::jsonb
+ OR public.multilevel_preview_take_claim_transfer_v2(net,'SEND',r,b) IS NOT NULL
+ OR EXISTS(SELECT FROM veinvite_multilevel_staging.transfers_v2 q JOIN veinvite_multilevel_staging.transfer_work_v2 w USING(id)
+    WHERE q.network=net AND q.round_id=r AND q.wallet=a AND w.lease IS NOT NULL)
+ THEN RAISE EXCEPTION 'IMMEDIATE_TRANSFER_WRONG_SCOPE'; END IF;
+ IF public.multilevel_preview_commit_send_v2(net,k::text,ticket,tx,'0xab','0x'||repeat('a',40),repeat('d',64),7)<>'JOURNALED'
+ THEN RAISE EXCEPTION 'TARGET_NOT_JOURNALED'; END IF;
+ UPDATE veinvite_multilevel_staging.transfer_work_v2 SET due=clock_timestamp()-interval '1 second' WHERE id=k;
+ job:=public.multilevel_preview_take_claim_transfer_v2(net,'CHECK',r,b);
+ IF job->>'key' IS DISTINCT FROM k::text OR job->>'tx' IS DISTINCT FROM tx
+ OR public.multilevel_preview_take_claim_transfer_v2(net,'CHECK',r,a) IS NOT NULL
+ THEN RAISE EXCEPTION 'WRONG_IMMEDIATE_CHECK'; END IF;
+END $target$;
 ROLLBACK;

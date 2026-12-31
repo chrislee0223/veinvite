@@ -208,5 +208,24 @@ BEGIN
  body:=pg_get_functiondef('public.multilevel_preview_window_v2(text,bigint,timestamptz,timestamptz)'::regprocedure);
  EXECUTE pg_temp.settlement_swap(body,$old$p_closes>known.closes+interval '20 seconds'$old$,'p_closes>known.closes');
 END $expiry$;
+-- Share the exact current lease and payout history reader with immediate BASE delivery.
+-- Clone the reviewed body during migration, refusing a drifted payout recovery reader.
+DO $target$
+DECLARE body text;
+BEGIN
+ SELECT replace(prosrc,chr(13),'') INTO STRICT body FROM pg_proc
+ WHERE oid='public.multilevel_preview_take_transfer_v2(text,text)'::regprocedure;
+ IF position('current_payout_v2' IN body)=0 OR position('payout_halts_v2' IN body)=0
+ OR position('priorAttempts' IN body)=0 OR position('recovery' IN body)=0
+ THEN RAISE EXCEPTION 'SETTLEMENT_RECOVERY_PAYOUT_SOURCE_DRIFT'; END IF;
+ body:=pg_temp.settlement_swap(body,'WHERE w.network=p_network AND w.lane=p_lane AND w.due<=t',
+ $new$WHERE w.network=p_network AND w.lane=p_lane AND w.due<=t
+ AND p_round>=133 AND w.id=(SELECT id FROM veinvite_multilevel_staging.transfers_v2
+   WHERE network=p_network AND round_id=p_round AND wallet=p_wallet AND leg='BASE')$new$);
+ EXECUTE 'CREATE FUNCTION public.multilevel_preview_take_claim_transfer_v2(p_network text,p_lane text,p_round bigint,p_wallet text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $target_body$'
+ ||body||'$target_body$';
+END $target$;
+REVOKE ALL ON FUNCTION public.multilevel_preview_take_claim_transfer_v2(text,text,bigint,text) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.multilevel_preview_take_claim_transfer_v2(text,text,bigint,text) TO service_role;
 DROP FUNCTION pg_temp.settlement_swap(text,text,text);
 COMMIT;

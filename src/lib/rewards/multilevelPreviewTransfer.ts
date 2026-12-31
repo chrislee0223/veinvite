@@ -120,14 +120,15 @@ async function runSlot(lane:Lane,until:number,execution:string) {
 }
 
 /** Called after a claim was accepted. The scheduled pass repeats anything that does not finish here. */
-export async function sendClaimNow(round:number,pause=()=>new Promise<void>(done=>setTimeout(done,12_000))) {
-  if(round<FAST_FROM_ROUND||!transferContext()?.grouped) return;
+export async function sendClaimNow(network:string,round:number,wallet:string,pause=()=>new Promise<void>(done=>setTimeout(done,12_000))) {
+  const context=transferContext();
+  if(round<FAST_FROM_ROUND||!context?.grouped||context.network!==network) return;
   try {
-    const execution=randomUUID();
-    if((await advanceOne('SEND',execution)).state!=='WAITING_FINALITY') return;
+    const execution=randomUUID(),target={network,round,wallet};
+    if((await advanceOne('SEND',execution,target)).state!=='WAITING_FINALITY') return;
     // One block later the payment is on the chain, and the wallet card and the ranking can show it.
     await pause();
-    await advanceOne('CHECK',execution);
+    await advanceOne('CHECK',execution,target);
   } catch { console.warn('VeInvite claim left to the scheduled pass'); }
 }
 
@@ -154,14 +155,20 @@ export async function advanceTestnetClaim(lane:Lane='SEND') {
   return (await advanceOne(lane)).state;
 }
 
-async function advanceOne(lane:Lane,execution:string=randomUUID()):Promise<Step> {
+type ClaimTarget={network:string;round:number;wallet:string};
+async function advanceOne(lane:Lane,execution:string=randomUUID(),target?:ClaimTarget):Promise<Step> {
   const context=transferContext();
   if(!context) return {state:'DISABLED',round:0};
   const {grouped,network}=context;
-  const item=(grouped
+  if(target&&(!grouped||network!==target.network)) return {state:'DISABLED',round:0};
+  // Missing new RPC: leave this exact claim to the existing scheduler; never take another wallet's job.
+  const item=(target
+    ? await rpc('multilevel_preview_take_claim_transfer_v2',{p_network:network,p_lane:lane,p_round:target.round,p_wallet:target.wallet})
+    : grouped
     ? await rpc('multilevel_preview_take_transfer_v2',{p_network:network,p_lane:lane})
     : await rpc('multilevel_preview_next_transfer_v1',{p_network:network})) as Transfer|null;
   if (!item) return {state:'IDLE',round:0};
+  if(target&&(item.component!=='BASE'||item.wallet!==target.wallet||item.round!==target.round)) throw Error('Wrong claim transfer');
   if (!grouped) return {state:await processTransfer(item,context,execution),round:item.round};
   if (!item.lease || item.state!==(lane==='SEND'?'READY':'SUBMITTED')) throw new Error('Invalid transfer lease');
   try {

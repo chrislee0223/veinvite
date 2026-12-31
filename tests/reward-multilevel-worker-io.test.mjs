@@ -48,6 +48,12 @@ globalThis.fixture={operator,tx,config:{network:'testnet',nodeUrl:'https://testn
  db:{from(name){calls.push([name]);return {select(){return this},eq(){return this},maybeSingle:async()=>({data:{referral_key:'abcdefghijklmnop',x_author_id:globalThis.fixture.noAuthor?null:'42'}})}},
  async rpc(name,args){
    calls.push([name,args]);
+   if(name==='multilevel_preview_take_claim_transfer_v2'){
+     if(globalThis.fixture.noTargetRpc) return {error:{code:'PGRST202'}};
+     const lane=globalThis.fixture.lanes[args.p_lane];
+     const pos=lane.findIndex(x=>x.round===args.p_round&&x.wallet===args.p_wallet&&x.component==='BASE');
+     return {data:pos<0?null:{...lane.splice(pos,1)[0],lease:'target-ticket'}};
+   }
    if(name==='multilevel_preview_take_transfer_v2'){
      const next=globalThis.fixture.lanes?globalThis.fixture.lanes[args.p_lane].shift():item;
      return {data:next?{...next,lease:'ticket-'+next.key}:null};
@@ -267,19 +273,32 @@ test('an accepted claim is sent at once from round 133, once, and shown one bloc
  const pause=async()=>{pauses++};
  try {
    calls.length=sent.length=0;
-   f.lanes={SEND:[ready],CHECK:[item]};
-   await sendClaimNow(132,pause);
+   const older={...ready,round:132,key:'older',wallet:operator};
+   const other={...item,round:133,key:'other',wallet:operator};
+   const ownCheck={...item,round:133,wallet,component:'BASE',key:ready.key};
+   f.lanes={SEND:[older,ready],CHECK:[other,ownCheck]};
+   await sendClaimNow('testnet',132,wallet,pause);
    assert.equal(calls.length,0);
-   await sendClaimNow(133,pause);
+   await sendClaimNow('testnet',133,wallet,pause);
    assert.equal(pauses,1);
    assert.equal(sent.length,1);
-   assert.deepEqual(f.lanes,{SEND:[],CHECK:[]});
-   await sendClaimNow(133,pause);
+   assert.deepEqual(f.lanes,{SEND:[older],CHECK:[other]});
+   assert.deepEqual(calls.filter(([name])=>name==='multilevel_preview_take_claim_transfer_v2').map(([,args])=>args),[
+     {p_network:'testnet',p_lane:'SEND',p_round:133,p_wallet:wallet},
+     {p_network:'testnet',p_lane:'CHECK',p_round:133,p_wallet:wallet}]);
+   assert.equal(calls.some(([name])=>name==='multilevel_preview_take_transfer_v2'),false);
+   await sendClaimNow('testnet',133,wallet,pause);
    assert.deepEqual([pauses,sent.length],[1,1]);
-   f.lanes={SEND:[{...ready,outstanding:'invalid'}],CHECK:[]};
-   await sendClaimNow(133,pause);
+   f.noTargetRpc=true;
+   f.lanes={SEND:[older,ready],CHECK:[]};
+   await sendClaimNow('testnet',133,wallet,pause);
+   assert.equal(f.lanes.SEND.length,2);
    assert.equal(sent.length,1);
- } finally {delete f.lanes}
+   delete f.noTargetRpc;
+   f.lanes={SEND:[{...ready,outstanding:'invalid'}],CHECK:[]};
+   await sendClaimNow('testnet',133,wallet,pause);
+   assert.equal(sent.length,1);
+ } finally {delete f.lanes;delete f.noTargetRpc}
 });
 test('lost broadcast response never signs a replacement and failures stay isolated',async()=>{
  const f=globalThis.fixture;
