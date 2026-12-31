@@ -57,7 +57,9 @@ test('VeInvite is ticked only for a wallet without its own saved choice, and eve
 });
 
 test('without a ballot the vote step still leads to the official page', () => {
-  assert.match(ballot, /setState\(\(known\) => ballot === null/u);
+  // The preservation rule is now scoped to an active wallet transaction.
+  assert.match(ballot, /ballot: ballotAfterRead\(/u);
+  assert.match(screen, /ballotOnScreen\(availableBallot, heldBallot\)/u);
   assert.match(screen, /ballot && ballot !== 'loading' \?/u);
   assert.match(screen, /href=\{links\.vote\} onClick=\{\(\) => onOpen\('governance_vote'\)\}/u);
 });
