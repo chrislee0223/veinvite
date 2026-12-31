@@ -581,17 +581,66 @@ const identitySchema=identityMigration.match(/create table if not exists public\
 assert.ok(identitySchema);
 execFileSync('psql',localArgs,{input:identitySchema,stdio:['pipe','inherit','inherit']});
 execFileSync('psql',localArgs,{input:readFileSync(new URL('../supabase/migrations/20261021124100_reward_x_promotion_oauth_proofs.sql',import.meta.url),'utf8'),stdio:['pipe','inherit','inherit']});
+const payoutMigration=staged('20270105_multilevel_payout_recovery_preview_v2');
+const exercisePayout=()=>{
+  execFileSync('psql',localArgs,{input:payoutMigration,stdio:['pipe','inherit','inherit']});
+  execFileSync('psql',localArgs,{input:staged('20270105_multilevel_payout_recovery_fixture_test'),stdio:['pipe','inherit','inherit']});
+  assert.throws(()=>execFileSync('psql',localArgs,{input:payoutMigration,stdio:'pipe'}),/PAYOUT_RECOVERY_ALREADY_INSTALLED/);
+};
+// Both orders are exercised by the two PostgreSQL databases in Actions.
+const payoutFirst=process.env.PGDATABASE!=='live_wording';
+if(payoutFirst) exercisePayout();
 const connectionlessMigration=staged('20270104_multilevel_connectionless_share_preview_v2');
 execFileSync('psql',localArgs,{input:connectionlessMigration,stdio:['pipe','inherit','inherit']});
 execFileSync('psql',localArgs,{input:staged('20270104_multilevel_connectionless_share_fixture_test'),stdio:['pipe','inherit','inherit']});
 assert.throws(()=>execFileSync('psql',localArgs,{input:connectionlessMigration,stdio:'pipe'}),
   /CONNECTIONLESS_SHARE_ALREADY_INSTALLED/);
 console.log('Verified connectionless share ledger and repeat migration refusal');
+if(!payoutFirst) exercisePayout();
+else execFileSync('psql',localArgs,{input:staged('20270105_multilevel_payout_recovery_fixture_test'),stdio:['pipe','inherit','inherit']});
+console.log('Verified payout recovery, immutable original journal, retry limit and repeat migration refusal');
 
 // Only the disposable Actions PostgreSQL service sees committed synthetic seed data.
 // Hold the first reservation open until the second session returns a different job.
 if(process.env.GITHUB_ACTIONS==='true' && process.env.PGUSER==='postgres' && process.env.PGPASSWORD==='disposable'){
   const sql=input=>execFileSync('psql',localArgs,{input,encoding:'utf8',timeout:10000}).trim();
+  // Same accepted recovery lease, two independent sessions: only one replacement can commit.
+  sql(`BEGIN;
+    INSERT INTO veinvite_multilevel_staging.wallet_rounds_v2 VALUES('testnet',992252,now()-interval '1 day',now()+interval '1 day');
+    INSERT INTO veinvite_multilevel_staging.wallet_claims_v2(network,round_id,wallet,gross,deducted,base,held,breakdown)
+    VALUES('testnet',992252,'0x'||repeat('9',40),60,0,54,6,'[{"category":"onboarding","baseClaimWei":"54","xShareHeldWei":"6"}]');
+    UPDATE veinvite_multilevel_staging.wallet_claims_v2 SET requested=now()-interval '1 hour'
+     WHERE network='testnet' AND round_id=992252;
+    COMMIT;`);
+  const initial=JSON.parse(sql("SELECT public.multilevel_preview_take_transfer_v2('testnet','SEND');"));
+  const tx='0x'+'a'.repeat(64), op='0x'+'d'.repeat(40), h='b'.repeat(64);
+  assert.equal(sql(`SELECT public.multilevel_preview_commit_send_v2('testnet','${initial.key}','${initial.lease}','${tx}','0xab','${op}','${h}',7);`),'JOURNALED');
+  sql(`UPDATE veinvite_multilevel_staging.transfer_work_v2 SET due=clock_timestamp()-interval '1 second' WHERE id='${initial.key}';`);
+  const check=JSON.parse(sql("SELECT public.multilevel_preview_take_transfer_v2('testnet','CHECK');"));
+  assert.equal(sql(`SELECT public.multilevel_preview_payout_observe_v2('testnet','${check.key}','${check.lease}','${tx}','REVERTED',9,8);`),'READY');
+  const replacement=letter=>`SELECT public.multilevel_preview_payout_retry_v2('testnet','${check.key}','${check.lease}','${tx}','0x${letter.repeat(64)}','0xcd','${op}','${h}',10);`;
+  const recoverySession=()=>{
+    const client=spawn('psql',localArgs,{env:{...process.env,PSQL_STREAM:'1'},stdio:['pipe','pipe','inherit'],timeout:15000});
+    const output=createInterface({input:client.stdout})[Symbol.asyncIterator]();
+    return {client,read:async()=> (await output.next()).value};
+  };
+  const r1=recoverySession(),r2=recoverySession();
+  try {
+    r1.client.stdin.write('BEGIN; '+replacement('b')+'\n');
+    assert.equal(await r1.read(),'JOURNALED');
+    r2.client.stdin.write('SELECT pg_backend_pid(); '+replacement('c')+'\n');
+    const pid=await r2.read();
+    assert.match(pid,/^\d+$/);
+    r1.client.stdin.write(`SET LOCAL statement_timeout='5s';
+      DO $$ BEGIN WHILE NOT (pg_backend_pid()=ANY(pg_blocking_pids(${pid}))) LOOP
+      PERFORM pg_sleep(0.01); END LOOP; END $$;
+      COMMIT; SELECT 'released';\n`);
+    assert.equal(await r1.read(),'released');
+    assert.equal(await r2.read(),'STALE');
+  } finally {r1.client.stdin.end();r2.client.stdin.end()}
+  assert.equal(sql(`SELECT count(*) FROM veinvite_multilevel_staging.payout_attempts_v2 WHERE id='${check.key}';`),'2');
+  assert.equal(sql(`SELECT public.multilevel_preview_confirm_transfer_v2('testnet','${check.key}','0x${'b'.repeat(64)}','${op}','${initial.wallet}','54','${h}',11,12,floor(extract(epoch FROM now()))::bigint);`),'CONFIRMED');
+  console.log('Verified two concurrent replacement requests cannot create two active transactions');
   sql(`BEGIN;
     INSERT INTO veinvite_multilevel_staging.wallet_rounds_v2 VALUES
      ('testnet',992216,now()-interval '1 day',now()+interval '1 day');
@@ -744,3 +793,4 @@ if(process.env.GITHUB_ACTIONS==='true' && process.env.PGUSER==='postgres' && pro
   } finally { firstFinal.client.stdin.end();secondFinal.client.stdin.end(); }
   console.log('Verified simultaneous final checks enqueue exactly one X reward');
 }
+

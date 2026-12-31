@@ -11,6 +11,8 @@ export const OPERATOR_ALERTS = {
   POOL_TRANSFER_REQUIRED: ['보상 풀 이체가 필요해요: 이번 라운드 할당금이 확인됐어요', '할당금을 보상 풀로 옮겨 주세요. 이미 옮겼다면 다시 보내지 마세요.'],
   POOL_REVIEW: ['보상 풀 기록 불일치', '추가로 이체하기 전에 입금 기록을 점검해 주세요.'],
   POOL_FINALITY_DELAY: ['보상 풀 확정 지연: 이체 후 2시간 30분이 지났어요', '점검이 필요해요. 다시 보내지 마세요.'],
+  PAYOUT_GAS_LOW: ['지급용 지갑의 수수료를 확인해 주세요', '거래 수수료를 낼 수 있는 VTHO가 확인될 때까지 새 서명을 멈췄어요.'],
+  PAYOUT_RECOVERY_STOPPED: ['지급 복구 중단: 확인이 필요해요', '이전 거래 기록을 확인해 주세요. 직접 다시 보내지 마세요.'],
   PAYMENT_DELAY: ['지급 지연: 신청한 보상이 15분 넘게 도착하지 않았어요', '지급용 지갑의 잔액과 상태를 확인해 주세요.'],
   EXPIRY_DELAY: ['반환 지연: 기한이 지난 미수령 보상이 아직 반환되지 않았어요', '자동으로 다시 시도하고 있어요. 계속되면 점검이 필요해요.'],
   FACTS_DELAY: ['집계 지연: 리더보드와 네트워크 숫자가 늦어지고 있어요', '보상 금액에는 영향이 없어요. 자동으로 다시 시도하고 있어요.'],
@@ -39,3 +41,4 @@ export function operatorAlerts(codes: readonly string[], now: number) {
     return {code, message: `[VeInvite] ${title}`, action, fingerprint: ['veinvite-operator', code, hour]};
   });
 }
+
