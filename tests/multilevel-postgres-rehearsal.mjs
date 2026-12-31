@@ -690,7 +690,7 @@ if(process.env.GITHUB_ACTIONS==='true' && process.env.PGUSER==='postgres' && pro
     [query(7,'994','9941'),query(7,'995','9951')],
   ]){
     const session=()=>{
-      const client=spawn('psql',localArgs,{stdio:['pipe','pipe','inherit'],timeout:15000});
+      const client=spawn('psql',localArgs,{env:{...process.env,PSQL_STREAM:'1'},stdio:['pipe','pipe','inherit'],timeout:15000});
       const lines=createInterface({input:client.stdout})[Symbol.asyncIterator]();
       return {client,read:async()=> (await lines.next()).value};
     };
@@ -722,7 +722,7 @@ if(process.env.GITHUB_ACTIONS==='true' && process.env.PGUSER==='postgres' && pro
   const finalCheck=`SELECT public.multilevel_preview_connectionless_check_v1(network,wallet,token,'PUBLIC',NULL,'9911','991',posted,repeat('a',64))
     FROM veinvite_multilevel_staging.offers_v2 WHERE network='testnet' AND round_id=${round} AND wallet='0x'||repeat('3',40);`;
   const finalSession=()=>{
-    const client=spawn('psql',localArgs,{stdio:['pipe','pipe','inherit'],timeout:15000});
+    const client=spawn('psql',localArgs,{env:{...process.env,PSQL_STREAM:'1'},stdio:['pipe','pipe','inherit'],timeout:15000});
     const lines=createInterface({input:client.stdout})[Symbol.asyncIterator]();
     return {client,read:async()=> (await lines.next()).value};
   };
