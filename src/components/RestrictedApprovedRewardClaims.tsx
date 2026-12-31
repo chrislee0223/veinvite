@@ -3,6 +3,7 @@
 import {
   useCallback,
   useEffect,
+  useRef,
   useState,
 } from 'react';
 
@@ -24,7 +25,10 @@ import type {
 import {
   dispatchRewardClaimUpdated,
   notifyRewardClaimSessionInvalid,
+  submitLegacyRewardClaim,
+  REWARD_ACTION_READ_TIMEOUT_MS,
 } from '@/lib/rewards/rewardClaimClient';
+import { fetchWithin } from '@/lib/fetchWithin';
 
 const B3TR_SCALE = 10n ** 18n;
 
@@ -61,13 +65,22 @@ export function RestrictedApprovedRewardClaims({
   const [claimPendingCode, setClaimPendingCode] =
     useState<string | null>(null);
 
-  const loadActions = useCallback(async () => {
+  const mounted = useRef(false);
+  const claimInFlight = useRef(false);
+  const actionRead = useRef<AbortController | null>(null);
+  const loadActions = useCallback(async (quiet = false) => {
+    if (!mounted.current) return;
+    actionRead.current?.abort();
+    const controller = new AbortController();
+    actionRead.current = controller;
+    const current = () => mounted.current && !controller.signal.aborted && actionRead.current === controller;
     try {
-      const response = await fetch(
+      const response = await fetchWithin(REWARD_ACTION_READ_TIMEOUT_MS,
         '/api/notifications/reward-actions',
         {
           cache: 'no-store',
           credentials: 'include',
+          signal: controller.signal,
         },
       );
 
@@ -78,6 +91,7 @@ export function RestrictedApprovedRewardClaims({
         throw new Error('INVALID_REWARD_ACTION_RESPONSE');
       }
 
+      if (!current()) return;
       if (!response.ok) {
         if (response.status === 401 || response.status === 403) {
           notifyRewardClaimSessionInvalid();
@@ -92,19 +106,24 @@ export function RestrictedApprovedRewardClaims({
           ? body.actions
           : [],
       );
-      setError('');
+      if (!quiet) setError('');
     } catch (loadError) {
+      if (!current()) return;
       console.warn(
         'Restricted approved reward actions could not be loaded:',
         loadError,
       );
-      setError(copy.claimFailed);
+      if (!quiet) setError(copy.claimFailed);
     } finally {
-      setResolved(true);
+      if (current()) {
+        actionRead.current = null;
+        setResolved(true);
+      }
     }
   }, [copy.claimFailed]);
 
   useEffect(() => {
+    mounted.current = true;
     void loadActions();
 
     const timer = window.setInterval(() => {
@@ -113,66 +132,48 @@ export function RestrictedApprovedRewardClaims({
       }
     }, 60_000);
 
-    return () => window.clearInterval(timer);
+    return () => {
+      mounted.current = false;
+      actionRead.current?.abort();
+      window.clearInterval(timer);
+    };
   }, [loadActions]);
 
   const claimReward = useCallback(async (
     action: RewardActionItem,
   ) => {
     if (
-      claimPendingCode ||
+      claimPendingCode || claimInFlight.current ||
       action.status !== 'AWAITING_CLAIM'
     ) {
       return;
     }
 
+    claimInFlight.current = true;
     setClaimPendingCode(action.inviteCode);
     setError('');
 
     try {
-      const response = await fetch('/api/rewards/claims', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        credentials: 'include',
-        body: JSON.stringify({
-          inviteCode: action.inviteCode,
-        }),
-      });
-
-      let body: {
-        claim?: { status?: string };
-        error?: string;
-      } = {};
-
-      try {
-        body = (await response.json()) as typeof body;
-      } catch {
-        // The durable Claim boundary remains authoritative even if the
-        // response body is malformed. A refresh below reconciles state.
-      }
-
-      if (!response.ok) {
-        if (response.status === 401 || response.status === 403) {
-          notifyRewardClaimSessionInvalid();
-        }
-        throw new Error(
-          body.error || 'REWARD_CLAIM_FAILED',
-        );
-      }
-
-      dispatchRewardClaimUpdated(action.inviteCode);
-      await loadActions();
-    } catch (claimError) {
-      console.warn(
-        'Restricted approved reward Claim failed:',
-        claimError,
+      const result = await submitLegacyRewardClaim(
+        action.inviteCode, copy.claimFailed, () => mounted.current,
       );
-      setError(copy.claimFailed);
-      await loadActions();
+      if (!mounted.current || result.kind === 'CANCELLED') return;
+      if (result.kind === 'ACCEPTED') {
+        // Keep the confirmed acceptance visible even if the follow-up list read fails.
+        const observed = result.reconciliation;
+        setActions(previous => observed?.kind === 'ABSENT'
+          ? previous.filter(item => item.inviteCode !== action.inviteCode)
+          : previous.map(item => item.inviteCode === action.inviteCode
+            ? observed?.kind === 'ACTION' ? observed.action : { ...item, status: 'QUEUED' as const }
+            : item));
+        dispatchRewardClaimUpdated(action.inviteCode);
+      } else {
+        setError(copy.claimFailed);
+      }
+      await loadActions(true);
     } finally {
-      setClaimPendingCode(null);
+      claimInFlight.current = false;
+      if (mounted.current) setClaimPendingCode(null);
     }
   }, [
     claimPendingCode,
