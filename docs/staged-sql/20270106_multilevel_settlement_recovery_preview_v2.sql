@@ -227,5 +227,25 @@ BEGIN
 END $target$;
 REVOKE ALL ON FUNCTION public.multilevel_preview_take_claim_transfer_v2(text,text,bigint,text) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.multilevel_preview_take_claim_transfer_v2(text,text,bigint,text) TO service_role;
+-- Connected-author observations: only complete, independent negative scans after the latest
+-- unresolved candidate may resolve an offer. Preserve the original binding and hold rules.
+DO $share$
+DECLARE body text;
+BEGIN
+ body:=pg_get_functiondef('public.multilevel_preview_share_check_v2(text,text,uuid,text,text,text,timestamptz,uuid)'::regprocedure);
+ body:=pg_temp.settlement_swap(body,$old$kind IN ('CANDIDATE','PUBLIC') OR binding<>p_binding OR kind<>p_kind$old$,
+ $new$kind='PUBLIC' OR binding<>p_binding OR (kind<>p_kind AND NOT (p_kind='ABSENT' AND kind='CANDIDATE'))$new$);
+ body:=pg_temp.settlement_swap(body,$old$   IF p_kind='UNLINKED' THEN$old$,
+ $new$   IF p_kind='ABSENT' AND EXISTS(SELECT FROM veinvite_multilevel_staging.x_evidence_v2
+      WHERE token=o.token AND kind='CANDIDATE' AND observed>=o.checked) THEN RETURN 'RETRY'; END IF;
+   IF p_kind='UNLINKED' THEN$new$);
+ body:=pg_temp.settlement_swap(body,'WHERE token=o.token AND kind=p_kind AND binding=p_binding AND scan_id<>p_scan;',
+ $new$WHERE token=o.token AND kind=p_kind AND binding=p_binding AND scan_id<>p_scan
+     AND observed>coalesce((SELECT max(observed) FROM veinvite_multilevel_staging.x_evidence_v2
+       WHERE token=o.token AND kind='CANDIDATE'),'-infinity'::timestamptz);$new$);
+ EXECUTE pg_temp.settlement_swap(body,$old$   IF o.state<>'OFFERED' OR EXISTS(SELECT FROM veinvite_multilevel_staging.x_evidence_v2
+     WHERE token=o.token AND kind='CANDIDATE') THEN RETURN 'RETRY'; END IF;$old$,
+ $new$   IF o.state<>'OFFERED' THEN RETURN 'RETRY'; END IF;$new$);
+END $share$;
 DROP FUNCTION pg_temp.settlement_swap(text,text,text);
 COMMIT;

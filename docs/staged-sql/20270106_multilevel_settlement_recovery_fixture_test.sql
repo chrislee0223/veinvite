@@ -116,4 +116,53 @@ BEGIN
  OR public.multilevel_preview_take_claim_transfer_v2(net,'CHECK',r,a) IS NOT NULL
  THEN RAISE EXCEPTION 'WRONG_IMMEDIATE_CHECK'; END IF;
 END $target$;
+DO $share$
+DECLARE net text:='testnet'; r bigint:=992730; a text:='0x'||repeat('e',40); b text:='0x'||repeat('f',40);
+ c text:='0x'||repeat('a',40); h text:=repeat('b',64); tok uuid; sweep uuid; t timestamptz:=clock_timestamp();
+BEGIN
+ INSERT INTO veinvite_multilevel_staging.wallet_rounds_v2 VALUES(net,r,t-interval '5 days',t+interval '1 day');
+ INSERT INTO veinvite_multilevel_staging.wallet_claims_v2(network,round_id,wallet,gross,deducted,base,held,breakdown)
+ SELECT net,r,w,101,0,91,10,'[{"category":"onboarding","baseClaimWei":"91","xShareHeldWei":"10"}]'::jsonb FROM unnest(ARRAY[a,b,c]) w;
+ UPDATE veinvite_multilevel_staging.wallet_claims_v2 SET requested=t-interval '4 days' WHERE network=net AND round_id=r;
+ PERFORM veinvite_multilevel_staging.confirm_wallet_v2(net,r,a,'recovery-fixture-x-a',t-interval '3 days');
+ PERFORM veinvite_multilevel_staging.confirm_wallet_v2(net,r,b,'recovery-fixture-x-b',t-interval '3 days');
+ PERFORM veinvite_multilevel_staging.confirm_wallet_v2(net,r,c,'recovery-fixture-x-c',t-interval '3 days');
+ SELECT token INTO STRICT tok FROM veinvite_multilevel_staging.offers_v2 WHERE network=net AND round_id=r AND wallet=a;
+ INSERT INTO veinvite_multilevel_staging.x_evidence_v2(token,kind,observed,binding,scan_id) VALUES
+ (tok,'CANDIDATE',t-interval '4 hours',h,gen_random_uuid()),
+ (tok,'ABSENT',t-interval '2 hours',h,gen_random_uuid());
+ sweep:=gen_random_uuid();
+ UPDATE veinvite_multilevel_staging.offers_v2 SET checked=clock_timestamp(),scan_id=sweep WHERE token=tok;
+ IF public.multilevel_preview_share_check_v2(net,a,tok,h,'ABSENT',NULL,NULL,sweep)<>'RETURNED'
+ THEN RAISE EXCEPTION 'INVALIDATED_CANDIDATE_STUCK'; END IF;
+
+ SELECT token INTO STRICT tok FROM veinvite_multilevel_staging.offers_v2 WHERE network=net AND round_id=r AND wallet=b;
+ INSERT INTO veinvite_multilevel_staging.x_evidence_v2(token,kind,observed,binding,scan_id) VALUES
+ (tok,'CANDIDATE',t-interval '5 hours',h,gen_random_uuid()),
+ (tok,'ABSENT',t-interval '4 hours',h,gen_random_uuid());
+ PERFORM public.multilevel_preview_share_check_v2(net,b,tok,h,'CANDIDATE',NULL,NULL,NULL);
+ PERFORM public.multilevel_preview_share_check_v2(net,b,tok,h,'CANDIDATE',NULL,NULL,NULL);
+ IF (SELECT count(*) FROM veinvite_multilevel_staging.x_evidence_v2 WHERE token=tok AND kind='CANDIDATE')<>3
+ THEN RAISE EXCEPTION 'CANDIDATE_NOT_RECORDED'; END IF;
+ sweep:=gen_random_uuid();
+ UPDATE veinvite_multilevel_staging.offers_v2 SET checked=clock_timestamp(),scan_id=sweep WHERE token=tok;
+ IF public.multilevel_preview_share_check_v2(net,b,tok,h,'ABSENT',NULL,NULL,sweep)<>'RETRY'
+ OR public.multilevel_preview_share_check_v2(net,b,tok,h,'ABSENT',NULL,NULL,sweep)<>'RETRY'
+ THEN RAISE EXCEPTION 'STALE_ABSENCES_USED'; END IF;
+ -- A later valid in-window post is still eligible after ambiguous evidence.
+ IF public.multilevel_preview_share_check_v2(net,b,tok,h,'PUBLIC','9927301',t-interval '3 days'+interval '1 hour',NULL)<>'HOLDING'
+ THEN RAISE EXCEPTION 'VALID_POST_LOST'; END IF;
+
+ SELECT token INTO STRICT tok FROM veinvite_multilevel_staging.offers_v2 WHERE network=net AND round_id=r AND wallet=c;
+ INSERT INTO veinvite_multilevel_staging.x_evidence_v2(token,kind,observed,binding,scan_id) VALUES
+ (tok,'CANDIDATE',t-interval '5 hours',h,gen_random_uuid()),
+ (tok,'ABSENT',t-interval '4 hours',h,gen_random_uuid()),
+ (tok,'CANDIDATE',t-interval '3 hours',h,gen_random_uuid()),
+ (tok,'ABSENT',t-interval '2 hours',h,gen_random_uuid());
+ sweep:=gen_random_uuid();
+ UPDATE veinvite_multilevel_staging.offers_v2 SET checked=clock_timestamp(),scan_id=sweep WHERE token=tok;
+ IF public.multilevel_preview_share_check_v2(net,c,tok,repeat('c',64),'ABSENT',NULL,NULL,sweep)<>'RETRY'
+ OR public.multilevel_preview_share_check_v2(net,c,tok,h,'ABSENT',NULL,NULL,sweep)<>'RETURNED'
+ THEN RAISE EXCEPTION 'REPEATED_CANDIDATE_NOT_RESOLVED'; END IF;
+END $share$;
 ROLLBACK;
