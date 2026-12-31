@@ -20,6 +20,9 @@ BEGIN
  THEN RAISE EXCEPTION 'SETTLEMENT_RECOVERY_SCHEMA_DRIFT'; END IF;
 END $guard$;
 
+-- Record whether the lease covers a completed window. A scan started before rollover
+-- must never publish its now-incomplete range as recovery evidence.
+ALTER TABLE veinvite_multilevel_staging.pool_checks_v2 ADD COLUMN recovery_scan boolean NOT NULL DEFAULT false;
 CREATE TABLE veinvite_multilevel_staging.late_pool_approvals_v2(
  network text NOT NULL, round_id bigint NOT NULL,
  reference text NOT NULL CHECK(reference ~ '^0x[0-9a-f]{64}:[0-9]{1,5}$'),
@@ -121,6 +124,13 @@ BEGIN
   SELECT * INTO w FROM veinvite_multilevel_staging.unique_pool_window_v2(p_network,statement_timestamp());
  END IF;$new$);
  body:=pg_temp.settlement_swap(body,'IF NOT FOUND OR w.closes<=t THEN','IF NOT FOUND THEN');
+ body:=pg_temp.settlement_swap(body,'INSERT INTO veinvite_multilevel_staging.pool_checks_v2 AS q(network,round_id,lease,lease_until)',
+ 'INSERT INTO veinvite_multilevel_staging.pool_checks_v2 AS q(network,round_id,lease,lease_until,recovery_scan)');
+ body:=pg_temp.settlement_swap(body,$old$VALUES(p_network,w.round_id,ticket,t+interval '55 seconds')$old$,
+ $new$VALUES(p_network,w.round_id,ticket,t+interval '55 seconds',EXISTS(SELECT FROM veinvite_multilevel_staging.pool_windows_v2 n
+  WHERE n.network=p_network AND n.round_id=w.round_id+1 AND n.opens=w.closes AND n.opens<=t))$new$);
+ body:=pg_temp.settlement_swap(body,'lease_until=excluded.lease_until',
+ 'lease_until=excluded.lease_until,recovery_scan=excluded.recovery_scan');
  EXECUTE pg_temp.settlement_swap(body,$old$'opens',w.opens,'closes',w.closes)$old$,
  $new$'opens',w.opens,'closes',w.closes,'recovery',EXISTS(SELECT FROM veinvite_multilevel_staging.pool_windows_v2 n
   WHERE n.network=p_network AND n.round_id=w.round_id+1 AND n.opens<=t),
@@ -136,7 +146,8 @@ BEGIN
  $new$ IF NOT FOUND THEN RETURN jsonb_build_object('phase','STALE'); END IF;
  recovery:=EXISTS(SELECT FROM veinvite_multilevel_staging.pool_windows_v2 n
    WHERE n.network=p_network AND n.round_id=p_round+1 AND n.opens=w.closes AND n.opens<=t);
- IF w.closes<=t AND NOT recovery THEN RETURN jsonb_build_object('phase','STALE'); END IF;
+ IF (w.closes<=t AND NOT recovery) OR q.recovery_scan IS DISTINCT FROM recovery
+ THEN RETURN jsonb_build_object('phase','STALE'); END IF;
  SELECT * INTO approval FROM veinvite_multilevel_staging.late_pool_approvals_v2
  WHERE network=p_network AND round_id=p_round;$new$);
  body:=pg_temp.settlement_swap(body,'p_at<w.opens OR p_at>=w.closes OR p_at>t',

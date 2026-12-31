@@ -740,7 +740,12 @@ if(process.env.GITHUB_ACTIONS==='true' && process.env.PGUSER==='postgres' && pro
     try {
       claimant.client.stdin.write('BEGIN; '+request+'\n');
       assert.equal(await claimant.read(),'RESERVED');
-      sql(`UPDATE veinvite_multilevel_staging.wallet_rounds_v2 SET closes=statement_timestamp() WHERE ${scope};`);
+      sql(`BEGIN;
+        UPDATE veinvite_multilevel_staging.wallet_rounds_v2 SET closes=statement_timestamp() WHERE ${scope};
+        INSERT INTO veinvite_multilevel_staging.pool_windows_v2(network,round_id,opens,closes,pool)
+          SELECT network,round_id+2,closes,closes+interval '7 days',0
+          FROM veinvite_multilevel_staging.wallet_rounds_v2 WHERE ${scope};
+        COMMIT;`);
       closer.client.stdin.write('SELECT pg_backend_pid(); '+tick+'\n');
       const pid=await closer.read();
       assert.match(pid,/^\d+$/);
