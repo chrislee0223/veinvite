@@ -144,9 +144,9 @@ test('all three sync entry points share the same per-code lock and do not consum
 });
 
 test('invitee progress and silent wallet renewal use bounded waits without unsafe repeated POSTs', () => {
-  assert.match(inviteeSource, /signal: AbortSignal\.timeout\(mode === 'sync' \? 15_000 : 10_000\)/);
+  assert.match(inviteeSource, /fetchWithin\(mode === 'sync' \? 15_000 : 10_000,[\s\S]*?method: mode === 'sync' \? 'POST' : 'GET',[\s\S]*?signal,/);
   assert.match(inviteeSource, /mode === 'sync' && response\.status === 409/);
-  assert.match(inviteeSource, /method: 'GET',[\s\S]*signal: AbortSignal\.timeout\(10_000\)/);
+  assert.match(inviteeSource, /response = await fetchWithin\(10_000,[\s\S]*?method: 'GET',[\s\S]*?signal,/);
   assert.match(inviteeSource, /try \{[\s\S]*window\.localStorage\.getItem\(LANGUAGE_STORAGE_KEY\)[\s\S]*\} catch \{/);
   assert.match(inviteeSource, /try \{[\s\S]*window\.localStorage\.setItem\(LANGUAGE_STORAGE_KEY, nextLocale\)[\s\S]*\} catch \{/);
   assert.match(runtimeSource, /X-VeInvite-Session-Intent':\s*SESSION_RENEWAL_INTENT/);

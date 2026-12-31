@@ -4,6 +4,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -15,6 +16,7 @@ import {
   useCurrentLanguage,
 } from '@vechain/vechain-kit';
 
+import { ClaimBodyUnreadable, claimWithLostAnswerRetry } from '@/lib/memberScreenRecovery';
 import { takeEarlyInvite } from '@/lib/invitePagePrefetch';
 import { Brand } from './Brand';
 import { GameIcon, GameScreen, StepMap } from './game/GameUi';
@@ -383,6 +385,15 @@ export function PermanentReferralClient({
     openConnectModal();
   };
 
+  const claimController = useRef<AbortController | null>(null);
+  // A wallet that changes mid-claim cancels it. Leave the waiting screen, which nothing else would end.
+  useEffect(() => () => {
+    if (!claimController.current) return;
+    claimController.current.abort();
+    claimController.current = null;
+    setStep((current) => current === 'checking' ? 'wallet' : current);
+  }, [referralKey, wallet]);
+
   const claim = async () => {
     if (!wallet) {
       setStep('wallet');
@@ -394,130 +405,143 @@ export function PermanentReferralClient({
       return;
     }
 
-    reportProductAnalyticsEvent({
-      eventName: 'invite_accept_started',
-      flowKey: 'permanent_referral',
-    });
-    setStep('checking');
-
-    let response: Response;
+    if (claimController.current && !claimController.current.signal.aborted) return;
+    const controller = new AbortController();
+    claimController.current = controller;
     try {
-      response = await fetch(
-        `/api/referral-links/${encodeURIComponent(referralKey)}/claim`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ inviteeAddress: wallet }),
-          signal: AbortSignal.timeout(REFERRAL_CLAIM_TIMEOUT_MS),
-        },
-      );
-    } catch {
       reportProductAnalyticsEvent({
-        eventName: 'invite_accept_failed',
-        outcome: 'failure',
-        failureCode: 'network',
+        eventName: 'invite_accept_started',
         flowKey: 'permanent_referral',
       });
-      setErrorCode('eligibility');
-      setStep('error');
-      return;
-    }
+      setStep('checking');
 
-    // The provider can stay visibly connected after its verified server
-    // session has been cleared or its cookie was not retained. Re-open the
-    // existing session gate instead of blaming eligibility or the invite link.
-    // Do not claim anything before a fresh wallet signature is verified.
-    if (response.status === 401) {
-      reportProductAnalyticsEvent({
-        eventName: 'invite_accept_failed',
-        outcome: 'failure',
-        failureCode: 'wallet_auth',
-        flowKey: 'permanent_referral',
-      });
-      setStep('wallet');
-      requestInviteWalletSessionRecovery();
-      return;
-    }
-
-    let data: ClaimResponse;
-    try {
-      data = (await response.json()) as ClaimResponse;
-    } catch {
-      reportProductAnalyticsEvent({
-        eventName: 'invite_accept_failed',
-        outcome: 'failure',
-        failureCode: 'malformed_response',
-        flowKey: 'permanent_referral',
-      });
-      setErrorCode('eligibility');
-      setStep('error');
-      return;
-    }
-
-    if (
-      response.ok &&
-      data.outcome === 'already_claimed' &&
-      data.inviteCode
-    ) {
-      const resumeUrl = new URL(
-        `/i/${data.inviteCode}`,
-        window.location.origin,
-      );
-      resumeUrl.searchParams.set('lang', locale);
-      window.location.assign(resumeUrl.toString());
-      return;
-    }
-
-    if (!response.ok) {
-      reportProductAnalyticsEvent({
-        eventName: 'invite_accept_failed',
-        outcome: 'failure',
-        failureCode: claimFailureCode(response, data.outcome),
-        flowKey: 'permanent_referral',
-      });
-
-      if (response.status === 404 || data.outcome === 'invalid_link') {
-        setErrorCode('invalidLink');
-      } else if (data.outcome === 'slots_full') {
-        setErrorCode('full');
-      } else if (data.outcome === 'active_existing_user') {
-        setErrorCode('existing');
-      } else if (data.outcome === 'self_referral') {
-        setErrorCode('selfReferral');
-      } else if (data.outcome === 'already_referred') {
-        setErrorCode('other');
-      } else {
+      let response: Response;
+      try {
+        response = await claimWithLostAnswerRetry(
+          `/api/referral-links/${encodeURIComponent(referralKey)}/claim`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ inviteeAddress: wallet }),
+            signal: controller.signal,
+          },
+          REFERRAL_CLAIM_TIMEOUT_MS,
+        );
+        if (controller.signal.aborted) return;
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        reportProductAnalyticsEvent({
+          eventName: 'invite_accept_failed',
+          outcome: 'failure',
+          failureCode: error instanceof ClaimBodyUnreadable ? 'malformed_response' : 'network',
+          flowKey: 'permanent_referral',
+        });
         setErrorCode('eligibility');
+        setStep('error');
+        return;
       }
-      setStep('error');
-      return;
-    }
 
-    if (
-      !data.invite?.code ||
-      (data.entryClass !== 'new_user' &&
-        data.entryClass !== 'returning_user')
-    ) {
+      // The provider can stay visibly connected after its verified server
+      // session has been cleared or its cookie was not retained. Re-open the
+      // existing session gate instead of blaming eligibility or the invite link.
+      // Do not claim anything before a fresh wallet signature is verified.
+      if (response.status === 401) {
+        reportProductAnalyticsEvent({
+          eventName: 'invite_accept_failed',
+          outcome: 'failure',
+          failureCode: 'wallet_auth',
+          flowKey: 'permanent_referral',
+        });
+        setStep('wallet');
+        requestInviteWalletSessionRecovery();
+        return;
+      }
+
+      let data: ClaimResponse;
+      try {
+        data = (await response.json()) as ClaimResponse;
+        if (!data || typeof data !== 'object') throw new Error('Invalid claim response.');
+      } catch {
+        if (controller.signal.aborted) return;
+        reportProductAnalyticsEvent({
+          eventName: 'invite_accept_failed',
+          outcome: 'failure',
+          failureCode: 'malformed_response',
+          flowKey: 'permanent_referral',
+        });
+        setErrorCode('eligibility');
+        setStep('error');
+        return;
+      }
+
+      if (controller.signal.aborted) return;
+      if (
+        response.ok &&
+        data.outcome === 'already_claimed' &&
+        data.inviteCode
+      ) {
+        const resumeUrl = new URL(
+          `/i/${data.inviteCode}`,
+          window.location.origin,
+        );
+        resumeUrl.searchParams.set('lang', locale);
+        window.location.assign(resumeUrl.toString());
+        return;
+      }
+
+      if (!response.ok) {
+        reportProductAnalyticsEvent({
+          eventName: 'invite_accept_failed',
+          outcome: 'failure',
+          failureCode: claimFailureCode(response, data.outcome),
+          flowKey: 'permanent_referral',
+        });
+
+        if (response.status === 404 || data.outcome === 'invalid_link') {
+          setErrorCode('invalidLink');
+        } else if (data.outcome === 'slots_full') {
+          setErrorCode('full');
+        } else if (data.outcome === 'active_existing_user') {
+          setErrorCode('existing');
+        } else if (data.outcome === 'self_referral') {
+          setErrorCode('selfReferral');
+        } else if (data.outcome === 'already_referred') {
+          setErrorCode('other');
+        } else {
+          setErrorCode('eligibility');
+        }
+        setStep('error');
+        return;
+      }
+
+      if (
+        !data.invite?.code ||
+        (data.entryClass !== 'new_user' &&
+          data.entryClass !== 'returning_user')
+      ) {
+        reportProductAnalyticsEvent({
+          eventName: 'invite_accept_failed',
+          outcome: 'failure',
+          failureCode: 'malformed_response',
+          flowKey: 'permanent_referral',
+        });
+        setErrorCode('eligibility');
+        setStep('error');
+        return;
+      }
+
       reportProductAnalyticsEvent({
-        eventName: 'invite_accept_failed',
-        outcome: 'failure',
-        failureCode: 'malformed_response',
+        eventName: 'invite_accept_succeeded',
+        outcome: 'success',
         flowKey: 'permanent_referral',
+        entryClass: data.entryClass,
       });
-      setErrorCode('eligibility');
-      setStep('error');
-      return;
+      setClaimedInviteCode(data.invite.code);
+      setEntryClass(data.entryClass);
+      setStep('success');
+    } finally {
+      if (claimController.current === controller) claimController.current = null;
     }
-
-    reportProductAnalyticsEvent({
-      eventName: 'invite_accept_succeeded',
-      outcome: 'success',
-      flowKey: 'permanent_referral',
-      entryClass: data.entryClass,
-    });
-    setClaimedInviteCode(data.invite.code);
-    setEntryClass(data.entryClass);
-    setStep('success');
   };
 
   const continueToMissions = () => {
@@ -598,7 +622,7 @@ export function PermanentReferralClient({
         <div className="gx-badge plain">
           <GameIcon name={errorCode === 'full' ? 'clock' : errorCode === 'existing' ? 'friend' : 'cross'} size={48} />
         </div>
-        <h1>{withoutFinalStop(title)}</h1>
+        <h1 role="alert">{withoutFinalStop(title)}</h1>
         {description ? <p>{description}</p> : null}
         {errorCode === 'full' || errorCode === 'eligibility' || errorCode === 'invalidLink' || errorCode === 'linkCheck' ? (
           <button

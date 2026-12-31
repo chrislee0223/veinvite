@@ -7,9 +7,10 @@ import { AutoVoteOffer } from './AutoVote';
 import { GameIcon, HowTo, StepMap, missionStates } from './GameUi';
 import { VoteBallot, useBallot } from './VoteBallot';
 import { VoteActivity, isActivityShort, useVoteActivity } from './VoteActivity';
+import { memberRecoveryCopy } from '@/lib/i18n/game/memberRecoveryCopy';
 import { gameCopy } from '@/lib/i18n/game/gameCopy';
 import { INVITEE_COPY } from '@/lib/i18n/inviteeCopy';
-import type { Locale } from '@/lib/i18n/locales';
+import { getLocaleDirection, type Locale } from '@/lib/i18n/locales';
 import type { ProductAnalyticsMissionKey } from '@/lib/productAnalytics';
 
 const HOW_TO_SEEN_KEY = 'veinvite-app-how-to-seen';
@@ -36,6 +37,9 @@ export function MissionScreen({
   links,
   onOpen,
   onVoted,
+  syncFailed = false,
+  syncBusy = false,
+  onRecheck,
 }: {
   locale: Locale;
   wallet: string | null;
@@ -47,10 +51,14 @@ export function MissionScreen({
   onOpen: (mission: ProductAnalyticsMissionKey) => void;
   /** The vote is on the chain; the caller reads the mission again. */
   onVoted?: () => void;
+  syncFailed?: boolean;
+  syncBusy?: boolean;
+  onRecheck?: () => void;
 }) {
   const t = INVITEE_COPY[locale];
   const copy = gameCopy(locale);
   const [howTo, setHowTo] = useState(false);
+  const [voteDelayed, setVoteDelayed] = useState(false);
   const appsDone = appsCompleted >= appsRequired;
   const current = !appsDone ? 'apps' : !conversionDone ? 'swap' : !voteDone ? 'vote' : null;
 
@@ -151,6 +159,7 @@ export function MissionScreen({
             official={links.vote}
             onOpen={() => onOpen('governance_vote')}
             onVoted={() => onVoted?.()}
+            onConfirmationDelayed={setVoteDelayed}
           />
         </section>
       ) : (
@@ -170,6 +179,9 @@ export function MissionScreen({
           ) : null}
         </section>
       )}
+      {onRecheck && (syncFailed || voteDelayed) ? (
+        <MemberRecoveryNotice locale={locale} failed={syncFailed} voteDelayed={voteDelayed} busy={syncBusy} onRecheck={onRecheck} />
+      ) : null}
       {extraConversion ? (
         <a className="gx-extra" href={links.conversion}>
           <GameIcon name="swap" /><span>{t.conversionMission.replace('B3TR → VOT3', 'B3TR\u00a0→\u00a0VOT3')}</span>
@@ -200,5 +212,19 @@ export function MissionScreen({
         </div>
       ) : null}
     </>
+  );
+}
+
+/** One common check-only action even if both recovery notices apply. */
+export function MemberRecoveryNotice({ locale, failed, voteDelayed, busy, onRecheck }: {
+  locale: Locale; failed: boolean; voteDelayed: boolean; busy: boolean; onRecheck: () => void;
+}) {
+  const copy = memberRecoveryCopy(locale);
+  return (
+    <section className="gx-card" dir={getLocaleDirection(locale)}>
+      {voteDelayed ? <p role="status">{copy.voteDelayed}</p> : null}
+      {failed ? <p role="alert">{copy.progressFailed}</p> : null}
+      <button type="button" className="gx-btn quiet" disabled={busy} onClick={onRecheck}>{copy.recheck}</button>
+    </section>
   );
 }
