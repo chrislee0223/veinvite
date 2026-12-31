@@ -18,6 +18,8 @@ for (const locale of ['ko', 'ar', 'ur']) {
           await page.goto(`/qa/render?scenario=member-recovery-${state}&locale=${locale}`);
           const main = page.locator('main.gx');
           await expect(main).toBeVisible();
+          // As the app does; Korean line breaks depend on it.
+          await page.evaluate((lang) => { document.documentElement.lang = lang; }, locale);
           if (state === 'vote') {
             await expect(main.getByRole('status')).toBeVisible();
             await expect(main.getByRole('button', { name: copy.recheck })).toHaveCount(0);
@@ -47,14 +49,6 @@ for (const locale of ['ko', 'ar', 'ur']) {
             const filename = `member-recovery-${state}-${theme}.png`;
             const screenshot = await page.screenshot({ fullPage: true });
             await testInfo.attach(filename, { body: screenshot, contentType: 'image/png' });
-            // Only these public, synthetic QA screenshots; chunked for review attachment.
-            if (process.env.CI) {
-              const encoded = screenshot.toString('base64');
-              for (let offset = 0; offset < encoded.length; offset += 4_000) {
-                console.log(`MEMBER_QA_IMG|${filename}|${offset}|${encoded.slice(offset, offset + 4_000)}`);
-              }
-              console.log(`MEMBER_QA_END|${filename}|${encoded.length}`);
-            }
           }
           if (state === 'sync') {
             await main.getByRole('button', { name: copy.recheck }).click();

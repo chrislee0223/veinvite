@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { fetchWithin } from '../src/lib/fetchWithin.ts';
 import { claimWithLostAnswerRetry, createProgressReconciler, createMissionReadRecovery, createVoteSubmissionGate } from '../src/lib/memberScreenRecovery.ts';
@@ -71,8 +72,8 @@ test('shared sync queues only one vote check, counts two failures, clears on suc
   });
   request();
   request();
-  request(true);
-  request(true);
+  request('manual');
+  request('manual');
   assert.equal(answers.length, 1);
   answers[0].reject(new Error('temporary'));
   await turn();
@@ -82,8 +83,8 @@ test('shared sync queues only one vote check, counts two failures, clears on suc
   answers[1].reject(new Error('temporary'));
   await turn();
   assert.equal(states.at(-1).failed, true);
-  request(true);
-  request(true);
+  request('manual');
+  request('manual');
   t.mock.timers.tick(16_000);
   assert.equal(answers.length, 3);
   answers[2].resolve();
@@ -92,6 +93,34 @@ test('shared sync queues only one vote check, counts two failures, clears on suc
   controller.abort();
   t.mock.timers.tick(60_000);
   assert.equal(answers.length, 3);
+});
+
+test('a confirmed vote waits only for the resume cooldown, also after a queued press', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  const controller = new AbortController();
+  let count = 0;
+  const request = createProgressReconciler({ cooldownMs: 5_000, signal: controller.signal,
+    sync: async () => { count++; }, onState: () => {},
+  });
+  request();
+  await turn();
+  request('manual');
+  request('vote');
+  t.mock.timers.tick(4_999);
+  assert.equal(count, 1);
+  t.mock.timers.tick(1);
+  await turn();
+  assert.equal(count, 2);
+  t.mock.timers.tick(60_000);
+  assert.equal(count, 2);
+  controller.abort();
+});
+
+test('a wallet change during a claim leaves the waiting screen on both invite pages', () => {
+  for (const file of ['InviteeClient', 'PermanentReferralClient']) {
+    const source = readFileSync(new URL(`../src/components/${file}.tsx`, import.meta.url), 'utf8');
+    assert.match(source, /claimController\.current\.abort\(\);[\s\S]{0,60}current = null;\s*setStep\(\(current\) => current === 'checking' \? 'wallet' : current\);/u);
+  }
 });
 
 test('ambiguous claim is sent at most twice and the recovered reply is returned', async (t) => {

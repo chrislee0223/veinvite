@@ -386,7 +386,13 @@ export function PermanentReferralClient({
   };
 
   const claimController = useRef<AbortController | null>(null);
-  useEffect(() => () => claimController.current?.abort(), [referralKey, wallet]);
+  // A wallet that changes mid-claim cancels it. Leave the waiting screen, which nothing else would end.
+  useEffect(() => () => {
+    if (!claimController.current) return;
+    claimController.current.abort();
+    claimController.current = null;
+    setStep((current) => current === 'checking' ? 'wallet' : current);
+  }, [referralKey, wallet]);
 
   const claim = async () => {
     if (!wallet) {

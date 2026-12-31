@@ -17,7 +17,7 @@ import {
 } from '@vechain/vechain-kit';
 
 import { fetchWithin } from '@/lib/fetchWithin';
-import { ClaimBodyUnreadable, claimWithLostAnswerRetry, createProgressReconciler } from '@/lib/memberScreenRecovery';
+import { ClaimBodyUnreadable, claimWithLostAnswerRetry, createProgressReconciler, type ProgressCheck } from '@/lib/memberScreenRecovery';
 import { takeEarlyInvite } from '@/lib/invitePagePrefetch';
 import { Brand } from './Brand';
 import { GameIcon, GameScreen } from './game/GameUi';
@@ -27,6 +27,7 @@ import { InviteLandingV2 } from './InviteLandingV2';
 import { LanguageSelectV2 } from './LanguageSelectV2';
 import { useActiveWallet } from './WalletControl';
 import { INVITEE_COPY } from '@/lib/i18n/inviteeCopy';
+import { REFERRAL_LINK_COPY } from '@/lib/i18n/referralLinkCopy';
 import {
   LANGUAGE_STORAGE_KEY,
   getLocaleDirection,
@@ -34,6 +35,7 @@ import {
   localeFromLanguageTag,
   resolveBrowserLocale,
   type Locale,
+  type SupportedLocale,
 } from '@/lib/i18n/locales';
 import {
   reportProductAnalyticsEvent,
@@ -186,14 +188,21 @@ export function InviteeClient({ code }: { code: string }) {
   const [initialReadFailed, setInitialReadFailed] = useState(false);
   const walletRef = useRef<string | null>(wallet);
   const claimController = useRef<AbortController | null>(null);
-  const syncRequest = useRef<(afterVote?: boolean) => void>(() => {});
+  const syncRequest = useRef<(kind?: ProgressCheck) => void>(() => {});
   const [syncState, setSyncState] = useState({ busy: false, failed: false });
   const [claimRetryable, setClaimRetryable] = useState(false);
-  useEffect(() => () => claimController.current?.abort(), [code, wallet]);
+  // A wallet that changes mid-claim cancels it. Leave the waiting screen, which nothing else would end.
+  useEffect(() => () => {
+    if (!claimController.current) return;
+    claimController.current.abort();
+    claimController.current = null;
+    setStep((current) => current === 'checking' ? 'wallet' : current);
+  }, [code, wallet]);
 
   walletRef.current = wallet;
 
   const t = INVITEE_COPY[locale];
+  const retryLabel = (REFERRAL_LINK_COPY[locale as SupportedLocale] ?? REFERRAL_LINK_COPY.en).retry;
   const newUsersOnly = useContext(PreviewV2);
   const demoMode = process.env.NEXT_PUBLIC_DEMO_MODE === 'true';
 
@@ -626,11 +635,11 @@ export function InviteeClient({ code }: { code: string }) {
             className="gx-btn"
             onClick={() => window.location.reload()}
           >
-            {t.tryAgain}
+            {retryLabel}
           </button>
         )}
         {!initialReadFailed && claimRetryable && errorCode === 'eligibility' && (
-          <button type="button" className="gx-btn" onClick={() => void claim()}>{t.tryAgain}</button>
+          <button type="button" className="gx-btn" onClick={() => void claim()}>{retryLabel}</button>
         )}
         <Link className="gx-btn quiet" href="/">{t.home}</Link>
       </Centered>
@@ -705,10 +714,10 @@ export function InviteeClient({ code }: { code: string }) {
               flowKey: 'legacy_invite',
             });
           }}
-          onVoted={() => syncRequest.current(true)}
+          onVoted={() => syncRequest.current('vote')}
           syncFailed={syncState.failed}
           syncBusy={syncState.busy}
-          onRecheck={() => syncRequest.current(true)}
+          onRecheck={() => syncRequest.current('manual')}
         />
         {!completed && demoMode ? (
           <button type="button" className="gx-btn quiet" onClick={() => void completeMissions()}>{t.demoComplete}</button>

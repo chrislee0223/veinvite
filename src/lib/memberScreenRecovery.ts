@@ -21,7 +21,10 @@ export async function claimWithLostAnswerRetry(
   }
 }
 
-/** A single active reconciliation; a confirmed vote may request one trailing read. */
+/** 'vote' is read as soon as the resume cooldown allows; only button presses are paced. */
+export type ProgressCheck = 'auto' | 'vote' | 'manual';
+
+/** A single active reconciliation; a confirmed vote or a press may request one trailing read. */
 export function createProgressReconciler({
   sync, onState, cooldownMs, signal,
 }: {
@@ -33,37 +36,38 @@ export function createProgressReconciler({
   let syncInFlight = false;
   let lastSyncAt = -Infinity;
   let failures = 0;
-  let queuedVote = false;
+  let queued: 'vote' | 'manual' | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
   // Preserve the resume cooldown. Manual checks are paced, and all sources
   // share a rolling budget below the server's 240/hour limit.
   const starts: number[] = [];
-  const nextDelay = (manual: boolean) => {
+  const nextDelay = (kind: ProgressCheck) => {
     const now = Date.now();
     while (starts.length && starts[0] <= now - 3_600_000) starts.shift();
-    const spacing = manual ? Math.max(cooldownMs, 16_000) : cooldownMs;
+    const spacing = kind === 'manual' ? Math.max(cooldownMs, 16_000) : cooldownMs;
     return Math.max(0, lastSyncAt + spacing - now,
       starts.length >= 239 ? starts[0] + 3_600_001 - now : 0);
   };
   const emit = () => {
-    if (!signal.aborted) onState({ busy: syncInFlight || queuedVote, failed: failures >= 2 });
+    if (!signal.aborted) onState({ busy: syncInFlight || queued !== null, failed: failures >= 2 });
   };
-  const request = (afterVote = false) => {
+  const request = (kind: ProgressCheck = 'auto') => {
     if (signal.aborted) return;
-    const delay = nextDelay(afterVote);
+    const delay = nextDelay(kind);
     if (syncInFlight || delay > 0) {
-      if (afterVote) {
-        queuedVote = true;
+      if (kind !== 'auto' && queued !== 'vote') {
+        queued = kind;
         emit();
-        if (!syncInFlight && timer === undefined) {
-          timer = setTimeout(() => { timer = undefined; request(true); }, delay);
+        if (!syncInFlight) {
+          clearTimeout(timer);
+          timer = setTimeout(() => { timer = undefined; request(kind); }, delay);
         }
       }
       return;
     }
     clearTimeout(timer);
     timer = undefined;
-    queuedVote = false;
+    queued = null;
     syncInFlight = true;
     lastSyncAt = Date.now();
     starts.push(lastSyncAt);
@@ -77,7 +81,11 @@ export function createProgressReconciler({
       } finally {
         syncInFlight = false;
         if (signal.aborted) return;
-        if (queuedVote) request(true);
+        if (queued) {
+          const next = queued;
+          queued = null;
+          request(next);
+        }
         emit();
       }
     })();
