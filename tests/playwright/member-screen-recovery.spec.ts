@@ -44,7 +44,22 @@ for (const locale of ['ko', 'ar', 'ur']) {
             await expect(recheck).toHaveCSS('direction', locale === 'ko' ? 'ltr' : 'rtl');
           }
           if (locale === 'ko' && width === 360) {
-            await testInfo.attach(`member-recovery-${state}-${theme}.png`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
+            const filename = `member-recovery-${state}-${theme}.png`;
+            const screenshot = await page.screenshot({ fullPage: true });
+            await testInfo.attach(filename, { body: screenshot, contentType: 'image/png' });
+            // Only these public, synthetic QA screenshots; chunked for review attachment.
+            if (process.env.CI) {
+              const encoded = screenshot.toString('base64');
+              for (let offset = 0; offset < encoded.length; offset += 4_000) {
+                console.log(`MEMBER_QA_IMG|${filename}|${offset}|${encoded.slice(offset, offset + 4_000)}`);
+              }
+              console.log(`MEMBER_QA_END|${filename}|${encoded.length}`);
+            }
+          }
+          if (state === 'sync') {
+            await main.getByRole('button', { name: copy.recheck }).click();
+            await page.clock.fastForward(16_100);
+            await expect(main.getByText(copy.progressFailed)).toHaveCount(0);
           }
           if (state === 'vote') {
             await main.getByRole('button', { name: copy.recheck }).click();
@@ -55,3 +70,16 @@ for (const locale of ['ko', 'ar', 'ur']) {
     }
   }
 }
+
+test('ballot timeout falls back to official vote; resume loads a ballot and retains it on a later null', async ({ page }) => {
+  await page.clock.install();
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto('/qa/render?scenario=member-recovery-ballot&locale=ko');
+  await expect(page.locator('main.gx .gx-card[aria-busy="true"]')).toBeVisible();
+  await page.clock.fastForward(10_100);
+  await expect(page.locator('main.gx a[href="https://governance.vebetterdao.org/allocations"]')).toBeVisible();
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(page.locator('main.gx .gx-ballot')).toBeVisible();
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(page.locator('main.gx .gx-ballot')).toBeVisible();
+});

@@ -71,6 +71,7 @@ type LegacyFixture = {
   claimMode: ClaimMode;
   initialFailure: InitialFailure;
   syncFailure?: boolean;
+  ballotRecovery?: boolean;
 };
 
 const CODE = 'QALEGACY01';
@@ -325,6 +326,7 @@ function createQaFetch(
   withBallot: boolean,
 ): typeof window.fetch {
   let syncs = 0;
+  let ballotReads = 0;
   return async (input, init) => {
     const rawUrl =
       typeof input === 'string'
@@ -357,6 +359,13 @@ function createQaFetch(
     }
 
     if (url.pathname === '/api/invites/mine/ballot') {
+      if (fixture.ballotRecovery) {
+        ballotReads++;
+        if (ballotReads === 1) return new Promise<Response>((_, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(new DOMException('QA timeout', 'AbortError')), { once: true });
+        });
+        if (ballotReads > 2) return jsonResponse({ ballot: null });
+      }
       return jsonResponse({ ballot: withBallot ? QA_BALLOT : null });
     }
 
@@ -371,10 +380,11 @@ export function QaLegacyInviteStateHarness({
 }: {
   stateId: QaLegacyInviteStateId;
   locale: SupportedLocale;
-  recovery?: 'sync' | 'claim';
+  recovery?: 'sync' | 'claim' | 'ballot';
 }) {
   const fixture = useMemo(() => {
     const base = fixtureForState(stateId);
+    if (recovery === 'ballot') return { ...base, ballotRecovery: true };
     if (recovery === 'sync') return { ...base, syncFailure: true };
     if (recovery === 'claim') return { ...base, claimMode: 'transport' as const };
     return base;

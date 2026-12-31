@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fetchWithin } from '../src/lib/fetchWithin.ts';
-import { claimWithLostAnswerRetry, createProgressReconciler, createMissionReadRecovery } from '../src/lib/memberScreenRecovery.ts';
+import { claimWithLostAnswerRetry, createProgressReconciler, createMissionReadRecovery, createVoteSubmissionGate } from '../src/lib/memberScreenRecovery.ts';
 import { fetchWalletProof, readWalletSessionAfterProof, submitWalletProofOnce, WalletProofDeliveryInterrupted } from '../src/lib/walletPostSign.ts';
 import { createWalletAuthenticationGeneration, setActiveWalletAuthentication, clearActiveWalletAuthentication, setWalletSigning, walletSigningSince } from '../src/lib/walletAuthenticationCoordinator.ts';
 import { memberRecoveryCopy } from '../src/lib/i18n/game/memberRecoveryCopy.ts';
@@ -214,4 +214,27 @@ test('claim timeout is 60 seconds per try and cancellation does not retry', asyn
   controller.abort();
   await assert.rejects(cancelled, { name: 'AbortError' });
   assert.equal(count, 3);
+});
+
+test('only one vote starts across rapid taps and manual progress checks do not reopen the submission', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  const gate = createVoteSubmissionGate();
+  let transactions = 0, checks = 0;
+  const clickVote = () => { if (gate.begin()) transactions++; };
+  clickVote();
+  clickVote();
+  const controller = new AbortController();
+  const recheck = createProgressReconciler({ cooldownMs: 5_000, signal: controller.signal,
+    sync: async () => { checks++; }, onState() {},
+  });
+  t.mock.timers.tick(20_000);
+  recheck(true);
+  recheck(true);
+  await turn();
+  t.mock.timers.tick(16_000);
+  await turn();
+  clickVote();
+  assert.equal(transactions, 1);
+  assert.equal(checks, 2);
+  controller.abort();
 });

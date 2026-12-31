@@ -119,3 +119,16 @@ export function createMissionReadRecovery({
     resume: () => { if (failures >= 3) void run(); },
   };
 }
+
+/** Lock immediately, before React can render the disabled vote button. */
+export function createVoteSubmissionGate() {
+  let locked = false;
+  return {
+    begin: () => {
+      if (locked) return false;
+      locked = true;
+      return true;
+    },
+    failed: () => { locked = false; },
+  };
+}

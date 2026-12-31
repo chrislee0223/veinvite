@@ -60,10 +60,12 @@ export function MyMission({ wallet, locale }: { wallet: string; locale: Locale }
     recovery.start();
     document.addEventListener('visibilitychange', resume);
     window.addEventListener('pageshow', resume);
+    window.addEventListener('focus', resume);
     return () => {
       controller.abort();
       document.removeEventListener('visibilitychange', resume);
       window.removeEventListener('pageshow', resume);
+      window.removeEventListener('focus', resume);
     };
   }, [wallet]);
 

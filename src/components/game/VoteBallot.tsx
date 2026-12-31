@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AppPicker } from './AppPicker';
 import { GameIcon } from './GameUi';
 import { fetchWithin } from '@/lib/fetchWithin';
+import { createVoteSubmissionGate } from '@/lib/memberScreenRecovery';
 import { voteCopy } from '@/lib/i18n/game/voteCopy';
 import type { Locale } from '@/lib/i18n/locales';
 import type { Ballot } from '@/lib/vebetter/ballot';
@@ -77,7 +78,7 @@ export function VoteBallot({ ballot, wallet, locale, official, onOpen, onVoted, 
   const [chosen, setChosen] = useState<string[]>(ballot.chosen);
   const [step, setStep] = useState<'choose' | 'sign' | 'sent' | 'failed'>('choose');
 
-  const submission = useRef(false);
+  const submission = useRef(createVoteSubmissionGate());
 
 
   const transaction = useSendTransaction({
@@ -86,15 +87,14 @@ export function VoteBallot({ ballot, wallet, locale, official, onOpen, onVoted, 
       setStep('sent');
       onVoted();
     },
-    onTxFailedOrCancelled: () => { submission.current = false; setStep('failed'); },
+    onTxFailedOrCancelled: () => { submission.current.failed(); setStep('failed'); },
   });
 
   const names = chosen.map((id) => ballot.apps.find((app) => app.id === id)?.name ?? '').filter(Boolean);
   const busy = step === 'sign' || step === 'sent';
 
   const vote = async () => {
-    if (busy || submission.current || names.length < 1) return;
-    submission.current = true;
+    if (busy || names.length < 1 || !submission.current.begin()) return;
     onOpen();
     setStep('sign');
     try {
@@ -106,7 +106,7 @@ export function VoteBallot({ ballot, wallet, locale, official, onOpen, onVoted, 
         powerWei: ballot.powerWei,
       })]);
     } catch {
-      submission.current = false;
+      submission.current.failed();
       setStep('failed');
     }
   };

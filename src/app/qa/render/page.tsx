@@ -25,6 +25,7 @@ export default async function QaRenderPage({ searchParams }: QaRenderPageProps) 
   if (process.env.VEINVITE_QA_STUDIO === 'true') {
     if (params.scenario === 'member-recovery-vote') return <QaVoteRecovery locale={locale} />;
     if (params.scenario === 'member-recovery-sync') return <QaLegacyInviteStateHarness locale={locale} stateId="LEG-MISSION-0-3" recovery="sync" />;
+    if (params.scenario === 'member-recovery-ballot') return <QaLegacyInviteStateHarness locale={locale} stateId="LEG-VOTE-READY" recovery="ballot" />;
     if (params.scenario === 'member-recovery-claim') return <QaLegacyInviteStateHarness locale={locale} stateId="LEG-ELIGIBILITY-CHECKING" recovery="claim" />;
   }
   if(process.env.VEINVITE_QA_STUDIO==='true' && params.scenario==='pool-watch-v2'){
