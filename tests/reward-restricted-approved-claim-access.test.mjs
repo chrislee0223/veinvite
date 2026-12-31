@@ -12,6 +12,8 @@ test('restriction screen exposes only already-approved reward Claim actions', as
     'utf8',
   );
 
+  const submission = await readFile('src/lib/rewards/legacyRewardClaimSubmission.ts', 'utf8');
+
   assert.match(
     gate,
     /permanent \? \(\s*<RestrictedApprovedRewardClaims/u,
@@ -26,11 +28,11 @@ test('restriction screen exposes only already-approved reward Claim actions', as
   );
   assert.match(
     panel,
-    /fetch\('\/api\/rewards\/claims'/u,
+    /await submitLegacyRewardClaim\(\s*action\.inviteCode,/u,
   );
   assert.match(
-    panel,
-    /inviteCode: action\.inviteCode/u,
+    submission,
+    /fetchWithin\(LEGACY_CLAIM_TIMEOUT_MS, '\/api\/rewards\/claims'[\s\S]*?method: 'POST'[\s\S]*?JSON\.stringify\(\{ inviteCode \}\)/u,
   );
 });
 
