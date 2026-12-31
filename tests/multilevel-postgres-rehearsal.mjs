@@ -617,7 +617,7 @@ if(process.env.GITHUB_ACTIONS==='true' && process.env.PGUSER==='postgres' && pro
   assert.equal(sql(`SELECT public.multilevel_preview_commit_send_v2('testnet','${initial.key}','${initial.lease}','${tx}','0xab','${op}','${h}',7);`),'JOURNALED');
   sql(`UPDATE veinvite_multilevel_staging.transfer_work_v2 SET due=clock_timestamp()-interval '1 second' WHERE id='${initial.key}';`);
   const check=JSON.parse(sql("SELECT public.multilevel_preview_take_transfer_v2('testnet','CHECK');"));
-  assert.equal(sql(`SELECT public.multilevel_preview_payout_observe_v2('testnet','${check.key}','${check.lease}','${tx}','REVERTED',9,8);`),'READY');
+  assert.equal(sql(`SELECT public.multilevel_preview_payout_observe_v2('testnet','${check.key}','${check.lease}',gen_random_uuid(),'${tx}','REVERTED',9,8);`),'READY');
   const replacement=letter=>`SELECT public.multilevel_preview_payout_retry_v2('testnet','${check.key}','${check.lease}','${tx}','0x${letter.repeat(64)}','0xcd','${op}','${h}',10);`;
   const recoverySession=()=>{
     const client=spawn('psql',localArgs,{env:{...process.env,PSQL_STREAM:'1'},stdio:['pipe','pipe','inherit'],timeout:15000});

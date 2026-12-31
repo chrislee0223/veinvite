@@ -1,5 +1,5 @@
 import 'server-only';
-import {createHash} from 'node:crypto';
+import {createHash,randomUUID} from 'node:crypto';
 import {Address, Hex, Transaction} from '@vechain/sdk-core';
 import {ThorClient} from '@vechain/sdk-network';
 import {Interface} from 'ethers';
@@ -87,10 +87,11 @@ type Step={state:string;round:number};
 async function checkDelay(network:string) {
   const result=await rpc('multilevel_preview_payment_watch_v2',{p_network:network});
   if(!Array.isArray(result?.raised)||!Array.isArray(result?.resolved)) throw new Error('ALARM_LEDGER_FAILED');
-  if(result.raised.includes('PAYMENT_DELAY')) {
-    console.warn('VeInvite preview worker alerts',['PAYMENT_DELAY']);
+  const raised=result.raised.filter((code:unknown)=>code==='PAYMENT_DELAY'||code==='PAYOUT_RECOVERY_STOPPED');
+  if(raised.length) {
+    console.warn('VeInvite preview worker alerts',raised);
     const {notifyOperator}=await import('@/lib/monitoring/operatorAlert');
-    await notifyOperator(['PAYMENT_DELAY']);
+    await notifyOperator(raised);
   }
   if(result.resolved.includes('PAYMENT_DELAY')) console.info('VeInvite preview worker recovered',['PAYMENT_DELAY']);
   return 'IDLE';
@@ -105,11 +106,11 @@ const PASS_MS=40_000;
 const PASS_ITEMS=20;
 
 /** One of two parallel slots. It ends when nothing is due, on any problem, and after one slow-round payment. */
-async function runSlot(lane:Lane,until:number) {
+async function runSlot(lane:Lane,until:number,execution:string) {
   const states:string[]=[];
   for(let i=0;i<PASS_ITEMS&&Date.now()<until;i++) {
     let step:Step;
-    try { step=await advanceOne(lane); } catch { step={state:'TRANSFER_REVIEW_REQUIRED',round:0}; }
+    try { step=await advanceOne(lane,execution); } catch { step={state:'TRANSFER_REVIEW_REQUIRED',round:0}; }
     states.push(step.state);
     if(step.state==='IDLE'||BLOCKED.includes(step.state)) break;
     // Checking moves no money, so it is never slowed. Otherwise waiting payments would hold up newer ones.
@@ -122,10 +123,11 @@ async function runSlot(lane:Lane,until:number) {
 export async function sendClaimNow(round:number,pause=()=>new Promise<void>(done=>setTimeout(done,12_000))) {
   if(round<FAST_FROM_ROUND||!transferContext()?.grouped) return;
   try {
-    if((await advanceOne('SEND')).state!=='WAITING_FINALITY') return;
+    const execution=randomUUID();
+    if((await advanceOne('SEND',execution)).state!=='WAITING_FINALITY') return;
     // One block later the payment is on the chain, and the wallet card and the ranking can show it.
     await pause();
-    await advanceOne('CHECK');
+    await advanceOne('CHECK',execution);
   } catch { console.warn('VeInvite claim left to the scheduled pass'); }
 }
 
@@ -136,9 +138,9 @@ export async function advanceTestnetTransfers() {
   const context=transferContext();
   if(!context) return 'DISABLED';
   if(!context.grouped) return advanceTestnetClaim();
-  const until=Date.now()+PASS_MS;
+  const until=Date.now()+PASS_MS,execution=randomUUID();
   const attempts=await Promise.allSettled([
-    runSlot('SEND',until),runSlot('SEND',until),runSlot('CHECK',until),runSlot('CHECK',until),checkDelay(context.network),
+    runSlot('SEND',until,execution),runSlot('SEND',until,execution),runSlot('CHECK',until,execution),runSlot('CHECK',until,execution),checkDelay(context.network),
   ]);
   const results=attempts.flatMap(a=>a.status==='fulfilled'?a.value:'TRANSFER_REVIEW_REQUIRED');
   for(const blocked of BLOCKED) {
@@ -152,7 +154,7 @@ export async function advanceTestnetClaim(lane:Lane='SEND') {
   return (await advanceOne(lane)).state;
 }
 
-async function advanceOne(lane:Lane):Promise<Step> {
+async function advanceOne(lane:Lane,execution:string=randomUUID()):Promise<Step> {
   const context=transferContext();
   if(!context) return {state:'DISABLED',round:0};
   const {grouped,network}=context;
@@ -160,10 +162,10 @@ async function advanceOne(lane:Lane):Promise<Step> {
     ? await rpc('multilevel_preview_take_transfer_v2',{p_network:network,p_lane:lane})
     : await rpc('multilevel_preview_next_transfer_v1',{p_network:network})) as Transfer|null;
   if (!item) return {state:'IDLE',round:0};
-  if (!grouped) return {state:await processTransfer(item,context),round:item.round};
+  if (!grouped) return {state:await processTransfer(item,context,execution),round:item.round};
   if (!item.lease || item.state!==(lane==='SEND'?'READY':'SUBMITTED')) throw new Error('Invalid transfer lease');
   try {
-    return {state:await processTransfer(item,context),round:item.round};
+    return {state:await processTransfer(item,context,execution),round:item.round};
   } finally {
     // A receipt deletes its own work. If release fails, the lease still expires.
     await rpc('multilevel_preview_release_transfer_v2',{p_network:network,p_key:item.key,p_lease:item.lease});
@@ -188,7 +190,7 @@ async function payoutAlert(code:'PAYOUT_GAS_LOW'|'PAYOUT_RECOVERY_STOPPED') {
   await notifyOperator([code]);
 }
 
-async function processTransfer(item:Transfer,context:Context) {
+async function processTransfer(item:Transfer,context:Context,execution:string) {
   const {network,config,grouped}=context;
   if (!Number.isSafeInteger(item.round)||item.round<1||!item.key||
       !/^0x[0-9a-f]{40}$/.test(item.wallet)||/^0x0{40}$/.test(item.wallet)||
@@ -239,7 +241,7 @@ async function processTransfer(item:Transfer,context:Context) {
       const proof=await readPayoutRecoveryEvidence(config.nodeUrl,item.tx,expiry);
       if (proof.kind==='REVERTED'||proof.kind==='EXPIRED') {
         const decision=await rpc('multilevel_preview_payout_observe_v2',{p_network:network,p_key:item.key,
-          p_lease:item.lease,p_tx:item.tx,p_reason:proof.kind,p_finalized:proof.finalized,p_boundary:proof.boundary});
+          p_lease:item.lease,p_execution:execution,p_tx:item.tx,p_reason:proof.kind,p_finalized:proof.finalized,p_boundary:proof.boundary});
         if (decision==='HALTED') {
           await payoutAlert('PAYOUT_RECOVERY_STOPPED');
           return 'TRANSFER_REVIEW_REQUIRED';

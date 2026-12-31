@@ -32,11 +32,11 @@ CREATE TABLE veinvite_multilevel_staging.payout_attempts_v2(
 INSERT INTO veinvite_multilevel_staging.payout_attempts_v2
  SELECT id,1,tx,raw,signer,hash,checkpoint FROM veinvite_multilevel_staging.journal_v2;
 CREATE TABLE veinvite_multilevel_staging.payout_observations_v2(
- id uuid NOT NULL,seq integer NOT NULL,lease uuid NOT NULL,
+ id uuid NOT NULL,seq integer NOT NULL,lease uuid NOT NULL,execution uuid NOT NULL,
  reason text NOT NULL CHECK(reason IN ('EXPIRED','REVERTED')),
  finalized bigint NOT NULL,boundary bigint NOT NULL,
  observed timestamptz NOT NULL DEFAULT clock_timestamp(),
- PRIMARY KEY(id,seq,lease),
+ PRIMARY KEY(id,seq,lease), UNIQUE(id,seq,execution),
  FOREIGN KEY(id,seq) REFERENCES veinvite_multilevel_staging.payout_attempts_v2,
  CHECK(boundary>0 AND (reason='EXPIRED' AND finalized>boundary OR reason='REVERTED' AND finalized>=boundary))
 );
@@ -96,20 +96,23 @@ CREATE FUNCTION veinvite_multilevel_staging.payout_retry_ready_v2(k uuid,pos int
    o.reason='REVERTED' AND (SELECT count(*) FROM veinvite_multilevel_staging.payout_dead_v2 d
      JOIN veinvite_multilevel_staging.payout_observations_v2 p USING(id,seq,lease) WHERE d.id=k AND p.reason='REVERTED')<2
    OR o.reason='EXPIRED' AND EXISTS(SELECT FROM veinvite_multilevel_staging.payout_observations_v2 p
-    WHERE p.id=k AND p.seq=pos AND p.lease<>ticket AND p.reason=o.reason AND p.boundary=o.boundary
+    WHERE p.id=k AND p.seq=pos AND p.lease<>ticket AND p.execution<>o.execution AND p.reason=o.reason AND p.boundary=o.boundary
      AND p.finalized<=o.finalized AND p.observed<=o.observed-make_interval(secs=>least(3600,30*power(2,least(pos-1,7)))::integer))
   )
  );
 $$;
-CREATE FUNCTION public.multilevel_preview_payout_observe_v2(p_network text,p_key text,p_lease uuid,p_tx text,
+CREATE FUNCTION public.multilevel_preview_payout_observe_v2(p_network text,p_key text,p_lease uuid,p_execution uuid,p_tx text,
  p_reason text,p_finalized bigint,p_boundary bigint)
  RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
 DECLARE k uuid:=p_key::uuid; pos integer;
 BEGIN
  pos:=veinvite_multilevel_staging.lock_payout_recovery_v2(p_network,k,p_lease,p_tx);
  IF pos IS NULL THEN RETURN 'STALE'; END IF;
- INSERT INTO veinvite_multilevel_staging.payout_observations_v2(id,seq,lease,reason,finalized,boundary)
- VALUES(k,pos,p_lease,p_reason,p_finalized,p_boundary) ON CONFLICT DO NOTHING;
+ IF NOT EXISTS(SELECT FROM veinvite_multilevel_staging.current_payout_v2 a
+  WHERE a.id=k AND p_finalized>=a.checkpoint AND (p_reason<>'REVERTED' OR p_boundary>a.checkpoint))
+ THEN RETURN 'WAIT'; END IF;
+ INSERT INTO veinvite_multilevel_staging.payout_observations_v2(id,seq,lease,execution,reason,finalized,boundary)
+ VALUES(k,pos,p_lease,p_execution,p_reason,p_finalized,p_boundary) ON CONFLICT DO NOTHING;
  IF NOT FOUND THEN RETURN 'WAIT'; END IF;
  IF p_reason='REVERTED' AND (SELECT count(*) FROM veinvite_multilevel_staging.payout_dead_v2 d
     JOIN veinvite_multilevel_staging.payout_observations_v2 o USING(id,seq,lease)
@@ -161,12 +164,12 @@ REVOKE ALL ON FUNCTION veinvite_multilevel_staging.record_first_payout_v2(),
  veinvite_multilevel_staging.lock_payout_recovery_v2(text,uuid,uuid,text),
  veinvite_multilevel_staging.payout_retry_ready_v2(uuid,integer,uuid)
  FROM PUBLIC,anon,authenticated,service_role;
-REVOKE ALL ON FUNCTION public.multilevel_preview_payout_observe_v2(text,text,uuid,text,text,bigint,bigint),
+REVOKE ALL ON FUNCTION public.multilevel_preview_payout_observe_v2(text,text,uuid,uuid,text,text,bigint,bigint),
  public.multilevel_preview_payout_halt_v2(text,text,uuid,text,text),
  public.multilevel_preview_payout_retry_v2(text,text,uuid,text,text,text,text,text,bigint)
  FROM PUBLIC,anon,authenticated,service_role;
-GRANT EXECUTE ON FUNCTION public.multilevel_preview_payout_observe_v2(text,text,uuid,text,text,bigint,bigint),
- public.multilevel_preview_payout_halt_v2(text,text,uuid,text,text,text),
+GRANT EXECUTE ON FUNCTION public.multilevel_preview_payout_observe_v2(text,text,uuid,uuid,text,text,bigint,bigint),
+ public.multilevel_preview_payout_halt_v2(text,text,uuid,text,text),
  public.multilevel_preview_payout_retry_v2(text,text,uuid,text,text,text,text,text,bigint) TO service_role;
 
 CREATE FUNCTION pg_temp.payout_swap(body text,old_text text,new_text text,times integer DEFAULT 1) RETURNS text
@@ -204,7 +207,13 @@ BEGIN
  body:=replace(pg_get_functiondef('public.multilevel_preview_history_v2(text,text,bigint)'::regprocedure),chr(13),'');
  EXECUTE pg_temp.payout_swap(body,'JOIN veinvite_multilevel_staging.journal_v2 j','JOIN veinvite_multilevel_staging.current_payout_v2 j',2);
  body:=replace(pg_get_functiondef('public.multilevel_preview_alarm_v2(text,text[])'::regprocedure),chr(13),'');
- EXECUTE pg_temp.payout_swap(body,$old$'PAYMENT_DELAY','X_REVIEW'$old$,$new$'PAYMENT_DELAY','PAYOUT_GAS_LOW','PAYOUT_RECOVERY_STOPPED','X_REVIEW'$new$);
+ body:=pg_temp.payout_swap(body,$old$'PAYMENT_DELAY','X_REVIEW'$old$,$new$'PAYMENT_DELAY','PAYOUT_GAS_LOW','PAYOUT_RECOVERY_STOPPED','X_REVIEW'$new$);
+ EXECUTE pg_temp.payout_swap(body,' current_codes:=ARRAY(SELECT DISTINCT unnest(p_codes) ORDER BY 1);',
+ $new$ p_codes:=array_remove(p_codes,'PAYOUT_RECOVERY_STOPPED');
+ IF EXISTS(SELECT FROM veinvite_multilevel_staging.payout_halts_v2 h
+   JOIN veinvite_multilevel_staging.transfers_v2 t USING(id) WHERE t.network=p_network)
+ THEN p_codes:=array_append(p_codes,'PAYOUT_RECOVERY_STOPPED'); END IF;
+ current_codes:=ARRAY(SELECT DISTINCT unnest(p_codes) ORDER BY 1);$new$);
 END $edit$;
 DROP FUNCTION pg_temp.payout_swap(text,text,text,integer);
 COMMIT;
