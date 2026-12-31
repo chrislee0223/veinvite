@@ -4,7 +4,7 @@ DO $exercise$
 DECLARE
  net text:='testnet'; who text:='0x'||repeat('3',40); op text:='0x'||repeat('a',40);
  h text:=repeat('6',64); job jsonb; k uuid; ticket uuid; execution uuid:=gen_random_uuid(); old_tx text; next_tx text;
- ts bigint:=floor(extract(epoch FROM now()-interval '1 hour')); n integer;
+ ts bigint:=floor(extract(epoch FROM now()-interval '1 hour')); n integer; first_receipt text; repeated_receipt text;
 BEGIN
  INSERT INTO veinvite_multilevel_staging.wallet_rounds_v2 VALUES(net,992251,now()-interval '1 day',now()+interval '1 day');
  INSERT INTO veinvite_multilevel_staging.wallet_claims_v2(network,round_id,wallet,gross,deducted,base,held,breakdown)
@@ -47,10 +47,11 @@ BEGIN
   PERFORM public.multilevel_preview_confirm_transfer_v2(net,k::text,old_tx,op,who,'54',h,9,60,ts);
   RAISE EXCEPTION 'OLD_RECEIPT_ACCEPTED';
  EXCEPTION WHEN no_data_found THEN NULL; END;
- IF public.multilevel_preview_confirm_transfer_v2(net,k::text,next_tx,op,who,'54',h,51,60,ts)<>'CONFIRMED'
- OR public.multilevel_preview_confirm_transfer_v2(net,k::text,next_tx,op,who,'54',h,51,60,ts)<>'ALREADY_CONFIRMED'
+ first_receipt:=public.multilevel_preview_confirm_transfer_v2(net,k::text,next_tx,op,who,'54',h,51,60,ts);
+ repeated_receipt:=public.multilevel_preview_confirm_transfer_v2(net,k::text,next_tx,op,who,'54',h,51,60,ts);
+ IF first_receipt IS DISTINCT FROM 'CONFIRMED' OR repeated_receipt IS DISTINCT FROM 'ALREADY_CONFIRMED'
  OR (SELECT count(*) FROM veinvite_multilevel_staging.receipts_v2 WHERE id=k)<>1
- THEN RAISE EXCEPTION 'WRONG_RECEIPT'; END IF;
+ THEN RAISE EXCEPTION 'WRONG_RECEIPT % % %',first_receipt,repeated_receipt,(SELECT count(*) FROM veinvite_multilevel_staging.receipts_v2 WHERE id=k); END IF;
  IF public.multilevel_preview_history_v2(net,who,NULL)#>>'{rows,0,tx}' IS DISTINCT FROM next_tx
  THEN RAISE EXCEPTION 'WRONG_HISTORY'; END IF;
  -- Exercise the X transfer lane using a synthetic queued amount.

@@ -142,7 +142,8 @@ CREATE FUNCTION public.multilevel_preview_payout_retry_v2(p_network text,p_key t
 DECLARE k uuid:=p_key::uuid; pos integer;
 BEGIN
  -- The live bridge installs pause_v1. Preserve its emergency guard in both initial and replacement sends.
- IF p_network='mainnet' AND to_regprocedure('veinvite_multilevel_staging.pause_v1(boolean)') IS NOT NULL THEN
+ IF p_network='mainnet' AND (to_regprocedure('veinvite_multilevel_staging.pause_v1(boolean)') IS NOT NULL
+ OR EXISTS(SELECT FROM veinvite_multilevel_staging.policy_control WHERE production_activated_at IS NOT NULL)) THEN
   IF NOT EXISTS(SELECT FROM public.reward_runtime_config WHERE id=1 AND mainnet_funded_rewards_enabled AND NOT emergency_rewards_paused)
   THEN RAISE EXCEPTION 'EMERGENCY_REWARD_PAUSE'; END IF;
  END IF;
