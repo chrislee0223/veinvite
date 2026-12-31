@@ -583,6 +583,48 @@ execFileSync('psql',localArgs,{input:identitySchema,stdio:['pipe','inherit','inh
 execFileSync('psql',localArgs,{input:readFileSync(new URL('../supabase/migrations/20261021124100_reward_x_promotion_oauth_proofs.sql',import.meta.url),'utf8'),stdio:['pipe','inherit','inherit']});
 const payoutMigration=staged('20270105_multilevel_payout_recovery_preview_v2');
 const exercisePayout=()=>{
+  // Rehearse migration with an already-paid and an in-flight original journal, then roll it all back.
+  const historical=`BEGIN;
+    INSERT INTO veinvite_multilevel_staging.wallet_rounds_v2 VALUES('testnet',992250,now()-interval '1 day',now()+interval '1 day');
+    INSERT INTO veinvite_multilevel_staging.wallet_claims_v2(network,round_id,wallet,gross,deducted,base,held,breakdown)
+    SELECT 'testnet',992250,'0x'||repeat(i,40),60,0,54,6,
+      '[{"category":"onboarding","baseClaimWei":"54","xShareHeldWei":"6"}]'::jsonb FROM unnest(ARRAY['e','f']) i;
+    UPDATE veinvite_multilevel_staging.wallet_claims_v2 SET requested=now()-interval '1 hour'
+     WHERE network='testnet' AND round_id=992250;
+    DO $$ DECLARE job jsonb; i integer; tx text; op text:='0x'||repeat('d',40); h text:=repeat('c',64);
+    BEGIN
+      FOR i IN 1..2 LOOP
+        job:=public.multilevel_preview_take_transfer_v2('testnet','SEND');
+        tx:='0x'||repeat(i::text,64);
+        IF public.multilevel_preview_commit_send_v2('testnet',job->>'key',(job->>'lease')::uuid,tx,'0xab',op,h,7)<>'JOURNALED'
+        THEN RAISE EXCEPTION 'HISTORICAL_JOURNAL_FAILED'; END IF;
+        IF i=1 THEN
+          PERFORM public.multilevel_preview_confirm_transfer_v2('testnet',job->>'key',tx,op,job->>'wallet',
+            '54',h,8,9,floor(extract(epoch FROM now()-interval '1 minute'))::bigint);
+        END IF;
+      END LOOP;
+    END $$;
+    ${payoutMigration.replace(/^BEGIN;\s*$/m,'').replace(/^COMMIT;\s*$/m,'')}
+    DO $$ DECLARE job jsonb; k uuid;
+    BEGIN
+      IF (SELECT count(*) FROM veinvite_multilevel_staging.payout_attempts_v2 a
+           JOIN veinvite_multilevel_staging.transfers_v2 t USING(id) WHERE t.round_id=992250)<>2
+        OR EXISTS(SELECT FROM veinvite_multilevel_staging.payout_attempts_v2 a
+           JOIN veinvite_multilevel_staging.journal_v2 j USING(id)
+           WHERE a.seq<>1 OR (a.tx,a.raw,a.signer,a.hash,a.checkpoint) IS DISTINCT FROM (j.tx,j.raw,j.signer,j.hash,j.checkpoint))
+        OR (SELECT count(*) FROM veinvite_multilevel_staging.receipts_v2 r
+           JOIN veinvite_multilevel_staging.transfers_v2 t USING(id) WHERE t.round_id=992250)<>1
+      THEN RAISE EXCEPTION 'HISTORICAL_PAYOUT_CHANGED'; END IF;
+      SELECT w.id INTO STRICT k FROM veinvite_multilevel_staging.transfer_work_v2 w
+       JOIN veinvite_multilevel_staging.transfers_v2 t USING(id) WHERE t.round_id=992250;
+      UPDATE veinvite_multilevel_staging.transfer_work_v2 SET due=clock_timestamp()-interval '1 second' WHERE id=k;
+      job:=public.multilevel_preview_take_transfer_v2('testnet','CHECK');
+      IF job->>'key' IS DISTINCT FROM k::text OR job->>'tx' IS DISTINCT FROM '0x'||repeat('2',64)
+       OR job->>'raw' IS DISTINCT FROM '0xab' OR job->'priorAttempts' IS DISTINCT FROM '[]'::jsonb
+      THEN RAISE EXCEPTION 'HISTORICAL_PENDING_NOT_RECOVERED'; END IF;
+    END $$; ROLLBACK;`;
+  execFileSync('psql',localArgs,{input:historical,stdio:['pipe','inherit','inherit']});
+  console.log('Verified migration preserves pre-existing paid and pending journal entries');
   execFileSync('psql',localArgs,{input:payoutMigration,stdio:['pipe','inherit','inherit']});
   execFileSync('psql',localArgs,{input:staged('20270105_multilevel_payout_recovery_fixture_test'),stdio:['pipe','inherit','inherit']});
   assert.throws(()=>execFileSync('psql',localArgs,{input:payoutMigration,stdio:'pipe'}),/PAYOUT_RECOVERY_ALREADY_INSTALLED/);

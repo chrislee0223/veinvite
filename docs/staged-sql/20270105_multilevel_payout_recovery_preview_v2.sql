@@ -1,5 +1,6 @@
 -- Additive payout recovery. Keep this ledger and its immutable evidence on rollback.
--- Roll back application code first: the old app follows the current journal but never replaces it.
+-- Before application rollback, stop new payouts and reconcile outstanding replacement attempts.
+-- The old app follows the current journal but does not recheck prior attempts or replace them.
 -- Do not restore the old journal readers once replacement attempts exist. Stop payouts for review if needed.
 BEGIN;
 SET LOCAL lock_timeout='5s';
