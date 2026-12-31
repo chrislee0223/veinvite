@@ -62,10 +62,12 @@ BEGIN
  IF public.multilevel_preview_connectionless_check_v1(net,c,tc,'EMPTY_PASTE',sweep,NULL,NULL,NULL,NULL)<>'RETRY'
  THEN RAISE EXCEPTION 'CANDIDATE_RETURNED'; END IF;
 
+ -- Read table state in a separate statement from the volatile RPC so it sees that RPC's writes.
  -- An individually resolved candidate no longer blocks a later complete search.
  PERFORM public.multilevel_preview_connectionless_check_v1(net,d,td,'CANDIDATE',NULL,'911',NULL,NULL,NULL);
  IF public.multilevel_preview_connectionless_check_v1(net,d,td,'REJECT',NULL,'911',NULL,NULL,NULL)<>'INVALID_POST'
-   OR EXISTS(SELECT FROM veinvite_multilevel_staging.connectionless_x_offers_v1 WHERE token=td AND candidate IS NOT NULL)
+ THEN RAISE EXCEPTION 'REJECTED_CANDIDATE_WRONG_STATUS'; END IF;
+ IF EXISTS(SELECT FROM veinvite_multilevel_staging.connectionless_x_offers_v1 WHERE token=td AND candidate IS NOT NULL)
  THEN RAISE EXCEPTION 'REJECTED_CANDIDATE_NOT_CLEARED'; END IF;
  -- Return only after the full grace period and two independent completed, spaced searches.
  UPDATE veinvite_multilevel_staging.offers_v2 SET opened=now()-interval '28 hours',checked=clock_timestamp(),
@@ -89,14 +91,17 @@ BEGIN
  IF public.multilevel_preview_connectionless_check_v1(net,e,te,'SUBMIT',NULL,'905',NULL,NULL,NULL)<>'REGISTERED'
    OR public.multilevel_preview_connectionless_check_v1(net,e,te,'CANDIDATE',NULL,'905',NULL,NULL,NULL)<>'RETRY'
    OR public.multilevel_preview_connectionless_check_v1(net,e,te,'REJECT',NULL,'999',NULL,NULL,NULL)<>'INVALID_POST'
-   OR NOT EXISTS(SELECT FROM veinvite_multilevel_staging.connectionless_x_offers_v1 WHERE token=te AND submitted='905' AND NOT rejected)
+ THEN RAISE EXCEPTION 'ADDRESS_RETRY_OR_STALE_STATUS'; END IF;
+ IF NOT EXISTS(SELECT FROM veinvite_multilevel_staging.connectionless_x_offers_v1 WHERE token=te AND submitted='905' AND NOT rejected)
  THEN RAISE EXCEPTION 'ADDRESS_NOT_PRESERVED_ON_RETRY_OR_STALE_CHECK'; END IF;
  IF public.multilevel_preview_connectionless_check_v1(net,e,te,'REJECT',NULL,'905',NULL,NULL,NULL)<>'INVALID_POST'
-   OR NOT EXISTS(SELECT FROM veinvite_multilevel_staging.connectionless_x_offers_v1 WHERE token=te AND submitted IS NULL AND rejected AND candidate IS NULL)
+ THEN RAISE EXCEPTION 'INVALID_ADDRESS_WRONG_STATUS'; END IF;
+ IF NOT EXISTS(SELECT FROM veinvite_multilevel_staging.connectionless_x_offers_v1 WHERE token=te AND submitted IS NULL AND rejected AND candidate IS NULL)
  THEN RAISE EXCEPTION 'INVALID_ADDRESS_NOT_CLEARED'; END IF;
  IF public.multilevel_preview_connectionless_check_v1(net,e,te,'SUBMIT_SEARCH',NULL,'906',NULL,NULL,NULL)<>'REGISTERED'
    OR public.multilevel_preview_connectionless_check_v1(net,e,te,'REJECT',NULL,'905',NULL,NULL,NULL)<>'INVALID_POST'
-   OR NOT EXISTS(SELECT FROM veinvite_multilevel_staging.connectionless_x_offers_v1 WHERE token=te AND submitted='906' AND NOT rejected AND share_mode='search')
+ THEN RAISE EXCEPTION 'CORRECTION_OR_STALE_REJECT_STATUS'; END IF;
+ IF NOT EXISTS(SELECT FROM veinvite_multilevel_staging.connectionless_x_offers_v1 WHERE token=te AND submitted='906' AND NOT rejected AND share_mode='search')
  THEN RAISE EXCEPTION 'CORRECTION_OR_STALE_REJECT_FAILED'; END IF;
  check_time:=clock_timestamp(); sweep:=gen_random_uuid();
  UPDATE veinvite_multilevel_staging.offers_v2 SET opened=now()-interval '28 hours',checked=check_time,searched=check_time,scan_id=sweep WHERE token=te;
@@ -118,7 +123,8 @@ BEGIN
  -- Paste expiry after an invalid address: prior to grace, no return; after two independent checks, one return.
  IF public.multilevel_preview_connectionless_check_v1(net,f,tf,'SUBMIT',NULL,'911',NULL,NULL,NULL)<>'REGISTERED'
    OR public.multilevel_preview_connectionless_check_v1(net,f,tf,'REJECT',NULL,'911',NULL,NULL,NULL)<>'INVALID_POST'
-   OR NOT EXISTS(SELECT FROM veinvite_multilevel_staging.connectionless_x_offers_v1 WHERE token=tf AND submitted IS NULL AND rejected AND share_mode='paste')
+ THEN RAISE EXCEPTION 'PASTE_INVALID_ADDRESS_WRONG_STATUS'; END IF;
+ IF NOT EXISTS(SELECT FROM veinvite_multilevel_staging.connectionless_x_offers_v1 WHERE token=tf AND submitted IS NULL AND rejected AND share_mode='paste')
  THEN RAISE EXCEPTION 'PASTE_INVALID_ADDRESS_NOT_CLEARED'; END IF;
  check_time:=clock_timestamp(); sweep:=gen_random_uuid();
  UPDATE veinvite_multilevel_staging.offers_v2 SET checked=check_time,scan_id=sweep WHERE token=tf;

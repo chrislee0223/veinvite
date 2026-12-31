@@ -225,6 +225,13 @@ test('definite invalid submission clears the address, permits correction, and ne
  assert.equal(await submit(),'RETRY');
  assert.equal(f.submitted,'101');
  assert.equal(f.rejected,false);
+ f.lookupStatus=undefined;
+ const urls=f.post.entities;
+ f.post.entities=undefined;
+ assert.equal(await submit(),'RETRY');
+ assert.equal(f.submitted,'101');
+ assert.equal(f.rejected,false);
+ f.post.entities=urls;
  f.lookupStatus=404;
  assert.equal(await submit(),'INVALID_POST');
  assert.equal(f.submitted,null);

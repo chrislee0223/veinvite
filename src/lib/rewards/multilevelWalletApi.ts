@@ -136,7 +136,11 @@ export async function prepareWalletPostChecks(network:string,wallet:string,scan?
     }
     if((expectedAuthor&&post.authorId!==expectedAuthor)||!post.isOriginalPost||post.postId!==id) return reject();
     const postAuthor=expectedAuthor??post.authorId;
-    if(!expectedAuthor&&!post.expandedUrls.some(url=>isShareLink(url,link))) return reject();
+    if(!expectedAuthor&&!post.expandedUrls.some(url=>isShareLink(url,link))){
+      if(typeof post.text!=='string'||(post.text.match(/https?:\/\/\S+/gi)??[]).length!==post.expandedUrls.length)
+        return retry();
+      return reject();
+    }
     if(post.protectedAuthor!==false){
       if(!held&&!expectedAuthor&&post.protectedAuthor===true) return reject();
       if(held?.posted&&scan&&post.protectedAuthor===true&&due>Date.now())
