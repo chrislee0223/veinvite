@@ -440,125 +440,126 @@ export function InviteeClient({ code }: { code: string }) {
     claimController.current = controller;
     setClaimRetryable(false);
     try {
-    reportProductAnalyticsEvent({
-      eventName: 'invite_accept_started',
-      flowKey: 'legacy_invite',
-    });
-    setStep('checking');
-
-    let response: Response;
-    try {
-      response = await claimWithLostAnswerRetry(`/api/invites/${code}/claim`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          inviteeAddress: wallet,
-          demoOutcome: demoOutcome === 'success' ? undefined : demoOutcome,
-        }),
-        signal: controller.signal,
+      reportProductAnalyticsEvent({
+        eventName: 'invite_accept_started',
+        flowKey: 'legacy_invite',
       });
+      setStep('checking');
+
+      let response: Response;
+      try {
+        response = await claimWithLostAnswerRetry(`/api/invites/${code}/claim`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            inviteeAddress: wallet,
+            demoOutcome: demoOutcome === 'success' ? undefined : demoOutcome,
+          }),
+          signal: controller.signal,
+        });
+        if (controller.signal.aborted) return;
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        setClaimRetryable(true);
+        console.error('Failed to claim invite:', error);
+        reportProductAnalyticsEvent({
+          eventName: 'invite_accept_failed',
+          outcome: 'failure',
+          failureCode: error instanceof ClaimBodyUnreadable ? 'malformed_response' : 'network',
+          flowKey: 'legacy_invite',
+        });
+        setErrorCode('eligibility');
+        setStep('error');
+        return;
+      }
+
+      if (response.status === 401) {
+        reportProductAnalyticsEvent({
+          eventName: 'invite_accept_failed',
+          outcome: 'failure',
+          failureCode: 'wallet_auth',
+          flowKey: 'legacy_invite',
+        });
+        setStep('wallet');
+        requestInviteWalletSessionRecovery();
+        return;
+      }
+
+      let data: InviteApiResponse;
+      try {
+        data = (await response.json()) as InviteApiResponse;
+        if (!data || typeof data !== 'object') throw new Error('Invalid claim response.');
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        setClaimRetryable(true);
+        console.error('Failed to parse invite claim response:', error);
+        reportProductAnalyticsEvent({
+          eventName: 'invite_accept_failed',
+          outcome: 'failure',
+          failureCode: 'malformed_response',
+          flowKey: 'legacy_invite',
+        });
+        setErrorCode('eligibility');
+        setStep('error');
+        return;
+      }
+
       if (controller.signal.aborted) return;
-    } catch (error) {
-      if (controller.signal.aborted) return;
-      setClaimRetryable(true);
-      console.error('Failed to claim invite:', error);
-      reportProductAnalyticsEvent({
-        eventName: 'invite_accept_failed',
-        outcome: 'failure',
-        failureCode: error instanceof ClaimBodyUnreadable ? 'malformed_response' : 'network',
-        flowKey: 'legacy_invite',
-      });
-      setErrorCode('eligibility');
-      setStep('error');
-      return;
-    }
+      if (response.status === 202 || data.outcome === 'review') {
+        reportProductAnalyticsEvent({
+          eventName: 'invite_accept_review',
+          outcome: 'review',
+          flowKey: 'legacy_invite',
+        });
+        setStep('review');
+        return;
+      }
 
-    if (response.status === 401) {
-      reportProductAnalyticsEvent({
-        eventName: 'invite_accept_failed',
-        outcome: 'failure',
-        failureCode: 'wallet_auth',
-        flowKey: 'legacy_invite',
-      });
-      setStep('wallet');
-      requestInviteWalletSessionRecovery();
-      return;
-    }
+      if (!response.ok) {
+        reportProductAnalyticsEvent({
+          eventName: 'invite_accept_failed',
+          outcome: 'failure',
+          failureCode: claimFailureCode(response, data.outcome),
+          flowKey: 'legacy_invite',
+        });
+        if (response.status === 404) setErrorCode('invalidLink');
+        else if (response.status === 409 || data.outcome === 'already_used') setErrorCode('used');
+        else if (data.outcome === 'active_existing_user') setErrorCode('existing');
+        else if (data.outcome === 'self_referral') setErrorCode('selfReferral');
+        else if (data.outcome === 'already_referred') setErrorCode('other');
+        else if (demoOutcome === 'existing') setErrorCode('existing');
+        else if (demoOutcome === 'other') setErrorCode('other');
+        else { setErrorCode('eligibility'); setClaimRetryable(true); }
+        setStep('error');
+        return;
+      }
 
-    let data: InviteApiResponse;
-    try {
-      data = (await response.json()) as InviteApiResponse;
-    } catch (error) {
-      if (controller.signal.aborted) return;
-      setClaimRetryable(true);
-      console.error('Failed to parse invite claim response:', error);
-      reportProductAnalyticsEvent({
-        eventName: 'invite_accept_failed',
-        outcome: 'failure',
-        failureCode: 'malformed_response',
-        flowKey: 'legacy_invite',
-      });
-      setErrorCode('eligibility');
-      setStep('error');
-      return;
-    }
+      if (
+        !data.invite ||
+        (data.entryClass !== 'new_user' &&
+          data.entryClass !== 'returning_user')
+      ) {
+        reportProductAnalyticsEvent({
+          eventName: 'invite_accept_failed',
+          outcome: 'failure',
+          failureCode: 'malformed_response',
+          flowKey: 'legacy_invite',
+        });
+        setClaimRetryable(true);
+        setErrorCode('eligibility');
+        setStep('error');
+        return;
+      }
 
-    if (controller.signal.aborted) return;
-    if (response.status === 202 || data.outcome === 'review') {
       reportProductAnalyticsEvent({
-        eventName: 'invite_accept_review',
-        outcome: 'review',
+        eventName: 'invite_accept_succeeded',
+        outcome: 'success',
         flowKey: 'legacy_invite',
+        entryClass: data.entryClass,
       });
-      setStep('review');
-      return;
-    }
-
-    if (!response.ok) {
-      reportProductAnalyticsEvent({
-        eventName: 'invite_accept_failed',
-        outcome: 'failure',
-        failureCode: claimFailureCode(response, data.outcome),
-        flowKey: 'legacy_invite',
-      });
-      if (response.status === 404) setErrorCode('invalidLink');
-      else if (response.status === 409 || data.outcome === 'already_used') setErrorCode('used');
-      else if (data.outcome === 'active_existing_user') setErrorCode('existing');
-      else if (data.outcome === 'self_referral') setErrorCode('selfReferral');
-      else if (data.outcome === 'already_referred') setErrorCode('other');
-      else if (demoOutcome === 'existing') setErrorCode('existing');
-      else if (demoOutcome === 'other') setErrorCode('other');
-      else { setErrorCode('eligibility'); setClaimRetryable(true); }
-      setStep('error');
-      return;
-    }
-
-    if (
-      !data.invite ||
-      (data.entryClass !== 'new_user' &&
-        data.entryClass !== 'returning_user')
-    ) {
-      reportProductAnalyticsEvent({
-        eventName: 'invite_accept_failed',
-        outcome: 'failure',
-        failureCode: 'malformed_response',
-        flowKey: 'legacy_invite',
-      });
-      setClaimRetryable(true);
-      setErrorCode('eligibility');
-      setStep('error');
-      return;
-    }
-
-    reportProductAnalyticsEvent({
-      eventName: 'invite_accept_succeeded',
-      outcome: 'success',
-      flowKey: 'legacy_invite',
-      entryClass: data.entryClass,
-    });
-    setInvite(data.invite);
-    setProgress(DEFAULT_PROGRESS);
-    setStep('missions');
+      setInvite(data.invite);
+      setProgress(DEFAULT_PROGRESS);
+      setStep('missions');
     } finally {
       if (claimController.current === controller) claimController.current = null;
     }

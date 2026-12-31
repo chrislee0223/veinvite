@@ -403,135 +403,136 @@ export function PermanentReferralClient({
     const controller = new AbortController();
     claimController.current = controller;
     try {
-    reportProductAnalyticsEvent({
-      eventName: 'invite_accept_started',
-      flowKey: 'permanent_referral',
-    });
-    setStep('checking');
-
-    let response: Response;
-    try {
-      response = await claimWithLostAnswerRetry(
-        `/api/referral-links/${encodeURIComponent(referralKey)}/claim`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ inviteeAddress: wallet }),
-          signal: controller.signal,
-        },
-        REFERRAL_CLAIM_TIMEOUT_MS,
-      );
-      if (controller.signal.aborted) return;
-    } catch (error) {
-      if (controller.signal.aborted) return;
       reportProductAnalyticsEvent({
-        eventName: 'invite_accept_failed',
-        outcome: 'failure',
-        failureCode: error instanceof ClaimBodyUnreadable ? 'malformed_response' : 'network',
+        eventName: 'invite_accept_started',
         flowKey: 'permanent_referral',
       });
-      setErrorCode('eligibility');
-      setStep('error');
-      return;
-    }
+      setStep('checking');
 
-    // The provider can stay visibly connected after its verified server
-    // session has been cleared or its cookie was not retained. Re-open the
-    // existing session gate instead of blaming eligibility or the invite link.
-    // Do not claim anything before a fresh wallet signature is verified.
-    if (response.status === 401) {
-      reportProductAnalyticsEvent({
-        eventName: 'invite_accept_failed',
-        outcome: 'failure',
-        failureCode: 'wallet_auth',
-        flowKey: 'permanent_referral',
-      });
-      setStep('wallet');
-      requestInviteWalletSessionRecovery();
-      return;
-    }
-
-    let data: ClaimResponse;
-    try {
-      data = (await response.json()) as ClaimResponse;
-    } catch {
-      if (controller.signal.aborted) return;
-      reportProductAnalyticsEvent({
-        eventName: 'invite_accept_failed',
-        outcome: 'failure',
-        failureCode: 'malformed_response',
-        flowKey: 'permanent_referral',
-      });
-      setErrorCode('eligibility');
-      setStep('error');
-      return;
-    }
-
-    if (controller.signal.aborted) return;
-    if (
-      response.ok &&
-      data.outcome === 'already_claimed' &&
-      data.inviteCode
-    ) {
-      const resumeUrl = new URL(
-        `/i/${data.inviteCode}`,
-        window.location.origin,
-      );
-      resumeUrl.searchParams.set('lang', locale);
-      window.location.assign(resumeUrl.toString());
-      return;
-    }
-
-    if (!response.ok) {
-      reportProductAnalyticsEvent({
-        eventName: 'invite_accept_failed',
-        outcome: 'failure',
-        failureCode: claimFailureCode(response, data.outcome),
-        flowKey: 'permanent_referral',
-      });
-
-      if (response.status === 404 || data.outcome === 'invalid_link') {
-        setErrorCode('invalidLink');
-      } else if (data.outcome === 'slots_full') {
-        setErrorCode('full');
-      } else if (data.outcome === 'active_existing_user') {
-        setErrorCode('existing');
-      } else if (data.outcome === 'self_referral') {
-        setErrorCode('selfReferral');
-      } else if (data.outcome === 'already_referred') {
-        setErrorCode('other');
-      } else {
+      let response: Response;
+      try {
+        response = await claimWithLostAnswerRetry(
+          `/api/referral-links/${encodeURIComponent(referralKey)}/claim`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ inviteeAddress: wallet }),
+            signal: controller.signal,
+          },
+          REFERRAL_CLAIM_TIMEOUT_MS,
+        );
+        if (controller.signal.aborted) return;
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        reportProductAnalyticsEvent({
+          eventName: 'invite_accept_failed',
+          outcome: 'failure',
+          failureCode: error instanceof ClaimBodyUnreadable ? 'malformed_response' : 'network',
+          flowKey: 'permanent_referral',
+        });
         setErrorCode('eligibility');
+        setStep('error');
+        return;
       }
-      setStep('error');
-      return;
-    }
 
-    if (
-      !data.invite?.code ||
-      (data.entryClass !== 'new_user' &&
-        data.entryClass !== 'returning_user')
-    ) {
+      // The provider can stay visibly connected after its verified server
+      // session has been cleared or its cookie was not retained. Re-open the
+      // existing session gate instead of blaming eligibility or the invite link.
+      // Do not claim anything before a fresh wallet signature is verified.
+      if (response.status === 401) {
+        reportProductAnalyticsEvent({
+          eventName: 'invite_accept_failed',
+          outcome: 'failure',
+          failureCode: 'wallet_auth',
+          flowKey: 'permanent_referral',
+        });
+        setStep('wallet');
+        requestInviteWalletSessionRecovery();
+        return;
+      }
+
+      let data: ClaimResponse;
+      try {
+        data = (await response.json()) as ClaimResponse;
+        if (!data || typeof data !== 'object') throw new Error('Invalid claim response.');
+      } catch {
+        if (controller.signal.aborted) return;
+        reportProductAnalyticsEvent({
+          eventName: 'invite_accept_failed',
+          outcome: 'failure',
+          failureCode: 'malformed_response',
+          flowKey: 'permanent_referral',
+        });
+        setErrorCode('eligibility');
+        setStep('error');
+        return;
+      }
+
+      if (controller.signal.aborted) return;
+      if (
+        response.ok &&
+        data.outcome === 'already_claimed' &&
+        data.inviteCode
+      ) {
+        const resumeUrl = new URL(
+          `/i/${data.inviteCode}`,
+          window.location.origin,
+        );
+        resumeUrl.searchParams.set('lang', locale);
+        window.location.assign(resumeUrl.toString());
+        return;
+      }
+
+      if (!response.ok) {
+        reportProductAnalyticsEvent({
+          eventName: 'invite_accept_failed',
+          outcome: 'failure',
+          failureCode: claimFailureCode(response, data.outcome),
+          flowKey: 'permanent_referral',
+        });
+
+        if (response.status === 404 || data.outcome === 'invalid_link') {
+          setErrorCode('invalidLink');
+        } else if (data.outcome === 'slots_full') {
+          setErrorCode('full');
+        } else if (data.outcome === 'active_existing_user') {
+          setErrorCode('existing');
+        } else if (data.outcome === 'self_referral') {
+          setErrorCode('selfReferral');
+        } else if (data.outcome === 'already_referred') {
+          setErrorCode('other');
+        } else {
+          setErrorCode('eligibility');
+        }
+        setStep('error');
+        return;
+      }
+
+      if (
+        !data.invite?.code ||
+        (data.entryClass !== 'new_user' &&
+          data.entryClass !== 'returning_user')
+      ) {
+        reportProductAnalyticsEvent({
+          eventName: 'invite_accept_failed',
+          outcome: 'failure',
+          failureCode: 'malformed_response',
+          flowKey: 'permanent_referral',
+        });
+        setErrorCode('eligibility');
+        setStep('error');
+        return;
+      }
+
       reportProductAnalyticsEvent({
-        eventName: 'invite_accept_failed',
-        outcome: 'failure',
-        failureCode: 'malformed_response',
+        eventName: 'invite_accept_succeeded',
+        outcome: 'success',
         flowKey: 'permanent_referral',
+        entryClass: data.entryClass,
       });
-      setErrorCode('eligibility');
-      setStep('error');
-      return;
-    }
-
-    reportProductAnalyticsEvent({
-      eventName: 'invite_accept_succeeded',
-      outcome: 'success',
-      flowKey: 'permanent_referral',
-      entryClass: data.entryClass,
-    });
-    setClaimedInviteCode(data.invite.code);
-    setEntryClass(data.entryClass);
-    setStep('success');
+      setClaimedInviteCode(data.invite.code);
+      setEntryClass(data.entryClass);
+      setStep('success');
     } finally {
       if (claimController.current === controller) claimController.current = null;
     }

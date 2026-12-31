@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fetchWithin } from '../src/lib/fetchWithin.ts';
 import { claimWithLostAnswerRetry, createProgressReconciler, createMissionReadRecovery } from '../src/lib/memberScreenRecovery.ts';
-import { submitWalletProofOnce, WalletProofDeliveryInterrupted } from '../src/lib/walletPostSign.ts';
+import { fetchWalletProof, readWalletSessionAfterProof, submitWalletProofOnce, WalletProofDeliveryInterrupted } from '../src/lib/walletPostSign.ts';
 import { createWalletAuthenticationGeneration, setActiveWalletAuthentication, clearActiveWalletAuthentication, setWalletSigning, walletSigningSince } from '../src/lib/walletAuthenticationCoordinator.ts';
 import { memberRecoveryCopy } from '../src/lib/i18n/game/memberRecoveryCopy.ts';
 
@@ -174,4 +174,44 @@ test('each of the 29 supported languages has its own recovery copy', () => {
   assert.equal(new Set(locales.map(locale => memberRecoveryCopy(locale).voteDelayed)).size, 29);
   assert.equal(new Set(locales.map(locale => memberRecoveryCopy(locale).progressFailed)).size, 29);
   assert.equal(memberRecoveryCopy('ko').recheck, '다시 확인');
+});
+
+test('a real bounded verify transport timeout reads session once without resending proof', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  const urls = [];
+  const controller = new AbortController();
+  t.mock.method(globalThis, 'fetch', (url, init) => {
+    urls.push(url);
+    return url.endsWith('/verify') ? pendingFetch(url, init) : Promise.resolve(Response.json({ authenticated: true, walletAddress: 'wallet' }));
+  });
+  const result = submitWalletProofOnce({
+    wallet: 'wallet', assertCurrent() {},
+    send: () => fetchWalletProof({ method: 'POST', signal: controller.signal }, () => new Error('invalid')),
+    readSession: () => readWalletSessionAfterProof(controller.signal),
+  });
+  t.mock.timers.tick(30_000);
+  assert.equal(await result, null);
+  assert.deepEqual(urls, ['/api/auth/verify', '/api/auth/session']);
+});
+
+test('claim timeout is 60 seconds per try and cancellation does not retry', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  let count = 0;
+  t.mock.method(globalThis, 'fetch', (url, init) => { count++; return pendingFetch(url, init); });
+  const result = claimWithLostAnswerRetry('/claim', { method: 'POST' });
+  const failed = assert.rejects(result, { name: 'AbortError' });
+  t.mock.timers.tick(59_999);
+  await turn();
+  assert.equal(count, 1);
+  t.mock.timers.tick(1);
+  await turn();
+  assert.equal(count, 2);
+  t.mock.timers.tick(60_000);
+  await failed;
+  assert.equal(count, 2);
+  const controller = new AbortController();
+  const cancelled = claimWithLostAnswerRetry('/claim', { method: 'POST', signal: controller.signal });
+  controller.abort();
+  await assert.rejects(cancelled, { name: 'AbortError' });
+  assert.equal(count, 3);
 });

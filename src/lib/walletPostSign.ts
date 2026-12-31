@@ -1,3 +1,5 @@
+import { fetchWithin } from './fetchWithin.ts';
+
 // One signed request per challenge. An interrupted response can leave a
 // valid HttpOnly cookie, but only an independent session GET can establish it.
 type SessionCheck = { authenticated?: boolean; walletAddress?: string };
@@ -48,4 +50,31 @@ export function walletVerificationDiagnostic(code: string) {
     case 'AUTH_RATE_LIMIT_UNAVAILABLE': return 'rate_limit';
     default: return 'other_verification';
   }
+}
+
+/** The verification request is never repeated, even if its reply is lost. */
+export async function fetchWalletProof<T>(init: RequestInit, invalidResponse: () => Error) {
+  let response: Response;
+  try {
+    response = await fetchWithin(30_000, '/api/auth/verify', init);
+  } catch (error) {
+    if (init.signal?.aborted || !(error instanceof TypeError || (error instanceof Error && error.name === 'AbortError'))) throw error;
+    throw new WalletProofDeliveryInterrupted();
+  }
+  try {
+    return { response, body: (await response.json()) as T };
+  } catch (error) {
+    if (init.signal?.aborted) throw error;
+    if ((error instanceof Error && error.name === 'AbortError') || response.ok) throw new WalletProofDeliveryInterrupted();
+    throw invalidResponse();
+  }
+}
+
+/** Observe the cookie once after ambiguous proof delivery. */
+export async function readWalletSessionAfterProof<T>(signal: AbortSignal): Promise<T> {
+  const response = await fetchWithin(10_000, '/api/auth/session', {
+    method: 'GET', cache: 'no-store', credentials: 'include', signal,
+  });
+  if (!response.ok) throw new WalletProofDeliveryInterrupted();
+  return (await response.json()) as T;
 }

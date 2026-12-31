@@ -242,7 +242,7 @@ test('analytics classifies permanent links without sending raw referral paths', 
   assert.match(analyticsTracker, /const isEngaged =/i);
 });
 
-test('permanent referral is resilient to restricted browser storage and stalled requests', () => {
+test('permanent referral is resilient to restricted browser storage and stalled requests', async () => {
   assert.match(permanentClient, /let saved: string \| null = null;/u);
   assert.match(
     permanentClient,
@@ -258,8 +258,11 @@ test('permanent referral is resilient to restricted browser storage and stalled 
   );
   assert.match(
     permanentClient,
-    /signal: AbortSignal\.timeout\(REFERRAL_CLAIM_TIMEOUT_MS\)/u,
+    /claimWithLostAnswerRetry\([\s\S]*?signal: controller\.signal,[\s\S]*?REFERRAL_CLAIM_TIMEOUT_MS,/u,
   );
+  const recovery = await readFile(new URL('../src/lib/memberScreenRecovery.ts', import.meta.url), 'utf8');
+  assert.match(recovery, /fetchWithin\(timeoutMs, url, init\)/u);
+  assert.match(permanentClient, /REFERRAL_CLAIM_TIMEOUT_MS = 60_000/u);
   // Retrying after a timed-out claim must resume the already-durable invite.
   assert.match(permanentClient, /data\.outcome === 'already_claimed'/u);
   assert.match(claimApi, /isResumableForSponsor/u);
