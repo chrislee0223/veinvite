@@ -631,6 +631,7 @@ const exercisePayout=()=>{
 };
 // Both orders are exercised by the two PostgreSQL databases in Actions.
 const settlementMigration=staged('20270106_multilevel_settlement_recovery_preview_v2');
+assert.throws(()=>execFileSync('psql',localArgs,{input:settlementMigration,stdio:'pipe'}),/SETTLEMENT_RECOVERY_SCHEMA_DRIFT/);
 const exerciseSettlementRecovery=()=>{
   execFileSync('psql',localArgs,{input:settlementMigration,stdio:['pipe','inherit','inherit']});
   execFileSync('psql',localArgs,{input:staged('20270106_multilevel_settlement_recovery_fixture_test'),stdio:['pipe','inherit','inherit']});
