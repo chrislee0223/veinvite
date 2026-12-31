@@ -65,7 +65,7 @@ for (const locale of ['ko', 'ar', 'ur']) {
   }
 }
 
-test('ballot timeout falls back to official vote; resume loads a ballot and retains it on a later null', async ({ page }) => {
+test('ballot timeout falls back to official vote; resume loads a ballot and a later authoritative null clears an unsubmitted ballot', async ({ page }) => {
   await page.clock.install();
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto('/qa/render?scenario=member-recovery-ballot&locale=ko');
@@ -75,5 +75,7 @@ test('ballot timeout falls back to official vote; resume loads a ballot and reta
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await expect(page.locator('main.gx .gx-ballot')).toBeVisible();
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-  await expect(page.locator('main.gx .gx-ballot')).toBeVisible();
+  // Before a transaction is started an authoritative null must remove a stale ballot.
+  await expect(page.locator('main.gx .gx-ballot')).toHaveCount(0);
+  await expect(page.locator('main.gx a[href="https://governance.vebetterdao.org/allocations"]')).toBeVisible();
 });
