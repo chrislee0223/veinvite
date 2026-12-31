@@ -734,8 +734,8 @@ if(process.env.GITHUB_ACTIONS==='true' && process.env.PGUSER==='postgres' && pro
     const pid=await secondFinal.read();
     assert.match(pid,/^\d+$/);
     firstFinal.client.stdin.write(`SET LOCAL statement_timeout='5s';
-      DO $ BEGIN WHILE NOT (pg_backend_pid()=ANY(pg_blocking_pids(${pid}))) LOOP
-        PERFORM pg_sleep(0.01); END LOOP; END $;
+      DO $verify_final$ BEGIN WHILE NOT (pg_backend_pid()=ANY(pg_blocking_pids(${pid}))) LOOP
+        PERFORM pg_sleep(0.01); END LOOP; END $verify_final$;
       COMMIT; SELECT 'released';\n`);
     assert.equal(await firstFinal.read(),'released');
     assert.equal(await secondFinal.read(),'VERIFIED');
