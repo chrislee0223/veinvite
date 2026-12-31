@@ -44,9 +44,12 @@ test('one task is shown at a time, on the same four-step map everywhere', () => 
   assert.match(visualPolish, /min-height: 44px !important/);
 });
 
-test('mission progress reconciles on return without duplicate burst requests', () => {
+test('mission progress reconciles on return without duplicate burst requests', async () => {
   assert.match(invitee, /const RESUME_SYNC_COOLDOWN_MS = 5_000;/);
-  assert.match(invitee, /let syncInFlight = false;/);
+  const recovery = await readFile(new URL('../src/lib/memberScreenRecovery.ts', import.meta.url), 'utf8');
+  assert.match(recovery, /let syncInFlight = false;/);
+  assert.match(recovery, /if \(syncInFlight \|\| delay > 0\)/);
+  assert.match(invitee, /syncRequest.current = createProgressReconciler/);
   assert.match(invitee, /document\.visibilityState !== 'visible'/);
   assert.match(invitee, /addEventListener\('visibilitychange', reconcileOnResume\)/);
   assert.match(invitee, /addEventListener\('focus', reconcileOnResume\)/);

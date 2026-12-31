@@ -57,6 +57,7 @@ type ClaimMode =
   | 'used'
   | 'self'
   | 'already-referred'
+  | 'transport'
   | null;
 
 type InitialFailure = 'invalid' | 'existing' | 'eligibility' | null;
@@ -69,6 +70,7 @@ type LegacyFixture = {
   autoAction: AutoAction;
   claimMode: ClaimMode;
   initialFailure: InitialFailure;
+  syncFailure?: boolean;
 };
 
 const CODE = 'QALEGACY01';
@@ -294,6 +296,7 @@ function initialResponse(fixture: LegacyFixture): Response {
 }
 
 function claimResponse(fixture: LegacyFixture): Response | Promise<Response> {
+  if (fixture.claimMode === 'transport') throw new TypeError('QA lost response');
   if (fixture.claimMode === 'pending') return pendingResponse();
   if (fixture.claimMode === 'used') {
     return jsonResponse({ outcome: 'already_used' }, 409);
@@ -321,6 +324,7 @@ function createQaFetch(
   activitySteps: number,
   withBallot: boolean,
 ): typeof window.fetch {
+  let syncs = 0;
   return async (input, init) => {
     const rawUrl =
       typeof input === 'string'
@@ -339,6 +343,7 @@ function createQaFetch(
     }
 
     if (url.pathname === `/api/invites/${CODE}`) {
+      if (fixture.syncFailure && init?.method === 'POST' && ++syncs <= 2) return jsonResponse({}, 503);
       return initialResponse(fixture);
     }
 
@@ -362,11 +367,18 @@ function createQaFetch(
 export function QaLegacyInviteStateHarness({
   stateId,
   locale,
+  recovery,
 }: {
   stateId: QaLegacyInviteStateId;
   locale: SupportedLocale;
+  recovery?: 'sync' | 'claim';
 }) {
-  const fixture = useMemo(() => fixtureForState(stateId), [stateId]);
+  const fixture = useMemo(() => {
+    const base = fixtureForState(stateId);
+    if (recovery === 'sync') return { ...base, syncFailure: true };
+    if (recovery === 'claim') return { ...base, claimMode: 'transport' as const };
+    return base;
+  }, [stateId, recovery]);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [installed, setInstalled] = useState(false);
 

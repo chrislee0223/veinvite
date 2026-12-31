@@ -35,6 +35,8 @@ import {
 } from '@/hooks/useWalletAuthentication';
 import {
   isWalletAuthenticationInProgress,
+  WALLET_AUTH_ACTIVITY_EVENT,
+  walletSigningSince,
   releaseCancelledWalletAuthenticationAfterDisconnect,
 } from '@/lib/walletAuthenticationCoordinator';
 import type { InitialLegalConsentStatus } from '@/lib/legalConsent';
@@ -911,11 +913,31 @@ export function WalletSessionGate({
         setState('error');
         return;
       }
-      // An actual VeWorld signature is still active. Retry would only join
-      // that same promise; show waiting and allow confirmed disconnect.
-      setErrorDetails(null);
-      setState('slow');
+      const since = walletSigningSince(walletAddress);
+      if (since !== undefined && Date.now() - since >= WALLET_AUTH_SLOW_NOTICE_MS) {
+        setErrorDetails(null);
+        setState('slow');
+      }
     }, WALLET_AUTH_SLOW_NOTICE_MS);
+
+    let signingNotice: number | undefined;
+    const updateSigningNotice = () => {
+      window.clearTimeout(signingNotice);
+      if (attemptRef.current !== attempt || checkingParticipation) return;
+      const since = walletSigningSince(walletAddress);
+      if (since === undefined) {
+        setState((current) => current === 'slow' ? 'checking' : current);
+        return;
+      }
+      signingNotice = window.setTimeout(() => {
+        if (attemptRef.current === attempt && walletSigningSince(walletAddress) === since) {
+          setErrorDetails(null);
+          setState('slow');
+        }
+      }, Math.max(0, WALLET_AUTH_SLOW_NOTICE_MS - (Date.now() - since)));
+    };
+    window.addEventListener(WALLET_AUTH_ACTIVITY_EVENT, updateSigningNotice);
+    updateSigningNotice();
 
     try {
       await ensureWalletSession(walletAddress);
@@ -967,6 +989,8 @@ export function WalletSessionGate({
       }, SESSION_ERROR_SURFACE_DELAY_MS);
     } finally {
       window.clearTimeout(slowNotice);
+      window.clearTimeout(signingNotice);
+      window.removeEventListener(WALLET_AUTH_ACTIVITY_EVENT, updateSigningNotice);
     }
   }, [
     ensureWalletSession,

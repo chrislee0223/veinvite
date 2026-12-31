@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
 import { StepMap, missionStates } from './GameUi';
+import { fetchWithin } from '@/lib/fetchWithin';
+import { createMissionReadRecovery } from '@/lib/memberScreenRecovery';
 import { peekOwnPanel, takeOwnPanel } from '@/lib/homeOwnPanels';
 import { gameCopy } from '@/lib/i18n/game/gameCopy';
 import type { Locale } from '@/lib/i18n/locales';
@@ -32,25 +34,37 @@ export function MyMission({ wallet, locale }: { wallet: string; locale: Locale }
 
   useEffect(() => {
     const controller = new AbortController();
-    void (async () => {
-      try {
+    const recovery = createMissionReadRecovery({
+      signal: controller.signal,
+      read: async () => {
         let data = await takeOwnPanel<Answer>('mission', wallet);
         if (!data) {
-          const response = await fetch(
+          const response = await fetchWithin(10_000,
             `/api/invites/mine?wallet=${encodeURIComponent(wallet)}`,
             { cache: 'no-store', signal: controller.signal },
           );
-          if (!response.ok) return;
+          if (response.status === 401) return 'unauthorized';
+          if (!response.ok) return 'retry';
           data = (await response.json()) as Answer;
         }
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted) return 'done';
+        if (!data || !('mission' in data)) return 'retry';
         kept = { wallet, mission: data.mission ?? null };
         setMission(kept.mission);
-      } catch {
-        // Optional shortcut: the invite link still opens the mission.
-      }
-    })();
-    return () => controller.abort();
+        return 'done';
+      },
+    });
+    const resume = () => {
+      if (document.visibilityState === 'visible') recovery.resume();
+    };
+    recovery.start();
+    document.addEventListener('visibilitychange', resume);
+    window.addEventListener('pageshow', resume);
+    return () => {
+      controller.abort();
+      document.removeEventListener('visibilitychange', resume);
+      window.removeEventListener('pageshow', resume);
+    };
   }, [wallet]);
 
   if (!mission) return null;

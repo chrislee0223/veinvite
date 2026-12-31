@@ -1,10 +1,11 @@
 'use client';
 
 import { useSendTransaction } from '@vechain/vechain-kit';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { AppPicker } from './AppPicker';
 import { GameIcon } from './GameUi';
+import { fetchWithin } from '@/lib/fetchWithin';
 import { voteCopy } from '@/lib/i18n/game/voteCopy';
 import type { Locale } from '@/lib/i18n/locales';
 import type { Ballot } from '@/lib/vebetter/ballot';
@@ -29,28 +30,31 @@ export function useBallot(wallet: string | null, active: boolean): Ballot | 'loa
 
   useEffect(() => {
     if (!active || !wallet) return;
-    const controller = new AbortController();
+    let controller: AbortController | undefined;
     const load = async () => {
       if (document.visibilityState === 'hidden') return;
+      controller?.abort();
+      const request = new AbortController();
+      controller = request;
       let ballot: Ballot | null = null;
       try {
-        const response = await fetch(
+        const response = await fetchWithin(10_000,
           `/api/invites/mine/ballot?wallet=${encodeURIComponent(wallet)}`,
-          { cache: 'no-store', signal: controller.signal },
+          { cache: 'no-store', signal: request.signal },
         );
         const data = response.ok ? ((await response.json()) as { ballot?: unknown }) : null;
         if (isBallot(data?.ballot)) ballot = data.ballot;
       } catch {
         // The official page stays available.
       }
-      if (controller.signal.aborted) return;
+      if (request.signal.aborted || controller !== request) return;
       // Coming back from the wallet reads again; the ballot on screen must survive that.
       setState((known) => ballot === null && known?.wallet === wallet && known.ballot ? known : { wallet, ballot });
     };
     void load();
     document.addEventListener('visibilitychange', load);
     return () => {
-      controller.abort();
+      controller?.abort();
       document.removeEventListener('visibilitychange', load);
     };
   }, [active, wallet]);
@@ -60,17 +64,21 @@ export function useBallot(wallet: string | null, active: boolean): Ballot | 'loa
 }
 
 /** Voting without leaving the app. Nothing is sent before the friend approves it in the wallet. */
-export function VoteBallot({ ballot, wallet, locale, official, onOpen, onVoted }: {
+export function VoteBallot({ ballot, wallet, locale, official, onOpen, onVoted, onConfirmationDelayed }: {
   ballot: Ballot;
   wallet: string;
   locale: Locale;
   official?: string;
   onOpen: () => void;
   onVoted: () => void;
+  onConfirmationDelayed?: (delayed: boolean) => void;
 }) {
   const copy = voteCopy(locale);
   const [chosen, setChosen] = useState<string[]>(ballot.chosen);
   const [step, setStep] = useState<'choose' | 'sign' | 'sent' | 'failed'>('choose');
+
+  const submission = useRef(false);
+
 
   const transaction = useSendTransaction({
     signerAccountAddress: wallet,
@@ -78,14 +86,15 @@ export function VoteBallot({ ballot, wallet, locale, official, onOpen, onVoted }
       setStep('sent');
       onVoted();
     },
-    onTxFailedOrCancelled: () => setStep('failed'),
+    onTxFailedOrCancelled: () => { submission.current = false; setStep('failed'); },
   });
 
   const names = chosen.map((id) => ballot.apps.find((app) => app.id === id)?.name ?? '').filter(Boolean);
   const busy = step === 'sign' || step === 'sent';
 
   const vote = async () => {
-    if (busy || names.length < 1) return;
+    if (busy || submission.current || names.length < 1) return;
+    submission.current = true;
     onOpen();
     setStep('sign');
     try {
@@ -97,16 +106,14 @@ export function VoteBallot({ ballot, wallet, locale, official, onOpen, onVoted }
         powerWei: ballot.powerWei,
       })]);
     } catch {
+      submission.current = false;
       setStep('failed');
     }
   };
 
   if (step === 'sent') {
     return (
-      <div role="status">
-        <div className="gx-spin" />
-        <h1>{copy.checking}</h1>
-      </div>
+      <VoteConfirmation locale={locale} onConfirmationDelayed={onConfirmationDelayed} />
     );
   }
 
@@ -130,6 +137,22 @@ export function VoteBallot({ ballot, wallet, locale, official, onOpen, onVoted }
       </button>
       {step === 'failed' ? <p className="gx-ballot-failed" role="alert">{copy.failed}</p> : null}
       {official ? <a className="gx-ballot-official" href={official} onClick={onOpen}>{copy.official}</a> : null}
+    </div>
+  );
+}
+
+export function VoteConfirmation({ locale, onConfirmationDelayed }: { locale: Locale; onConfirmationDelayed?: (delayed: boolean) => void }) {
+  useEffect(() => {
+    const timer = window.setTimeout(() => onConfirmationDelayed?.(true), 20_000);
+    return () => {
+      window.clearTimeout(timer);
+      onConfirmationDelayed?.(false);
+    };
+  }, [onConfirmationDelayed]);
+  return (
+    <div role="status">
+      <div className="gx-spin" />
+      <h1>{voteCopy(locale).checking}</h1>
     </div>
   );
 }

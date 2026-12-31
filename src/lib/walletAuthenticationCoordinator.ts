@@ -6,6 +6,7 @@ type ActiveWalletAuthentication = {
   promise: Promise<void>;
   cancel: () => void;
   generation: number;
+  signingSince?: number;
 };
 
 let authenticationGeneration = 0;
@@ -32,6 +33,20 @@ function emitActivityChange() {
 export function getActiveWalletAuthentication():
 ActiveWalletAuthentication | null {
   return activeAuthentication;
+}
+
+/** Only the current wallet-owned prompt contributes to the slow-signing notice. */
+export function walletSigningSince(wallet: string): number | undefined {
+  const active = activeAuthentication;
+  return active?.walletAddress === wallet && isWalletAuthenticationGenerationCurrent(active.generation)
+    ? active.signingSince : undefined;
+}
+
+export function setWalletSigning(generation: number, signing: boolean): void {
+  const active = activeAuthentication;
+  if (!active || active.generation !== generation || !isWalletAuthenticationGenerationCurrent(generation)) return;
+  active.signingSince = signing ? Date.now() : undefined;
+  emitActivityChange();
 }
 
 export function isWalletAuthenticationInProgress(): boolean {

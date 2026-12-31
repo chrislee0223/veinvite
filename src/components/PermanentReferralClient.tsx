@@ -4,6 +4,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -15,6 +16,7 @@ import {
   useCurrentLanguage,
 } from '@vechain/vechain-kit';
 
+import { ClaimBodyUnreadable, claimWithLostAnswerRetry } from '@/lib/memberScreenRecovery';
 import { takeEarlyInvite } from '@/lib/invitePagePrefetch';
 import { Brand } from './Brand';
 import { GameIcon, GameScreen, StepMap } from './game/GameUi';
@@ -383,6 +385,9 @@ export function PermanentReferralClient({
     openConnectModal();
   };
 
+  const claimController = useRef<AbortController | null>(null);
+  useEffect(() => () => claimController.current?.abort(), [referralKey, wallet]);
+
   const claim = async () => {
     if (!wallet) {
       setStep('wallet');
@@ -394,6 +399,10 @@ export function PermanentReferralClient({
       return;
     }
 
+    if (claimController.current && !claimController.current.signal.aborted) return;
+    const controller = new AbortController();
+    claimController.current = controller;
+    try {
     reportProductAnalyticsEvent({
       eventName: 'invite_accept_started',
       flowKey: 'permanent_referral',
@@ -402,20 +411,23 @@ export function PermanentReferralClient({
 
     let response: Response;
     try {
-      response = await fetch(
+      response = await claimWithLostAnswerRetry(
         `/api/referral-links/${encodeURIComponent(referralKey)}/claim`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ inviteeAddress: wallet }),
-          signal: AbortSignal.timeout(REFERRAL_CLAIM_TIMEOUT_MS),
+          signal: controller.signal,
         },
+        REFERRAL_CLAIM_TIMEOUT_MS,
       );
-    } catch {
+      if (controller.signal.aborted) return;
+    } catch (error) {
+      if (controller.signal.aborted) return;
       reportProductAnalyticsEvent({
         eventName: 'invite_accept_failed',
         outcome: 'failure',
-        failureCode: 'network',
+        failureCode: error instanceof ClaimBodyUnreadable ? 'malformed_response' : 'network',
         flowKey: 'permanent_referral',
       });
       setErrorCode('eligibility');
@@ -443,6 +455,7 @@ export function PermanentReferralClient({
     try {
       data = (await response.json()) as ClaimResponse;
     } catch {
+      if (controller.signal.aborted) return;
       reportProductAnalyticsEvent({
         eventName: 'invite_accept_failed',
         outcome: 'failure',
@@ -454,6 +467,7 @@ export function PermanentReferralClient({
       return;
     }
 
+    if (controller.signal.aborted) return;
     if (
       response.ok &&
       data.outcome === 'already_claimed' &&
@@ -518,6 +532,9 @@ export function PermanentReferralClient({
     setClaimedInviteCode(data.invite.code);
     setEntryClass(data.entryClass);
     setStep('success');
+    } finally {
+      if (claimController.current === controller) claimController.current = null;
+    }
   };
 
   const continueToMissions = () => {
@@ -598,7 +615,7 @@ export function PermanentReferralClient({
         <div className="gx-badge plain">
           <GameIcon name={errorCode === 'full' ? 'clock' : errorCode === 'existing' ? 'friend' : 'cross'} size={48} />
         </div>
-        <h1>{withoutFinalStop(title)}</h1>
+        <h1 role="alert">{withoutFinalStop(title)}</h1>
         {description ? <p>{description}</p> : null}
         {errorCode === 'full' || errorCode === 'eligibility' || errorCode === 'invalidLink' || errorCode === 'linkCheck' ? (
           <button
