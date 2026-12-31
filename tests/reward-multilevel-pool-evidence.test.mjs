@@ -98,3 +98,22 @@ test('one authenticated scan per 30s including processing time, no overlapping r
   assert.deepEqual(reports,['UNREACHABLE']);
   assert.deepEqual(calls,Array(3).fill([env.VEINVITE_POOL_PREVIEW_URL+'/api/rewards/multilevel/rehearse-round?task=funding','error','POST','Bearer test']));
 });
+
+test('ended funding uses the original allocation, waits for finality and never guesses a transfer',()=>{
+  const late={...scope,recovery:true};
+  assert.equal(classifyPool(late,[claim()],[move()]).phase,'VERIFIED');
+  assert.equal(classifyPool(late,[claim()],[]).phase,'REVIEW');
+  assert.equal(classifyPool(late,[claim()],[move(),move()]).phase,'REVIEW');
+  assert.equal(classifyPool(late,[],[]).phase,'REVIEW');
+  const next=move();
+  next.receipt.blockNumber=120;next.receipt.blockTimestamp=201;next.receipt.finalizedHeadNumber=130;
+  assert.throws(()=>classifyPool(late,[claim()],[next]),/INVALID_POOL_RECEIPT/);
+  const approved={...late,approvedReference:next.receipt.txId+':0'};
+  assert.equal(classifyPool(approved,[claim()],[next]).amount,'10000');
+  assert.equal(classifyPool(approved,[claim()],[move()]).phase,'VERIFIED','same reference is still verified within the round');
+  assert.equal(classifyPool({...approved,approvedReference:data(456)+':0'},[claim()],[next]).phase,'REVIEW');
+  next.receipt.finalizedHeadNumber=119;
+  assert.equal(classifyPool(approved,[claim()],[next]).phase,'CONFIRMING');
+  next.receipt.finalizedHeadNumber=130;next.receipt.txOrigin=pool;
+  assert.equal(classifyPool(approved,[claim()],[next]).phase,'REVIEW');
+});

@@ -18,7 +18,7 @@ const signatures={
   move:id('RewardsPoolBalanceUpdated(bytes32,uint256,uint256,uint256)'),
   increase:id('increaseRewardsPoolBalance(bytes32,uint256)').slice(0,10),
 };
-type Job={round:number;opens:string;closes:string;lease:string};
+type Job={round:number;opens:string;closes:string;lease:string;recovery?:boolean;approvedReference?:string|null};
 type Raw={address?:string;topics?:string[];meta?:{txID?:string;blockNumber?:number;clauseIndex?:number}};
 const messages={
   POOL_ALLOCATION_PENDING:'투표 할당 내역 확인 중',
@@ -37,13 +37,19 @@ async function readFunding(job:Job,network:keyof typeof allocationPools):Promise
      process.env.VEBETTER_ALLOW_NODE_OVERRIDE==='true'||process.env.VEBETTER_ALLOW_CONTRACT_OVERRIDE==='true')
     return {phase:'REVIEW'};
   const allocation=allocationPools[network],pool=config.x2EarnRewardsPoolAddress.toLowerCase();
-  const window=await readVeBetterRoundWindow();
-  if(window.network!==network||window.currentRoundId!==job.round||window.roundId!==job.round||
+  const window=await readVeBetterRoundWindow({roundId:job.round});
+  if(window.network!==network||window.roundId!==job.round||
+    (job.recovery?window.currentRoundId<=job.round||window.status!=='COMPLETED'||window.roundEndAtEstimated:window.currentRoundId!==job.round)||
     window.status==='UPCOMING'||Date.parse(window.roundStartAt)!==Date.parse(job.opens)||
     window.bestBlock<window.voteStartBlock) return {phase:'REVIEW'};
   const thor=ThorClient.at(config.nodeUrl);
   const orderOf=createTransactionIndexResolver(thor);
-  const start=window.voteStartBlock,end=window.bestBlock;
+  const start=window.voteStartBlock,end=job.recovery?window.voteEndBlock:window.bestBlock;
+  if(job.recovery){
+    // Recovery must cover the whole earned round, not an unfinished prefix.
+    const finalized=await thor.blocks.getFinalBlockCompressed();
+    if(!finalized||!Number.isSafeInteger(finalized.number)||finalized.number<end) return {phase:'READ_FAILED'};
+  }
   const fetchEvents=async(address:string,topic0:string)=>{
     const events=await thor.logs.filterRawEventLogs({
       range:{unit:'block',from:start,to:end},order:'asc',options:{offset:0,limit:3},
@@ -61,15 +67,24 @@ async function readFunding(job:Job,network:keyof typeof allocationPools):Promise
       return {receipt,index,order};
     }));
   };
-  const [claims,moves]=await Promise.all([fetchEvents(allocation,signatures.claim),fetchEvents(pool,signatures.move)]);
-  if(claims.length!==1||moves.length>1) return {phase:claims.length||moves.length?'REVIEW':'ALLOCATION_PENDING'};
+  const approvedMove=async()=>{
+    const match=job.approvedReference?.match(/^(0x[0-9a-f]{64}):([0-9]{1,5})$/);
+    if(!job.recovery||!match) throw Error('POOL_APPROVAL_INVALID');
+    const receipt=await loadCanonicalRewardTransactionEvidence(match[1]);
+    if(receipt.txId!==match[1]) throw Error('POOL_BLOCK_MISMATCH');
+    return [{receipt,index:Number(match[2]),order:await orderOf(receipt.blockNumber,match[1])}];
+  };
+  const [claims,moves]=await Promise.all([fetchEvents(allocation,signatures.claim),
+    job.approvedReference?approvedMove():fetchEvents(pool,signatures.move)]);
+  if(claims.length!==1||moves.length>1) return {phase:job.recovery||claims.length||moves.length?'REVIEW':'ALLOCATION_PENDING'};
   const status=await readVeInviteRewardPoolStatus();
   if(status.network!==network||status.x2EarnRewardsPoolAddress.toLowerCase()!==pool||
     status.appId.toLowerCase()!==VEINVITE_APP_ID||status.teamAllocationPercentage!=='20'||status.distributionPaused)
     return {phase:'REVIEW'};
   return classifyPool({app:VEINVITE_APP_ID,pool,allocation,admin:status.appAdmin.toLowerCase(),round:job.round,
     start,end,opens:Date.parse(job.opens),closes:Date.parse(job.closes),balance:status.effectiveRewardPoolWei,
-    available:status.availableFundsWei,enabled:status.rewardsPoolEnabled,signatures},claims,moves);
+    available:status.availableFundsWei,enabled:status.rewardsPoolEnabled,signatures,
+    recovery:job.recovery,approvedReference:job.approvedReference??undefined},claims,moves);
 }
 
 async function timedRead(job:Job,network:keyof typeof allocationPools):Promise<FundingSignal>{

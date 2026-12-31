@@ -1,0 +1,69 @@
+-- Synthetic isolated ledger records; all changes are rolled back.
+BEGIN;
+CREATE FUNCTION pg_temp.seal_empty_recovery(net text,r bigint) RETURNS void LANGUAGE plpgsql AS $$
+BEGIN
+ UPDATE veinvite_multilevel_staging.round_books SET lifecycle='FROZEN',input_fingerprint=repeat('f',64)
+ WHERE network=net AND round_id=r AND policy_version='multilevel-v1';
+ INSERT INTO veinvite_multilevel_staging.return_ledger(return_key,network,policy_version,source_round_id,destination_round_id,reason,category,amount_wei)
+ SELECT 'recovery-'||r||'-'||v.category,net,'multilevel-v1',r,r+1,
+   CASE WHEN v.category='general' THEN 'ROUNDING_DUST' ELSE 'EMPTY_CATEGORY_GENERAL' END,v.category,v.amount
+ FROM veinvite_multilevel_staging.round_books b CROSS JOIN LATERAL
+   (VALUES('onboarding',b.budget_onboarding_wei),('active',b.budget_active_wei),('leader',b.budget_leader_wei),('general',b.budget_dust_wei)) v(category,amount)
+ WHERE b.network=net AND b.round_id=r AND b.policy_version='multilevel-v1' AND v.amount>0;
+ UPDATE veinvite_multilevel_staging.round_books SET lifecycle='SEALED'
+ WHERE network=net AND round_id=r AND policy_version='multilevel-v1';
+END;
+$$;
+DO $exercise$
+DECLARE net text:='testnet'; r bigint:=992700; t timestamptz:=statement_timestamp();
+ job jsonb; result jsonb; ref1 text:='0x'||repeat('1',64)||':0'; ref2 text:='0x'||repeat('2',64)||':0';
+BEGIN
+ IF has_function_privilege('service_role','veinvite_multilevel_staging.approve_late_pool_v2(text,bigint,text,numeric)','EXECUTE')
+ THEN RAISE EXCEPTION 'APP_CAN_APPROVE_FUNDING'; END IF;
+ INSERT INTO veinvite_multilevel_staging.round_books(network,policy_version,round_id,participant_pool_wei,budget_onboarding_wei,budget_active_wei,budget_leader_wei)
+ VALUES(net,'multilevel-v1',r-1,0,0,0,0);
+ PERFORM pg_temp.seal_empty_recovery(net,r-1);
+ INSERT INTO veinvite_multilevel_staging.pool_windows_v2 VALUES
+ (net,r,t-interval '15 days',t-interval '8 days',0),
+ (net,r+1,t-interval '8 days',t-interval '1 day',0),
+ (net,r+2,t-interval '1 day',t+interval '6 days',0);
+ job:=public.multilevel_preview_take_pool_v2(net);
+ IF job->>'round' IS DISTINCT FROM r::text OR job->>'recovery' IS DISTINCT FROM 'true'
+ THEN RAISE EXCEPTION 'LATE_ROUND_NOT_PICKED %',job; END IF;
+ result:=public.multilevel_preview_finish_pool_v2(net,r,(job->>'lease')::uuid,'VERIFIED',t-interval '14 days',ref1,'101','100000');
+ IF result->>'phase' IS DISTINCT FROM 'READY' THEN RAISE EXCEPTION 'LATE_FUNDING_FAILED %',result; END IF;
+ PERFORM pg_temp.seal_empty_recovery(net,r);
+ job:=public.multilevel_preview_take_pool_v2(net);
+ IF job->>'round' IS DISTINCT FROM (r+1)::text THEN RAISE EXCEPTION 'ROUND_ORDER %',job; END IF;
+ BEGIN
+  PERFORM veinvite_multilevel_staging.approve_late_pool_v2(net,r+1,ref1,101);
+  RAISE EXCEPTION 'REUSED_TRANSFER_ACCEPTED';
+ EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'INVALID_LATE_POOL_APPROVAL' THEN RAISE; END IF; END;
+ PERFORM veinvite_multilevel_staging.approve_late_pool_v2(net,r+1,ref2,103);
+ result:=public.multilevel_preview_finish_pool_v2(net,r+1,(job->>'lease')::uuid,'VERIFIED',t-interval '12 hours',ref2,'104','100000');
+ IF result->>'phase' IS DISTINCT FROM 'REVIEW' THEN RAISE EXCEPTION 'ALLOCATION_CAP_BYPASSED'; END IF;
+ UPDATE veinvite_multilevel_staging.pool_checks_v2 SET checked=t-interval '1 minute' WHERE network=net AND round_id=r+1;
+ job:=public.multilevel_preview_take_pool_v2(net);
+ IF job->>'approvedReference' IS DISTINCT FROM ref2 THEN RAISE EXCEPTION 'APPROVAL_NOT_READ'; END IF;
+ result:=public.multilevel_preview_finish_pool_v2(net,r+1,(job->>'lease')::uuid,'VERIFIED',t-interval '12 hours',ref2,'103','100000');
+ IF result->>'phase' IS DISTINCT FROM 'READY' OR NOT EXISTS(SELECT FROM veinvite_multilevel_staging.funded_v2
+   WHERE network=net AND round_id=r+1 AND fresh=103 AND prior=101)
+ THEN RAISE EXCEPTION 'APPROVED_LATE_FUNDING_FAILED %',result; END IF;
+ IF (SELECT count(*) FROM veinvite_multilevel_staging.wallet_rounds_v2
+   WHERE network=net AND round_id IN (r-1,r) AND closes>=opens+interval '7 days' AND opens>=t)<>2
+ THEN RAISE EXCEPTION 'LATE_CLAIM_WINDOW_NOT_OPEN'; END IF;
+ PERFORM pg_temp.seal_empty_recovery(net,r+1);
+ job:=public.multilevel_preview_take_pool_v2(net);
+ IF job->>'round' IS DISTINCT FROM (r+2)::text OR job->>'recovery' IS DISTINCT FROM 'false'
+ THEN RAISE EXCEPTION 'CURRENT_ROUND_NOT_REACHED %',job; END IF;
+ result:=public.multilevel_preview_finish_pool_v2(net,r+2,(job->>'lease')::uuid,'VERIFIED',t-interval '12 hours','0x'||repeat('3',64)||':0','107','100000');
+ IF result->>'phase' IS DISTINCT FROM 'READY'
+ OR NOT EXISTS(SELECT FROM veinvite_multilevel_staging.funded_v2 WHERE network=net AND round_id=r+2 AND fresh=107 AND prior=204)
+ OR (SELECT sum(fresh) FROM veinvite_multilevel_staging.funded_v2 WHERE network=net AND round_id BETWEEN r AND r+2)<>311
+ OR public.multilevel_preview_health_v2(net)->>'opened' IS DISTINCT FROM 'true'
+ THEN RAISE EXCEPTION 'RECOVERED_ROUND_ACCOUNTING %',result; END IF;
+ PERFORM public.multilevel_preview_tick_v2(net);
+ IF (SELECT count(*) FROM veinvite_multilevel_staging.wallet_rounds_v2 WHERE network=net AND round_id BETWEEN r-1 AND r+1)<>3
+ THEN RAISE EXCEPTION 'DUPLICATE_WALLET_ROUND'; END IF;
+END $exercise$;
+ROLLBACK;

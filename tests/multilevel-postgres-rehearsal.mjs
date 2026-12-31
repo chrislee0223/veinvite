@@ -630,16 +630,24 @@ const exercisePayout=()=>{
   assert.throws(()=>execFileSync('psql',localArgs,{input:payoutMigration,stdio:'pipe'}),/PAYOUT_RECOVERY_ALREADY_INSTALLED/);
 };
 // Both orders are exercised by the two PostgreSQL databases in Actions.
+const settlementMigration=staged('20270106_multilevel_settlement_recovery_preview_v2');
+const exerciseSettlementRecovery=()=>{
+  execFileSync('psql',localArgs,{input:settlementMigration,stdio:['pipe','inherit','inherit']});
+  execFileSync('psql',localArgs,{input:staged('20270106_multilevel_settlement_recovery_fixture_test'),stdio:['pipe','inherit','inherit']});
+  assert.throws(()=>execFileSync('psql',localArgs,{input:settlementMigration,stdio:'pipe'}),/SETTLEMENT_RECOVERY_ALREADY_INSTALLED/);
+};
 const payoutFirst=process.env.PGDATABASE!=='live_wording';
-if(payoutFirst) exercisePayout();
+if(payoutFirst) {exercisePayout();exerciseSettlementRecovery();}
 const connectionlessMigration=staged('20270104_multilevel_connectionless_share_preview_v2');
 execFileSync('psql',localArgs,{input:connectionlessMigration,stdio:['pipe','inherit','inherit']});
 execFileSync('psql',localArgs,{input:staged('20270104_multilevel_connectionless_share_fixture_test'),stdio:['pipe','inherit','inherit']});
 assert.throws(()=>execFileSync('psql',localArgs,{input:connectionlessMigration,stdio:'pipe'}),
   /CONNECTIONLESS_SHARE_ALREADY_INSTALLED/);
 console.log('Verified connectionless share ledger and repeat migration refusal');
-if(!payoutFirst) exercisePayout();
+if(!payoutFirst) {exercisePayout();exerciseSettlementRecovery();}
 else execFileSync('psql',localArgs,{input:staged('20270105_multilevel_payout_recovery_fixture_test'),stdio:['pipe','inherit','inherit']});
+execFileSync('psql',localArgs,{input:staged('20270106_multilevel_settlement_recovery_fixture_test'),stdio:['pipe','inherit','inherit']});
+console.log('Verified late settlement recovery and both connectionless migration orders');
 console.log('Verified payout recovery, immutable original journal, retry limit and repeat migration refusal');
 
 // Only the disposable Actions PostgreSQL service sees committed synthetic seed data.
