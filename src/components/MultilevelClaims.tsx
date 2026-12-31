@@ -195,7 +195,7 @@ export function MultilevelClaims({wallet,locale,onDemand}:{wallet:string;locale:
   </article></div>;
   if (rounds) return <div id={ROUND_REWARDS_ID} tabIndex={-1} className={styles.root}>
     {ended!==null&&<p role="status">{fill(t.ended,ended)}</p>}
-    {rounds.length>0&&<WalletRoundCards key={wallet} rows={rounds} locale={locale} wallet={wallet} busy={busy} reload={reloadCards}/>}
+    {rounds.length>0&&<WalletRoundCards key={'cards:'+wallet} rows={rounds} locale={locale} wallet={wallet} busy={busy} reload={reloadCards}/>}
     {BigInt(owed)>0n&&<article className={styles.owed}>
       <RewardOffset locale={locale} wei={owed} note={REWARD_OFFSET_COPY[locale].note}/>
     </article>}
