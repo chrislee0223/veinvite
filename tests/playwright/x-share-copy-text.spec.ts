@@ -74,9 +74,11 @@ for(const theme of ['light','dark'] as const){
       expect(verifyShareContent({round:135,base,link},expected,[link])).toBe('VALID');
       await expect(card.getByRole('button',{name:copied,exact:true})).toBeVisible();
       await expect(card.getByRole('status').filter({hasText:copied})).toHaveText(copied);
+      await expect(card.getByText('글을 확인하고 있어요.',{exact:true})).toBeVisible();
       if(alternate){
-        await expect(card.getByText('글을 확인하고 있어요.',{exact:true})).toBeVisible();
         await expect(card.getByLabel('글 주소',{exact:true})).toBeVisible();
+      }else{
+        await expect(card.getByLabel('글 주소',{exact:true})).toHaveCount(0);
       }
       await noOverflow(page);
       await expect(button).toBeVisible({timeout:5000});
@@ -164,4 +166,47 @@ test('legacy receipt and extra reward copy the same full post that the share act
     await expect(page.locator('.promotionPanel')).toBeVisible();
     await expect(page.locator('[data-copy-share-text]')).toHaveCount(0);
   }
+});
+
+test('connected share remembers checking through reload and replaces it with the actual holding status',async({page})=>{
+  await setup(page,'light');
+  await page.context().route(url=>url.origin==='https://x.com'&&url.pathname==='/intent/post',
+    route=>route.fulfill({contentType:'text/html',body:'<!doctype html><title>Mock X composer</title>'}));
+  let current=round(roundOffer(false));
+  await page.route('**/api/rewards/multilevel/claims*',route=>route.fulfill({json:{rows:[],after:null,rounds:[current]}}));
+  await page.goto('/qa/render?scenario=multilevel-claims&locale=ko');
+  const card=page.getByRole('region',{name:'라운드 보상'});
+  const checking=card.getByText('글을 확인하고 있어요.',{exact:true});
+  await expect(checking).toHaveCount(0);
+  const popupPromise=page.waitForEvent('popup');
+  await card.getByRole('link',{name:/X에 공유/}).click();
+  const popup=await popupPromise;
+  await expect(popup).toHaveTitle('Mock X composer');
+  await popup.close();
+  await expect(checking).toBeVisible();
+  await expect(card.getByLabel('글 주소',{exact:true})).toHaveCount(0);
+  await page.reload();
+  await expect(checking).toBeVisible();
+  const holding={...roundOffer(false),state:'HOLDING',checkAt:deadline};
+  current=round(holding);
+  await page.reload();
+  await expect(card.getByText(/게시물 확인 완료/)).toBeVisible();
+  await expect(checking).toHaveCount(0);
+  await expect(card.locator('[data-copy-share-text]')).toHaveCount(0);
+  await noOverflow(page);
+});
+
+test('connected blocked clipboard still offers manual copy and checking, not copied',async({page})=>{
+  await setup(page,'dark',true);
+  await routeRound(page,round(roundOffer(false)));
+  await page.goto('/qa/render?scenario=multilevel-claims&locale=ko');
+  const card=page.getByRole('region',{name:'라운드 보상'});
+  await card.getByRole('button',{name:copy,exact:true}).click();
+  await expect(card.locator('textarea[data-copy-share-fallback]')).toBeVisible();
+  await expect(card.getByRole('button',{name:copied,exact:true})).toHaveCount(0);
+  await expect(card.getByText('글을 확인하고 있어요.',{exact:true})).toBeVisible();
+  await page.reload();
+  await expect(card.getByText('글을 확인하고 있어요.',{exact:true})).toBeVisible();
+  await expect(card.getByLabel('글 주소',{exact:true})).toHaveCount(0);
+  await noOverflow(page);
 });

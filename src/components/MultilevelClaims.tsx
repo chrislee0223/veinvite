@@ -61,11 +61,22 @@ export function MultilevelClaims({wallet,locale,onDemand}:{wallet:string;locale:
   const [busy,setBusy]=useState(!early);
   const [failed,setFailed]=useState(false);
   const [reload,setReload]=useState(0);
+  const reloadWaiters=useRef<((rounds:WalletRound[]|null)=>void)[]>([]);
+  function reloadCards() {
+    return new Promise<WalletRound[]|null>(resolve=>{
+      reloadWaiters.current.push(resolve);
+      setBusy(true);
+      setReload(n=>n+1);
+    });
+  }
   const [ended,setEnded]=useState<number|null>(null);
   const shown=useRef<WalletRound[]|undefined>(rounds);
   const [feedback,setFeedback]=useState<{key:string;message:string}|null>(null);
   useEffect(()=>{
     const controller=new AbortController();
+    const waiters=reloadWaiters.current.splice(0);
+    const finishReload=(rounds:WalletRound[]|null)=>{for(const resolve of waiters.splice(0)) resolve(rounds);};
+    const explicit=waiters.length>0;
     let timer:ReturnType<typeof setTimeout>|undefined;
     let pending=false,unread=false,reading=false,signedOut=false,delay=3000;
     const started=Date.now();
@@ -96,10 +107,13 @@ export function MultilevelClaims({wallet,locale,onDemand}:{wallet:string;locale:
         shown.current=shown.current.map(row=>closed(row)?{...row,closing:true}:row);
         setRounds(shown.current);
       }
+      let fresh:WalletRound[]|null=null;
       try {
-        const page=(background?null:await takeOwnPanel<Page>('rounds',wallet))??
-          await readPage(wallet,null,controller.signal,background);
+        const page=(background||explicit?null:await takeOwnPanel<Page>('rounds',wallet))??
+          await readPage(wallet,null,controller.signal,background||explicit);
         if(stopped()) return;
+        if(!background&&explicit&&!Array.isArray(page.rounds)) throw new Error('CLAIM_READ_FAILED');
+        fresh=page.rounds??null;
         if(page.waiting!=null) onDemand?.({wallet,count:page.waiting});
         if(page.rounds) {
           const gone=shown.current?.find(row=>row.state==='OPEN'&&!page.rounds!.some(next=>next.round===row.round));
@@ -114,6 +128,7 @@ export function MultilevelClaims({wallet,locale,onDemand}:{wallet:string;locale:
         pending=!!page.rounds?.some(row=>row.state==='RESERVED'||
           row.shareResults?.some(share=>share.state==='QUEUED'));
       } catch(error) {
+        fresh=null;
         // Preserve the last known status on a transient failure. Never resubmit a claim.
         // A first read that failed is tried again by itself, so a short outage clears without a press.
         if(!stopped()&&!shown.current) unread=true;
@@ -126,7 +141,7 @@ export function MultilevelClaims({wallet,locale,onDemand}:{wallet:string;locale:
       } finally {
         reading=false;
         if(!stopped()) {
-          if(!background) setBusy(false);
+          if(!background) {setBusy(false);finishReload(fresh);}
           schedule();
         }
       }
@@ -140,6 +155,7 @@ export function MultilevelClaims({wallet,locale,onDemand}:{wallet:string;locale:
     document.addEventListener('visibilitychange',visibilityChanged);
     return ()=>{
       controller.abort();
+      finishReload(null);
       clearTimeout(timer);
       document.removeEventListener('visibilitychange',visibilityChanged);
     };
@@ -179,7 +195,7 @@ export function MultilevelClaims({wallet,locale,onDemand}:{wallet:string;locale:
   </article></div>;
   if (rounds) return <div id={ROUND_REWARDS_ID} tabIndex={-1} className={styles.root}>
     {ended!==null&&<p role="status">{fill(t.ended,ended)}</p>}
-    {rounds.length>0&&<WalletRoundCards rows={rounds} locale={locale} wallet={wallet} busy={busy} reload={()=>setReload(n=>n+1)}/>}
+    {rounds.length>0&&<WalletRoundCards key={'cards:'+wallet} rows={rounds} locale={locale} wallet={wallet} busy={busy} reload={reloadCards}/>}
     {BigInt(owed)>0n&&<article className={styles.owed}>
       <RewardOffset locale={locale} wei={owed} note={REWARD_OFFSET_COPY[locale].note}/>
     </article>}

@@ -26,18 +26,20 @@ export async function scanShares(due:Due,author:string,key:string,
           && p.entities?.urls?.some(u=>isShareLink(u.expanded_url,link));
       });
       let accepted=false;
+      const invalid=new Set<string>();
       for(const match of matches){
-        if(!match.id) continue;
+        if(!match.id||invalid.has(match.id)) continue;
         const result=await verify(offer.token,match.id);
-        if(result==='INVALID_POST') continue;
+        if(result==='INVALID_POST') {invalid.add(match.id);continue;}
         accepted=['HOLDING','VERIFIED','RETURNED'].includes(result);
         break;
       }
-      // An alternate URL representation carrying the token is not proof of absence.
-      const possible=timeline.posts.some(post=>post.entities?.urls?.some(url=>
+      // Only definitive results can remove a candidate, including another representation of that same post.
+      const possible=timeline.posts.some(post=>!(post.id&&invalid.has(post.id))&&post.entities?.urls?.some(url=>
         url.expanded_url?.toLowerCase().includes(offer.token.toLowerCase())));
-      if(!matches.length&&!possible) empty.push(offer.token);
-      if(!matches.length&&!possible&&timeline.completeWindow===true&&timeline.truncated===false&&absent&&
+      const noMatch=matches.every(match=>!!match.id&&invalid.has(match.id))&&!possible;
+      if(noMatch) empty.push(offer.token);
+      if(noMatch&&timeline.completeWindow===true&&timeline.truncated===false&&absent&&
         Date.now()>=opened+25*3600000) {
         accepted=await absent(offer.token)==='RETURNED';
       }
