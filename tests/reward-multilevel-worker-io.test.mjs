@@ -523,9 +523,10 @@ test('only a completed search without a possible post counts, so failures are re
   entities:{urls:[{expanded_url:'https://veinvite.vercel.app/s/key?xp=one'}]}}]});
  assert.deepEqual(await run(2,{}),['one','two']);
  for(const status of ['BUDGET_LIMIT','COOLDOWN','UNAVAILABLE']) assert.deepEqual(await run(2,{status}),[]);
- // A found post is never counted as missing, whether or not it could be confirmed.
+ // A valid or unresolved candidate does not count as missing; a definitively invalid one does.
  assert.deepEqual(await run(2,shared(2)),['two']);
  assert.deepEqual(await run(2,shared(2),'RETRY'),['two']);
+ assert.deepEqual(await run(2,shared(2),'INVALID_POST'),['one','two']);
  // A busy account can hide its share behind newer posts until the window closes.
  assert.deepEqual(await run(2,{truncated:true}),[]);
  assert.deepEqual(await run(26,{truncated:true}),['one','two']);

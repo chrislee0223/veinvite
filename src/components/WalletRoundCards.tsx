@@ -1,6 +1,6 @@
 'use client';
 
-import {useEffect,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import styles from './RoundRewards.module.css';
 import {GameIcon} from './game/GameUi';
 import {ROUND_REWARDS_CHANGED_EVENT} from '@/lib/rewards/roundRewardHistory';
@@ -37,20 +37,19 @@ export function RewardOffset({locale,wei,sign='',note}:{locale:SupportedLocale;w
 }
 
 export function WalletRoundCards({rows,locale,wallet,reload,busy}:{
-  rows:WalletRound[];locale:SupportedLocale;wallet:string;reload:()=>void;busy:boolean;
+  rows:WalletRound[];locale:SupportedLocale;wallet:string;reload:()=>Promise<WalletRound[]|null>;busy:boolean;
 }) {
   const [loading,setLoading]=useState(false);
-  const [error,setError]=useState(false);
-  // Accepted, until the ledger is read again: the button must not offer the claim in between.
-  const [sent,setSent]=useState(false);
-  useEffect(()=>setSent(false),[rows]);
+  const inFlight=useRef(false);
+  const [error,setError]=useState<{round?:number;unavailable?:boolean}|null>(null);
+  const visibleError=error&&(error.unavailable||error.round===undefined||rows.some(r=>r.round===error.round&&r.state==='OPEN'));
   const t=roundRewardCopy(locale),x=CONNECTIONLESS_SHARE_COPY[locale];
   const [clicked,setClicked]=useState<Record<string,boolean>>({});
   const [postUrls,setPostUrls]=useState<Record<string,string>>({});
   const [postFeedback,setPostFeedback]=useState<Record<string,'pending'|'invalid'|'closed'|undefined>>({});
   useEffect(()=>{
     const remembered:Record<string,boolean>={};
-    try {for(const row of rows) for(const offer of row.offers) if(offer.connectionless&&sessionStorage.getItem('veinvite:shared:'+wallet+':'+offer.token)==='1') remembered[offer.token]=true;} catch {}
+    try {for(const row of rows) for(const offer of row.offers) if(sessionStorage.getItem('veinvite:shared:'+wallet+':'+offer.token)==='1') remembered[offer.token]=true;} catch {}
     setClicked(previous=>({...previous,...remembered}));
   },[rows,wallet]);
   function rememberShare(token:string){
@@ -70,24 +69,29 @@ export function WalletRoundCards({rows,locale,wallet,reload,busy}:{
   },[nextDeadline,now]);
   const connect=rows.find(r=>r.connectUrl&&r.offers.some(o=>o.state==='OFFERED'&&Date.parse(o.deadline)>now));
   const connectReference=connect?.connectUrl?new URL(connect.connectUrl,'https://veinvite.vercel.app').searchParams.get('inviteCode'):null;
-  async function submit(body:Record<string,unknown>) {
-    if(busy||loading) return;
-    setError(false);setLoading(true);
+  async function submit(round:number) {
+    if(busy||loading||inFlight.current||error?.unavailable) return;
+    inFlight.current=true;
+    setError(null);setLoading(true);
     try {
-      const response=await fetchWithin(20000,'/api/rewards/multilevel/claims',{method:'POST',
-        headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,wallet})});
-      if(body.component==='BASE') window.dispatchEvent(new Event(ROUND_REWARDS_CHANGED_EVENT));
-      // The round may have ended while this screen was open. Show the ledger, not a stale button.
-      if(response.status===404&&body.component==='BASE') {reload();return;}
-      if(!response.ok) throw new Error('UNAVAILABLE');
-      setSent(body.component==='BASE');
-      reload();
-    } catch {setError(true);} finally {setLoading(false);}
+      let accepted=false;
+      try {
+        const response=await fetchWithin(20000,'/api/rewards/multilevel/claims',{method:'POST',
+          headers:{'Content-Type':'application/json'},body:JSON.stringify({component:'BASE',round,wallet})});
+        accepted=response.ok;
+      } catch {}
+      // The POST may have committed even though its answer was lost. Never send it again here.
+      window.dispatchEvent(new Event(ROUND_REWARDS_CHANGED_EVENT));
+      const fresh=await reload();
+      if(!fresh) setError({round,unavailable:true});
+      else if(!accepted&&fresh.some(r=>r.round===round&&r.state==='OPEN')) setError({round});
+    } finally {inFlight.current=false;setLoading(false);}
   }
   async function submitPost(token:string){
     const postUrl=postUrls[token]?.trim();
-    if(!postUrl||busy||loading) return;
-    setLoading(true);setError(false);rememberShare(token);
+    if(!postUrl||busy||loading||inFlight.current) return;
+    inFlight.current=true;
+    setLoading(true);setError(null);rememberShare(token);
     setPostFeedback(previous=>({...previous,[token]:'pending'}));
     try {
       const response=await fetchWithin(20000,'/api/rewards/multilevel/claims',{method:'POST',
@@ -96,10 +100,10 @@ export function WalletRoundCards({rows,locale,wallet,reload,busy}:{
       if(result?.result==='INVALID_POST') setPostFeedback(previous=>({...previous,[token]:'invalid'}));
       else if(result?.result==='WINDOW_CLOSED') setPostFeedback(previous=>({...previous,[token]:'closed'}));
       else if(!response.ok&&result?.result!=='RETRY'){
-        setPostFeedback(previous=>({...previous,[token]:undefined}));setError(true);
+        setPostFeedback(previous=>({...previous,[token]:undefined}));setError({});
       }
-      reload();
-    } catch {setError(true);reload();} finally {setLoading(false);}
+      await reload();
+    } catch {setError({});await reload();} finally {inFlight.current=false;setLoading(false);}
   }
   return <section aria-label={t.rewards} style={{overflowWrap:'anywhere'}}>
     {rows.map(row=><article key={row.round}>
@@ -129,9 +133,9 @@ export function WalletRoundCards({rows,locale,wallet,reload,busy}:{
       {row.state==='OPEN'&&!row.closing&&<p className={styles.deadline}><GameIcon name="clock" size={20}/><span>{t.claimBefore}</span></p>}
       {row.state==='OPEN'&&row.closing?
         <p role="status">{t.roundChanged}</p>:
-      row.state==='OPEN'?<button className={styles.primary} data-main-action disabled={busy||loading}
-        onClick={()=>void submit({component:'BASE',round:row.round})}>
-        {loading||sent?t.processing:t.claimAll}</button>:
+      row.state==='OPEN'?<button className={styles.primary} data-main-action disabled={busy||loading||!!error?.unavailable}
+        onClick={()=>void submit(row.round)}>
+        {loading?t.processing:t.claimAll}</button>:
       <div role="status" className={styles.way}>
         {/* Asked, on the way, in the wallet. */}
         <span className={styles.wayDone}><GameIcon name="check" size={22}/></span>
@@ -167,6 +171,7 @@ export function WalletRoundCards({rows,locale,wallet,reload,busy}:{
             {offer.review&&<p role="status">{t.checkDelayed}</p>}
             {offer.state==='HOLDING'&&<p role="status">{t.postFound}</p>}
             {offer.state==='OFFERED'&&!canShare&&!alternate&&<p>{t.windowClosed}</p>}
+            {!alternate&&offer.state==='OFFERED'&&text&&checking&&!offer.review&&<p role="status">{x.checking}</p>}
             {alternate&&text?<>
               {closed?<p>{t.windowClosed}</p>:<>
                 <p>{x.how}</p>
@@ -190,8 +195,8 @@ export function WalletRoundCards({rows,locale,wallet,reload,busy}:{
               {canShare&&<details><summary>{t.previewPost}</summary><p className={styles.post} dir="ltr">{text}</p></details>}
             </>:offer.state==='OFFERED'&&text?canShare&&<>
               <a href={'https://x.com/intent/post?text='+encodeURIComponent(text)} target="_blank" rel="noopener noreferrer"
-                className={styles.shareAction}>{rewardReceiptShareLabel(locale)} <b>{b3trText(locale,offer.amount,'+')}</b></a>
-              <ShareTextCopyButton text={text} locale={locale} deadline={offer.deadline}/>
+                className={styles.shareAction} onClick={()=>rememberShare(offer.token)}>{rewardReceiptShareLabel(locale)} <b>{b3trText(locale,offer.amount,'+')}</b></a>
+              <ShareTextCopyButton text={text} locale={locale} deadline={offer.deadline} onCopyStart={()=>rememberShare(offer.token)}/>
               <details><summary>{t.previewPost}</summary>
                 <p className={styles.post} dir="ltr">{text}</p></details>
             </>:(connect||offer.state==='HOLDING')?null:<p>{t.needLink}</p>}
@@ -199,7 +204,7 @@ export function WalletRoundCards({rows,locale,wallet,reload,busy}:{
         })}
       </>}
     </article>)}
-    {error&&<p role="alert">{t.failed}{' '}
-      <button disabled={busy||loading} onClick={()=>{setError(false);reload();}}>{LEADERBOARD_COPY[locale].retry}</button></p>}
+    {visibleError&&<p role="alert">{error?.unavailable?t.unavailable:t.failed}{' '}
+      <button disabled={busy||loading} onClick={()=>{setError(null);void reload();}}>{LEADERBOARD_COPY[locale].retry}</button></p>}
   </section>;
 }
