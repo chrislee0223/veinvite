@@ -575,6 +575,19 @@ assert.deepEqual(lead(['a',2,false],['b',2,false],['e',8,true]),[[8,'100']]);
 assert.deepEqual(lead(['a',2,false,true],['b',2,false,true],['e',8,true,true]),[[8,'100']]);
 console.log('Verified only an inviter active in the round can be the leader, in the application and the ledger');
 
+// Install the exact existing identity schema in the disposable service if the full legacy schema is absent.
+const identityMigration=readFileSync(new URL('../supabase/migrations/20261009030000_add_x_promotion_post_verification_foundation_v1.sql',import.meta.url),'utf8');
+const identitySchema=identityMigration.match(/create table if not exists public\.reward_x_promotion_x_identities \([\s\S]*?\n\);/i)?.[0];
+assert.ok(identitySchema);
+execFileSync('psql',localArgs,{input:identitySchema,stdio:['pipe','inherit','inherit']});
+execFileSync('psql',localArgs,{input:readFileSync(new URL('../supabase/migrations/20261021124100_reward_x_promotion_oauth_proofs.sql',import.meta.url),'utf8'),stdio:['pipe','inherit','inherit']});
+const connectionlessMigration=staged('20270104_multilevel_connectionless_share_preview_v2');
+execFileSync('psql',localArgs,{input:connectionlessMigration,stdio:['pipe','inherit','inherit']});
+execFileSync('psql',localArgs,{input:staged('20270104_multilevel_connectionless_share_fixture_test'),stdio:['pipe','inherit','inherit']});
+assert.throws(()=>execFileSync('psql',localArgs,{input:connectionlessMigration,stdio:'pipe'}),
+  /CONNECTIONLESS_SHARE_ALREADY_INSTALLED/);
+console.log('Verified connectionless share ledger and repeat migration refusal');
+
 // Only the disposable Actions PostgreSQL service sees committed synthetic seed data.
 // Hold the first reservation open until the second session returns a different job.
 if(process.env.GITHUB_ACTIONS==='true' && process.env.PGUSER==='postgres' && process.env.PGPASSWORD==='disposable'){
@@ -654,4 +667,80 @@ if(process.env.GITHUB_ACTIONS==='true' && process.env.PGUSER==='postgres' && pro
     }
   }
   console.log('Verified expiry after concurrent claim commit and rollback');
+}
+
+// Two independent sessions cannot register distinct offers with the same account or the same post.
+if(process.env.GITHUB_ACTIONS==='true' && process.env.PGUSER==='postgres' && process.env.PGPASSWORD==='disposable'){
+  const sql=input=>execFileSync('psql',localArgs,{input,encoding:'utf8',timeout:10000}).trim();
+  const round=992241;
+  sql(`BEGIN;
+    INSERT INTO veinvite_multilevel_staging.wallet_rounds_v2 VALUES('testnet',${round},now()-interval '1 day',now()+interval '1 day');
+    INSERT INTO veinvite_multilevel_staging.wallet_claims_v2(network,round_id,wallet,gross,deducted,base,held,breakdown,requested)
+    SELECT 'testnet',${round},'0x'||repeat(i::text,40),30,0,27,3,
+      '[{"category":"active","baseClaimWei":"27","xShareHeldWei":"3"}]'::jsonb,now()-interval '2 hours'
+    FROM generate_series(3,8) i;
+    SELECT veinvite_multilevel_staging.confirm_wallet_v2('testnet',${round},wallet,'fixture-'||wallet,now()-interval '1 hour')
+      FROM veinvite_multilevel_staging.wallet_claims_v2 WHERE network='testnet' AND round_id=${round};
+    COMMIT;`);
+  const query=(wallet,author,post)=>`SELECT public.multilevel_preview_connectionless_check_v1(network,wallet,token,'PUBLIC',NULL,'${post}','${author}',opened+interval '1 minute',repeat('a',64))
+    FROM veinvite_multilevel_staging.offers_v2 WHERE network='testnet' AND round_id=${round} AND wallet='0x'||repeat('${wallet}',40);`;
+  for(const [one,two] of [
+    [query(3,'991','9911'),query(4,'991','9912')],
+    [query(5,'992','9921'),query(6,'993','9921')],
+    [query(7,'994','9941'),query(7,'995','9951')],
+  ]){
+    const session=()=>{
+      const client=spawn('psql',localArgs,{env:{...process.env,PSQL_STREAM:'1'},stdio:['pipe','pipe','inherit'],timeout:15000});
+      const lines=createInterface({input:client.stdout})[Symbol.asyncIterator]();
+      return {client,read:async()=> (await lines.next()).value};
+    };
+    const first=session(),second=session();
+    try {
+      first.client.stdin.write('BEGIN; '+one+'\n');
+      assert.equal(await first.read(),'HOLDING');
+      second.client.stdin.write('SELECT pg_backend_pid(); '+two+'\n');
+      const pid=await second.read();
+      assert.match(pid,/^\d+$/);
+      first.client.stdin.write(`SET LOCAL statement_timeout='5s';
+        DO $$ BEGIN WHILE NOT (pg_backend_pid()=ANY(pg_blocking_pids(${pid}))) LOOP
+          PERFORM pg_sleep(0.01); END LOOP; END $$;
+        COMMIT; SELECT 'released';\n`);
+      assert.equal(await first.read(),'released');
+      assert.equal(await second.read(),'INVALID_POST');
+    } finally { first.client.stdin.end();second.client.stdin.end(); }
+  }
+  console.log('Verified competing author and post registrations in independent PostgreSQL sessions');
+
+  // Two simultaneous final checks of the same accepted post must enqueue exactly one X reward.
+  sql(`BEGIN;
+    UPDATE veinvite_multilevel_staging.offers_v2 SET opened=now()-interval '28 hours',posted=now()-interval '26 hours'
+      WHERE network='testnet' AND round_id=${round} AND wallet='0x'||repeat('3',40);
+    INSERT INTO veinvite_multilevel_staging.x_evidence_v2(token,kind,binding,observed)
+      SELECT token,'PUBLIC',repeat('a',64),posted+interval '13 hours'
+      FROM veinvite_multilevel_staging.offers_v2 WHERE network='testnet' AND round_id=${round} AND wallet='0x'||repeat('3',40);
+    COMMIT;`);
+  const finalCheck=`SELECT public.multilevel_preview_connectionless_check_v1(network,wallet,token,'PUBLIC',NULL,'9911','991',posted,repeat('a',64))
+    FROM veinvite_multilevel_staging.offers_v2 WHERE network='testnet' AND round_id=${round} AND wallet='0x'||repeat('3',40);`;
+  const finalSession=()=>{
+    const client=spawn('psql',localArgs,{env:{...process.env,PSQL_STREAM:'1'},stdio:['pipe','pipe','inherit'],timeout:15000});
+    const lines=createInterface({input:client.stdout})[Symbol.asyncIterator]();
+    return {client,read:async()=> (await lines.next()).value};
+  };
+  const firstFinal=finalSession(),secondFinal=finalSession();
+  try {
+    firstFinal.client.stdin.write('BEGIN; '+finalCheck+'\n');
+    assert.equal(await firstFinal.read(),'VERIFIED');
+    secondFinal.client.stdin.write('SELECT pg_backend_pid(); '+finalCheck+'\n');
+    const pid=await secondFinal.read();
+    assert.match(pid,/^\d+$/);
+    firstFinal.client.stdin.write(`SET LOCAL statement_timeout='5s';
+      DO $verify_final$ BEGIN WHILE NOT (pg_backend_pid()=ANY(pg_blocking_pids(${pid}))) LOOP
+        PERFORM pg_sleep(0.01); END LOOP; END $verify_final$;
+      COMMIT; SELECT 'released';\n`);
+    assert.equal(await firstFinal.read(),'released');
+    assert.equal(await secondFinal.read(),'VERIFIED');
+    assert.equal(sql(`SELECT count(*),coalesce(sum(amount),0) FROM veinvite_multilevel_staging.transfers_v2
+      WHERE network='testnet' AND round_id=${round} AND wallet='0x'||repeat('3',40) AND leg='round';`),'1|3');
+  } finally { firstFinal.client.stdin.end();secondFinal.client.stdin.end(); }
+  console.log('Verified simultaneous final checks enqueue exactly one X reward');
 }

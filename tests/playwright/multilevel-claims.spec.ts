@@ -389,3 +389,135 @@ test('a claim shows at once that it was pressed, and a connection that never ans
   await expect(card.getByRole('alert')).toBeVisible();
   await expect(card.getByRole('button',{name:'한 번에 수령'})).toBeEnabled();
 });
+
+for (const mode of ['paste','search'] as const) {
+  for (const theme of ['light','dark'] as const) {
+    test('connectionless X share at 320px / '+mode+' / '+theme,async ({page},testInfo)=>{
+      await page.setViewportSize({width:320,height:780});
+      await page.emulateMedia({colorScheme:theme});
+      await page.addInitScript(value=>localStorage.setItem('veinvite_theme',value),theme);
+      const wallet='0x'+'1'.repeat(40);
+      const token='12345678-1234-4123-8123-123456789012';
+      const link='https://veinvite.vercel.app/s/abcdefghijklmnop?xp='+token;
+      const postUrl='https://x.com/example/status/1234567890';
+      const connectUrl='/api/rewards/x-promotion/x-connect/start?inviteCode=ml%3A'+token;
+      const breakdown=[{category:'active',baseClaimWei:'27000000000000000000',xShareHeldWei:'3000000000000000000'}];
+      let checked=false,holding=false,submissions=0,popups=0;
+      // All non-local browser traffic is intercepted; the X composer is a fixture, not a real request.
+      await page.context().route(url=>!['127.0.0.1','localhost'].includes(url.hostname),async route=>{
+        const url=new URL(route.request().url());
+        if(url.origin==='https://x.com'&&url.pathname==='/intent/post'){
+          expect(url.searchParams.get('text')).toContain(link);
+          popups++;
+          await route.fulfill({contentType:'text/html',body:'<!doctype html><title>Mock X composer</title>'});
+          return;
+        }
+        await route.abort();
+      });
+      await page.route('**/api/rewards/multilevel/claims*',async route=>{
+        if(route.request().method()==='POST'){
+          expect(route.request().postDataJSON()).toEqual({component:'X',wallet,token,postUrl});
+          submissions++;holding=true;
+          await route.fulfill({json:{result:'HOLDING'}});
+          return;
+        }
+        const offer={category:'round',token,amount:'3000000000000000000',deadline:'2030-01-01T00:00:00Z',
+          ...(holding?{state:'HOLDING',checkAt:'2030-01-02T00:00:00Z'}:
+            {state:'OFFERED',link,connectionless:{mode,checked,submitted:false}})};
+        await route.fulfill({json:{rows:[],after:null,rounds:[{round:128,base:'27000000000000000000',
+          state:'CONFIRMED',breakdown,offers:[offer],...(holding?{}:{connectUrl})}]}});
+      });
+      await page.goto('/qa/render?scenario=multilevel-claims&locale=ko');
+      const card=page.getByRole('region',{name:'라운드 보상'});
+      const share=card.getByRole('link',{name:/X에 공유하기/});
+      const connect=card.getByRole('link',{name:'X 계정 연결 (선택)'});
+      const address=card.getByLabel('글 주소',{exact:true});
+      const noOverflow=async()=>{
+        expect(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+        expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+      };
+      const capture=async(name:string)=>{
+        await noOverflow();
+        await testInfo.attach(name,{body:await card.screenshot(),contentType:'image/png'});
+      };
+      await expect(page.locator('html')).toHaveAttribute('data-theme',theme);
+      await expect(share).toBeVisible();
+      await expect(connect).toBeVisible();
+      expect(await share.evaluate(el=>el.getBoundingClientRect().top)).toBeLessThan(await connect.evaluate(el=>el.getBoundingClientRect().top));
+      const intent=new URL((await share.getAttribute('href'))!);
+      expect(intent.origin+intent.pathname).toBe('https://x.com/intent/post');
+      expect(intent.searchParams.get('text')).toContain(link);
+      await expect(address).toHaveCount(0);
+      if(mode==='paste') await expect(card).toContainText('공유 후 반드시 글 주소를 등록해 주세요.');
+      await capture('before-share');
+
+      const popupPromise=page.waitForEvent('popup');
+      await share.click();
+      const popup=await popupPromise;
+      await expect(popup).toHaveTitle('Mock X composer');
+      await popup.close();
+      expect(popups).toBe(1);
+      await expect(card.getByText('글을 확인하고 있어요.',{exact:true})).toBeVisible();
+      await capture('checking');
+      if(mode==='search'){
+        await expect(address).toHaveCount(0);
+        checked=true;
+        await page.reload();
+      }
+      await expect(address).toBeVisible();
+      await expect(card.getByRole('button',{name:'글 확인하기'})).toBeDisabled();
+      await address.fill(postUrl);
+      await capture('paste-link');
+      await card.getByRole('button',{name:'글 확인하기'}).click();
+      await expect(card).toContainText('게시물 확인 완료');
+      await expect(address).toHaveCount(0);
+      await expect(share).toHaveCount(0);
+      expect(submissions).toBe(1);
+      await noOverflow();
+    });
+  }
+}
+
+
+test('connectionless submission distinguishes invalid posts, retry and a closed registration window',async ({page})=>{
+  await page.setViewportSize({width:320,height:780});
+  await page.context().route(url=>!['127.0.0.1','localhost'].includes(url.hostname),route=>route.abort());
+  const token='12345678-1234-4123-8123-123456789012';
+  let result='INVALID_POST',submitted=false,rejected=false,closed=false;
+  const invalid='내 글이 아니거나 공유 링크가 없는 글이에요.';
+  const checking='글을 확인하고 있어요.';
+  await page.route('**/api/rewards/multilevel/claims*',async route=>{
+    if(route.request().method()==='POST'){
+      submitted=result==='RETRY';rejected=result==='INVALID_POST';
+      await route.fulfill({status:submitted?503:422,json:{result}});
+      return;
+    }
+    await route.fulfill({json:{rows:[],after:null,rounds:[{round:128,base:'27000000000000000000',
+      state:'CONFIRMED',breakdown:[{category:'active',baseClaimWei:'27000000000000000000',xShareHeldWei:'3000000000000000000'}],
+      offers:[{category:'round',token,amount:'3000000000000000000',state:'OFFERED',
+        deadline:new Date(Date.now()+(closed?-2:2)*3600000).toISOString(),
+        link:'https://veinvite.vercel.app/s/abcdefghijklmnop?xp='+token,
+        connectionless:{mode:'paste',checked:true,submitted,rejected}}]}]}});
+  });
+  await page.goto('/qa/render?scenario=multilevel-claims&locale=ko');
+  const card=page.getByRole('region',{name:'라운드 보상'});
+  const address=card.getByLabel('글 주소',{exact:true});
+  await address.fill('https://x.com/example/status/111');
+  await card.getByRole('button',{name:'글 확인하기'}).click();
+  await expect(card.getByRole('alert')).toHaveText(invalid);
+  await expect(card.getByText(checking,{exact:true})).toHaveCount(0);
+  await expect(address).toBeVisible();
+  await page.reload();
+  await expect(card.getByRole('alert')).toHaveText(invalid);
+  result='RETRY';
+  await address.fill('https://x.com/example/status/222');
+  await card.getByRole('button',{name:'글 확인하기'}).click();
+  await expect(card.getByText(checking,{exact:true})).toBeVisible();
+  await expect(card.getByText(invalid,{exact:true})).toHaveCount(0);
+  closed=true;
+  await page.reload();
+  await expect(card.getByText("공유 기한이 지났어요. 기한 안에 올린 게시물은 자동으로 확인해요.",{exact:true})).toBeVisible();
+  await expect(address).toHaveCount(0);
+  await expect(card.getByRole('link',{name:/X에 공유하기/})).toHaveCount(0);
+  await expect(card.getByText('공유 후 반드시 글 주소를 등록해 주세요.',{exact:true})).toHaveCount(0);
+});

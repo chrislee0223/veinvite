@@ -26,7 +26,7 @@ function setup({
   privateAccount = false, missingPrivacy = false, existingAuthor = null,
   returnedAuthor = '1234567890', noSession = false,
   insertConflict = false, provider = null, cookieGone = false, browserLink = undefined, tokenFailure = null, proofConflict = false, proofAuthor = null, offerWallet = WALLET,
-  preflightReady = true, preflightError = false,
+  preflightReady = true, preflightError = false, identityError = null, proofError = null,
 } = {}) {
   const env = {
     NODE_ENV: 'production', X_OAUTH_CLIENT_ID: 'oauth-client',
@@ -79,7 +79,7 @@ function setup({
             assert.equal(value.recipient_wallet, WALLET);
             assert.equal(value.x_author_id, returnedAuthor);
             assert.equal(value.proof_method, 'OAUTH2_PKCE');
-            return { error: proofConflict ? { code: '23505', message: 'proof conflict' } : null };
+            return { error: proofError ?? (proofConflict ? { code: '23505', message: 'proof conflict' } : null) };
           },
         };
       }
@@ -94,7 +94,7 @@ function setup({
           assert.equal(_value.recipient_wallet, WALLET);
           assert.equal(_value.x_author_id, returnedAuthor);
           assert.equal(_value.policy_version, 'x-promotion-additive-v2');
-          return { error: insertConflict ? { code: '23505', message: 'duplicate' } : null };
+          return { error: identityError ?? (insertConflict ? { code: '23505', message: 'duplicate' } : null) };
         },
       };
     },
@@ -314,5 +314,23 @@ test('a browser link still needs the cookie of the same browser and the owner of
     const x = setup({ noSession: true, browserLink: 'signed.link', ...options });
     assert.equal(new URL((await x.run()).redirectUrl).searchParams.get('xConnect'), result);
     assert.equal(x.stats.proofWrites, 0);
+  }
+});
+
+test('connectionless account ownership conflict on identity or proof returns existing conflict feedback', async () => {
+  for(const code of ['23505','P0001']){
+    const error={code,message:'X_ACCOUNT_ALREADY_USED'};
+    const identity=setup({identityError:error});
+    assert.equal(status(await identity.run()),'conflict');
+    assert.equal(identity.stats.proofWrites,0);
+    const proof=setup({existingAuthor:'1234567890',proofError:error});
+    assert.equal(status(await proof.run()),'conflict');
+    assert.equal(proof.stats.proofWrites,1);
+    const browser=setup({browserLink:'fixture-browser-link',identityError:error});
+    const response=await browser.run();
+    const url=new URL(response.redirectUrl);
+    assert.equal(url.pathname,'/x-connect');
+    assert.equal(url.searchParams.get('xConnect'),'conflict');
+    assert.equal(response.cookieSet[2].maxAge,0);
   }
 });

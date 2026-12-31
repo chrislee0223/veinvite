@@ -1,5 +1,7 @@
 import 'server-only';
 import {scanShares} from './multilevelShareScan';
+import {scanConnectionlessOffer} from './multilevelConnectionlessPolicy';
+import {readOfferTokenSearch} from './multilevelConnectionlessSearch';
 import {supabaseAdmin} from '@/lib/supabaseServer';
 import {ledgerWorkerEnabled} from './multilevelPreviewConfig';
 import {previewV2Network} from './multilevelPreviewDemand';
@@ -35,11 +37,30 @@ export async function advancePreviewShares() {
   if(!due.scan) throw new Error('SHARE_QUEUE_REVIEW');
   const batch=await prepareWalletPostChecks(network,due.wallet,due.scan);
   if(!batch) return 'LINK_REQUIRED';
-  const {author,key,verify,absent}=batch;
+  const {author,key,verify,absent,mode,states}=batch;
   if(!author){
-    if(Date.now()<Date.parse(due.opened)+25*3600000) return 'LINK_REQUIRED';
-    const states=await Promise.all(due.offers.map(o=>o.post?'RETRY':absent(o.token)));
-    return states.every(state=>state==='RETURNED')?'CHECKED':'PENDING';
+    const outcomes=[];
+    for(const offer of due.offers){
+      const state=states.get(offer.token);
+      if(offer.post&&state?.author){
+        outcomes.push(await verify(offer.token,offer.post));
+        continue;
+      }
+      const effectiveMode=mode==='off'?(state?.mode??'off'):mode;
+      if(effectiveMode==='off'){
+        outcomes.push(Date.now()<Date.parse(due.opened)+25*3600000?'LINK_REQUIRED':
+          offer.post?'RETRY':await absent(offer.token));
+        continue;
+      }
+      outcomes.push(await scanConnectionlessOffer(effectiveMode,offer.token,due.opened,offer.post,state?.submitted??null,
+        ()=>readOfferTokenSearch(offer.token,due.opened),verify,()=>absent(offer.token),async()=>{
+          const {data,error}=await supabaseAdmin.rpc('multilevel_preview_share_searched_v2',
+            {p_network:network,p_scan:due.scan,p_tokens:[offer.token]});
+          return !error&&data===1;
+        },Date.now(),state?.candidate??null));
+    }
+    if(outcomes.every(status=>status==='LINK_REQUIRED')) return 'LINK_REQUIRED';
+    return outcomes.every(status=>status==='VERIFIED'||status==='RETURNED'||status==='HOLDING')?'CHECKED':'PENDING';
   }
   // If this record fails, the next search only comes sooner.
   const searched=async(tokens:string[])=>{await supabaseAdmin.rpc('multilevel_preview_share_searched_v2',

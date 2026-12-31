@@ -19,6 +19,8 @@ import {
   rewardReceiptXIntentUrl,
   rewardXPromotionShareUrl,
 } from '@/lib/rewards/rewardReceiptShare';
+import { ShareTextCopyButton } from '@/components/ShareTextCopyButton';
+import { xIntentText } from '@/lib/rewards/xIntentText';
 import { XBrowserConnect } from '@/components/XBrowserConnect';
 import {
   notifyRewardClaimSessionInvalid,
@@ -350,7 +352,7 @@ export function RewardXPromotionPanel({
     if (!genericShareIntent) return null;
 
     return (
-      <button
+      <><button
         type="button"
         className="genericShare"
         lang={locale}
@@ -369,6 +371,7 @@ export function RewardXPromotionPanel({
           .genericShare:focus-visible{outline:2px solid var(--gx-gold-edge);outline-offset:2px}
         `}</style>
       </button>
+      <ShareTextCopyButton text={xIntentText(genericShareIntent)} locale={locale}/></>
     );
   }
 
@@ -408,7 +411,7 @@ export function RewardXPromotionPanel({
       <p>{body}</p>
 
       {promotionShareIntent ? (
-        <button
+        <><button
           type="button"
           className="promotionShare"
           onClick={() => {
@@ -427,6 +430,7 @@ export function RewardXPromotionPanel({
           <span>{rewardReceiptShareLabel(locale)}</span>
           <b dir="ltr">+{promotion.amountB3tr} B3TR</b>
         </button>
+        <ShareTextCopyButton text={xIntentText(promotionShareIntent)} locale={locale} deadline={promotion.postDeadlineAt}/></>
       ) : null}
 
       {promotion.state === 'OPEN' && usesAuto && state?.xConnectAvailable ? (
