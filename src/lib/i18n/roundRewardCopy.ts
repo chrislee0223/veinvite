@@ -35,3 +35,20 @@ const DATE_LOCALE: Partial<Record<string, string>> = { arz: 'ar-EG', pcm: 'en-NG
 /** The digits match the amounts beside them. */
 export const roundRewardTime = (locale: Locale, value: string): string =>
   new Date(value).toLocaleString((DATE_LOCALE[locale] ?? locale) + '-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' });
+
+// A delayed settlement has its own receiving window, which need not end with the current round.
+const lateClaimUntil:Record<SupportedLocale,string>={
+ en:'Claim by at least {date}',ko:'최소 {date}까지 수령할 수 있어요',zh:'至少可领取至 {date}',hi:'कम से कम {date} तक प्राप्त करें',
+ es:'Disponible al menos hasta {date}',ja:'少なくとも {date} まで受取可能',it:'Disponibile almeno fino al {date}',tr:'En az {date} tarihine kadar alınabilir',
+ nl:'Beschikbaar tot minstens {date}',de:'Mindestens bis {date} verfügbar',fr:'Disponible au moins jusqu’au {date}',ar:'متاح للاستلام حتى {date} على الأقل',
+ bn:'অন্তত {date} পর্যন্ত গ্রহণ করা যাবে',pt:'Disponível pelo menos até {date}',ru:'Доступно как минимум до {date}',id:'Bisa diklaim setidaknya sampai {date}',
+ vi:'Có thể nhận ít nhất đến {date}','zh-tw':'至少可領取至 {date}',sv:'Tillgängligt minst till {date}',ro:'Disponibil cel puțin până la {date}',
+ ur:'کم از کم {date} تک وصول کر سکتے ہیں',pcm:'You fit collect am reach at least {date}',arz:'تقدر تستلم لحد {date} على الأقل',
+ mr:'किमान {date} पर्यंत घेता येईल',te:'కనీసం {date} వరకు తీసుకోవచ్చు',sw:'Dai angalau hadi {date}',ha:'Za a iya karɓa har aƙalla {date}',
+ el:'Διαθέσιμο τουλάχιστον έως {date}',cs:'K vyzvednutí nejméně do {date}',
+};
+export function claimWindowLabel(locale:Locale,row:{lateWindow?:boolean;awaitingBoundary?:boolean;closes?:string}){
+ if(row.lateWindow&&row.closes)
+   return (lateClaimUntil[locale as SupportedLocale]??lateClaimUntil.en).replace('{date}',roundRewardTime(locale,row.closes));
+ return roundRewardCopy(locale).claimBefore;
+}

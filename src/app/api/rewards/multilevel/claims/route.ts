@@ -144,7 +144,7 @@ export async function POST(request:NextRequest) {
       });
       if(round.error) return reply(503,'CLAIM_UNAVAILABLE');
       // Pay now instead of at the next scheduled minute. The answer does not wait for it.
-      if(round.data==='RESERVED') after(()=>sendClaimNow(body.round));
+      if(round.data==='RESERVED') after(()=>sendClaimNow(network,body.round,wallet));
       return ['RESERVED','ALREADY_RECORDED'].includes(round.data)?reply(200,round.data):reply(404,'UNAVAILABLE');
     }
     const key=body?.entitlementKey;

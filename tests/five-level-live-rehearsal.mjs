@@ -78,6 +78,8 @@ run(['calculate_reward_policy_aware_quote_v1', 'reward_admission_bridge.read_rol
 const live = buildLiveSql();
 const payoutChange=buildLiveChange(['20270105_multilevel_payout_recovery_preview_v2']);
 assert.doesNotMatch(payoutChange,/veinvite_multilevel_staging/);
+const settlementChange=buildLiveChange(['20270106_multilevel_settlement_recovery_preview_v2']);
+assert.doesNotMatch(settlementChange,/veinvite_multilevel_staging/);
 const connectionlessChange = buildLiveChange(['20270104_multilevel_connectionless_share_preview_v2']);
 assert.match(connectionlessChange, /IF NOT veinvite_five_level\.enabled_v2\('mainnet'\) OR veinvite_five_level\.enabled_v2\('testnet'\)/);
 assert.match(connectionlessChange, /CREATE FUNCTION public\.multilevel_preview_connectionless_state_v1/);
@@ -139,6 +141,8 @@ const opened = run("SELECT now()-interval '1 hour';");
 run(`SELECT veinvite_five_level.switch_on_v1(130,1000,'${opened}');`);
 run(toLive(readFileSync(new URL('../docs/staged-sql/20270105_multilevel_payout_recovery_fixture_test.sql',import.meta.url),'utf8')).replace("net text:='testnet'","net text:='mainnet'"));
 assert.throws(()=>execFileSync('psql',['-qAtX','-v','ON_ERROR_STOP=1','-d',db],{input:payoutChange,encoding:'utf8',stdio:'pipe'}),/PAYOUT_RECOVERY_ALREADY_INSTALLED/);
+run(toLive(readFileSync(new URL('../docs/staged-sql/20270106_multilevel_settlement_recovery_fixture_test.sql',import.meta.url),'utf8')).replaceAll("net text:='testnet'","net text:='mainnet'"));
+assert.throws(()=>execFileSync('psql',['-qAtX','-v','ON_ERROR_STOP=1','-d',db],{input:settlementChange,encoding:'utf8',stdio:'pipe'}),/SETTLEMENT_RECOVERY_ALREADY_INSTALLED/);
 refuses(`PERFORM veinvite_five_level.switch_on_v1(130,1000,'${opened}')`, 'ALREADY_SWITCHED_ON');
 assert.equal(run("SELECT concat_ws('|',c.first_round_id,c.first_block,l.first_round,l.first_block) FROM reward_admission_bridge.five_level_cutover_v1 c JOIN veinvite_five_level.launch_v2 l USING(network);"), '130|1000|130|1000');
 assert.equal(oldQuote('ABCDEF2', 1000), 'FIVE_LEVEL_POOL_PENDING');

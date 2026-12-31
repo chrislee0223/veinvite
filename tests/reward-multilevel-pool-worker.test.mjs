@@ -6,7 +6,7 @@ const services={
   'server-only':'',
   '@/lib/supabaseServer':'export const supabaseAdmin=globalThis.fixture.db',
   '@/lib/vebetter/network':'export const getVeBetterNetworkConfig=()=>globalThis.fixture.config',
-  '@/lib/vebetter/entryEligibility':'export const readVeBetterRoundWindow=async()=>globalThis.fixture.window',
+  '@/lib/vebetter/entryEligibility':'export const readVeBetterRoundWindow=async args=>{globalThis.fixture.requestedWindow=args;return globalThis.fixture.window}',
   '@/lib/vebetter/eventOrder':'export const createTransactionIndexResolver=()=>async()=>0',
   './onchainPool':'export const readVeInviteRewardPoolStatus=async()=>globalThis.fixture.status;export const VEINVITE_APP_ID=globalThis.fixture.app',
   './transactionVerificationLegacy':'export const loadCanonicalRewardTransactionEvidence=async tx=>globalThis.fixture.receipts[tx]',
@@ -89,4 +89,20 @@ test('preview only, no request-controlled amount, logs bounded to the exact app 
   const count=calls.length;
   assert.equal((await advance()).phase,'READY');
   assert.equal(calls.length,count+1);
+});
+
+test('recovery scans the missing round only after its entire chain range is finalized',async()=>{
+  job.phase='SCAN';job.recovery=true;fixture.fail=false;
+  Object.assign(fixture.window,{currentRoundId:131,status:'COMPLETED',voteEndBlock:119,roundEndAtEstimated:false,bestBlock:500});
+  let finalized=118;
+  fixture.thor.blocks={getFinalBlockCompressed:async()=>({number:finalized})};
+  const count=scans.length;
+  assert.equal((await advance()).phase,'READ_FAILED');
+  assert.equal(scans.length,count);
+  finalized=119;
+  assert.equal((await advance()).phase,'READY');
+  assert.deepEqual(fixture.requestedWindow,{roundId:129});
+  assert.equal(scans.length,count+2);
+  for(const q of scans.slice(count))assert.deepEqual(q.range,{unit:'block',from:100,to:119});
+  assert.equal(calls.at(-1).args.p_round,129);
 });

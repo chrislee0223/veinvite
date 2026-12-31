@@ -27,6 +27,7 @@ type Evidence={receipt:Receipt;index:number;order:number};
 type Scope={
   app:string;pool:string;allocation:string;admin:string;round:number;start:number;end:number;
   opens:number;closes:number;balance:string;available:string;enabled:boolean;
+  recovery?:boolean;approvedReference?:string;
   signatures:{claim:string;deposit:string;move:string;increase:string};
 };
 const amountPattern=/^(0|[1-9]\d{0,77})$/;
@@ -37,11 +38,11 @@ function words(e:Event,length:number){
   return Array.from({length},(_,i)=>BigInt('0x'+e.data.slice(2+64*i,66+64*i)));
 }
 
-function eventsAt({receipt:r,index,order}:Evidence,s:Scope) {
+function eventsAt({receipt:r,index,order}:Evidence,s:Scope,approved=false) {
   if(!bytes32.test(r.txId)||!bytes32.test(r.blockId)||r.reverted!==false||
-     !Number.isSafeInteger(r.blockNumber)||r.blockNumber<s.start||r.blockNumber>s.end||
+     !Number.isSafeInteger(r.blockNumber)||r.blockNumber<s.start||(!approved&&r.blockNumber>s.end)||
      !Number.isSafeInteger(r.finalizedHeadNumber)||!Number.isSafeInteger(r.blockTimestamp)||
-     r.blockTimestamp*1000<s.opens||r.blockTimestamp*1000>=s.closes||
+     r.blockTimestamp*1000<s.opens||(!approved&&r.blockTimestamp*1000>=s.closes)||
      !Number.isSafeInteger(index)||!Number.isSafeInteger(order)||order<0||
      !r.outputs[index]||!r.clauses[index]||r.clauses.length!==r.outputs.length)
     throw Error('INVALID_POOL_RECEIPT');
@@ -75,7 +76,7 @@ export function classifyPool(s:Scope,claims:Evidence[],moves:Evidence[]):Funding
       throw Error('ALLOCATION_MISMATCH');
     return [{item,net}];
   });
-  if(!matched.length) return moves.length?review:{phase:'ALLOCATION_PENDING'};
+  if(!matched.length) return moves.length||s.recovery?review:{phase:'ALLOCATION_PENDING'};
   if(matched.length!==1||claims.length!==1||moves.length>1) return review;
   const {item:allocation,net}=matched[0];
   const final=(x:Evidence)=>x.receipt.blockNumber<=x.receipt.finalizedHeadNumber;
@@ -86,13 +87,15 @@ export function classifyPool(s:Scope,claims:Evidence[],moves:Evidence[]):Funding
     if(BigInt(s.balance)<amount) return {phase:'REVIEW',at};
     return {phase:'VERIFIED',at,reference:x.receipt.txId+':'+x.index,amount:String(amount),balance:s.balance};
   };
-  if(net===0n) return moves.length?review:verified(allocation,net);
+  if(net===0n) return moves.length||s.approvedReference?review:verified(allocation,net);
   if(!moves.length){
     if(!final(allocation)) return {phase:'CONFIRMING'};
-    return BigInt(s.available)>=net?{phase:'TRANSFER_REQUIRED'}:review;
+    return !s.recovery&&BigInt(s.available)>=net?{phase:'TRANSFER_REQUIRED'}:review;
   }
   const move=moves[0];
-  const events=eventsAt(move,s).filter(e=>e.address===s.pool&&e.topics[0]===sig.move);
+  const approved=s.recovery&&s.approvedReference===move.receipt.txId+':'+move.index;
+  if(s.approvedReference&&!approved) return review;
+  const events=eventsAt(move,s,approved).filter(e=>e.address===s.pool&&e.topics[0]===sig.move);
   const clause=move.receipt.clauses[move.index];
   if(events.length!==1||events[0].topics.length!==2||!after(move,allocation)||
     move.receipt.txOrigin!==s.admin||clause.to!==s.pool||clause.value!=='0'||

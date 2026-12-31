@@ -84,7 +84,7 @@ export function verifyShareContent(f:ShareFacts,text:string|undefined,links:read
 export const shareOpen=(row:Pick<WalletRound,'state'|'arrived'>)=>row.state==='CONFIRMED'||row.state==='RESERVED'&&!!row.arrived;
 
 export type WalletRound = {
-  round:number; closes?:string; closing?:boolean; base:string; connectUrl?:string; state:'OPEN'|'RESERVED'|'CONFIRMED';
+  round:number; closes?:string; closing?:boolean; awaitingBoundary?:boolean; lateWindow?:boolean; base:string; connectUrl?:string; state:'OPEN'|'RESERVED'|'CONFIRMED';
   /** The transfer is on the chain but not final yet. */
   arrived?:boolean;
   breakdown:{category:MultilevelCategory;baseClaimWei:string;xShareHeldWei?:string;offsetWei?:string}[];

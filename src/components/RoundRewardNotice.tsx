@@ -1,7 +1,7 @@
 'use client';
 
 import type {Locale} from '@/lib/i18n/locales';
-import {b3trText,fill,roundRewardCopy} from '@/lib/i18n/roundRewardCopy';
+import {b3trText,fill,roundRewardCopy,claimWindowLabel} from '@/lib/i18n/roundRewardCopy';
 import type {RoundNotice} from '@/lib/rewards/roundRewardHistory';
 
 export function RoundRewardNotice({notice,locale,onGo}:{notice:RoundNotice;locale:Locale;onGo:()=>void}) {
@@ -16,7 +16,7 @@ export function RoundRewardNotice({notice,locale,onGo}:{notice:RoundNotice;local
       <li style={{display:'flex',justifyContent:'space-between',gap:8,fontWeight:800,color:'var(--gx-gold-text)'}}>
         <span>{t.totalNow}</span><span style={{whiteSpace:'nowrap'}}>{b3trText(locale,notice.base)}</span></li>
     </ul>
-    <p style={{margin:'8px 0 10px',color:'var(--gx-sub)'}}>{t.claimBefore}</p>
+    <p style={{margin:'8px 0 10px',color:'var(--gx-sub)'}}>{claimWindowLabel(locale,notice)}</p>
     <button type="button" onClick={onGo} style={{width:'100%',minHeight:44,border:0,borderRadius:12,background:'var(--gx-gold)',
       color:'var(--gx-on-gold)',font:'inherit',fontWeight:900,cursor:'pointer'}}>{t.goClaim}</button>
   </section>;
