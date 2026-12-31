@@ -19,6 +19,7 @@ const [
   permanentReferral,
   legacyInvite,
   homeClient,
+  rewardClaimClient,
   walletControl,
   walletAuth,
   posthogTransport,
@@ -47,6 +48,7 @@ const [
   read('src/components/PermanentReferralClient.tsx'),
   read('src/components/InviteeClient.tsx'),
   read('src/components/HomeClient.tsx'),
+  read('src/lib/rewards/rewardClaimClient.ts'),
   read('src/components/WalletControl.tsx'),
   read('src/hooks/useWalletAuthentication.ts'),
   read('src/lib/posthogAnalyticsServer.ts'),
@@ -207,8 +209,11 @@ test(
     assert.match(homeClient, /reward_claim_started/);
     assert.match(homeClient, /reward_claim_succeeded/);
     assert.match(homeClient, /reward_claim_failed/);
-    assert.match(homeClient, /failureCode\s*=\s*'network'/);
-    assert.match(homeClient, /failureCode\s*=\s*'malformed_response'/);
+    assert.match(homeClient, /failureCode: result\.failureCode/);
+    assert.match(homeClient, /await submitLegacyRewardClaim\(/);
+    assert.match(rewardClaimClient, /let failureCode: ClaimFailureCode = 'network'/);
+    assert.match(rewardClaimClient, /response\.ok \? 'malformed_response'/);
+    assert.match(rewardClaimClient, /return \{ kind: 'FAILED', failureCode, message \}/);
     assert.match(homeClient, /'legacy_invite'/);
   },
 );
