@@ -4,7 +4,8 @@ import {
   isRewardActionQueueStatus,
   type RewardActionItem,
   type RewardActionResponse,
-} from '@/lib/notifications/rewardAction';
+} from '../notifications/rewardAction.ts';
+import { fetchWithin } from '../fetchWithin.ts';
 import type { RewardReceipt } from '@/lib/rewards/rewardReceipt';
 
 export const REWARD_CLAIM_UPDATED_EVENT = 'veinvite-reward-claim-updated';
@@ -14,6 +15,9 @@ const REWARD_CLAIM_SYNC_CHANNEL = 'veinvite-reward-claim-sync-v1';
 const INVITE_CODE_PATTERN = /^[A-HJ-NP-Z2-9]{7}$/;
 const DEFAULT_RECONCILE_ATTEMPTS = 3;
 const DEFAULT_RECONCILE_DELAY_MS = 450;
+// Claim waits for payout kickoff (including bounded retries) after durable acceptance.
+export const LEGACY_CLAIM_TIMEOUT_MS = 60_000;
+export const REWARD_ACTION_READ_TIMEOUT_MS = 10_000;
 
 export type RewardClaimReconciliation =
   | {
@@ -85,7 +89,7 @@ function parseRewardClaimSignal(value: unknown): RewardClaimSignal | null {
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => {
-    window.setTimeout(resolve, ms);
+    setTimeout(resolve, ms);
   });
 }
 
@@ -96,13 +100,15 @@ export function notifyRewardClaimSessionInvalid(): void {
 
 async function reconcileMissingAction(
   inviteCode: string,
+  isCurrent: () => boolean,
 ): Promise<RewardClaimReconciliation> {
   try {
-    const response = await fetch(
+    const response = await fetchWithin(REWARD_ACTION_READ_TIMEOUT_MS,
       `/api/rewards/receipts?inviteCode=${encodeURIComponent(inviteCode)}`,
       { cache: 'no-store' },
     );
 
+    if (!isCurrent()) return { kind: 'UNKNOWN' };
     if (response.status === 401 || response.status === 403) {
       notifyRewardClaimSessionInvalid();
       return { kind: 'AUTH_ERROR' };
@@ -119,6 +125,7 @@ async function reconcileMissingAction(
       return { kind: 'UNKNOWN' };
     }
 
+    if (!isCurrent()) return { kind: 'UNKNOWN' };
     const receipts = Array.isArray(body.receipts) ? body.receipts : [];
     const paid = receipts[0];
     if (
@@ -142,12 +149,14 @@ async function reconcileMissingAction(
 
 async function reconcileRewardClaimStateOnce(
   inviteCode: string,
+  isCurrent: () => boolean,
 ): Promise<RewardClaimReconciliation> {
   try {
-    const response = await fetch('/api/notifications/reward-actions', {
+    const response = await fetchWithin(REWARD_ACTION_READ_TIMEOUT_MS, '/api/notifications/reward-actions', {
       cache: 'no-store',
     });
 
+    if (!isCurrent()) return { kind: 'UNKNOWN' };
     if (response.status === 401 || response.status === 403) {
       notifyRewardClaimSessionInvalid();
       return { kind: 'AUTH_ERROR' };
@@ -164,6 +173,7 @@ async function reconcileRewardClaimStateOnce(
       return { kind: 'UNKNOWN' };
     }
 
+    if (!isCurrent()) return { kind: 'UNKNOWN' };
     const actions = Array.isArray(body.actions) ? body.actions : [];
     const action = actions.find((candidate) =>
       typeof candidate?.inviteCode === 'string' &&
@@ -175,7 +185,7 @@ async function reconcileRewardClaimStateOnce(
       // The action endpoint intentionally omits finalized PAID rewards, but it
       // can also omit rewards that are no longer claimable. Never equate
       // disappearance with success: require an actual finalized receipt.
-      return reconcileMissingAction(inviteCode);
+      return reconcileMissingAction(inviteCode, isCurrent);
     }
 
     return { kind: 'ACTION', action };
@@ -189,6 +199,7 @@ export async function reconcileRewardClaimStateWithRetry(
   options: {
     attempts?: number;
     delayMs?: number;
+    isCurrent?: () => boolean;
   } = {},
 ): Promise<RewardClaimReconciliation> {
   const attempts = Math.max(
@@ -203,7 +214,8 @@ export async function reconcileRewardClaimStateWithRetry(
   let last: RewardClaimReconciliation = { kind: 'UNKNOWN' };
 
   for (let attempt = 0; attempt < attempts; attempt += 1) {
-    last = await reconcileRewardClaimStateOnce(inviteCode);
+    if (options.isCurrent && !options.isCurrent()) return { kind: 'UNKNOWN' };
+    last = await reconcileRewardClaimStateOnce(inviteCode, options.isCurrent ?? (() => true));
     if (last.kind !== 'UNKNOWN') {
       return last;
     }
@@ -218,11 +230,66 @@ export async function reconcileRewardClaimStateWithRetry(
 
 export async function reconcileRewardClaimState(
   inviteCode: string,
+  isCurrent?: () => boolean,
 ): Promise<RewardClaimReconciliation> {
   // Callers use this after an ambiguous Claim response. Keep the Claim button
   // disabled while a short, read-only retry window resolves ordinary transient
   // races. No retry here can create or mutate a payout.
-  return reconcileRewardClaimStateWithRetry(inviteCode);
+  return reconcileRewardClaimStateWithRetry(inviteCode, { isCurrent });
+}
+
+
+type ClaimFailureCode = 'network' | 'malformed_response' | 'wallet_auth' | 'server' | 'unknown';
+export type LegacyClaimResult =
+  | { kind: 'ACCEPTED'; reconciliation?: RewardClaimReconciliation }
+  | { kind: 'FAILED'; failureCode: ClaimFailureCode; message: string }
+  | { kind: 'CANCELLED' };
+
+/** One POST, then read-only reconciliation if the outcome was ambiguous. */
+export async function submitLegacyRewardClaim(
+  inviteCode: string,
+  failedMessage: string,
+  isCurrent: () => boolean,
+): Promise<LegacyClaimResult> {
+  if (!isCurrent()) return { kind: 'CANCELLED' };
+  let failureCode: ClaimFailureCode = 'network';
+  let message = failedMessage;
+  try {
+    const response = await fetchWithin(LEGACY_CLAIM_TIMEOUT_MS, '/api/rewards/claims', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ inviteCode }),
+    });
+    if (!isCurrent()) return { kind: 'CANCELLED' };
+    failureCode = response.status === 401 || response.status === 403
+      ? 'wallet_auth' : response.status >= 500 ? 'server' : response.ok ? 'malformed_response' : 'unknown';
+    if (failureCode === 'wallet_auth') {
+      notifyRewardClaimSessionInvalid();
+    }
+    const data = await response.json() as {
+      claim?: { inviteCode?: string; requestedAt?: string };
+      error?: string;
+    };
+    if (!isCurrent()) return { kind: 'CANCELLED' };
+    if (response.ok && typeof data?.claim?.inviteCode === 'string' &&
+        sameInviteCode(data.claim.inviteCode, inviteCode) && data.claim.requestedAt) {
+      return { kind: 'ACCEPTED' };
+    }
+    if (!response.ok && typeof data?.error === 'string') message = data.error;
+  } catch {
+    // An interrupted response is not evidence that the server rejected the claim.
+  }
+  if (!isCurrent()) return { kind: 'CANCELLED' };
+  if (failureCode !== 'wallet_auth') {
+    const reconciliation = await reconcileRewardClaimState(inviteCode, isCurrent);
+    if (!isCurrent()) return { kind: 'CANCELLED' };
+    if (reconciliation.kind === 'ABSENT' ||
+        (reconciliation.kind === 'ACTION' && reconciliation.action.status !== 'AWAITING_CLAIM')) {
+      return { kind: 'ACCEPTED', reconciliation };
+    }
+  }
+  return { kind: 'FAILED', failureCode, message };
 }
 
 export function dispatchRewardClaimUpdated(inviteCode?: string): void {
