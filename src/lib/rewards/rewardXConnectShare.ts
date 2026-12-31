@@ -8,7 +8,7 @@ import { walletRounds } from './multilevelWalletApi';
 import type { XBrowserLink } from './rewardXConnectLink';
 import { rewardReceiptXIntentUrl, rewardXPromotionShareUrl } from './rewardReceiptShare';
 
-export type XConnectShare = { connected: boolean; intentUrl: string | null };
+export type XConnectShare = { connected: boolean; intentUrl: string | null; shareDeadline?: string };
 
 /** Whether the wallet has its X account, and the prepared post while the reward can still be earned. */
 export async function readXConnectShare({ wallet, reference }: XBrowserLink): Promise<XConnectShare> {
@@ -22,7 +22,7 @@ export async function readXConnectShare({ wallet, reference }: XBrowserLink): Pr
     const token = reference.slice(3);
     for (const row of await walletRounds(network, wallet)) {
       const offer = row.offers.find(o => o.token === token && o.state === 'OFFERED' && Date.parse(o.deadline) > Date.now());
-      if (offer?.link) return { connected: true,
+      if (offer?.link) return { connected: true, shareDeadline: offer.deadline,
         intentUrl: `https://x.com/intent/post?text=${encodeURIComponent(shareCopy(row, offer.link))}` };
     }
     return { connected: true, intentUrl: null };
@@ -44,6 +44,6 @@ export async function readXConnectShare({ wallet, reference }: XBrowserLink): Pr
     referralUrl: buildProductionSharePageUrl('s', key.data.referral_key),
     shareToken: String(offer.data.share_token ?? ''),
   });
-  return { connected: true, intentUrl: referralUrl
+  return { connected: true, shareDeadline: offer.data.post_deadline_at, intentUrl: referralUrl
     ? rewardReceiptXIntentUrl({ locale: 'en', amountB3tr: formatWeiAsB3tr(base, 18), referralUrl }) : null };
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { copyText } from '@/lib/clipboardText';
 
 import type { SupportedLocale } from '@/lib/i18n/locales';
 import { REWARD_X_PROMOTION_OAUTH_FEEDBACK_COPY } from '@/lib/i18n/rewardXPromotionOAuthFeedbackCopy';
@@ -16,21 +17,6 @@ async function readLink(reference: string): Promise<string> {
   return body.url;
 }
 
-async function copyLink(link: Promise<string>) {
-  // Apple browsers allow a copy only straight from the press, so the pending link itself is handed over.
-  if (typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write) {
-    try {
-      await navigator.clipboard.write([new ClipboardItem({
-        'text/plain': link.then(url => new Blob([url], { type: 'text/plain' })),
-      })]);
-      return;
-    } catch {
-      // Some browsers know only plain text.
-    }
-  }
-  await navigator.clipboard.writeText(await link);
-}
-
 /** A second way to connect X: inside a wallet app X asks for a new login, in the usual browser it often does not. */
 export function XBrowserConnect({ reference, locale, className }: {
   reference: string; locale: SupportedLocale; className?: string;
@@ -43,7 +29,7 @@ export function XBrowserConnect({ reference, locale, className }: {
     setState('busy');
     const link = readLink(reference);
     try {
-      await copyLink(link);
+      await copyText(link);
       setState('copied');
     } catch {
       // The wallet app refused the copy: show the link, so that it can be copied by hand.

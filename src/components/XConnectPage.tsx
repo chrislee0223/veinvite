@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react';
 
+import { ShareTextCopyButton } from '@/components/ShareTextCopyButton';
+import { xIntentText } from '@/lib/rewards/xIntentText';
 import { Brand } from '@/components/Brand';
 import { GameIcon } from '@/components/game/GameUi';
 import {
@@ -23,11 +25,12 @@ function readLocale(): SupportedLocale {
 }
 
 /** Opened in the usual browser with a link copied in the app: connect X, then share. */
-export function XConnectPage({ state, wallet, startUrl, intentUrl, problem, locale: fixed }: {
+export function XConnectPage({ state, wallet, startUrl, intentUrl, shareDeadline, problem, locale: fixed }: {
   state: 'ready' | 'connected' | 'expired';
   wallet?: string;
   startUrl?: string;
   intentUrl?: string | null;
+  shareDeadline?: string | null;
   problem?: string | null;
   locale?: SupportedLocale;
 }) {
@@ -56,7 +59,10 @@ export function XConnectPage({ state, wallet, startUrl, intentUrl, problem, loca
         {state === 'expired' ? <h2>{t.expired}</h2> : state === 'connected' ? <>
           <h1>{t.done}</h1>
           <p>{intentUrl ? x.autoOpenBody : t.back}</p>
-          {intentUrl && <a className="gx-btn" href={intentUrl} rel="noopener noreferrer">{rewardReceiptShareLabel(shown)}</a>}
+          {intentUrl && <>
+            <a className="gx-btn" href={intentUrl} rel="noopener noreferrer">{rewardReceiptShareLabel(shown)}</a>
+            <ShareTextCopyButton text={xIntentText(intentUrl)} locale={shown} deadline={shareDeadline}/>
+          </>}
         </> : <>
           <h1>{x.connectX}</h1>
           {problem && <p role="alert">{problem === 'conflict' ? failure.conflict : failure.failed}</p>}

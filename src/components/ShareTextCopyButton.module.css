@@ -1,0 +1,7 @@
+.copyText { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; margin: 0 0 4px; }
+.copyText button.copyButton { box-sizing: border-box; width: 100%; min-width: 0; min-height: 44px; padding: 6px 8px; margin: 0; border: 0; border-radius: 12px; background: transparent; color: var(--gx-sub); font: inherit; font-size: 14px; font-weight: 800; line-height: 1.35; text-align: center; white-space: normal; overflow-wrap: anywhere; cursor: pointer; }
+.copyText button:disabled { opacity: .5; cursor: wait; }
+.copyText :is(button, textarea):focus-visible { outline: 2px solid var(--gx-gold-edge); outline-offset: 2px; }
+.status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.manual { color: var(--gx-sub); font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+.copyText textarea { box-sizing: border-box; display: block; width: 100%; min-width: 0; max-width: 100%; padding: 8px; border: 1px solid var(--gx-line); border-radius: 12px; background: var(--gx-bg); color: var(--gx-ink); font: inherit; font-size: 16px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; resize: vertical; user-select: text; -webkit-user-select: text; }

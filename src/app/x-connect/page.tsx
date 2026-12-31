@@ -30,6 +30,7 @@ export default async function Page({ searchParams }: {
     wallet={`${link.wallet.slice(0, 6)}…${link.wallet.slice(-4)}`}
     startUrl={`/api/rewards/x-promotion/x-connect/start?t=${encodeURIComponent(token!)}`}
     intentUrl={share?.intentUrl ?? null}
+    shareDeadline={share?.shareDeadline}
     problem={typeof xConnect === 'string' && xConnect !== 'connected' ? xConnect : null}
   />;
 }

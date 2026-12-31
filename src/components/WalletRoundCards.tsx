@@ -11,6 +11,7 @@ import {b3trText,fill,roundRewardCopy,roundRewardTime} from '@/lib/i18n/roundRew
 import {REWARD_OFFSET_COPY} from '@/lib/i18n/rewardOffsetCopy';
 import {LEADERBOARD_COPY} from '@/lib/i18n/leaderboardCopy';
 import {XBrowserConnect} from './XBrowserConnect';
+import {ShareTextCopyButton} from './ShareTextCopyButton';
 import {CONNECTIONLESS_SHARE_COPY} from '@/lib/i18n/connectionlessShareCopy';
 import {REWARD_X_PROMOTION_AUTO_COPY} from '@/lib/i18n/rewardXPromotionAutoCopy';
 import {rewardReceiptShareLabel} from '@/lib/rewards/rewardReceiptShare';
@@ -169,9 +170,10 @@ export function WalletRoundCards({rows,locale,wallet,reload,busy}:{
             {alternate&&text?<>
               {closed?<p>{t.windowClosed}</p>:<>
                 <p>{x.how}</p>
-                {canShare&&<a href={'https://x.com/intent/post?text='+encodeURIComponent(text)} target="_blank" rel="noopener noreferrer"
+                {canShare&&<><a href={'https://x.com/intent/post?text='+encodeURIComponent(text)} target="_blank" rel="noopener noreferrer"
                   className={`${styles.shareAction} ${styles.connectionlessShare}`} onClick={()=>rememberShare(offer.token)}>
-                  {x.share} <b>{b3trText(locale,offer.amount,'+')}</b></a>}
+                  {x.share} <b>{b3trText(locale,offer.amount,'+')}</b></a>
+                  <ShareTextCopyButton text={text} locale={locale} deadline={offer.deadline} onCopyStart={()=>rememberShare(offer.token)}/></>}
                 <p>{alternate.mode==='paste'?x.paste:x.search}</p>
               </>}
               {invalid&&<p role="alert">{x.invalid}</p>}
@@ -189,6 +191,7 @@ export function WalletRoundCards({rows,locale,wallet,reload,busy}:{
             </>:offer.state==='OFFERED'&&text?canShare&&<>
               <a href={'https://x.com/intent/post?text='+encodeURIComponent(text)} target="_blank" rel="noopener noreferrer"
                 className={styles.shareAction}>{rewardReceiptShareLabel(locale)} <b>{b3trText(locale,offer.amount,'+')}</b></a>
+              <ShareTextCopyButton text={text} locale={locale} deadline={offer.deadline}/>
               <details><summary>{t.previewPost}</summary>
                 <p className={styles.post} dir="ltr">{text}</p></details>
             </>:(connect||offer.state==='HOLDING')?null:<p>{t.needLink}</p>}
