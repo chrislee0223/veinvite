@@ -25,9 +25,9 @@ import type {
 import {
   dispatchRewardClaimUpdated,
   notifyRewardClaimSessionInvalid,
-  submitLegacyRewardClaim,
   REWARD_ACTION_READ_TIMEOUT_MS,
 } from '@/lib/rewards/rewardClaimClient';
+import { submitLegacyRewardClaim } from '@/lib/rewards/legacyRewardClaimSubmission';
 import { fetchWithin } from '@/lib/fetchWithin';
 
 const B3TR_SCALE = 10n ** 18n;

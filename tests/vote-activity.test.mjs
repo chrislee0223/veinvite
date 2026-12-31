@@ -31,7 +31,9 @@ test('only the signed-in friend reads their own activity, and nothing about chec
 
 test('a failed read hides the row and is never shown as zero', () => {
   assert.match(route, /status: 503/u);
-  assert.match(row, /setState\(isActivity\(data\?\.activity\) \? data\.activity : null\)/u);
+  assert.match(row, /return isActivity\(data\?\.activity\) \? data\.activity : null/u);
+  assert.match(row, /activity => setState\(\{ wallet, activity \}\)/u);
+  assert.match(row, /\(\) => setState\(\{ wallet, activity: null \}\)/u);
   assert.match(row, /if \(!state\) return null/u);
 });
 

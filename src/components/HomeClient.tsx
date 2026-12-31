@@ -61,8 +61,8 @@ import {
 } from '@/lib/productAnalytics';
 import {
   dispatchRewardClaimUpdated,
-  submitLegacyRewardClaim,
 } from '@/lib/rewards/rewardClaimClient';
+import { submitLegacyRewardClaim } from '@/lib/rewards/legacyRewardClaimSubmission';
 import type { ReferralLinkRecord } from '@/lib/referralLinks';
 import type { InviteRecord } from '@/lib/types';
 import {
@@ -720,7 +720,8 @@ export function HomeClient({ initialRewardForecast = null, showPreviewClaims = f
         invite.code, progressCopy.claimFailed,
         () => sameWallet(activeWalletRef.current, requestWallet),
       );
-      if (result.kind === 'CANCELLED' || !sameWallet(activeWalletRef.current, requestWallet)) return;
+      if (!sameWallet(activeWalletRef.current, requestWallet)) return;
+      if (result.kind === 'CANCELLED') return;
       if (result.kind === 'ACCEPTED') {
         reportProductAnalyticsEvent({
           eventName: 'reward_claim_succeeded',

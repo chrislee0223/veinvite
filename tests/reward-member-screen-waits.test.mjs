@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  LEGACY_CLAIM_TIMEOUT_MS, REWARD_ACTION_READ_TIMEOUT_MS,
-  submitLegacyRewardClaim, reconcileRewardClaimStateWithRetry,
+  REWARD_ACTION_READ_TIMEOUT_MS, reconcileRewardClaimStateWithRetry,
 } from '../src/lib/rewards/rewardClaimClient.ts';
+import { LEGACY_CLAIM_TIMEOUT_MS, submitLegacyRewardClaim } from '../src/lib/rewards/legacyRewardClaimSubmission.ts';
 import {
   createLatestScreenRead, readBallotAnswer, ballotAfterRead, ballotOnScreen,
   ballotForSubmission, noticeDeadlineDelay, noticeRefreshInterval,
