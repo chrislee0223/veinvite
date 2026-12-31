@@ -93,5 +93,5 @@ export type WalletRound = {
   shareResults?:{category:'round';amount:string;reason?:'UNSHARED'|'PRIVATE'|'DELETED'|'EDITED'|null;state:'QUEUED'|'PAID'|'RETURNED'|'REVIEW'}[];
   offers:{category:'round';token:string;amount:string;deadline:string;
     review?:boolean;state:'OFFERED'|'HOLDING';checkAt:string|null;link?:string;
-    connectionless?:{mode:'paste'|'search';checked:boolean;submitted:boolean}}[];
+    connectionless?:{mode:'paste'|'search';checked:boolean;submitted:boolean;rejected?:boolean}}[];
 };

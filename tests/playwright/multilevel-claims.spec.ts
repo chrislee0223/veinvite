@@ -477,3 +477,47 @@ for (const mode of ['paste','search'] as const) {
     });
   }
 }
+
+
+test('connectionless submission distinguishes invalid posts, retry and a closed registration window',async ({page})=>{
+  await page.setViewportSize({width:320,height:780});
+  await page.context().route(url=>!['127.0.0.1','localhost'].includes(url.hostname),route=>route.abort());
+  const token='12345678-1234-4123-8123-123456789012';
+  let result='INVALID_POST',submitted=false,rejected=false,closed=false;
+  const invalid='내 글이 아니거나 공유 링크가 없는 글이에요.';
+  const checking='글을 확인하고 있어요.';
+  await page.route('**/api/rewards/multilevel/claims*',async route=>{
+    if(route.request().method()==='POST'){
+      submitted=result==='RETRY';rejected=result==='INVALID_POST';
+      await route.fulfill({status:submitted?503:422,json:{result}});
+      return;
+    }
+    await route.fulfill({json:{rows:[],after:null,rounds:[{round:128,base:'27000000000000000000',
+      state:'CONFIRMED',breakdown:[{category:'active',baseClaimWei:'27000000000000000000',xShareHeldWei:'3000000000000000000'}],
+      offers:[{category:'round',token,amount:'3000000000000000000',state:'OFFERED',
+        deadline:new Date(Date.now()+(closed?-2:2)*3600000).toISOString(),
+        link:'https://veinvite.vercel.app/s/abcdefghijklmnop?xp='+token,
+        connectionless:{mode:'paste',checked:true,submitted,rejected}}]}]}});
+  });
+  await page.goto('/qa/render?scenario=multilevel-claims&locale=ko');
+  const card=page.getByRole('region',{name:'라운드 보상'});
+  const address=card.getByLabel('글 주소',{exact:true});
+  await address.fill('https://x.com/example/status/111');
+  await card.getByRole('button',{name:'글 확인하기'}).click();
+  await expect(card.getByRole('alert')).toHaveText(invalid);
+  await expect(card.getByText(checking,{exact:true})).toHaveCount(0);
+  await expect(address).toBeVisible();
+  await page.reload();
+  await expect(card.getByRole('alert')).toHaveText(invalid);
+  result='RETRY';
+  await address.fill('https://x.com/example/status/222');
+  await card.getByRole('button',{name:'글 확인하기'}).click();
+  await expect(card.getByText(checking,{exact:true})).toBeVisible();
+  await expect(card.getByText(invalid,{exact:true})).toHaveCount(0);
+  closed=true;
+  await page.reload();
+  await expect(card.getByText("공유 기한이 지났어요. 기한 안에 올린 게시물은 자동으로 확인해요.",{exact:true})).toBeVisible();
+  await expect(address).toHaveCount(0);
+  await expect(card.getByRole('link',{name:/X에 공유하기/})).toHaveCount(0);
+  await expect(card.getByText('공유 후 반드시 글 주소를 등록해 주세요.',{exact:true})).toHaveCount(0);
+});

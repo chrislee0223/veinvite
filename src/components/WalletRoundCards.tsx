@@ -46,6 +46,7 @@ export function WalletRoundCards({rows,locale,wallet,reload,busy}:{
   const t=roundRewardCopy(locale),x=CONNECTIONLESS_SHARE_COPY[locale];
   const [clicked,setClicked]=useState<Record<string,boolean>>({});
   const [postUrls,setPostUrls]=useState<Record<string,string>>({});
+  const [postFeedback,setPostFeedback]=useState<Record<string,'pending'|'invalid'|'closed'|undefined>>({});
   useEffect(()=>{
     const remembered:Record<string,boolean>={};
     try {for(const row of rows) for(const offer of row.offers) if(offer.connectionless&&sessionStorage.getItem('veinvite:shared:'+wallet+':'+offer.token)==='1') remembered[offer.token]=true;} catch {}
@@ -86,11 +87,16 @@ export function WalletRoundCards({rows,locale,wallet,reload,busy}:{
     const postUrl=postUrls[token]?.trim();
     if(!postUrl||busy||loading) return;
     setLoading(true);setError(false);rememberShare(token);
+    setPostFeedback(previous=>({...previous,[token]:'pending'}));
     try {
       const response=await fetchWithin(20000,'/api/rewards/multilevel/claims',{method:'POST',
         headers:{'Content-Type':'application/json'},body:JSON.stringify({component:'X',wallet,token,postUrl})});
       const result=await response.json();
-      if(!response.ok&&result?.result!=='RETRY') setError(true);
+      if(result?.result==='INVALID_POST') setPostFeedback(previous=>({...previous,[token]:'invalid'}));
+      else if(result?.result==='WINDOW_CLOSED') setPostFeedback(previous=>({...previous,[token]:'closed'}));
+      else if(!response.ok&&result?.result!=='RETRY'){
+        setPostFeedback(previous=>({...previous,[token]:undefined}));setError(true);
+      }
       reload();
     } catch {setError(true);reload();} finally {setLoading(false);}
   }
@@ -145,12 +151,13 @@ export function WalletRoundCards({rows,locale,wallet,reload,busy}:{
           {result.state==='RETURNED'&&result.reason&&<p>{t[returnReason[result.reason]]}</p>}
         </div>)}
         {row.offers.map(offer=>{
-          const canShare=offer.state==='OFFERED'&&Date.parse(offer.deadline)>now;
+          const alternate=offer.connectionless,feedback=postFeedback[offer.token];
+          const closed=!!alternate&&(feedback==='closed'||now>=Date.parse(offer.deadline)+3600000);
+          const canShare=offer.state==='OFFERED'&&!closed&&Date.parse(offer.deadline)>now;
           const text=offer.link?shareCopy(row,offer.link):'';
-          const alternate=offer.connectionless;
-          const checking=!!(clicked[offer.token]||alternate?.checked||alternate?.submitted);
-          const canPaste=!!alternate&&(alternate.mode==='paste'?checking||!canShare:alternate.checked||alternate.submitted||!canShare)&&
-            (alternate.submitted||now<=Date.parse(offer.deadline)+3600000);
+          const invalid=feedback==='invalid'||(!loading&&!!alternate?.rejected&&!alternate.submitted);
+          const checking=!!(clicked[offer.token]||alternate?.checked||alternate?.submitted||feedback==='pending');
+          const canPaste=!!alternate&&!closed&&(invalid||(alternate.mode==='paste'?checking||!canShare:alternate.checked||alternate.submitted||!canShare));
           return <div key={offer.token} className={styles.item}>
             {/* The button below already names the amount. */}
             {!(canShare&&text)&&<b>{t.xShare}{'\u00a0· '}<span className={styles.when}>{b3trText(locale,offer.amount)}</span></b>}
@@ -160,12 +167,15 @@ export function WalletRoundCards({rows,locale,wallet,reload,busy}:{
             {offer.state==='HOLDING'&&<p role="status">{t.postFound}</p>}
             {offer.state==='OFFERED'&&!canShare&&!alternate&&<p>{t.windowClosed}</p>}
             {alternate&&text?<>
-              <p>{x.how}</p>
-              {canShare&&<a href={'https://x.com/intent/post?text='+encodeURIComponent(text)} target="_blank" rel="noopener noreferrer"
-                className={`${styles.shareAction} ${styles.connectionlessShare}`} onClick={()=>rememberShare(offer.token)}>
-                {x.share} <b>{b3trText(locale,offer.amount,'+')}</b></a>}
-              <p>{alternate.mode==='paste'?x.paste:x.search}</p>
-              {checking&&<p role="status">{x.checking}</p>}
+              {closed?<p>{t.windowClosed}</p>:<>
+                <p>{x.how}</p>
+                {canShare&&<a href={'https://x.com/intent/post?text='+encodeURIComponent(text)} target="_blank" rel="noopener noreferrer"
+                  className={`${styles.shareAction} ${styles.connectionlessShare}`} onClick={()=>rememberShare(offer.token)}>
+                  {x.share} <b>{b3trText(locale,offer.amount,'+')}</b></a>}
+                <p>{alternate.mode==='paste'?x.paste:x.search}</p>
+              </>}
+              {invalid&&<p role="alert">{x.invalid}</p>}
+              {checking&&!invalid&&(!closed||alternate.submitted)&&<p role="status">{x.checking}</p>}
               {canPaste&&<form className={styles.postForm} onSubmit={event=>{event.preventDefault();void submitPost(offer.token);}}>
                 <label htmlFor={'post-'+offer.token}>{x.url}</label>
                 <input id={'post-'+offer.token} type="url" inputMode="url" dir="ltr" maxLength={2048} required

@@ -1,6 +1,7 @@
 import 'server-only';
 import {createHash} from 'node:crypto';
 import {supabaseAdmin} from '@/lib/supabaseServer';
+import {enforceRateLimits} from '@/lib/rateLimitServer';
 import {linkedReferralKey} from './multilevelPreviewX';
 import {loadConnectionlessState,connectionlessShareAction} from './multilevelConnectionlessState';
 import type {ConnectionlessShareMode,ConnectionlessState} from './multilevelConnectionlessPolicy';
@@ -25,7 +26,7 @@ async function loadWallet(network:string,wallet:string) {
       offer.link=shareLink(identity.key,offer.token,shareCard(row));
       if(!identity.author&&connectionless.mode!=='off'&&offer.state==='OFFERED'){
         const state=connectionless.states.get(offer.token);
-        offer.connectionless={mode:connectionless.mode,checked:state?.checked??false,submitted:!!state?.submitted};
+        offer.connectionless={mode:connectionless.mode,checked:state?.checked??false,submitted:!!state?.submitted,rejected:state?.rejected??false};
       }
     }
   }
@@ -62,6 +63,9 @@ export async function observeWalletPost(network:string,wallet:string,token:unkno
   if(!batch) return 'UNAVAILABLE';
   if(batch.author) return batch.verify(token,id);
   if(batch.mode==='off'||!id) return 'UNAVAILABLE';
+  const limited=await enforceRateLimits([{scope:'multilevel_connectionless_post_submission',subject:wallet.toLowerCase(),
+    limit:5,windowSeconds:86400}]);
+  if(limited) return limited.status===429?'RATE_LIMITED':'RETRY';
   const stored=await batch.submit(token,id);
   return stored==='REGISTERED'?batch.verify(token,id):stored;
 }
@@ -78,7 +82,7 @@ export async function prepareWalletPostChecks(network:string,wallet:string,scan?
     return profiles.get(id)!;
   }
   async function observe(token:string,kind:'PUBLIC'|'EDITED'|'PRIVATE'|'ABSENT'|'UNLINKED'|'CANDIDATE',id?:string,created?:string,observedAuthor=author){
-    const scoped=mode!=='off'&&(!author||!!states.get(token)?.author);
+    const scoped=!!states.get(token)?.author||(!author&&(mode!=='off'||!!states.get(token)?.mode));
     if(scoped&&kind!=='ABSENT'&&kind!=='UNLINKED'){
       return connectionlessShareAction(network,wallet,token,kind,scan,id,observedAuthor,created,
         observedAuthor?bindingFor(observedAuthor):undefined);
@@ -92,18 +96,22 @@ export async function prepareWalletPostChecks(network:string,wallet:string,scan?
   }
   async function absent(token:string){
     if(!scan||registered.has(token)) return 'RETRY';
-    if(!author) return mode==='off'?observe(token,'UNLINKED'):
-      connectionlessShareAction(network,wallet,token,mode==='paste'?'EMPTY_PASTE':'EMPTY_SEARCH',scan);
+    const effectiveMode=mode==='off'?states.get(token)?.mode??'off':mode;
+    if(!author) return effectiveMode==='off'?observe(token,'UNLINKED'):
+      connectionlessShareAction(network,wallet,token,effectiveMode==='paste'?'EMPTY_PASTE':'EMPTY_SEARCH',scan);
     return await visibility()==='PUBLIC'?observe(token,'ABSENT'):'RETRY';
   }
   return {author,key:identity.key,mode,states,absent,
-    submit:(token:string,id:string)=>connectionlessShareAction(network,wallet,token,'SUBMIT',undefined,id),
+    submit:(token:string,id:string)=>connectionlessShareAction(network,wallet,token,mode==='search'?'SUBMIT_SEARCH':'SUBMIT',undefined,id),
     verify:async (token:string,requested?:string)=>{
     const row=rows.find(r=>r.offers.some(o=>o.token===token));
     const offer=row?.offers.find(o=>o.token===token);
-    if((!author&&mode==='off')||!row||!offer?.link) return 'UNAVAILABLE';
+    const state=states.get(token);
     const held=registered.get(token);
-    const expectedAuthor=mode!=='off'&&held?states.get(token)?.author??author:author;
+    const scoped=!!state?.author||(!author&&(mode!=='off'||!!state?.mode));
+    if((!author&&!scoped)||!row||!offer) return 'UNAVAILABLE';
+    const link=shareLink(identity.key,offer.token,shareCard(row));
+    const expectedAuthor=held?state?.author??author:author;
     const id=offer.state==='HOLDING'?held?.id:requested;
     if(!id||!/^\d{1,32}$/.test(id)||requested!==undefined&&requested!==id) return 'INVALID_POST';
     const due=Date.parse(offer.checkAt??'');
@@ -111,22 +119,26 @@ export async function prepareWalletPostChecks(network:string,wallet:string,scan?
       if(!Number.isFinite(due)) return 'UNAVAILABLE';
       if(!scan&&due>Date.now()) return 'HOLDING';
     }
-    // A failed lookup after discovering a candidate must not later become an automatic absence.
+    const reject=async()=>{
+      if(scoped&&!held) return connectionlessShareAction(network,wallet,token,'REJECT',scan,id);
+      return 'INVALID_POST';
+    };
     const retry=async()=>{
-      if(!held) await observe(token,'CANDIDATE',undefined,undefined,expectedAuthor);
+      if(!held) await observe(token,'CANDIDATE',scoped?id:undefined,undefined,expectedAuthor);
       return 'RETRY';
     };
     const post=await lookupXPromotionPost(id,true);
     if(post.status!=='FOUND'){
       if(scan&&held?.posted&&due>Date.now()&&(post.status==='NOT_FOUND'||post.httpStatus===403)&&
         await visibility(expectedAuthor??'')==='PRIVATE') return observe(token,'PRIVATE',id,held.posted,expectedAuthor);
+      if(scoped&&!held&&post.status==='NOT_FOUND') return reject();
       return retry();
     }
-    if((expectedAuthor&&post.authorId!==expectedAuthor)||!post.isOriginalPost||post.postId!==id) return 'INVALID_POST';
+    if((expectedAuthor&&post.authorId!==expectedAuthor)||!post.isOriginalPost||post.postId!==id) return reject();
     const postAuthor=expectedAuthor??post.authorId;
-    if(!expectedAuthor&&!post.expandedUrls.some(url=>isShareLink(url,offer.link!))) return 'INVALID_POST';
+    if(!expectedAuthor&&!post.expandedUrls.some(url=>isShareLink(url,link))) return reject();
     if(post.protectedAuthor!==false){
-      if(!held&&!expectedAuthor&&post.protectedAuthor===true) return 'INVALID_POST';
+      if(!held&&!expectedAuthor&&post.protectedAuthor===true) return reject();
       if(held?.posted&&scan&&post.protectedAuthor===true&&due>Date.now())
         return observe(token,'PRIVATE',id,held.posted,postAuthor);
       return retry();
@@ -135,8 +147,8 @@ export async function prepareWalletPostChecks(network:string,wallet:string,scan?
     // and check each linked edition, even when a later edit restored the content.
     const editions=post.editions;
     if(!editions?.length||held&&editions[0]!==held.id) return retry();
-    if(!held&&!expectedAuthor&&(editions.length!==1||editions[0]!==id)) return 'INVALID_POST';
-    const facts={round:row.round,base:row.base,link:offer.link};
+    if(!held&&!expectedAuthor&&(editions.length!==1||editions[0]!==id)) return reject();
+    const facts={round:row.round,base:row.base,link};
     let published:string|undefined;
     let last=-1;
     for(const version of editions){
@@ -152,13 +164,14 @@ export async function prepareWalletPostChecks(network:string,wallet:string,scan?
       const removedLink=!!held&&version!==held.id&&fullLinks&&!entry.expandedUrls.some(url=>isShareLink(url,facts.link));
       if(result==='RETRY'&&!removedLink) return retry();
       if(result==='MISMATCH'||removedLink){
-        if(!held) return 'INVALID_POST';
+        if(!held) return reject();
         // Only a complete revision for this binding can establish a content violation.
         if(!scan||Date.now()>=due||!fullLinks) return 'RETRY';
         return observe(token,'EDITED',held.id,published,postAuthor);
       }
     }
     if(!published||held?.posted&&Date.parse(held.posted)!==Date.parse(published)) return retry();
-    return observe(token,'PUBLIC',editions[0],published,postAuthor);
+    const outcome=await observe(token,'PUBLIC',editions[0],published,postAuthor);
+    return outcome==='INVALID_POST'?reject():outcome==='RETRY'&&scoped&&!held?retry():outcome;
   }};
 }

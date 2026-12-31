@@ -17,6 +17,10 @@ type TokenResponse = { access_token?: string; token_type?: string };
 type Answer<T> = { body: T | null; detail: string };
 type UserResponse = { data?: { id?: string; protected?: boolean } };
 
+function accountConflict(error: {code?:string;message?:string}) {
+  return error.code==='23505'||error.message==='X_ACCOUNT_ALREADY_USED';
+}
+
 // `detail` is a fixed word or a provider code: never a wallet, an invite code or a token.
 async function finish(request: NextRequest, status: string, detail = 'none') {
   await recordXConnect(request, 'x_connect_finished', status, detail,
@@ -157,7 +161,7 @@ export async function GET(request: NextRequest) {
           first_verified_at: new Date().toISOString(),
         });
       if (inserted.error) {
-        if (inserted.error.code === '23505') return finish(request, 'conflict');
+        if (accountConflict(inserted.error)) return finish(request, 'conflict');
         throw new Error('X account binding insert failed.');
       }
     }
@@ -184,7 +188,7 @@ export async function GET(request: NextRequest) {
         proof_method: 'OAUTH2_PKCE',
       });
     if (attested.error) {
-      if (attested.error.code === '23505') return finish(request, 'conflict');
+      if (accountConflict(attested.error)) return finish(request, 'conflict');
       throw new Error('X OAuth proof persistence failed.');
     }
     return finish(request, 'connected');

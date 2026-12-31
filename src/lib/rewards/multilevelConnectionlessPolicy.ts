@@ -5,7 +5,8 @@ export function connectionlessShareMode(value: string|undefined): Connectionless
 }
 
 export type ConnectionlessState = {
-  token:string; author:string|null; submitted:string|null; checked:boolean;
+  token:string; author:string|null; submitted:string|null; candidate:string|null; rejected:boolean;
+  mode:Exclude<ConnectionlessShareMode,'off'>|null; checked:boolean;
 };
 
 export type TokenSearchRead = {status:'READY';ids:string[]} | {status:'RETRY'};
@@ -31,18 +32,23 @@ export async function scanConnectionlessOffer(
   mode:Exclude<ConnectionlessShareMode,'off'>,
   token:string,opened:string,registered:string|null,submitted:string|null,
   read:()=>Promise<TokenSearchRead>,verify:(token:string,id:string)=>Promise<string>,
-  empty:()=>Promise<string>,searched:()=>Promise<boolean>,now=Date.now(),
+  empty:()=>Promise<string>,searched:()=>Promise<boolean>,now=Date.now(),candidate:string|null=null,
 ) {
-  if(registered||submitted) return verify(token,(registered??submitted)!);
+  if(registered) return verify(token,registered);
+  const rejected=new Set<string>();
+  for(const id of [submitted,candidate]){
+    if(!id||rejected.has(id)) continue;
+    const state=await verify(token,id);
+    if(state!=='INVALID_POST') return state;
+    rejected.add(id);
+  }
   if(mode==='paste') return now>=Date.parse(opened)+25*3600000?empty():'PENDING';
   const result=await read();
   if(result.status!=='READY') return 'RETRY';
-  if(result.ids.length){
-    for(const id of result.ids) {
-      const state=await verify(token,id);
-      if(state!=='INVALID_POST') return state;
-    }
-    return 'PENDING';
+  for(const id of result.ids) {
+    if(rejected.has(id)) continue;
+    const state=await verify(token,id);
+    if(state!=='INVALID_POST') return state;
   }
   if(!await searched()) return 'RETRY';
   return now>=Date.parse(opened)+25*3600000?empty():'PENDING';

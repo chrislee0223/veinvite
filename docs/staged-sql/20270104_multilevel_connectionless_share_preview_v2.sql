@@ -1,6 +1,6 @@
 -- Stage after 20270103_multilevel_one_share_preview_v2. Never run against an unreviewed schema.
 -- Rollback: turn VEINVITE_X_SHARE_WITHOUT_CONNECTION off first. Keep this migration installed while any
--- connectionless offers are pending; re-enable to complete their checks. Preserve the new records.
+-- connectionless offers are pending; existing checks continue with new participation disabled. Preserve the new records.
 -- Only on an empty disposable database can these objects be removed (types/signatures below):
 -- drop the three connectionless triggers, two public RPCs, private functions and then the three private tables.
 BEGIN;
@@ -41,7 +41,9 @@ CREATE TABLE veinvite_multilevel_staging.connectionless_x_offers_v1(
  token uuid PRIMARY KEY REFERENCES veinvite_multilevel_staging.offers_v2(token),
  author text CHECK(author ~ '^[0-9]{1,32}$'),
  submitted text CHECK(submitted ~ '^[0-9]{1,32}$'),
- possible boolean NOT NULL DEFAULT false
+ candidate text CHECK(candidate ~ '^[0-9]{1,32}$'),
+ rejected boolean NOT NULL DEFAULT false,
+ share_mode text CHECK(share_mode IN ('paste','search'))
 );
 CREATE TABLE veinvite_multilevel_staging.connectionless_x_owners_v1(
  network text NOT NULL,
@@ -100,7 +102,7 @@ RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS 
 BEGIN
  IF NEW.state='RETURNED' AND NEW.return_reason='UNSHARED' AND EXISTS(
    SELECT FROM veinvite_multilevel_staging.connectionless_x_offers_v1 s
-   WHERE s.token=NEW.token AND (s.submitted IS NOT NULL OR s.possible OR s.author IS NOT NULL))
+   WHERE s.token=NEW.token AND (s.submitted IS NOT NULL OR s.candidate IS NOT NULL OR s.author IS NOT NULL))
    AND NOT EXISTS(SELECT FROM public.reward_x_promotion_oauth_proofs
                 WHERE network=NEW.network AND recipient_wallet=NEW.wallet)
  THEN RAISE EXCEPTION 'CONNECTIONLESS_SHARE_PENDING'; END IF;
@@ -119,7 +121,7 @@ DECLARE o record; s veinvite_multilevel_staging.connectionless_x_offers_v1%ROWTY
  t timestamptz; deadline timestamptz; result text; connected text;
 BEGIN
  IF NOT veinvite_multilevel_staging.enabled_v2(p_network) OR p_kind IS NULL
-   OR p_kind NOT IN ('SUBMIT','CANDIDATE','PUBLIC','PRIVATE','EDITED','EMPTY_PASTE','EMPTY_SEARCH')
+   OR p_kind NOT IN ('SUBMIT','SUBMIT_SEARCH','CANDIDATE','REJECT','PUBLIC','PRIVATE','EDITED','EMPTY_PASTE','EMPTY_SEARCH')
  THEN RETURN 'UNAVAILABLE'; END IF;
  PERFORM pg_advisory_xact_lock(hashtextextended('veinvite_x_wallet:'||p_network||':'||p_wallet,0));
  SELECT a.*,c.confirmed INTO o FROM veinvite_multilevel_staging.offers_v2 a
@@ -133,21 +135,35 @@ BEGIN
  SELECT * INTO s FROM veinvite_multilevel_staging.connectionless_x_offers_v1 WHERE token=o.token;
  SELECT x_author_id INTO connected FROM public.reward_x_promotion_oauth_proofs
  WHERE network=p_network AND recipient_wallet=p_wallet;
- IF p_kind='SUBMIT' THEN
+ IF p_kind IN ('SUBMIT','SUBMIT_SEARCH') THEN
    IF o.state='HOLDING' THEN RETURN CASE WHEN o.post_id=p_post THEN 'HOLDING' ELSE 'INVALID_POST' END; END IF;
+   IF t>=deadline+interval '1 hour' THEN RETURN 'WINDOW_CLOSED'; END IF;
    IF connected IS NOT NULL OR p_scan IS NOT NULL OR p_post IS NULL OR p_post !~ '^[0-9]{1,32}$'
-     OR (t>deadline+interval '1 hour' AND s.submitted IS NULL) THEN RETURN 'INVALID_POST'; END IF;
-   INSERT INTO veinvite_multilevel_staging.connectionless_x_offers_v1(token,submitted)
-   VALUES(o.token,p_post) ON CONFLICT(token) DO UPDATE SET submitted=EXCLUDED.submitted;
+   THEN RETURN 'INVALID_POST'; END IF;
+   INSERT INTO veinvite_multilevel_staging.connectionless_x_offers_v1 AS current_offer(token,submitted,rejected,share_mode)
+   VALUES(o.token,p_post,false,CASE WHEN p_kind='SUBMIT_SEARCH' THEN 'search' ELSE 'paste' END)
+   ON CONFLICT(token) DO UPDATE SET submitted=EXCLUDED.submitted,rejected=false,
+     share_mode=CASE WHEN current_offer.share_mode='search' THEN 'search' ELSE EXCLUDED.share_mode END;
    RETURN 'REGISTERED';
  ELSIF p_kind='CANDIDATE' THEN
-   IF o.state<>'OFFERED' OR connected IS NOT NULL THEN RETURN 'RETRY'; END IF;
-   INSERT INTO veinvite_multilevel_staging.connectionless_x_offers_v1(token,possible)
-   VALUES(o.token,true) ON CONFLICT(token) DO UPDATE SET possible=true;
+   IF o.state<>'OFFERED' OR connected IS NOT NULL OR p_post IS NULL OR p_post !~ '^[0-9]{1,32}$'
+     OR s.submitted=p_post THEN RETURN 'RETRY'; END IF;
+   INSERT INTO veinvite_multilevel_staging.connectionless_x_offers_v1 AS current_offer(token,candidate,share_mode)
+   VALUES(o.token,p_post,'search') ON CONFLICT(token) DO UPDATE SET
+     candidate=coalesce(current_offer.candidate,EXCLUDED.candidate),share_mode='search';
    RETURN 'RETRY';
+ ELSIF p_kind='REJECT' THEN
+   IF o.state='HOLDING' THEN RETURN 'HOLDING'; END IF;
+   IF o.state<>'OFFERED' OR p_post IS NULL OR p_post !~ '^[0-9]{1,32}$' THEN RETURN 'RETRY'; END IF;
+   UPDATE veinvite_multilevel_staging.connectionless_x_offers_v1
+     SET rejected=CASE WHEN submitted=p_post THEN true ELSE rejected END,
+       submitted=CASE WHEN submitted=p_post THEN NULL ELSE submitted END,
+       candidate=CASE WHEN candidate=p_post THEN NULL ELSE candidate END
+     WHERE token=o.token AND (submitted=p_post OR candidate=p_post);
+   RETURN 'INVALID_POST';
  ELSIF p_kind IN ('EMPTY_PASTE','EMPTY_SEARCH') THEN
    IF p_scan IS NULL OR o.state<>'OFFERED' OR o.post_id IS NOT NULL OR o.checked<deadline+interval '1 hour'
-     OR connected IS NOT NULL OR s.author IS NOT NULL OR s.submitted IS NOT NULL OR coalesce(s.possible,false)
+     OR connected IS NOT NULL OR s.author IS NOT NULL OR s.submitted IS NOT NULL OR s.candidate IS NOT NULL
      OR EXISTS(SELECT FROM public.reward_x_promotion_x_identities WHERE network=p_network AND recipient_wallet=p_wallet)
      OR (p_kind='EMPTY_SEARCH' AND o.searched IS DISTINCT FROM o.checked)
      OR EXISTS(SELECT FROM veinvite_multilevel_staging.x_evidence_v2 WHERE token=o.token AND kind IN ('PUBLIC','CANDIDATE'))
@@ -193,8 +209,9 @@ CREATE FUNCTION public.multilevel_preview_connectionless_state_v1(p_network text
 RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
  SELECT CASE WHEN to_regprocedure('public.multilevel_preview_connectionless_check_v1(text,text,uuid,text,uuid,text,text,timestamptz,text)') IS NULL
     OR NOT has_function_privilege('service_role','public.multilevel_preview_connectionless_check_v1(text,text,uuid,text,uuid,text,text,timestamptz,text)','EXECUTE')
-   THEN NULL ELSE jsonb_build_object('version',1,'offers',coalesce(jsonb_agg(jsonb_build_object(
-   'token',o.token,'author',s.author,'submitted',s.submitted,'checked',o.checked IS NOT NULL)),'[]'::jsonb)) END
+   THEN NULL ELSE jsonb_build_object('version',2,'offers',coalesce(jsonb_agg(jsonb_build_object(
+   'token',o.token,'author',s.author,'submitted',s.submitted,'candidate',s.candidate,'mode',s.share_mode,
+   'rejected',coalesce(s.rejected,false),'checked',o.checked IS NOT NULL)),'[]'::jsonb)) END
  FROM veinvite_multilevel_staging.offers_v2 o
  LEFT JOIN veinvite_multilevel_staging.connectionless_x_offers_v1 s USING(token)
  WHERE o.network=p_network AND o.wallet=p_wallet AND o.state IN ('OFFERED','HOLDING')

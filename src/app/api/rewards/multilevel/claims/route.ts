@@ -136,7 +136,7 @@ export async function POST(request:NextRequest) {
     if(groupedClaims()) {
       if(body.component==='X') {
         const result=await observeWalletPost(network,wallet,body.token,body.postUrl);
-        return reply(['VERIFIED','HOLDING','RETURNED'].includes(result)?200:result==='RETRY'?503:422,result);
+        return reply(['VERIFIED','HOLDING','RETURNED'].includes(result)?200:result==='RETRY'?503:result==='RATE_LIMITED'?429:422,result);
       }
       if(body.component!=='BASE'||!Number.isSafeInteger(body.round)||body.round<2) return reply(400,'INVALID_ROUND');
       const round=await supabaseAdmin.rpc('multilevel_preview_request_wallet_v2',{
