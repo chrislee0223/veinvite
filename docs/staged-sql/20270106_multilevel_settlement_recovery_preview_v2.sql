@@ -162,5 +162,51 @@ BEGIN
  EXECUTE pg_temp.settlement_swap(body,'AND round_id=w.round_id-1 AND opens=w.opens AND closes=w.closes)',
  'AND round_id=w.round_id-1)');
 END $edit$;
+-- Estimated wall time is not a closing observation. A later registered start must reach the deadline.
+CREATE FUNCTION veinvite_multilevel_staging.claim_window_ended_v2(net text,r bigint,deadline timestamptz,at_time timestamptz)
+RETURNS boolean LANGUAGE sql STABLE SET search_path=pg_catalog AS $$
+ SELECT deadline<=at_time AND EXISTS(SELECT FROM veinvite_multilevel_staging.pool_windows_v2 p
+  WHERE p.network=net AND p.round_id>r+1 AND p.opens>=deadline AND p.opens<=at_time);
+$$;
+REVOKE ALL ON FUNCTION veinvite_multilevel_staging.claim_window_ended_v2(text,bigint,timestamptz,timestamptz)
+ FROM PUBLIC,anon,authenticated,service_role;
+DO $expiry$
+DECLARE body text;
+BEGIN
+ body:=pg_get_functiondef('veinvite_multilevel_staging.close_wallet_round_v2(text,bigint)'::regprocedure);
+ EXECUTE pg_temp.settlement_swap(body,'b.closes<=statement_timestamp()',
+ 'veinvite_multilevel_staging.claim_window_ended_v2(net,r,b.closes,statement_timestamp())');
+ body:=pg_get_functiondef('veinvite_multilevel_staging.expire_due_wallet_claims_v2(text)'::regprocedure);
+ EXECUTE pg_temp.settlement_swap(body,'b.closes<=statement_timestamp()',
+ 'veinvite_multilevel_staging.claim_window_ended_v2(net,b.round_id,b.closes,statement_timestamp())');
+ body:=pg_get_functiondef('public.multilevel_preview_health_v2(text)'::regprocedure);
+ EXECUTE pg_temp.settlement_swap(body,'b.closes<=t',
+ 'veinvite_multilevel_staging.claim_window_ended_v2(p_network,b.round_id,b.closes,t)');
+ body:=pg_get_functiondef('public.multilevel_preview_request_wallet_v2(text,bigint,text)'::regprocedure);
+ body:=pg_temp.settlement_swap(body,' SELECT w.*,b.opens,b.closes INTO c',
+ $new$ PERFORM pg_advisory_xact_lock(hashtextextended('wallet-v2:'||p_network,0));
+ received:=clock_timestamp();
+ SELECT w.*,b.opens,b.closes INTO c$new$);
+ EXECUTE pg_temp.settlement_swap(body,'received>=c.closes',
+ 'veinvite_multilevel_staging.claim_window_ended_v2(p_network,p_round_id,c.closes,received)');
+ body:=pg_get_functiondef('public.multilevel_preview_list_wallet_v2(text,text)'::regprocedure);
+ body:=pg_temp.settlement_swap(body,'WHERE c.closes>statement_timestamp() OR',
+ 'WHERE NOT veinvite_multilevel_staging.claim_window_ended_v2(p_network,c.round_id,c.closes,statement_timestamp()) OR');
+ EXECUTE pg_temp.settlement_swap(body,$old$'closes',c.closes,'base',c.base::text,$old$,
+ $new$'closes',c.closes,'base',c.base::text,
+  'awaitingBoundary',c.closes<=statement_timestamp() AND NOT veinvite_multilevel_staging.claim_window_ended_v2(p_network,c.round_id,c.closes,statement_timestamp()),
+  'lateWindow',EXISTS(SELECT FROM veinvite_multilevel_staging.wallet_rounds_v2 b JOIN veinvite_multilevel_staging.pool_windows_v2 p
+   ON p.network=b.network AND p.round_id=b.round_id+1 WHERE b.network=p_network AND b.round_id=c.round_id AND b.opens<>p.opens),$new$);
+ body:=pg_get_functiondef('public.multilevel_preview_notice_v2(text,text)'::regprocedure);
+ body:=pg_temp.settlement_swap(body,'b.closes>statement_timestamp()',
+ 'NOT veinvite_multilevel_staging.claim_window_ended_v2(p_network,b.round_id,b.closes,statement_timestamp())');
+ EXECUTE pg_temp.settlement_swap(body,$old$'closes',b.closes,'base',c.base::text,$old$,
+ $new$'closes',b.closes,'base',c.base::text,
+  'awaitingBoundary',b.closes<=statement_timestamp(),
+  'lateWindow',EXISTS(SELECT FROM veinvite_multilevel_staging.pool_windows_v2 p
+   WHERE p.network=b.network AND p.round_id=b.round_id+1 AND p.opens<>b.opens),$new$);
+ body:=pg_get_functiondef('public.multilevel_preview_window_v2(text,bigint,timestamptz,timestamptz)'::regprocedure);
+ EXECUTE pg_temp.settlement_swap(body,$old$p_closes>known.closes+interval '20 seconds'$old$,'p_closes>known.closes');
+END $expiry$;
 DROP FUNCTION pg_temp.settlement_swap(text,text,text);
 COMMIT;

@@ -66,4 +66,30 @@ BEGIN
  IF (SELECT count(*) FROM veinvite_multilevel_staging.wallet_rounds_v2 WHERE network=net AND round_id BETWEEN r-1 AND r+1)<>3
  THEN RAISE EXCEPTION 'DUPLICATE_WALLET_ROUND'; END IF;
 END $exercise$;
+DO $expiry$
+DECLARE net text:='testnet'; r bigint:=992710; t timestamptz:=statement_timestamp();
+ a text:='0x'||repeat('a',40); b text:='0x'||repeat('b',40); n numeric;
+BEGIN
+ INSERT INTO veinvite_multilevel_staging.wallet_rounds_v2 VALUES(net,r,t-interval '7 days',t-interval '10 seconds');
+ INSERT INTO veinvite_multilevel_staging.wallet_claims_v2(network,round_id,wallet,gross,deducted,base,held,breakdown)
+ VALUES(net,r,a,101,0,91,10,'[{"category":"onboarding","baseClaimWei":"91","xShareHeldWei":"10"}]'),
+       (net,r,b,101,0,91,10,'[{"category":"onboarding","baseClaimWei":"91","xShareHeldWei":"10"}]');
+ IF veinvite_multilevel_staging.expire_due_wallet_claims_v2(net)<>0
+ OR veinvite_multilevel_staging.close_wallet_round_v2(net,r)<>0
+ OR public.multilevel_preview_health_v2(net)->>'expiredClaims' IS DISTINCT FROM '0'
+ OR public.multilevel_preview_list_wallet_v2(net,a)#>>'{0,awaitingBoundary}' IS DISTINCT FROM 'true'
+ OR public.multilevel_preview_request_wallet_v2(net,r,a)<>'RESERVED'
+ THEN RAISE EXCEPTION 'ESTIMATED_DEADLINE_CLOSED_CLAIM'; END IF;
+ -- A later verified chain window, not the clock alone, authorizes the return.
+ INSERT INTO veinvite_multilevel_staging.pool_windows_v2 VALUES(net,r+2,t-interval '5 seconds',t+interval '7 days',0);
+ IF public.multilevel_preview_health_v2(net)->>'expiredClaims' IS DISTINCT FROM '1'
+ THEN RAISE EXCEPTION 'CONFIRMED_EXPIRY_NOT_REPORTED'; END IF;
+ n:=veinvite_multilevel_staging.expire_due_wallet_claims_v2(net);
+ IF n<>101 OR veinvite_multilevel_staging.expire_due_wallet_claims_v2(net)<>0
+ OR public.multilevel_preview_request_wallet_v2(net,r,b)<>'UNAVAILABLE'
+ OR public.multilevel_preview_request_wallet_v2(net,r,a)<>'ALREADY_RECORDED'
+ OR (SELECT sum(amount) FROM veinvite_multilevel_staging.refunds_v2 WHERE network=net AND round_id=r)<>101
+ OR (SELECT sum(base+held+deducted) FROM veinvite_multilevel_staging.wallet_claims_v2 WHERE network=net AND round_id=r)<>202
+ THEN RAISE EXCEPTION 'INCORRECT_CONFIRMED_EXPIRY'; END IF;
+END $expiry$;
 ROLLBACK;

@@ -103,8 +103,8 @@ export function MultilevelClaims({wallet,locale,onDemand}:{wallet:string;locale:
       if(reading||stopped()) return;
       reading=true;
       // Only a fresh answer may offer this claim again.
-      if(shown.current?.some(row=>closed(row)&&!row.closing)) {
-        shown.current=shown.current.map(row=>closed(row)?{...row,closing:true}:row);
+      if(shown.current?.some(row=>closed(row)&&!row.closing&&!row.awaitingBoundary)) {
+        shown.current=shown.current.map(row=>closed(row)&&!row.awaitingBoundary?{...row,closing:true}:row);
         setRounds(shown.current);
       }
       let fresh:WalletRound[]|null=null;

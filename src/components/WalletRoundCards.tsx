@@ -7,7 +7,7 @@ import {ROUND_REWARDS_CHANGED_EVENT} from '@/lib/rewards/roundRewardHistory';
 import {fetchWithin} from '@/lib/fetchWithin';
 import {rewardNetwork} from '@/lib/rewards/roundRewardNetwork';
 import type {SupportedLocale} from '@/lib/i18n/locales';
-import {b3trText,fill,roundRewardCopy,roundRewardTime} from '@/lib/i18n/roundRewardCopy';
+import {b3trText,fill,roundRewardCopy,roundRewardTime,claimWindowLabel} from '@/lib/i18n/roundRewardCopy';
 import {REWARD_OFFSET_COPY} from '@/lib/i18n/rewardOffsetCopy';
 import {LEADERBOARD_COPY} from '@/lib/i18n/leaderboardCopy';
 import {XBrowserConnect} from './XBrowserConnect';
@@ -130,7 +130,7 @@ export function WalletRoundCards({rows,locale,wallet,reload,busy}:{
         <GameIcon name="gift" size={24}/>
         <div className={styles.line}><span>{t.xExtra}</span><b>{b3trText(locale,extraOf(row),'+')}</b></div>
       </div>}
-      {row.state==='OPEN'&&!row.closing&&<p className={styles.deadline}><GameIcon name="clock" size={20}/><span>{t.claimBefore}</span></p>}
+      {row.state==='OPEN'&&!row.closing&&<p className={styles.deadline}><GameIcon name="clock" size={20}/><span>{claimWindowLabel(locale,row)}</span></p>}
       {row.state==='OPEN'&&row.closing?
         <p role="status">{t.roundChanged}</p>:
       row.state==='OPEN'?<button className={styles.primary} data-main-action disabled={busy||loading||!!error?.unavailable}
