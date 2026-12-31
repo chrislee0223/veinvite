@@ -52,6 +52,7 @@ export const LEDGER_FILES = [
   '20270102_multilevel_every_login_place_preview_v2',
   '20270103_multilevel_one_share_preview_v2',
   '20270104_multilevel_connectionless_share_preview_v2',
+  '20270105_multilevel_payout_recovery_preview_v2',
 ];
 export const CUTOVER_FILES = [
   '20261224_multilevel_legacy_reward_cutover_v1',
@@ -146,3 +147,4 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
   const names = process.argv.slice(2);
   process.stdout.write(names.length ? buildLiveChange(names) : buildLiveSql());
 }
+

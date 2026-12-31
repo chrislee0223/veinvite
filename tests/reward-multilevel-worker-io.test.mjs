@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 
 const services={
  'server-only':'',
+ '@/lib/monitoring/operatorAlert':'export const notifyOperator=async codes=>globalThis.fixture.alerts=codes',
  '@/lib/supabaseServer':'export const supabaseAdmin=globalThis.fixture.db',
  '@/lib/rateLimitServer':'export const enforceRateLimits=async()=>null',
  '@/lib/rewards/rewardXPromotionApiBudget':'export const reserveXApiReadBudget=async()=>true',
@@ -21,9 +22,9 @@ const services={
    if(!globalThis.fixture.seenBlock) throw Error('No canonical evidence');
    return {blockNumber:globalThis.fixture.seenBlock};
  }`,
- '@vechain/sdk-core':`export const Address={ofPrivateKey:()=>globalThis.fixture.operator};
+ '@vechain/sdk-core':`export const Address={of:v=>v,ofPrivateKey:()=>globalThis.fixture.operator};
  export const Hex={of:v=>({bytes:new Uint8Array(1),toString:()=>'0xab'})};
- export const Transaction={of:()=>({sign:()=>globalThis.fixture.tx}),decode:()=>globalThis.fixture.tx}`,
+ export const Transaction={of:()=>({sign:()=>{globalThis.fixture.signs=(globalThis.fixture.signs??0)+1;return globalThis.fixture.tx}}),decode:()=>globalThis.fixture.tx}`,
  '@vechain/sdk-network':`export const ThorClient={at:()=>globalThis.fixture.thor}`,
  './rewardDistributorSecret':'export const prepareRewardDistributorSecret=()=>{globalThis.fixture.prepared=(globalThis.fixture.prepared??0)+1}',
  ethers:`export class Interface{encodeFunctionData(_,args){return JSON.stringify(args)}}`,
@@ -42,7 +43,8 @@ globalThis.fixture={operator,tx,config:{network:'testnet',nodeUrl:'https://testn
  effectiveRewardPoolWei:'1000',distributionPaused:false},
  failure:'TX_NOT_FOUND',
  thor:{blocks:{getBestBlockCompressed:async()=>({number:10,gasLimit:10000})},gas:{estimateGas:async()=>({totalGas:100})},
- transactions:{buildTransactionBody:async()=>({}),sendTransaction:async x=>{sent.push(x);return x}}},
+ accounts:{getAccount:async()=>({energy:globalThis.fixture.energy??'1000'})},
+ transactions:{buildTransactionBody:async()=>({gas:100,maxFeePerGas:'1'}),sendTransaction:async x=>{sent.push(x);return x}}},
  db:{from(name){calls.push([name]);return {select(){return this},eq(){return this},maybeSingle:async()=>({data:{referral_key:'abcdefghijklmnop',x_author_id:globalThis.fixture.noAuthor?null:'42'}})}},
  async rpc(name,args){
    calls.push([name,args]);
@@ -56,7 +58,10 @@ globalThis.fixture={operator,tx,config:{network:'testnet',nodeUrl:'https://testn
     multilevel_preview_payment_watch_v2:{raised:[],resolved:[]},
     multilevel_preview_commit_send_v2:globalThis.fixture.commit??'JOURNALED',
     multilevel_preview_release_transfer_v2:true,multilevel_preview_payment_seen_v2:true,
-    multilevel_preview_confirm_transfer_v2:'CONFIRMED'
+    multilevel_preview_confirm_transfer_v2:'CONFIRMED',
+    multilevel_preview_payout_observe_v2:globalThis.fixture.observe??'WAIT',
+    multilevel_preview_payout_retry_v2:globalThis.fixture.retry??'JOURNALED',
+    multilevel_preview_payout_halt_v2:true
    };
    if(!Object.hasOwn(data,name)) throw Error('Unexpected RPC');
    return {data:data[name]};
@@ -530,4 +535,67 @@ test('only a completed search without a possible post counts, so failures are re
  // A busy account can hide its share behind newer posts until the window closes.
  assert.deepEqual(await run(2,{truncated:true}),[]);
  assert.deepEqual(await run(26,{truncated:true}),['one','two']);
+});
+
+
+test('insufficient VTHO does not sign or journal; after topping up the next pass pays',async()=>{
+ const f=globalThis.fixture,oldItem=item;
+ item={component:'BASE',round:133,wallet,key:'gas-check',created:'2026-12-01T00:00:00Z',amount:'100',outstanding:'120',state:'READY'};
+ Object.assign(process.env,env); calls.length=sent.length=0;
+ const before=f.signs??0;
+ try {
+   f.energy='99';
+   assert.equal(await advanceTestnetClaim(),'PAYOUT_GAS_LOW');
+   assert.equal(f.signs??0,before);
+   assert.equal(calls.some(([name])=>name==='multilevel_preview_commit_send_v2'),false);
+   assert.deepEqual(f.alerts,['PAYOUT_GAS_LOW']);
+   f.energy='100';
+   assert.equal(await advanceTestnetClaim(),'WAITING_FINALITY');
+   assert.equal(f.signs,before+1);
+   assert.equal(sent.length,1);
+ } finally {item=oldItem;delete f.energy;delete f.alerts}
+});
+
+test('only the recovery ledger can authorize replacement; a prior successful receipt stops it',async()=>{
+ const f=globalThis.fixture,oldItem=item,oldFetch=globalThis.fetch;
+ Object.assign(process.env,env); calls.length=sent.length=0;delete f.receipt;
+ item={component:'BASE',round:133,wallet,key:'recovery-check',created:'2026-12-01T00:00:00Z',amount:'100',outstanding:'120',state:'READY'};
+ const now=Math.floor(Date.now()/1000),id=n=>'0x'+n.toString(16).padStart(8,'0')+'0'.repeat(56);
+ let priorSuccess=false;
+ try {
+  await advanceTestnetClaim();
+  const j=calls.find(([name])=>name==='multilevel_preview_commit_send_v2')[1];
+  Object.assign(item,{state:'SUBMITTED',raw:j.p_raw,tx:j.p_tx,operator,hash:j.p_hash,checkpoint:j.p_checkpoint,recovery:1,priorAttempts:[]});
+  tx.body={blockRef:'0x0000000a00000000',expiration:32};
+  f.failure='TX_NOT_FOUND';
+  globalThis.fetch=async raw=>{
+   const path=new URL(raw).pathname;
+   if(path.startsWith('/blocks/')){
+    const n=path.endsWith('best')?100:path.endsWith('finalized')?90:Number(path.slice(8));
+    return Response.json({id:id(n),number:n,isTrunk:true,timestamp:now});
+   }
+   if(priorSuccess&&path.endsWith('/receipt'))return Response.json({meta:{txID:tx.id},reverted:false});
+   return Response.json(null);
+  };
+  const before=f.signs;
+  f.observe='WAIT';
+  assert.equal(await advanceTestnetClaim('CHECK'),'WAITING_FINALITY');
+  assert.equal(f.signs,before);
+  f.observe='READY';f.retry='STALE';
+  await assert.rejects(advanceTestnetClaim('CHECK'),/Transfer lease lost/);
+  assert.equal(sent.length,1);
+  f.retry='JOURNALED';
+  assert.equal(await advanceTestnetClaim('CHECK'),'WAITING_FINALITY');
+  assert.equal(sent.length,2);
+  f.observe='HALTED';
+  assert.equal(await advanceTestnetClaim('CHECK'),'TRANSFER_REVIEW_REQUIRED');
+  assert.deepEqual(f.alerts,['PAYOUT_RECOVERY_STOPPED']);
+  item.priorAttempts=[{tx:tx.id,raw:j.p_raw,reason:'EXPIRED'}];
+  priorSuccess=true;
+  const beforeHalt=f.signs;
+  assert.equal(await advanceTestnetClaim('CHECK'),'TRANSFER_REVIEW_REQUIRED');
+  assert.ok(calls.some(([name])=>name==='multilevel_preview_payout_halt_v2'));
+  assert.equal(f.signs,beforeHalt);
+  assert.equal(sent.length,2);
+ } finally {item=oldItem;globalThis.fetch=oldFetch;delete tx.body;delete f.observe;delete f.retry;delete f.alerts}
 });
