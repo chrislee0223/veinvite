@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react';
 
+import { createLatestScreenRead, MEMBER_READ_TIMEOUT_MS } from '@/lib/memberScreenWaits';
+import { fetchWithin } from '@/lib/fetchWithin';
 import { GameIcon } from './GameUi';
 import { activityCopy } from '@/lib/i18n/game/activityCopy';
 import type { Locale } from '@/lib/i18n/locales';
@@ -19,35 +21,33 @@ function isActivity(value: unknown): value is Activity {
 
 /** Reads the friend's activity for the vote step, and again when they come back from an app. */
 export function useVoteActivity(wallet: string | null, active: boolean): VoteActivityState {
-  const [state, setState] = useState<VoteActivityState>('loading');
+  const [state, setState] = useState<{ wallet: string; activity: Activity | null } | null>(null);
 
   useEffect(() => {
     if (!active || !wallet) return;
-    const controller = new AbortController();
-    const load = async () => {
+    const reader = createLatestScreenRead();
+    const load = () => {
       if (document.visibilityState === 'hidden') return;
-      try {
-        const response = await fetch(
+      void reader.run(async signal => {
+        const response = await fetchWithin(MEMBER_READ_TIMEOUT_MS,
           `/api/invites/mine/activity?wallet=${encodeURIComponent(wallet)}`,
-          { cache: 'no-store', signal: controller.signal },
+          { cache: 'no-store', signal },
         );
         const data = response.ok ? ((await response.json()) as { activity?: unknown }) : null;
-        if (controller.signal.aborted) return;
-        // A failed read hides the row; it must never look like 0.
-        setState(isActivity(data?.activity) ? data.activity : null);
-      } catch {
-        if (!controller.signal.aborted) setState(null);
-      }
+        return isActivity(data?.activity) ? data.activity : null;
+      }, activity => setState({ wallet, activity }),
+      // A failed read hides the row; it must never look like 0.
+      () => setState({ wallet, activity: null }));
     };
-    void load();
+    load();
     document.addEventListener('visibilitychange', load);
     return () => {
-      controller.abort();
+      reader.cancel();
       document.removeEventListener('visibilitychange', load);
     };
   }, [active, wallet]);
 
-  return active && wallet ? state : null;
+  return active && wallet ? state?.wallet === wallet ? state.activity : 'loading' : null;
 }
 
 export const isActivityShort = (state: VoteActivityState) =>
