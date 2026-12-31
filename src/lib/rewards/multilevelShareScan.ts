@@ -28,7 +28,7 @@ export async function scanShares(due:Due,author:string,key:string,
       let accepted=false;
       const invalid=new Set<string>();
       for(const match of matches){
-        if(!match.id) continue;
+        if(!match.id||invalid.has(match.id)) continue;
         const result=await verify(offer.token,match.id);
         if(result==='INVALID_POST') {invalid.add(match.id);continue;}
         accepted=['HOLDING','VERIFIED','RETURNED'].includes(result);

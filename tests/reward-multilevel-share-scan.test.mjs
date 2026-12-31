@@ -116,3 +116,12 @@ test('a later qualifying share made within the deadline is accepted after an inv
   async(_,id)=>{checked.push(id);return id==='11'?'INVALID_POST':'HOLDING'},assert.fail,assert.fail),'CHECKED');
  assert.deepEqual(checked,['11','12']);
 });
+test('duplicate observations of a definitively invalid post need only one verification',async(t)=>{
+ t.mock.method(Date,'now',()=>at25h);
+ const original=post('11',token);
+ const checked=[],searched=[];
+ assert.equal(await scanShares(batch,'42','key',async()=>({status:'READY',completeWindow:true,truncated:false,posts:[original,original]}),
+  async(_,id)=>{checked.push(id);return 'INVALID_POST'},async()=> 'PENDING',async(values)=>{searched.push(...values)}),'PENDING');
+ assert.deepEqual(checked,['11']);
+ assert.deepEqual(searched,[token]);
+});
