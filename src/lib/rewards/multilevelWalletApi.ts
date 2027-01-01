@@ -1,3 +1,4 @@
+import {offsetAnswer} from './offsetReadState';
 import 'server-only';
 import {createHash} from 'node:crypto';
 import {supabaseAdmin} from '@/lib/supabaseServer';
@@ -47,12 +48,15 @@ export async function walletRounds(network:string,wallet:string,oauthReady=false
   return rows;
 }
 
-/** What later rewards are still reduced by. Zero until the database file has been run. The claim never waits for it. */
-export async function openOffset(wallet:string):Promise<string> {
-  const {data,error}=await supabaseAdmin.rpc('read_sybil_reward_debt',{p_wallet:wallet});
-  if(error&&error.code!=='PGRST202') console.error('Reward offset could not be read:',error.message);
-  const wei=error?undefined:data?.outstandingWei;
-  return typeof wei==='string'&&/^\d{1,78}$/.test(wei)?wei:'0';
+/** What later rewards are still reduced by. An unavailable read does not change the claim. */
+export async function openOffset(wallet:string):Promise<string|null> {
+  try {
+    const {data,error}=await supabaseAdmin.rpc('read_sybil_reward_debt',{p_wallet:wallet});
+    if(error&&error.code!=='PGRST202') console.error('Reward offset could not be read:',error.message);
+    return offsetAnswer(data,error);
+  } catch {
+    return null;
+  }
 }
 
 export async function observeWalletPost(network:string,wallet:string,token:unknown,url:unknown) {

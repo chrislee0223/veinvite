@@ -14,7 +14,7 @@ import {InfoCircleIcon} from './InfoCircleIcon';
 import {NetworkWalletIdentity} from './NetworkWalletIdentity';
 import type {CommunityTotals as Totals} from '@/lib/rewards/communityTotals';
 import {countryFlagAssetUrl,normalizeIsoCountryCode} from '@/lib/countryCodes';
-import {keptPanel,ranksQuery,warmPanel} from '@/lib/rewards/previewPanelCache';
+import {keptPanel,panelValid,ranksQuery,warmPanel} from '@/lib/rewards/previewPanelCache';
 import {usePreviewPanel} from './usePreviewPanel';
 import podium from './PodiumRank.module.css';
 import styles from './PreviewRanks.module.css';
@@ -27,7 +27,7 @@ function countryName(code:string,locale:SupportedLocale){
   try{return new Intl.DisplayNames([locale==='arz'?'ar':locale==='pcm'?'en':locale],{type:'region'}).of(code)??code;}catch{return code;}
 }
 
-type Ranks={rows:Row[];round:number;totals?:Totals};
+type Ranks={rows:Row[];round:number;closes?:string;totals?:Totals};
 type View={country:boolean;all:boolean;sort:string;page:number};
 type Shown={view:View;data:Ranks};
 
@@ -45,7 +45,7 @@ export function PreviewRanks({locale,wallet}:{locale:SupportedLocale;wallet?:str
   const [about,setAbout]=useState(false);
   const answer=usePreviewPanel<Ranks>(ranksQuery(asked.country,asked.all,asked.sort,asked.page))?.data;
   useEffect(()=>{if(answer) setHeld({view:asked,data:answer});},[answer,asked]);
-  const shown=answer?{view:asked,data:answer}:answer===undefined?held:null;
+  const shown=answer?{view:asked,data:answer}:answer===undefined&&held&&panelValid(held.data)?held:null;
   const data=answer===null?null:shown?.data;
   const {country,all,sort,page}=shown?.view??asked;
   const ask=(next:Partial<View>)=>setAsked({...asked,page:0,...next});

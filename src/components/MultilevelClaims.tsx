@@ -9,6 +9,7 @@ import {fill,roundRewardCopy} from '@/lib/i18n/roundRewardCopy';
 import {REWARD_OFFSET_COPY} from '@/lib/i18n/rewardOffsetCopy';
 import {LEADERBOARD_COPY} from '@/lib/i18n/leaderboardCopy';
 import {fetchWithin} from '@/lib/fetchWithin';
+import {consumeOffsetRetry,rememberOffset,offsetWei} from '@/lib/rewards/offsetReadState';
 import {BOUNDARY_REFRESH_MS} from '@/lib/memberScreenWaits';
 import {peekOwnPanel,takeOwnPanel} from '@/lib/homeOwnPanels';
 import type {WalletRound} from '@/lib/rewards/multilevelSharePolicy';
@@ -24,12 +25,14 @@ type Claim = {
 // The buttons stay locked until the ledger has been read again, and an answer older than the usual five minutes
 // between two reads is not shown.
 const KEEP_MS=300000;
-let kept:{wallet:string;rounds:WalletRound[];owed:string;at:number}|null=null;
+let kept:{wallet:string;rounds:WalletRound[];owed:string|null;at:number}|null=null;
+let lastKnownOffset:{wallet:string;value:string}|null=null;
+const knownOffset=(wallet:string)=>lastKnownOffset?.wallet===wallet?lastKnownOffset.value:lastAnswer(wallet)?.owed;
 function lastAnswer(wallet:string) {
   const age=kept?Date.now()-kept.at:-1;
   return kept?.wallet===wallet&&age>=0&&age<KEEP_MS?kept:undefined;
 }
-type Page={waiting?:number|null;rounds?:WalletRound[];owedWei?:string;rows:Claim[];after:string|null};
+type Page={waiting?:number|null;rounds?:WalletRound[];owedWei?:string|null;rows:Claim[];after:string|null};
 const endpoint='/api/rewards/multilevel/claims';
 
 function b3tr(wei:string) {
@@ -53,10 +56,12 @@ export function MultilevelClaims({wallet,locale,onDemand}:{wallet:string;locale:
   // The older per-reward list below exists for testing only and stays in two languages.
   const korean=locale==='ko';
   // An answer that came in while the app was starting is the first read itself, so its buttons work at once.
-  const [first]=useState(()=>peekOwnPanel<Page>('rounds',wallet));
+  const [startup]=useState(()=>({wallet,page:peekOwnPanel<Page>('rounds',wallet)}));
+  const first=startup.wallet===wallet?startup.page:null;
   const early=first?.rounds;
   const [rounds,setRounds]=useState<WalletRound[]|undefined>(()=>early??lastAnswer(wallet)?.rounds);
-  const [owed,setOwed]=useState(()=>(early?first?.owedWei:lastAnswer(wallet)?.owed)??'0');
+  const offset=useRef({...rememberOffset(null,wallet,offsetWei(first?.owedWei)??knownOffset(wallet),Date.now()),retryAt:null as number|null});
+  const [owed,setOwed]=useState(()=>offset.current);
   const [rows,setRows]=useState<Claim[]>([]);
   const [after,setAfter]=useState<string|null>(null);
   const [busy,setBusy]=useState(!early);
@@ -75,6 +80,11 @@ export function MultilevelClaims({wallet,locale,onDemand}:{wallet:string;locale:
   const [feedback,setFeedback]=useState<{key:string;message:string}|null>(null);
   useEffect(()=>{
     const controller=new AbortController();
+    if(lastKnownOffset?.wallet!==wallet) lastKnownOffset=null;
+    if(offset.current.wallet!==wallet) {
+      offset.current={...rememberOffset(null,wallet,knownOffset(wallet),Date.now()),retryAt:null};
+      setOwed(offset.current);
+    }
     const waiters=reloadWaiters.current.splice(0);
     const finishReload=(rounds:WalletRound[]|null)=>{for(const resolve of waiters.splice(0)) resolve(rounds);};
     const explicit=waiters.length>0;
@@ -100,11 +110,13 @@ export function MultilevelClaims({wallet,locale,onDemand}:{wallet:string;locale:
         const left=row.state==='OPEN'&&row.closes?Date.parse(row.closes)-Date.now():0;
         if(left>0) wait=Math.min(wait,left+500);
       }
+      if(offset.current.retryAt!==null) wait=Math.min(wait,Math.max(0,offset.current.retryAt-Date.now()));
       timer=setTimeout(()=>void refresh(true),wait);
     }
     async function refresh(background:boolean) {
       if(reading||stopped()) return;
       reading=true;
+      offset.current=consumeOffsetRetry(offset.current,Date.now());
       // Only a fresh answer may offer this claim again.
       if(shown.current?.some(row=>closed(row)&&!row.closing&&!row.awaitingBoundary)) {
         shown.current=shown.current.map(row=>closed(row)&&!row.awaitingBoundary?{...row,closing:true}:row);
@@ -124,8 +136,10 @@ export function MultilevelClaims({wallet,locale,onDemand}:{wallet:string;locale:
           else if(page.rounds.some(row=>row.state==='OPEN')) setEnded(null);
         }
         shown.current=page.rounds;
-        kept=page.rounds?{wallet,rounds:page.rounds,owed:page.owedWei??'0',at:Date.now()}:null;
-        setOwed(page.owedWei??'0');
+        offset.current=rememberOffset(offset.current,wallet,page.owedWei,Date.now());
+        kept=page.rounds?{wallet,rounds:page.rounds,owed:offset.current.value,at:Date.now()}:null;
+        if(offset.current.value!==null) lastKnownOffset={wallet,value:offset.current.value};
+        setOwed(offset.current);
         setRounds(page.rounds); setRows(page.rows); setAfter(page.after); setFailed(false);
         unread=false;
         pending=!!page.rounds?.some(row=>row.state==='RESERVED'||
@@ -139,6 +153,7 @@ export function MultilevelClaims({wallet,locale,onDemand}:{wallet:string;locale:
           pending=false;
           kept=null;
           signedOut=error instanceof Error&&error.message==='SESSION_REQUIRED';
+          if(signedOut) {lastKnownOffset=null;offset.current={wallet,value:null,retryAt:null,retried:false};setOwed(offset.current);}
           setFailed(true);
         }
       } finally {
@@ -199,8 +214,8 @@ export function MultilevelClaims({wallet,locale,onDemand}:{wallet:string;locale:
   if (rounds) return <div id={ROUND_REWARDS_ID} tabIndex={-1} className={styles.root}>
     {ended!==null&&<p role="status">{fill(t.ended,ended)}</p>}
     {rounds.length>0&&<WalletRoundCards key={'cards:'+wallet} rows={rounds} locale={locale} wallet={wallet} busy={busy} reload={reloadCards}/>}
-    {BigInt(owed)>0n&&<article className={styles.owed}>
-      <RewardOffset locale={locale} wei={owed} note={REWARD_OFFSET_COPY[locale].note}/>
+    {owed.wallet===wallet&&owed.value!==null&&BigInt(owed.value)>0n&&<article className={styles.owed}>
+      <RewardOffset locale={locale} wei={owed.value} note={REWARD_OFFSET_COPY[locale].note}/>
     </article>}
     <RoundRewardHistory key={wallet} wallet={wallet} locale={locale} version={JSON.stringify(rounds.map(row=>
       [row.round,row.state,row.shareResults?.map(share=>share.state)]))}/>

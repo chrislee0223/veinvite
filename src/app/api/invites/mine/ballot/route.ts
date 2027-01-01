@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 
+import { enforceRateLimits } from '@/lib/rateLimitServer';
+import { inFlightRead, limitedRead } from '@/lib/sharedRequest';
 import { normalizeAddress } from '@/lib/serverStore';
 import { readBallot } from '@/lib/vebetter/ballot';
 import {
@@ -8,6 +10,10 @@ import {
 } from '@/lib/walletAuthServer';
 
 const NO_STORE = { 'Cache-Control': 'no-store' };
+const shared = inFlightRead(readBallot);
+const limit = (wallet: string) => enforceRateLimits([{
+  scope: 'invite_mine_ballot', subject: wallet, limit: 30, windowSeconds: 60,
+}]);
 
 /** The apps the signed-in friend can vote for now. Read only; the vote itself is signed in their wallet. */
 export async function GET(request: NextRequest) {
@@ -28,7 +34,9 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    return NextResponse.json({ ballot: await readBallot(wallet) }, { headers: NO_STORE });
+    const result = await limitedRead(wallet, limit, shared);
+    if ('limited' in result) return result.limited;
+    return NextResponse.json({ ballot: result.data }, { headers: NO_STORE });
   } catch (error) {
     console.error('Failed to read the ballot:', error);
     return NextResponse.json({ error: 'Failed to read the ballot.' }, { status: 503, headers: NO_STORE });

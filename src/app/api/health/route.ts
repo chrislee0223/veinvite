@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 
+import { timedSharedRead } from '@/lib/sharedRequest';
 import { supabaseAdmin } from '@/lib/supabaseServer';
 import {
   getVeBetterNetworkConfig,
@@ -79,6 +80,21 @@ async function readOperationalFreshness() {
   };
 }
 
+const databaseReadiness = timedSharedRead(async () => {
+  const [readinessResult, operations] = await Promise.all([
+    supabaseAdmin
+      .from('invitations')
+      .select('invite_code')
+      .limit(1),
+    readOperationalFreshness(),
+  ]);
+
+  if (readinessResult.error) {
+    throw readinessResult.error;
+  }
+  return operations;
+}, 15_000, 5_000);
+
 export async function GET() {
   const deployment = readDeploymentMetadata();
   let network: string | null = null;
@@ -90,17 +106,7 @@ export async function GET() {
     // probes cannot repeatedly trigger expensive VeChain RPC/planning work.
     network = getVeBetterNetworkConfig().network;
 
-    const [readinessResult, operations] = await Promise.all([
-      supabaseAdmin
-        .from('invitations')
-        .select('invite_code')
-        .limit(1),
-      readOperationalFreshness(),
-    ]);
-
-    if (readinessResult.error) {
-      throw readinessResult.error;
-    }
+    const operations = await databaseReadiness();
 
     return NextResponse.json(
       {

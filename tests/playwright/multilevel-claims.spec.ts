@@ -580,3 +580,40 @@ test('connectionless submission distinguishes invalid posts, retry and a closed 
   await expect(card.getByRole('link',{name:/X에 공유하기/})).toHaveCount(0);
   await expect(card.getByText('공유 후 반드시 글 주소를 등록해 주세요.',{exact:true})).toHaveCount(0);
 });
+
+test('unavailable outstanding amount retries quietly, keeps claims usable and preserves the last known amount',async ({page})=>{
+  await page.setViewportSize({width:360,height:780});
+  await page.clock.install();
+  let reads=0;
+  const row={round:132,state:'OPEN',base:'9000000000000000000',offers:[],
+    closes:'2030-01-01T00:00:00Z',
+    breakdown:[{category:'active',baseClaimWei:'9000000000000000000',xShareHeldWei:'0'}]};
+  await page.route('**/api/rewards/multilevel/claims*',async route=>{
+    const panel=new URL(route.request().url()).searchParams.get('panel');
+    if(panel==='history') return route.fulfill({json:{rows:[],next:null}});
+    reads++;
+    // Unknown, known, unknown again, and a definite zero.
+    const owedWei=reads===2?'3000000000000000000':reads>=4?'0':null;
+    await route.fulfill({json:{after:null,rows:[],rounds:[row],owedWei}});
+  });
+  await page.goto('/qa/render?scenario=multilevel-claims&locale=ko');
+  const card=page.getByRole('region',{name:'라운드 보상'});
+  const claim=card.getByRole('button',{name:'한 번에 수령'});
+  const offset=page.locator('[data-reward-offset]');
+  await expect(claim).toBeEnabled();
+  await expect(offset).toHaveCount(0);
+  expect(reads).toBe(1);
+  await page.clock.fastForward(46_000);
+  await expect(offset).toContainText('3');
+  await expect(claim).toBeEnabled();
+  expect(reads).toBe(2);
+  await page.clock.fastForward(301_000);
+  await expect.poll(()=>reads).toBe(3);
+  await expect(offset).toContainText('3');
+  await expect(claim).toBeEnabled();
+  await page.clock.fastForward(46_000);
+  expect(reads).toBe(3);
+  await page.clock.fastForward(301_000);
+  await expect(offset).toHaveCount(0);
+  await expect(claim).toBeEnabled();
+});

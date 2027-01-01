@@ -49,6 +49,6 @@ test('a claim answer is kept for its own wallet only, for five minutes, and neve
   assert.match(claims, /return kept\?\.wallet===wallet&&age>=0&&age<KEEP_MS\?kept:undefined;/u);
   assert.match(claims, /pending=false;\n\s+kept=null;\n\s+signedOut=/u);
   // The buttons start locked, whatever is on the screen. Only a first server read of this very start may open them.
-  assert.match(claims, /const \[first\]=useState\(\(\)=>peekOwnPanel<Page>\('rounds',wallet\)\);\n\s+const early=first\?\.rounds;/u);
+  assert.match(claims, /const \[startup\]=useState\(\(\)=>\(\{wallet,page:peekOwnPanel<Page>\('rounds',wallet\)\}\)\);\n\s+const first=startup.wallet===wallet\?startup.page:null;\n\s+const early=first\?\.rounds;/u);
   assert.match(claims, /const \[busy,setBusy\]=useState\(!early\);/u);
 });

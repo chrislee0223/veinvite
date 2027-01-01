@@ -1,5 +1,6 @@
 'use client';
 
+import { NetworkBranchCache } from '@/lib/networkBranchCache';
 import { publicNetworkJson } from '@/lib/memberScreenWaits';
 import { OverviewGlyph, SearchGlyph } from './NetworkGlyphs';
 import {
@@ -164,7 +165,7 @@ async function fetchDiscovery(signal?: AbortSignal): Promise<DiscoveryRoot[]> {
   return Array.isArray(payload.networks) ? payload.networks : [];
 }
 
-async function fetchPublicNetwork(root: string, focus?: string, signal?: AbortSignal): Promise<PublicNetworkData> {
+async function requestPublicNetwork(root: string, focus?: string, signal?: AbortSignal): Promise<PublicNetworkData> {
   const params = new URLSearchParams({ wallet: root });
   if (focus && keyWallet(focus) !== keyWallet(root)) params.set('focus', focus);
   return jsonRequest<PublicNetworkData>(`/api/network/public?${params.toString()}`, signal);
@@ -341,7 +342,10 @@ function PublicNetworkCanvas({
   const root = keyWallet(rootWallet);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
-  const cacheRef = useRef<Map<string, PublicNetworkData>>(new Map());
+  const cacheRef = useRef(new NetworkBranchCache<PublicNetworkData>());
+  const fetchPublicNetwork = useCallback((rootWallet: string, focus?: string, signal?: AbortSignal) =>
+    cacheRef.current.read(keyWallet(focus ?? rootWallet),
+      () => requestPublicNetwork(rootWallet, focus, signal), signal), []);
   const requestSerialRef = useRef(0);
   const branchRequestRef = useRef<AbortController | null>(null);
   const rootRequestRef = useRef<AbortController | null>(null);
@@ -379,6 +383,7 @@ function PublicNetworkCanvas({
   const [activePath, setActivePath] = useState<string[]>([root]);
   const [selected, setSelected] = useState<string | null>(null);
   const [pending, setPending] = useState<string | null>(null);
+  const [refreshingBranch, setRefreshingBranch] = useState(false);
   const [bloomWallet, setBloomWallet] = useState<string | null>(null);
   const [view, setView] = useState<View>({ x: 0, y: 28, scale: 1 });
   const [cameraTransition, setCameraTransition] = useState(false);
@@ -441,7 +446,8 @@ function PublicNetworkCanvas({
     const previous = cacheRef.current.get(key);
     const next =
       data.slotAvailabilityKnown === false &&
-      previous?.slotAvailabilityKnown === true
+      previous?.slotAvailabilityKnown === true &&
+      cacheRef.current.slotsFresh(key)
         ? {
             ...data,
             availableSlots: previous.availableSlots,
@@ -450,8 +456,11 @@ function PublicNetworkCanvas({
             slotAvailabilityKnown: true,
           }
         : data;
-    cacheRef.current.set(key, next);
-    setCacheVersion((value) => value + 1);
+    if (cacheRef.current.put(key, data, next, data.slotAvailabilityKnown === true)) {
+      setCacheVersion((value) => value + 1);
+      return true;
+    }
+    return false;
   }, []);
 
   const cancelNavigation = useCallback(() => {
@@ -463,6 +472,7 @@ function PublicNetworkCanvas({
     slotRetryControllerRef.current?.abort();
     slotRetryControllerRef.current = null;
     setPending(null);
+    setRefreshingBranch(false);
     setBranchError(false);
     return requestSerialRef.current;
   }, []);
@@ -502,12 +512,11 @@ function PublicNetworkCanvas({
       cameraTimerRef.current = null;
     }
     setCameraTransition(false);
+    cacheRef.current.clear();
     try {
       const data = await fetchPublicNetwork(root, undefined, signal);
       if (signal?.aborted || serial !== requestSerialRef.current) return;
-      cacheRef.current.clear();
-      cacheRef.current.set(root, data);
-      setCacheVersion((value) => value + 1);
+      putCache(data);
       setActivePath([root]);
       setWorkspaceOverrides({});
       setState('ready');
@@ -520,7 +529,7 @@ function PublicNetworkCanvas({
     } finally {
       if (rootRequestRef.current === controller) rootRequestRef.current = null;
     }
-  }, [root, cancelNavigation, closeSearch, bloom]);
+  }, [root, cancelNavigation, closeSearch, bloom, fetchPublicNetwork, putCache]);
 
   useEffect(() => {
     void loadRoot();
@@ -533,6 +542,7 @@ function PublicNetworkCanvas({
       slotRetryControllerRef.current?.abort();
       slotRetryControllerRef.current = null;
       requestSerialRef.current += 1;
+      cacheRef.current.clear();
       if (bloomTimerRef.current) window.clearTimeout(bloomTimerRef.current);
       if (cameraTimerRef.current) window.clearTimeout(cameraTimerRef.current);
       if (introFitTimerRef.current) window.clearTimeout(introFitTimerRef.current);
@@ -577,10 +587,10 @@ function PublicNetworkCanvas({
             controller.signal,
           );
           if (controller.signal.aborted) return;
-          cacheRef.current.set(key, parentPayload);
+          putCache(parentPayload);
         }
 
-        putCache(payload);
+        if (!putCache(payload)) return;
         setSearchMatch({
           wallet: keyWallet(payload.focusWallet),
           path: payload.breadcrumb.map(keyWallet),
@@ -610,6 +620,7 @@ function PublicNetworkCanvas({
     resolvedSearchWallet,
     root,
     putCache,
+    fetchPublicNetwork,
   ]);
 
   const focusCachedDomainSuggestion = useCallback(async (
@@ -638,9 +649,9 @@ function PublicNetworkCanvas({
           controller.signal,
         );
         if (!current()) return;
-        cacheRef.current.set(key, parentPayload);
+        putCache(parentPayload);
       }
-      putCache(payload);
+      if (!putCache(payload)) return;
       viewByFocusRef.current.set(keyWallet(activePath[activePath.length - 1] ?? root), view);
       returnViewByChildRef.current.set(keyWallet(payload.focusWallet), view);
       setActivePath(payload.breadcrumb.map(keyWallet));
@@ -661,7 +672,7 @@ function PublicNetworkCanvas({
     } finally {
       if (suggestionRequestRef.current === controller) suggestionRequestRef.current = null;
     }
-  }, [root, putCache, activePath, view, stageSize, closeSearch, bloom]);
+  }, [root, putCache, activePath, view, stageSize, closeSearch, bloom, fetchPublicNetwork]);
 
 
   useEffect(() => {
@@ -770,7 +781,7 @@ function PublicNetworkCanvas({
   usePublicNetworkSlotRetry({
     ready:
       state === 'ready' &&
-      Boolean(focusData),
+      Boolean(focusData) && !refreshingBranch,
     focusKey:
       focusData
         ? keyWallet(
@@ -791,7 +802,7 @@ function PublicNetworkCanvas({
   usePublicNetworkResumeRefresh({
     ready:
       state === 'ready' &&
-      Boolean(focusData),
+      Boolean(focusData) && !refreshingBranch,
     root,
     focusKey:
       focusData
@@ -932,15 +943,18 @@ function PublicNetworkCanvas({
     setSelected(null);
     const controller = new AbortController();
     branchRequestRef.current = controller;
-    setPending(target);
+    const cached = cacheRef.current.get(target);
+    const background = !!cached && cacheRef.current.stale(target);
+    if (!cached) setPending(target);
+    if (background) setRefreshingBranch(true);
 
     try {
-      let data = cacheRef.current.get(target) ?? null;
+      let data = cached ?? null;
       if (!data) {
         data = await fetchPublicNetwork(root, target, controller.signal);
       }
       if (controller.signal.aborted || serial !== requestSerialRef.current || !data) return;
-      putCache(data);
+      if (!cached && !putCache(data)) return;
       setActivePath(data.breadcrumb.map(keyWallet));
       bloom(target);
 
@@ -962,20 +976,30 @@ function PublicNetworkCanvas({
           publicCenteredView(stageSize, 1),
         );
       }
+      if (background) {
+        const refreshed = await fetchPublicNetwork(root, target, controller.signal);
+        if (!controller.signal.aborted && serial === requestSerialRef.current) putCache(refreshed);
+      }
     } catch (error) {
-      if (controller.signal.aborted || serial !== requestSerialRef.current) return;
+      if (controller.signal.aborted || serial !== requestSerialRef.current ||
+        (error as Error).name === 'SupersededBranchRead') return;
       const code = (error as Error & { code?: string }).code;
       if (code === 'FOCUS_NOT_FOUND') {
+        cacheRef.current.delete(target);
+        setCacheVersion(value => value + 1);
         setActivePath([root]);
         setSelected(null);
-      } else {
+      } else if (!background) {
         setBranchError(true);
       }
     } finally {
       if (branchRequestRef.current === controller) branchRequestRef.current = null;
-      if (serial === requestSerialRef.current) setPending(null);
+      if (serial === requestSerialRef.current) {
+        setPending(null);
+        setRefreshingBranch(false);
+      }
     }
-  }, [pending, focusWallet, focusData, view, cancelNavigation, root, putCache, bloom, stageSize]);
+  }, [pending, focusWallet, focusData, view, cancelNavigation, root, putCache, bloom, stageSize, fetchPublicNetwork]);
 
   const showOverview = useCallback(() => {
     stopIntroForInteraction();

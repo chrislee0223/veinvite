@@ -1,6 +1,6 @@
 'use client';
 import {useEffect,useState} from 'react';
-import {keptPanel,panelValid,readPanel,type Panel,type PoolState} from '@/lib/rewards/previewPanelCache';
+import {keptPanel,panelValid,paidRanksRecheck,readPanel,type Panel,type PoolState} from '@/lib/rewards/previewPanelCache';
 import type {RoundRewardCopy} from '@/lib/i18n/roundReward/types';
 
 export type {PoolState};
@@ -47,20 +47,23 @@ export function usePreviewPanel<T extends Panel>(query:string,fixture?:T){
       // Paid rewards reach the all-time ranking at once. Everything else is refreshed about every 30 minutes.
       return (isPool||stats)&&state!=='READY'?15000:query.includes('all=1')?60000:1800000;
     };
-    async function load(){
+    async function load(followingUp=false){
       if(stopped||reading||document.hidden) return;
       clearTimeout(timer);
       reading=true;
       let delay=isPool||stats?15000:60000;
+      let followup=false;
       try {
         const data=await readPanel(query) as T;
         if(stopped) return;
         delay=show(data);
+        const recheck=paidRanksRecheck(query,keptPanel(query),followingUp);
+        if(recheck!==null&&recheck<delay) {delay=recheck;followup=true;}
       } catch {
         if(!stopped) setResult({query,data:nowValid()?latest!:null,retry:true});
       } finally {
         reading=false;
-        if(!stopped&&!document.hidden) timer=setTimeout(load,delay);
+        if(!stopped&&!document.hidden) timer=setTimeout(()=>void load(followup),delay);
       }
     }
     function visibility(){
@@ -71,7 +74,10 @@ export function usePreviewPanel<T extends Panel>(query:string,fixture?:T){
     }
     const kept=keptPanel(query);
     const delay=kept?show(kept.data as T):0;
-    if(kept?.fresh) timer=setTimeout(load,delay);
+    if(kept?.fresh) {
+      const recheck=paidRanksRecheck(query,kept,false,true);
+      timer=setTimeout(()=>void load(recheck!==null),recheck??delay);
+    }
     else void load();
     document.addEventListener('visibilitychange',visibility);
     return ()=>{
