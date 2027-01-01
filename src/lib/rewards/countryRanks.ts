@@ -1,5 +1,5 @@
 export type CountryRankRow = { id: string; rank: number; invited: number; active: number };
-type RankPage = { data: { round?: number; rows?: CountryRankRow[] } | null; error: unknown };
+type RankPage = { data: { round?: number; closes?: string; rows?: CountryRankRow[] } | null; error: unknown };
 
 const PAGE = 25;
 // Every country in the world fits in eleven pages.

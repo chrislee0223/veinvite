@@ -2,11 +2,12 @@
  * The last good answer of each reward panel, kept in memory while the app is open. A screen that is opened
  * again shows it at once and asks for a newer one quietly. Nothing is kept past the end of its round.
  */
+import {RANKS_CACHE_SECONDS} from './ranksCacheHeaders.ts';
 import {POOL_QUERY,takeEarlyPool} from '../homeStartupPrefetch.ts';
 
 export type PoolState='READY'|'CHECKING'|'RETRY'|'DELAYED';
 export type Panel={round:number;closes?:string;poolState?:PoolState;state?:PoolState};
-type Kept={data:Panel;at:number};
+type Kept={data:Panel;at:number;shared:boolean};
 const KEEP_MS=1800000;
 const FRESH_MS=20000;
 const kept=new Map<string,Kept>();
@@ -31,12 +32,13 @@ function checked(query:string,data:Panel&{pool?:string|null;successes?:number;le
 
 export const panelValid=(data:Panel)=>!data.closes||Date.parse(data.closes)>Date.now();
 
-export function keptPanel(query:string):{data:Panel;fresh:boolean}|undefined {
+export function keptPanel(query:string):{data:Panel;fresh:boolean;freshFor:number;shared:boolean}|undefined {
   const entry=kept.get(query);
   if(!entry) return;
   const age=Date.now()-entry.at;
   if(!(age>=0&&age<KEEP_MS)||!panelValid(entry.data)) {kept.delete(query);return}
-  return {data:entry.data,fresh:age<FRESH_MS};
+  const freshFor=Math.max(0,(query.startsWith('panel=ranks&')?RANKS_CACHE_SECONDS*1000:FRESH_MS)-age);
+  return {data:entry.data,fresh:freshFor>0,freshFor,shared:entry.shared};
 }
 
 /** Two screens that ask for the same panel at the same time share one request. */
@@ -50,10 +52,13 @@ export function readPanel(query:string):Promise<Panel> {
     try {
       const ahead=await early;
       timeout=setTimeout(()=>controller.abort(),8000);
-      const response=ahead??await fetch('/api/rewards/multilevel/claims?'+query,{cache:'no-store',signal:controller.signal});
+      const publicRanks=query.startsWith('panel=ranks&');
+      const response=ahead??await fetch('/api/rewards/multilevel/claims?'+query,{cache:publicRanks?'default':'no-store',signal:controller.signal});
       if(!response.ok) throw Error('PANEL_UNAVAILABLE');
       const data=checked(query,await response.json());
-      kept.set(query,{data,at:Date.now()});
+      const age=publicRanks?Number(response.headers.get('age')??0):0;
+      kept.set(query,{data,at:Date.now()-(Number.isFinite(age)&&age>=0?age*1000:0),
+        shared:publicRanks&&(age>0||response.headers.get('x-vercel-cache')==='HIT')});
       return data;
     } finally {
       clearTimeout(timeout);
@@ -62,6 +67,12 @@ export function readPanel(query:string):Promise<Panel> {
   })();
   asked.set(query,request);
   return request;
+}
+
+/** A payment table read from the CDN is checked once more as its shared lifetime ends. */
+export function paidRanksRecheck(query:string, entry:ReturnType<typeof keptPanel>, followingUp:boolean, warmed=false):number|null {
+  return query.startsWith('panel=ranks&country=0&all=1&') && entry &&
+    !followingUp && (warmed||entry.shared) ? Math.max(1,entry.freshFor) : null;
 }
 
 export const ranksQuery=(country:boolean,all:boolean,sort=country?'active':'total',page=0)=>

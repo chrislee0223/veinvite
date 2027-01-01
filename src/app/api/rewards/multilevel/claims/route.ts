@@ -1,6 +1,7 @@
 import {previewV2Network,trackPreviewVisit} from '@/lib/rewards/multilevelPreviewDemand';
 import {walletRounds,observeWalletPost,openOffset} from '@/lib/rewards/multilevelWalletApi';
 import {readCountryRanks} from '@/lib/rewards/countryRanks';
+import {ranksCacheHeaders} from '@/lib/rewards/ranksCacheHeaders';
 import {communityTotals} from '@/lib/rewards/communityTotals';
 import {historyCursor} from '@/lib/rewards/roundRewardHistory';
 import { after, NextRequest, NextResponse } from 'next/server';
@@ -40,7 +41,8 @@ export async function GET(request:NextRequest) {
       ]);
       if(!ranks) return reply(503,'UNAVAILABLE');
       // The table never fails because of the totals above it. Without them they are left out.
-      return NextResponse.json({...ranks,totals:communityTotals(all.data)},{headers:{'Cache-Control':'no-store'}});
+      const totals=all.error?undefined:communityTotals(all.data);
+      return NextResponse.json({...ranks,totals},{headers:ranksCacheHeaders(query,ranks,totals,Date.now(),request.nextUrl.search.slice(1))});
     }
     const session=await requireWalletSession({request,expectedWallet:request.nextUrl.searchParams.get('wallet') ?? undefined});
     if(previewV2Network() && query.get('panel')==='stats') {
