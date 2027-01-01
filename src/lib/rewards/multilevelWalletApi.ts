@@ -51,7 +51,7 @@ export async function walletRounds(network:string,wallet:string,oauthReady=false
 /** What later rewards are still reduced by. An unavailable read does not change the claim. */
 export async function openOffset(wallet:string):Promise<string|null> {
   try {
-    const {data,error}=await supabaseAdmin.rpc('read_sybil_reward_debt',{p_wallet:wallet});
+    const {data,error}=await supabaseAdmin.rpc('read_sybil_reward_debt',{p_wallet:wallet}).abortSignal(AbortSignal.timeout(8000));
     if(error&&error.code!=='PGRST202') console.error('Reward offset could not be read:',error.message);
     return offsetAnswer(data,error);
   } catch {

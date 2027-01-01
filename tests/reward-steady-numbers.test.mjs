@@ -178,6 +178,7 @@ test('routes preserve access checks and private headers; offset rendering remain
   assert.match(route,/headers:ranksCacheHeaders\(query,ranks,totals,Date.now\(\),request.nextUrl.search.slice\(1\)\)/);
   assert.equal((route.match(/'Cache-Control':'private, no-store'/g)||[]).length,5);
   assert.match(route,/network==='mainnet'\?openOffset\(address\):'0'/);
+  assert.match(source('src/lib/rewards/multilevelWalletApi.ts'),/export async function openOffset[\s\S]*?abortSignal\(AbortSignal.timeout\(8000\)\)/);
   const claims=source('src/components/MultilevelClaims.tsx');
   assert.match(claims,/busy=\{busy\} reload=\{reloadCards\}/);
   assert.match(claims,/owed.wallet===wallet&&owed.value!==null/);
