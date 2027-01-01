@@ -256,6 +256,7 @@ export function PublicNetworkExplorer({
   if (selectedRoot) {
     return (
       <PublicNetworkCanvas
+        key={selectedRoot}
         locale={locale}
         rootWallet={selectedRoot}
         backLabel={fromLeaderboard ? NAV_COPY[locale].leaderboard : e.myNetwork}
@@ -590,7 +591,7 @@ function PublicNetworkCanvas({
           putCache(parentPayload);
         }
 
-        if (!putCache(payload)) return;
+        if (!putCache(payload)) {setSearchState('error');return;}
         setSearchMatch({
           wallet: keyWallet(payload.focusWallet),
           path: payload.breadcrumb.map(keyWallet),
@@ -651,7 +652,7 @@ function PublicNetworkCanvas({
         if (!current()) return;
         putCache(parentPayload);
       }
-      if (!putCache(payload)) return;
+      if (!putCache(payload)) {setSearchState('error');return;}
       viewByFocusRef.current.set(keyWallet(activePath[activePath.length - 1] ?? root), view);
       returnViewByChildRef.current.set(keyWallet(payload.focusWallet), view);
       setActivePath(payload.breadcrumb.map(keyWallet));
@@ -994,10 +995,8 @@ function PublicNetworkCanvas({
       }
     } finally {
       if (branchRequestRef.current === controller) branchRequestRef.current = null;
-      if (serial === requestSerialRef.current) {
-        setPending(null);
-        setRefreshingBranch(false);
-      }
+      if (serial === requestSerialRef.current) setPending(null);
+      if (serial === requestSerialRef.current) setRefreshingBranch(false);
     }
   }, [pending, focusWallet, focusData, view, cancelNavigation, root, putCache, bloom, stageSize, fetchPublicNetwork]);
 
