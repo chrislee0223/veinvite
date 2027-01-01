@@ -6,6 +6,8 @@ import { useEffect, useState } from 'react';
 import { AutoVoteOffer } from './AutoVote';
 import { GameIcon, HowTo, StepMap, missionStates } from './GameUi';
 import { VoteBallot, useBallot } from './VoteBallot';
+import { ballotOnScreen } from '@/lib/memberScreenWaits';
+import type { Ballot } from '@/lib/vebetter/ballot';
 import { VoteActivity, isActivityShort, useVoteActivity } from './VoteActivity';
 import { memberRecoveryCopy } from '@/lib/i18n/game/memberRecoveryCopy';
 import { gameCopy } from '@/lib/i18n/game/gameCopy';
@@ -65,7 +67,15 @@ export function MissionScreen({
   const activity = useVoteActivity(wallet, current === 'vote');
   const needsActivity = isActivityShort(activity) && Boolean(links.moreApps);
 
-  const ballot = useBallot(wallet, current === 'vote' && !isActivityShort(activity));
+  const [held, setHeld] = useState<{ wallet: string; ballot: Ballot } | null>(null);
+  const heldBallot = current === 'vote' && held?.wallet === wallet ? held.ballot : null;
+  const { ballot: availableBallot, refresh: refreshBallot } = useBallot(
+    wallet, current === 'vote' && (!!heldBallot || !isActivityShort(activity)),
+  );
+  const ballot = ballotOnScreen(availableBallot, heldBallot);
+  useEffect(() => {
+    setHeld(previous => current === 'vote' && previous?.wallet === wallet ? previous : null);
+  }, [wallet, current]);
 
   const states = missionStates({
     appsDone,
@@ -160,6 +170,10 @@ export function MissionScreen({
             onOpen={() => onOpen('governance_vote')}
             onVoted={() => onVoted?.()}
             onConfirmationDelayed={setVoteDelayed}
+            refreshBallot={refreshBallot}
+            onHold={value => setHeld(previous => value
+              ? { wallet, ballot: value }
+              : previous?.wallet === wallet ? null : previous)}
           />
         </section>
       ) : (

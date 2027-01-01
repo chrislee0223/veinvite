@@ -1,5 +1,6 @@
 'use client';
 
+import { publicNetworkJson } from '@/lib/memberScreenWaits';
 import { OverviewGlyph, SearchGlyph } from './NetworkGlyphs';
 import {
   useCallback,
@@ -155,19 +156,7 @@ function NetworkGlyph({ size = 30 }: { size?: number }) {
 }
 
 async function jsonRequest<T>(url: string, signal?: AbortSignal): Promise<T> {
-  const response = await fetch(url, {
-    credentials: 'include',
-    cache: 'no-store',
-    headers: { Accept: 'application/json' },
-    signal,
-  });
-  const payload = await response.json().catch(() => null) as (T & { error?: string; code?: string }) | null;
-  if (!response.ok) {
-    const error = new Error(payload?.error || 'Request failed.') as Error & { code?: string };
-    error.code = payload?.code;
-    throw error;
-  }
-  return payload as T;
+  return publicNetworkJson<T>(url, signal);
 }
 
 async function fetchDiscovery(signal?: AbortSignal): Promise<DiscoveryRoot[]> {
@@ -229,7 +218,12 @@ export function PublicNetworkExplorer({
       ? lookupAddress
       : null;
 
-  const loadDiscovery = useCallback(async (signal?: AbortSignal) => {
+  const discoveryRequest = useRef<AbortController | null>(null);
+  const loadDiscovery = useCallback(async () => {
+    discoveryRequest.current?.abort();
+    const controller = new AbortController();
+    discoveryRequest.current = controller;
+    const signal = controller.signal;
     setLoading(true);
     setErrorCode(null);
     try {
@@ -238,7 +232,8 @@ export function PublicNetworkExplorer({
     } catch (error) {
       if (!signal?.aborted) setErrorCode((error as Error & { code?: string }).code ?? 'PUBLIC_NETWORK_DISCOVERY_FAILED');
     } finally {
-      if (!signal?.aborted) setLoading(false);
+      if (!signal.aborted) setLoading(false);
+      if (discoveryRequest.current === controller) discoveryRequest.current = null;
     }
   }, []);
 
@@ -253,9 +248,8 @@ export function PublicNetworkExplorer({
       setLoading(false);
       return;
     }
-    const controller = new AbortController();
-    void loadDiscovery(controller.signal);
-    return () => controller.abort();
+    void loadDiscovery();
+    return () => { discoveryRequest.current?.abort(); discoveryRequest.current = null; };
   }, [loadDiscovery, selectedRoot]);
 
   if (selectedRoot) {
@@ -350,6 +344,8 @@ function PublicNetworkCanvas({
   const cacheRef = useRef<Map<string, PublicNetworkData>>(new Map());
   const requestSerialRef = useRef(0);
   const branchRequestRef = useRef<AbortController | null>(null);
+  const rootRequestRef = useRef<AbortController | null>(null);
+  const suggestionRequestRef = useRef<AbortController | null>(null);
   const bloomTimerRef = useRef<number | null>(null);
   const cameraTimerRef = useRef<number | null>(null);
   const introFitTimerRef = useRef<number | null>(null);
@@ -424,6 +420,8 @@ function PublicNetworkCanvas({
   );
 
   const closeSearch = useCallback(() => {
+    suggestionRequestRef.current?.abort();
+    suggestionRequestRef.current = null;
     setSearchOpen(false);
     setSearchQuery('');
     setSearchState('idle');
@@ -460,6 +458,8 @@ function PublicNetworkCanvas({
     requestSerialRef.current += 1;
     branchRequestRef.current?.abort();
     branchRequestRef.current = null;
+    suggestionRequestRef.current?.abort();
+    suggestionRequestRef.current = null;
     slotRetryControllerRef.current?.abort();
     slotRetryControllerRef.current = null;
     setPending(null);
@@ -476,8 +476,12 @@ function PublicNetworkCanvas({
     }, 700);
   }, []);
 
-  const loadRoot = useCallback(async (signal?: AbortSignal) => {
+  const loadRoot = useCallback(async () => {
     const serial = cancelNavigation();
+    rootRequestRef.current?.abort();
+    const controller = new AbortController();
+    rootRequestRef.current = controller;
+    const signal = controller.signal;
     setState('loading');
     setErrorCode(null);
     closeSearch();
@@ -513,14 +517,18 @@ function PublicNetworkCanvas({
       const code = (error as Error & { code?: string }).code ?? 'PUBLIC_NETWORK_LOAD_FAILED';
       setState('error');
       setErrorCode(code);
+    } finally {
+      if (rootRequestRef.current === controller) rootRequestRef.current = null;
     }
   }, [root, cancelNavigation, closeSearch, bloom]);
 
   useEffect(() => {
-    const controller = new AbortController();
-    void loadRoot(controller.signal);
+    void loadRoot();
     return () => {
-      controller.abort();
+      rootRequestRef.current?.abort();
+      rootRequestRef.current = null;
+      suggestionRequestRef.current?.abort();
+      suggestionRequestRef.current = null;
       branchRequestRef.current?.abort();
       slotRetryControllerRef.current?.abort();
       slotRetryControllerRef.current = null;
@@ -607,7 +615,11 @@ function PublicNetworkCanvas({
   const focusCachedDomainSuggestion = useCallback(async (
     suggestion: CachedLeaderboardDomainSuggestion,
   ) => {
+    suggestionRequestRef.current?.abort();
     const controller = new AbortController();
+    suggestionRequestRef.current = controller;
+    const serial = requestSerialRef.current;
+    const current = () => !controller.signal.aborted && serial === requestSerialRef.current;
     setSearchState('loading');
     setSearchMatch(null);
     try {
@@ -616,6 +628,7 @@ function PublicNetworkCanvas({
         suggestion.wallet,
         controller.signal,
       );
+      if (!current()) return;
       for (const focus of payload.breadcrumb.slice(1, -1)) {
         const key = keyWallet(focus);
         if (cacheRef.current.has(key)) continue;
@@ -624,6 +637,7 @@ function PublicNetworkCanvas({
           key,
           controller.signal,
         );
+        if (!current()) return;
         cacheRef.current.set(key, parentPayload);
       }
       putCache(payload);
@@ -638,11 +652,14 @@ function PublicNetworkCanvas({
       closeSearch();
       bloom(payload.focusWallet);
     } catch (error) {
+      if (!current()) return;
       const code = (error as Error & { code?: string }).code;
       setSearchState(
         code === 'FOCUS_NOT_FOUND' ? 'not-found'
           : 'error',
       );
+    } finally {
+      if (suggestionRequestRef.current === controller) suggestionRequestRef.current = null;
     }
   }, [root, putCache, activePath, view, stageSize, closeSearch, bloom]);
 

@@ -8,6 +8,8 @@ import { AutoVoteSetting } from '@/components/game/AutoVote';
 import { VoteBallot } from '@/components/game/VoteBallot';
 import type { AutoVote } from '@/lib/vebetter/autoVote';
 import type { Ballot } from '@/lib/vebetter/ballot';
+import type { BallotAnswer } from '@/lib/memberScreenWaits';
+import { fetchWithin } from '@/lib/fetchWithin';
 
 type Facts = {
   contract: string;
@@ -74,6 +76,7 @@ export function VoteTrial() {
   const [facts, setFacts] = useState<{ wallet: string; value: Facts } | null>(null);
   const [failed, setFailed] = useState(false);
   const [voted, setVoted] = useState(false);
+  const [held, setHeld] = useState<{ wallet: string; ballot: Ballot } | null>(null);
 
   // The voting parts ask the application API, which the QA host refuses.
   useEffect(() => {
@@ -91,16 +94,18 @@ export function VoteTrial() {
     return () => { window.fetch = original; };
   }, []);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (): Promise<BallotAnswer | undefined> => {
     if (!wallet) return;
     try {
-      const response = await fetch(`/qa/vote/read?wallet=${wallet}`, { cache: 'no-store' });
+      const response = await fetchWithin(10_000, `/qa/vote/read?wallet=${wallet}`, { cache: 'no-store' });
       if (!response.ok) throw new Error('read');
       const value = (await response.json()) as Facts;
       setFacts({ wallet, value });
       setFailed(false);
+      return value.ballot ? { kind: 'READY', ballot: value.ballot } : { kind: 'EMPTY' };
     } catch {
       setFailed(true);
+      return { kind: 'UNAVAILABLE' };
     }
   }, [wallet]);
 
@@ -111,6 +116,7 @@ export function VoteTrial() {
   }, [load]);
 
   const known = facts && facts.wallet === wallet ? facts.value : null;
+  const shownBallot = (held?.wallet === wallet ? held?.ballot : null) ?? known?.ballot;
   return (
     <main className="gx" style={{ maxWidth: 480, margin: '0 auto', padding: '24px 16px 60px' }}>
       <section className="gx-card">
@@ -133,7 +139,7 @@ export function VoteTrial() {
             className="uiSmallButton"
             style={{ marginTop: 14, padding: '0 18px', border: '1px solid var(--gx-line)' }}
             disabled={isWalletActionPending}
-            onClick={() => { setVoted(false); void connectAnotherWallet().catch(() => setFailed(true)); }}
+            onClick={() => { setVoted(false); setHeld(null); void connectAnotherWallet().catch(() => setFailed(true)); }}
           >
             다른 지갑 연결하기
           </button>
@@ -147,13 +153,16 @@ export function VoteTrial() {
           <section className="gx-card" style={{ marginTop: 14 }}>
             {voted && !known.ballot ? (
               <h1>투표 완료! 블록체인에서 확인했어요</h1>
-            ) : known.ballot ? (
+            ) : shownBallot ? (
               <VoteBallot
-                ballot={known.ballot}
+                key={`${wallet}:${shownBallot.roundId}`}
+                ballot={shownBallot}
                 wallet={wallet}
                 locale="ko"
                 onOpen={() => {}}
                 onVoted={() => setVoted(true)}
+                onHold={(ballot) => setHeld(ballot ? { wallet, ballot } : null)}
+                refreshBallot={load}
               />
             ) : (
               <p style={{ wordBreak: 'keep-all' }}>이 지갑은 지금 투표할 수 없어요. {WHY[known.why.vote ?? 'power']}</p>

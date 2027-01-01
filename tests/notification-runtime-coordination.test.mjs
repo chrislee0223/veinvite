@@ -9,6 +9,7 @@ const center = read('src/components/UnifiedInviteNotificationHistoryCenter.tsx')
 const paidSync = read('src/components/PaidActivationLiveSync.tsx');
 const activeReceipt = read('src/components/ActiveWalletRewardReceiptNotice.tsx');
 const home = read('src/components/HomeClient.tsx');
+const submission = read('src/lib/rewards/legacyRewardClaimSubmission.ts');
 
 test('notification center keeps Claim ownership out of the bell', () => {
   assert.match(facade, /UnifiedInviteNotificationHistoryCenter/u);
@@ -38,9 +39,10 @@ test('production notification history only opens from the bell', () => {
 
 test('Home remains the only visible Claim workflow', () => {
   assert.match(home, /className="claimButton"/u);
-  assert.match(home, /fetch\('\/api\/rewards\/claims'/u);
+  assert.match(home, /await submitLegacyRewardClaim\(/u);
+  assert.match(submission, /fetchWithin\(LEGACY_CLAIM_TIMEOUT_MS, '\/api\/rewards\/claims'[\s\S]*?method: 'POST'/u);
   assert.doesNotMatch(center, /HOME_DATA_REFRESH_REQUESTED_EVENT/u);
-  assert.doesNotMatch(center, /fetch\('\/api\/rewards\/claims'/u);
+  assert.doesNotMatch(center, /\/api\/rewards\/claims|submitLegacyRewardClaim/u);
 });
 
 test('paid-state reload waits until modal work is finished', () => {

@@ -60,6 +60,10 @@ export function usePublicNetworkSlotRetry<T>({
     retryControllerRef.current =
       controller;
 
+    let completed = false;
+    const forget = () => {
+      if (!completed) retryAttemptedRef.current.delete(focusKey);
+    };
     const timer =
       window.setTimeout(async () => {
         try {
@@ -72,10 +76,12 @@ export function usePublicNetworkSlotRetry<T>({
           if (
             !controller.signal.aborted
           ) {
+            completed = true;
             commit(refreshed);
           }
         } catch {
-          // Slot availability is optional display metadata.
+          // Slot availability is optional display metadata. A later visit may retry.
+          forget();
         } finally {
           if (
             retryControllerRef.current ===
@@ -89,6 +95,7 @@ export function usePublicNetworkSlotRetry<T>({
 
     return () => {
       window.clearTimeout(timer);
+      forget();
       controller.abort();
       if (
         retryControllerRef.current ===

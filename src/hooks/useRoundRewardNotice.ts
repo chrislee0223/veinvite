@@ -2,6 +2,8 @@
 
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {useVisiblePeriodicRefresh} from './useVisiblePeriodicRefresh';
+import {MEMBER_READ_TIMEOUT_MS,noticeDeadlineDelay,noticeRefreshInterval} from '@/lib/memberScreenWaits';
+import {fetchWithin} from '@/lib/fetchWithin';
 import {ROUND_REWARDS_CHANGED_EVENT,ROUND_REWARDS_ID,noticeOpen,type RoundNotice} from '@/lib/rewards/roundRewardHistory';
 
 const endpoint='/api/rewards/multilevel/claims';
@@ -18,12 +20,12 @@ export function useRoundRewardNotice(wallet:string|null,open:boolean) {
   const notice=noticeOpen(current,now)?current:null;
 
   const refresh=useCallback(async()=>{
+    if(!active||!wallet||document.visibilityState!=='visible') return;
     request.current?.abort();
-    if(!active||!wallet) return;
     const controller=new AbortController();
     request.current=controller;
     try {
-      const response=await fetch(endpoint+'?'+new URLSearchParams({wallet,panel:'notice'}),
+      const response=await fetchWithin(MEMBER_READ_TIMEOUT_MS,endpoint+'?'+new URLSearchParams({wallet,panel:'notice'}),
         {cache:'no-store',signal:controller.signal});
       if(response.status===401||response.status===403) {
         if(!controller.signal.aborted) setHeld(null);
@@ -35,21 +37,29 @@ export function useRoundRewardNotice(wallet:string|null,open:boolean) {
       setNow(Date.now());
       setHeld({wallet,notice:body.notice});
     } catch { /* Keep the last known notice. The deadline still removes it. */ }
+    finally { if(request.current===controller) request.current=null; }
   },[active,wallet]);
 
   useEffect(()=>{
     void refresh();
-    return ()=>request.current?.abort();
+    return ()=>{request.current?.abort();request.current=null;};
   },[refresh]);
-  useVisiblePeriodicRefresh({enabled:active,intervalMs:300000,onRefresh:refresh,
+  useVisiblePeriodicRefresh({enabled:active,intervalMs:noticeRefreshInterval(current?.closes,current?.awaitingBoundary,now),onRefresh:refresh,
     customWindowEvent:ROUND_REWARDS_CHANGED_EVENT});
 
   const closes=notice?.closes;
   useEffect(()=>{
-    if(!closes) return;
-    const timer=setTimeout(()=>setNow(Date.now()),Math.min(86400000,Math.max(0,Date.parse(closes)-Date.now())+50));
+    const delay=noticeDeadlineDelay(closes,Date.now());
+    if(delay===null) {
+      if(closes&&Date.parse(closes)>now) {setNow(Date.now());void refresh();}
+      return;
+    }
+    const timer=setTimeout(()=>{
+      setNow(Date.now());
+      if(closes&&Date.parse(closes)<=Date.now()) void refresh();
+    },delay);
     return ()=>clearTimeout(timer);
-  },[closes,now]);
+  },[closes,now,refresh]);
 
   const round=notice?.round;
   const unread=!!notice&&!notice.seen;

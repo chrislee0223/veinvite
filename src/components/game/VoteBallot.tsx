@@ -1,71 +1,52 @@
 'use client';
 
 import { useSendTransaction } from '@vechain/vechain-kit';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { AppPicker } from './AppPicker';
 import { GameIcon } from './GameUi';
-import { fetchWithin } from '@/lib/fetchWithin';
+import { ballotAfterRead, ballotForSubmission, createLatestScreenRead, readBallotAnswer } from '@/lib/memberScreenWaits';
+import type { BallotAnswer } from '@/lib/memberScreenWaits';
 import { createVoteSubmissionGate } from '@/lib/memberScreenRecovery';
 import { voteCopy } from '@/lib/i18n/game/voteCopy';
 import type { Locale } from '@/lib/i18n/locales';
 import type { Ballot } from '@/lib/vebetter/ballot';
 import { buildVoteClause } from '@/lib/vebetter/voteClause';
 
-function isBallot(value: unknown): value is Ballot {
-  const row = value as Partial<Ballot> | null | undefined;
-  return Boolean(row)
-    && /^0x[0-9a-fA-F]{40}$/.test(row!.contract ?? '')
-    && Number.isInteger(row!.roundId)
-    && /^[1-9]\d*$/.test(row!.powerWei ?? '')
-    && Array.isArray(row!.apps) && row!.apps.length > 0
-    && Array.isArray(row!.chosen);
-}
-
 /**
- * The ballot VeBetterDAO would accept from this wallet now. 'loading' until the first answer and
- * null when there is none, so that the step falls back to VeBetterDAO's own page.
+ * The last authoritative ballot, with failures kept distinct from an explicit empty answer.
+ * The caller separately pins a ballot while its own wallet transaction is active.
  */
-export function useBallot(wallet: string | null, active: boolean): Ballot | 'loading' | null {
+export function useBallot(wallet: string | null, active: boolean) {
   const [state, setState] = useState<{ wallet: string; ballot: Ballot | null } | null>(null);
+  const reader = useRef(createLatestScreenRead());
+  const refresh = useCallback(async () => {
+    if (!active || !wallet) return undefined;
+    return reader.current.run(
+      signal => readBallotAnswer(wallet, signal),
+      answer => setState(known => ({
+        wallet, ballot: ballotAfterRead(known?.wallet === wallet ? known.ballot : null, answer),
+      })),
+    );
+  }, [active, wallet]);
 
   useEffect(() => {
     if (!active || !wallet) return;
-    let controller: AbortController | undefined;
-    const load = async () => {
-      if (document.visibilityState === 'hidden') return;
-      controller?.abort();
-      const request = new AbortController();
-      controller = request;
-      let ballot: Ballot | null = null;
-      try {
-        const response = await fetchWithin(10_000,
-          `/api/invites/mine/ballot?wallet=${encodeURIComponent(wallet)}`,
-          { cache: 'no-store', signal: request.signal },
-        );
-        const data = response.ok ? ((await response.json()) as { ballot?: unknown }) : null;
-        if (isBallot(data?.ballot)) ballot = data.ballot;
-      } catch {
-        // The official page stays available.
-      }
-      if (request.signal.aborted || controller !== request) return;
-      // Coming back from the wallet reads again; the ballot on screen must survive that.
-      setState((known) => ballot === null && known?.wallet === wallet && known.ballot ? known : { wallet, ballot });
-    };
-    void load();
+    const load = () => { if (document.visibilityState === 'visible') void refresh(); };
+    load();
     document.addEventListener('visibilitychange', load);
     return () => {
-      controller?.abort();
+      reader.current.cancel();
       document.removeEventListener('visibilitychange', load);
     };
-  }, [active, wallet]);
+  }, [active, wallet, refresh]);
 
-  if (!active || !wallet) return null;
-  return state?.wallet === wallet ? state.ballot : 'loading';
+  const ballot: Ballot | 'loading' | null = !active || !wallet ? null : state?.wallet === wallet ? state.ballot : 'loading';
+  return { ballot, refresh };
 }
 
 /** Voting without leaving the app. Nothing is sent before the friend approves it in the wallet. */
-export function VoteBallot({ ballot, wallet, locale, official, onOpen, onVoted, onConfirmationDelayed }: {
+export function VoteBallot({ ballot, wallet, locale, official, onOpen, onVoted, onConfirmationDelayed, onHold, refreshBallot }: {
   ballot: Ballot;
   wallet: string;
   locale: Locale;
@@ -73,41 +54,58 @@ export function VoteBallot({ ballot, wallet, locale, official, onOpen, onVoted, 
   onOpen: () => void;
   onVoted: () => void;
   onConfirmationDelayed?: (delayed: boolean) => void;
+  onHold: (ballot: Ballot | null) => void;
+  refreshBallot: () => Promise<BallotAnswer | undefined>;
 }) {
   const copy = voteCopy(locale);
   const [chosen, setChosen] = useState<string[]>(ballot.chosen);
-  const [step, setStep] = useState<'choose' | 'sign' | 'sent' | 'failed'>('choose');
+  const [step, setStep] = useState<'choose' | 'checking' | 'sign' | 'sent' | 'failed'>('choose');
 
   const submission = useRef(createVoteSubmissionGate());
-
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+  const failed = () => {
+    if (!mounted.current) return;
+    submission.current.failed();
+    setStep('failed');
+    onHold(null);
+  };
 
   const transaction = useSendTransaction({
     signerAccountAddress: wallet,
     onTxConfirmed: () => {
+      if (!mounted.current) return;
       setStep('sent');
       onVoted();
     },
-    onTxFailedOrCancelled: () => { submission.current.failed(); setStep('failed'); },
+    onTxFailedOrCancelled: failed,
   });
 
   const names = chosen.map((id) => ballot.apps.find((app) => app.id === id)?.name ?? '').filter(Boolean);
-  const busy = step === 'sign' || step === 'sent';
+  const busy = step === 'checking' || step === 'sign' || step === 'sent';
 
   const vote = async () => {
     if (busy || names.length < 1 || !submission.current.begin()) return;
-    onOpen();
-    setStep('sign');
+    onHold(ballot);
+    setStep('checking');
     try {
+      const fresh = ballotForSubmission(ballot, await refreshBallot(), chosen);
+      if (!mounted.current) return;
+      if (!fresh) { failed(); return; }
+      onOpen();
+      setStep('sign');
       transaction.resetStatus();
       await transaction.sendTransaction([buildVoteClause({
-        to: ballot.contract,
-        roundId: ballot.roundId,
+        to: fresh.contract,
+        roundId: fresh.roundId,
         appIds: chosen,
-        powerWei: ballot.powerWei,
+        powerWei: fresh.powerWei,
       })]);
     } catch {
-      submission.current.failed();
-      setStep('failed');
+      if (mounted.current) failed();
     }
   };
 

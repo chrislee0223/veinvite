@@ -6,6 +6,7 @@ const rewardClaimClient = readFileSync(
   new URL('../src/lib/rewards/rewardClaimClient.ts', import.meta.url),
   'utf8',
 );
+const claimSubmission = readFileSync(new URL('../src/lib/rewards/legacyRewardClaimSubmission.ts', import.meta.url), 'utf8');
 const homeClient = readFileSync(
   new URL('../src/components/HomeClient.tsx', import.meta.url),
   'utf8',
@@ -38,7 +39,7 @@ function occurrences(source, needle) {
 test('ambiguous Claim reconciliation is read-only, bounded, and requires finalized receipt evidence when the action disappears', () => {
   assert.match(
     rewardClaimClient,
-    /fetch\('\/api\/notifications\/reward-actions',[\s\S]*cache: 'no-store'/u,
+    /fetchWithin\(REWARD_ACTION_READ_TIMEOUT_MS, '\/api\/notifications\/reward-actions',[\s\S]*cache: 'no-store'/u,
   );
   assert.match(
     rewardClaimClient,
@@ -75,7 +76,9 @@ test('authoritative reward reads re-arm the existing wallet session flow on 401 
 
 test('Home Claim reconciles ambiguous responses and never auto-posts a second Claim', () => {
   assert.match(homeClient, /dispatchRewardClaimUpdated\(\)/u);
-  assert.match(homeClient, /reconcileRewardClaimState\(invite\.code\)/u);
+  assert.match(homeClient, /await submitLegacyRewardClaim\(\s*invite\.code,/u);
+  assert.match(claimSubmission, /reconcileRewardClaimState\(inviteCode, isCurrent\)/u);
+  assert.match(claimSubmission, /fetchWithin\(LEGACY_CLAIM_TIMEOUT_MS, '\/api\/rewards\/claims'[\s\S]*?method: 'POST'/u);
   assert.match(homeClient, /const requestWallet = wallet/u);
   assert.match(
     homeClient,
@@ -86,14 +89,14 @@ test('Home Claim reconciles ambiguous responses and never auto-posts a second Cl
     /activeWalletRef\.current = wallet;[\s\S]{0,180}setClaimPendingCode\(null\)/u,
   );
   assert.equal(
-    occurrences(homeClient, "fetch('/api/rewards/claims'"),
+    occurrences(claimSubmission, "'/api/rewards/claims'"),
     1,
     'Home must issue at most one Claim POST per user click',
   );
 });
 
 test('notification history never owns or posts Claim actions', () => {
-  assert.doesNotMatch(notificationCenter, /reconcileRewardClaimState/u);
+  assert.doesNotMatch(notificationCenter, /reconcileRewardClaimState|submitLegacyRewardClaim|\/api\/rewards\/claims/u);
   assert.doesNotMatch(notificationCenter, /dispatchRewardClaimUpdated/u);
   assert.doesNotMatch(notificationCenter, /notificationClaimButton/u);
   assert.equal(

@@ -61,8 +61,8 @@ import {
 } from '@/lib/productAnalytics';
 import {
   dispatchRewardClaimUpdated,
-  reconcileRewardClaimState,
 } from '@/lib/rewards/rewardClaimClient';
+import { submitLegacyRewardClaim } from '@/lib/rewards/legacyRewardClaimSubmission';
 import type { ReferralLinkRecord } from '@/lib/referralLinks';
 import type { InviteRecord } from '@/lib/types';
 import {
@@ -715,91 +715,31 @@ export function HomeClient({ initialRewardForecast = null, showPreviewClaims = f
     });
     setClaimPendingCode(invite.code);
 
-    let failureCode:
-      | 'network'
-      | 'malformed_response'
-      | 'wallet_auth'
-      | 'server'
-      | 'unknown' = 'unknown';
-
     try {
-      let response: Response;
-      try {
-        response = await fetch('/api/rewards/claims', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ inviteCode: invite.code }),
-        });
-      } catch (error) {
-        failureCode = 'network';
-        throw error;
-      }
-
-      let data: { error?: string };
-      try {
-        data = (await response.json()) as { error?: string };
-      } catch (error) {
-        failureCode = 'malformed_response';
-        throw error;
-      }
-
-      if (!response.ok) {
-        failureCode =
-          response.status === 401 || response.status === 403
-            ? 'wallet_auth'
-            : response.status >= 500
-              ? 'server'
-              : 'unknown';
-        throw new Error(data.error ?? progressCopy.claimFailed);
-      }
-
-      if (!sameWallet(activeWalletRef.current, requestWallet)) return;
-
-      reportProductAnalyticsEvent({
-        eventName: 'reward_claim_succeeded',
-        outcome: 'success',
-        flowKey: 'home',
-      });
-      dispatchRewardClaimUpdated();
-      showFeedback('success', progressCopy.claimQueued);
-      await load(true);
-    } catch (error) {
-      if (!sameWallet(activeWalletRef.current, requestWallet)) return;
-
-      if (failureCode !== 'wallet_auth') {
-        const reconciliation = await reconcileRewardClaimState(invite.code);
-        if (!sameWallet(activeWalletRef.current, requestWallet)) return;
-
-        const progressed =
-          reconciliation.kind === 'ABSENT' ||
-          (
-            reconciliation.kind === 'ACTION' &&
-            reconciliation.action.status !== 'AWAITING_CLAIM'
-          );
-
-        if (progressed) {
-          reportProductAnalyticsEvent({
-            eventName: 'reward_claim_succeeded',
-            outcome: 'success',
-            flowKey: 'home',
-          });
-          dispatchRewardClaimUpdated();
-          showFeedback('success', progressCopy.claimQueued);
-          await load(true);
-          return;
-        }
-      }
-
-      reportProductAnalyticsEvent({
-        eventName: 'reward_claim_failed',
-        outcome: 'failure',
-        failureCode,
-        flowKey: 'home',
-      });
-      showFeedback(
-        'error',
-        error instanceof Error ? error.message : progressCopy.claimFailed,
+      const result = await submitLegacyRewardClaim(
+        invite.code, progressCopy.claimFailed,
+        () => sameWallet(activeWalletRef.current, requestWallet),
       );
+      if (!sameWallet(activeWalletRef.current, requestWallet)) return;
+      if (result.kind === 'CANCELLED') return;
+      if (result.kind === 'ACCEPTED') {
+        reportProductAnalyticsEvent({
+          eventName: 'reward_claim_succeeded',
+          outcome: 'success',
+          flowKey: 'home',
+        });
+        dispatchRewardClaimUpdated();
+        showFeedback('success', progressCopy.claimQueued);
+      } else {
+        reportProductAnalyticsEvent({
+          eventName: 'reward_claim_failed',
+          outcome: 'failure',
+          failureCode: result.failureCode,
+          flowKey: 'home',
+        });
+        showFeedback('error', result.message);
+      }
+      // The quiet list reload already has 10-second deadlines on both reads.
       await load(true);
     } finally {
       if (sameWallet(activeWalletRef.current, requestWallet)) {
