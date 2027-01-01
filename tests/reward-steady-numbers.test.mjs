@@ -192,3 +192,21 @@ test('routes preserve access checks and private headers; offset rendering remain
   assert.match(explorer,/if \(code === 'FOCUS_NOT_FOUND'\) \{\s*cacheRef.current.delete\(target\)/);
   assert.match(source('src/app/api/health/route.ts'),/timedSharedRead\(async \(\) => \{[\s\S]*?\}, 15_000, 5_000\)/);
 });
+
+test('a read that never answers does not hold up the next one',async()=>{
+  let now=0,calls=0;const answers=[];
+  const shared=inFlightRead(()=>{calls++;return new Promise(done=>answers.push(done));},()=>now);
+  const lost=shared('a');void shared('a');
+  await Promise.resolve();assert.equal(calls,1);
+  now=5000;
+  const second=shared('a');await Promise.resolve();assert.equal(calls,2);
+  // The late first answer must not end the sharing of the second read.
+  answers[0]('late');assert.equal(await lost,'late');
+  const joined=shared('a');await Promise.resolve();assert.equal(calls,2);
+  answers[1]('fresh');assert.deepEqual(await Promise.all([second,joined]),['fresh','fresh']);
+
+  calls=0;now=0;
+  const health=timedSharedRead(()=>{calls++;return calls===1?new Promise(()=>{}):Promise.resolve('ready');},15000,5000,()=>now);
+  void health();now=5000;
+  assert.equal(await health(),'ready');assert.equal(calls,2);
+});
